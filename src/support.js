@@ -1,33 +1,33 @@
 // 支援：五条装备线（跟武器一样研发、购买、更换）和单个的支援技能。上半截是数据，下半截是怎么打（挂在 Sim 上用）。
-// W 装药折成 TNT 几公斤，N 有杀伤的破片几块，n 三档弹药各打几发，gap 两发隔几秒，wait 从叫到落几秒，sx 横着散多开，big 炸起来多大（画面），cd 冷却（真的装填时间大约十分之一）
+// W 装药折成 TNT 几公斤，N 有杀伤的破片几块，n 三档弹药各打几发，gap 两发隔几秒，wait 从叫到第一发落地（飞机是飞到头顶）几秒：小的来得快、大的让人等（12-26 她说都一样“反而没有那种感觉, 比如大招要更久一点, 小支援就来的快一点”），sx 横着散多开，big 炸起来多大（画面），cd 冷却（真的装填时间大约十分之一）
 // 加新型号：在那条线里插一行，图在 tools/paint/support.py 里画，重跑 tools/paint/icons.py。存档记的是 id
 import { GU, rand, rr, clamp, LANES, SHX, SHY } from './base.js';
 export const SK_MAX = 3;       // 技能一回带三个；支援装备不占位置，每条线买了就能用
 const S = (id, rank, year, name, btn, cal, rate, note, o) => ({ id, rank, year, name, full: name, btn, cal, rate, note, ...o });
 const LINES5 = {
   field: { name: '野战炮', desc: '齐射，冷却时间短', up: ['弹药', '炮弹'], items: [
-    S('gun75', 1, 1897, 'M1897 式 75 毫米野战炮', '75 毫米<br>野战炮', '75 毫米 · 5.3 公斤', '15 发/分', '首次采用液压气动式反后坐装置，射速快', { W: .78, N: 900, n: [4, 6, 9], gap: .22, wait: 1.1, sx: 88, big: 1, cd: 42 }),
-    S('m101', 2, 1941, 'M101 式 105 毫米榴弹炮', '105 毫米<br>榴弹炮', '105 毫米 · 15 公斤', '最大 10 发/分', '师属榴弹炮，可靠耐用', { W: 2.18, N: 2600, n: [4, 6, 8], gap: .3, wait: 1.2, sx: 84, big: 1.25, cd: 46 }),
-    S('d30', 4, 1963, 'D-30 式 122 毫米榴弹炮', '122 毫米<br>榴弹炮', '122 毫米 · 21.8 公斤', '7～8 发/分', '三脚炮架，可 360 度射击', { W: 3.67, N: 3600, n: [4, 6, 8], gap: .36, wait: 1.2, sx: 80, big: 1.4, cd: 48 }),
-    S('m777', 5, 2005, 'M777 式 155 毫米榴弹炮', '155 毫米<br>榴弹炮', '155 毫米 · 43.2 公斤', '最大 5 发/分', '钛合金轻型榴弹炮，数字化瞄准，精度高', { W: 6.86, N: 5600, n: [4, 6, 8], gap: .5, wait: 1.2, sx: 42, big: 1.7, cd: 50 })] },
+    S('gun75', 1, 1897, 'M1897 式 75 毫米野战炮', '75 毫米<br>野战炮', '75 毫米 · 5.3 公斤', '15 发/分', '首次采用液压气动式反后坐装置，射速快', { W: .78, N: 900, n: [4, 6, 9], gap: .22, wait: 2, sx: 88, big: 1, cd: 42 }),
+    S('m101', 2, 1941, 'M101 式 105 毫米榴弹炮', '105 毫米<br>榴弹炮', '105 毫米 · 15 公斤', '最大 10 发/分', '师属榴弹炮，可靠耐用', { W: 2.18, N: 2600, n: [4, 6, 8], gap: .3, wait: 2.6, sx: 84, big: 1.25, cd: 46 }),
+    S('d30', 4, 1963, 'D-30 式 122 毫米榴弹炮', '122 毫米<br>榴弹炮', '122 毫米 · 21.8 公斤', '7～8 发/分', '三脚炮架，可 360 度射击', { W: 3.67, N: 3600, n: [4, 6, 8], gap: .36, wait: 2.9, sx: 80, big: 1.4, cd: 48 }),
+    S('m777', 5, 2005, 'M777 式 155 毫米榴弹炮', '155 毫米<br>榴弹炮', '155 毫米 · 43.2 公斤', '最大 5 发/分', '钛合金轻型榴弹炮，数字化瞄准，精度高', { W: 6.86, N: 5600, n: [4, 6, 8], gap: .5, wait: 2.4, sx: 42, big: 1.7, cd: 50 })] },
   heavy: { name: '重炮', desc: '单发威力大，冷却时间长', up: ['弹药', '炮弹'], items: [
-    S('s1917', 1, 1917, '施耐德 1917 式 155 毫米榴弹炮', '155 毫米<br>重榴弹炮', '155 毫米 · 43.6 公斤', '3 发/分', '一战重型榴弹炮，射速慢', { W: 6.6, N: 4200, n: [2, 3, 4], gap: 1.2, wait: 1.6, sx: 110, big: 1.7, cd: 95 }),
-    S('gun203', 2, 1931, 'B-4 式 203 毫米榴弹炮', '203 毫米<br>榴弹炮', '203 毫米 · 100 公斤', '1 发/2 分', '履带式炮架，单发威力极大', { W: 15.8, N: 9500, n: [2, 3, 4], gap: 1.8, wait: 1.8, sx: 60, big: 2.4, cd: 110 }),
-    S('gun152', 3, 1937, 'ML-20 式 152 毫米加榴炮', '152 毫米<br>加榴炮', '152 毫米 · 43.6 公斤', '3～4 发/分', '兼有加农炮和榴弹炮的弹道', { W: 5.86, N: 5200, n: [4, 6, 8], gap: .8, wait: 1.5, sx: 90, big: 1.7, cd: 85 }),
-    S('s7', 4, 1975, '2S7“芍药”203 毫米自行火炮', '“芍药”<br>203 毫米', '203 毫米 · 110 公斤', '1.5～2 发/分', '自行重炮，单发装药 17.8 公斤高能炸药', { W: 26, N: 11500, n: [2, 3, 4], gap: 1.5, wait: 1.6, sx: 50, big: 2.7, cd: 100 }),
-    S('pzh', 5, 1998, 'PzH 2000 式 155 毫米自行榴弹炮', 'PzH 2000<br>155 毫米', '155 毫米 · 43.5 公斤', '10 秒 3 发，10 发/分', '自动装填，多发炮弹同时弹着', { W: 12.5, N: 7000, n: [6, 9, 12], gap: .32, wait: 1.3, sx: 46, big: 2, cd: 78 })] },
+    S('s1917', 1, 1917, '施耐德 1917 式 155 毫米榴弹炮', '155 毫米<br>重榴弹炮', '155 毫米 · 43.6 公斤', '3 发/分', '一战重型榴弹炮，射速慢', { W: 6.6, N: 4200, n: [2, 3, 4], gap: 1.2, wait: 5.2, sx: 110, big: 1.7, cd: 95 }),
+    S('gun203', 2, 1931, 'B-4 式 203 毫米榴弹炮', '203 毫米<br>榴弹炮', '203 毫米 · 100 公斤', '1 发/2 分', '履带式炮架，单发威力极大', { W: 15.8, N: 9500, n: [2, 3, 4], gap: 1.8, wait: 6.8, sx: 60, big: 2.4, cd: 110 }),
+    S('gun152', 3, 1937, 'ML-20 式 152 毫米加榴炮', '152 毫米<br>加榴炮', '152 毫米 · 43.6 公斤', '3～4 发/分', '兼有加农炮和榴弹炮的弹道', { W: 5.86, N: 5200, n: [4, 6, 8], gap: .8, wait: 4.6, sx: 90, big: 1.7, cd: 85 }),
+    S('s7', 4, 1975, '2S7“芍药”203 毫米自行火炮', '“芍药”<br>203 毫米', '203 毫米 · 110 公斤', '1.5～2 发/分', '自行重炮，单发装药 17.8 公斤高能炸药', { W: 26, N: 11500, n: [2, 3, 4], gap: 1.5, wait: 6, sx: 50, big: 2.7, cd: 100 }),
+    S('pzh', 5, 1998, 'PzH 2000 式 155 毫米自行榴弹炮', 'PzH 2000<br>155 毫米', '155 毫米 · 43.5 公斤', '10 秒 3 发，10 发/分', '自动装填，多发炮弹同时弹着', { W: 12.5, N: 7000, n: [6, 9, 12], gap: .32, wait: 3.6, sx: 46, big: 2, cd: 78 })] },
   hmort: { name: '重型迫击炮', desc: '垂直落下，摧毁大面积尸墙', up: ['弹药', '炮弹'], items: [
-    S('m240fr', 1, 1916, '1916 式 240 毫米重型迫击炮', '240 毫米<br>堑壕炮', '240 毫米 · 81 公斤', '', '一战堑壕迫击炮，单发装药约 42 公斤', { W: 42, N: 5200, n: [1, 2, 3], gap: 2.6, wait: 2.8, sx: 40, big: 3.3, drop: 1, cd: 140 }),
-    S('mort240', 3, 1950, 'M-240 式 240 毫米迫击炮', '240 毫米<br>迫击炮', '240 毫米 · 130 公斤', '1 发/分', '尾装式重型迫击炮', { W: 34, N: 9000, n: [1, 2, 3], gap: 2.2, wait: 2.4, sx: 0, big: 3.2, drop: 1, cd: 118 }),
-    S('s4', 5, 1972, '2S4“郁金香”240 毫米自行迫击炮', '“郁金香”<br>240 毫米', '240 毫米 · 134 公斤', '1 发/分', '发射激光制导炮弹，自动命中巨尸或最密集处', { W: 34, N: 9000, n: [2, 3, 4], gap: 1.5, wait: 2, sx: 0, big: 3.2, drop: 1, guided: 1, cd: 105 })] },
+    S('m240fr', 1, 1916, '1916 式 240 毫米重型迫击炮', '240 毫米<br>堑壕炮', '240 毫米 · 81 公斤', '', '一战堑壕迫击炮，单发装药约 42 公斤', { W: 42, N: 5200, n: [1, 2, 3], gap: 2.6, wait: 8, sx: 40, big: 3.3, drop: 1, cd: 140 }),
+    S('mort240', 3, 1950, 'M-240 式 240 毫米迫击炮', '240 毫米<br>迫击炮', '240 毫米 · 130 公斤', '1 发/分', '尾装式重型迫击炮', { W: 34, N: 9000, n: [1, 2, 3], gap: 2.2, wait: 7.4, sx: 0, big: 3.2, drop: 1, cd: 118 }),
+    S('s4', 5, 1972, '2S4“郁金香”240 毫米自行迫击炮', '“郁金香”<br>240 毫米', '240 毫米 · 134 公斤', '1 发/分', '发射激光制导炮弹，自动命中巨尸或最密集处', { W: 34, N: 9000, n: [2, 3, 4], gap: 1.5, wait: 6.4, sx: 0, big: 3.2, drop: 1, guided: 1, cd: 105 })] },
   rocket: { name: '火箭炮', desc: '覆盖范围大，精度低', up: ['弹药', '火箭弹'], items: [
-    S('katyusha', 2, 1941, 'BM-13“喀秋莎”火箭炮', '喀秋莎', '132 毫米 · 42.5 公斤', '16 发/10 秒', '车载多管火箭炮', { W: 4.9, N: 3200, n: [16, 24, 32], gap: .5, wait: 1.6, sx: 250, big: 1.5, rocket: 1, cd: 95 }),
-    S('m270', 4, 1983, 'M270 式火箭炮', 'M270<br>火箭炮', '227 毫米 · 306 公斤', '12 发/1 分以内', '每发抛撒 644 枚子弹药，覆盖整个战场', { W: .2, N: 1400, sub: 22, spread: 260, n: [12, 18, 24], gap: .4, wait: 1.8, sx: 330, big: .6, rocket: 1, cd: 110 }),
-    S('bm21', 5, 1963, 'BM-21“冰雹”火箭炮', '“冰雹”<br>火箭炮', '122 毫米 · 66 公斤', '40 发/20 秒', '四十管火箭炮，火力密集', { W: 6.4, N: 3900, n: [40, 50, 60], gap: .18, wait: 1.6, sx: 270, big: 1.5, rocket: 1, cd: 105 })] },
+    S('katyusha', 2, 1941, 'BM-13“喀秋莎”火箭炮', '喀秋莎', '132 毫米 · 42.5 公斤', '16 发/10 秒', '车载多管火箭炮', { W: 4.9, N: 3200, n: [16, 24, 32], gap: .5, wait: 4.4, sx: 250, big: 1.5, rocket: 1, cd: 95 }),
+    S('m270', 4, 1983, 'M270 式火箭炮', 'M270<br>火箭炮', '227 毫米 · 306 公斤', '12 发/1 分以内', '每发抛撒 644 枚子弹药，覆盖整个战场', { W: .2, N: 1400, sub: 22, spread: 260, n: [12, 18, 24], gap: .4, wait: 5.6, sx: 330, big: .6, rocket: 1, cd: 110 }),
+    S('bm21', 5, 1963, 'BM-21“冰雹”火箭炮', '“冰雹”<br>火箭炮', '122 毫米 · 66 公斤', '40 发/20 秒', '四十管火箭炮，火力密集', { W: 6.4, N: 3900, n: [40, 50, 60], gap: .18, wait: 4, sx: 270, big: 1.5, rocket: 1, cd: 105 })] },
   air: { name: '对地攻击机', desc: '沿战场飞行并扫射地面目标', up: ['出动', '架次'], items: [
-    S('il2', 2, 1941, '伊尔-2 攻击机', '伊尔-2<br>攻击机', '23 毫米机炮 ×2，火箭弹 ×8', '600 发/分 ×2', '装甲强击机，低空扫射并发射火箭弹', { fly: 'pass', v: 620, rps: 20, W: .016, N: 60, rk: { W: .36, N: 500, n: 8 }, n: [1, 2, 3], cd: 90 }),
-    S('ac47', 4, 1965, 'AC-47“幽灵”炮艇机', 'AC-47<br>“幽灵”', '7.62 毫米速射机枪 ×3', '6000 发/分 ×3', '盘旋飞行，持续压制目标区域', { fly: 'orbit', T: [12, 16, 20], cd: 110 }),
-    S('a10', 5, 1976, 'A-10“雷电Ⅱ”攻击机', 'A-10<br>攻击机', '30 毫米机炮，Mk 82 航弹 ×2', '3900 发/分', '30 毫米机炮扫射，投掷两枚 500 磅航弹', { fly: 'pass', v: 760, rps: 65, W: .055, N: 120, bomb: { W: 92, N: 14000, n: 2 }, n: [1, 2, 3], cd: 98 })] },
+    S('il2', 2, 1941, '伊尔-2 攻击机', '伊尔-2<br>攻击机', '23 毫米机炮 ×2，火箭弹 ×8', '600 发/分 ×2', '装甲强击机，低空扫射并发射火箭弹', { wait: 5, fly: 'pass', v: 620, rps: 20, W: .016, N: 60, rk: { W: .36, N: 500, n: 8 }, n: [1, 2, 3], cd: 90 }),
+    S('ac47', 4, 1965, 'AC-47“幽灵”炮艇机', 'AC-47<br>“幽灵”', '7.62 毫米速射机枪 ×3', '6000 发/分 ×3', '盘旋飞行，持续压制目标区域', { wait: 7.5, fly: 'orbit', T: [12, 16, 20], cd: 110 }),
+    S('a10', 5, 1976, 'A-10“雷电Ⅱ”攻击机', 'A-10<br>攻击机', '30 毫米机炮，Mk 82 航弹 ×2', '3900 发/分', '30 毫米机炮扫射，投掷两枚 500 磅航弹', { wait: 6.2, fly: 'pass', v: 760, rps: 65, W: .055, N: 120, bomb: { W: 92, N: 14000, n: 2 }, n: [1, 2, 3], cd: 98 })] },
 };
 const am = (w, n, txt, o) => ({ w, n, txt, ...o }), P = (name, rank, rp, cd, desc, o) => ({ name, full: name, rank, rp, cd, desc, ...o });
 export const SKILLS = {
@@ -48,7 +48,7 @@ export const SUP = {}; for (const k in SKILLS) { const K = SKILLS[k]; K.id = k; 
 // 以前的技能是一样一个钮，现在归到线里
 export const OLDSK = { gun75: 'field', gun152: 'heavy', gun203: 'heavy', mort240: 'hmort', katyusha: 'rocket' };
 export const TRAIN = [1, .9, .7, .64, .58, .5], TRAINTXT = ['冷却时间 −10%', '冷却时间再 −20%', '冷却时间再 −6%', '冷却时间再 −6%', '冷却时间再 −8%'];
-export const AIMTXT = k => k === 'air' ? '飞抵时间 −10%，扫射更集中' : '散布 −10%，呼叫时间 −10%';
+export const AIMTXT = k => k === 'air' ? '到达时间 −10%，扫射更集中' : '散布 −10%，到达时间 −10%';
 
 const LK = Object.keys(LINES5), GR = 230; export const SUPL = LK;        // GR：炮艇机压住多大一片，十米出头（真的有四五十米，场上没那么宽）
 export const Support = {
@@ -62,6 +62,8 @@ export const Support = {
   deckTog(k) { const i = this.deck.indexOf(k); if (i >= 0) { this.deck.splice(i, 1); return true; } if (this.deck.length >= SK_MAX || SKILLS[k].items || !this.hasSk(k)) return false; this.deck.push(k); return true; },
   ready(k) { return (SKILLS[k].items || this.deck.includes(k)) && this.hasSk(k) && !(this.cd[k] > 0) && this.phase === 'night' && this.night >= (SKILLS[k].night || 1); },
   sups() { return LK.filter(k => this.sup[k]); },
+  // 自动释放往哪打：最挤的那团，按到达时间让出它这会儿走多远。已经堆在墙根的走不动，就不用让
+  spot(k) { const c = this.cluster(90); if (!c || !SKILLS[k].items) return c; let v = 0, m = 0; for (let i = 0; i < this.n; i++) if (!this.st[i] && Math.abs(this.x[i] - c.x) < 90) { v -= this.vx[i]; m++; } return { ...c, x: Math.max(Math.min(c.x, 90), c.x - Math.max(0, v / Math.max(1, m)) * this.sk(k).wait * .85) }; },
   use(k, sx, sy) {
     if (!this.ready(k)) return false; const K = this.sk(k); this.cd[k] = this.freeCd ? .5 : K.cd;
     switch (k) {
@@ -72,17 +74,22 @@ export const Support = {
     }
     let z = clamp(sy / SHY, .1, .9) * .6 + .2, x = Math.max(60, sx - z * SHX);
     if (k === 'lure') { this.shells.push({ x0: -30, y0: this.wallH + 40, z0: z, x1: x, z1: z, t: 0, T: 1 + x / 1400, fx: { lure: K.T }, c: 'lure', s: -1, arc: 110, k: 1, lure: 1 }); this.emit('throw', {}); return true; }
-    if (K.fly === 'pass') { for (let i = 0; i < K.n; i++) this.planes.push({ id: K.id, K, x: -900 * K.tight - i * 420, z: clamp(z + (i ? rr(-.2, .2) : 0), .15, .85), y: this.wallH + 250 + i * 26, tx: x, a: 0, t: 0, pass: 1 }); this.emit('plane', { id: K.id, n: K.n }); return true; }
-    if (K.fly === 'orbit') { this.planes.push({ id: K.id, K, x: -700, z: .5, y: this.wallH + 330, tx: x, tz: z, t: 0, T: K.T, a: 0 }); this.emit('plane', { id: K.id, n: 1, orbit: 1 }); return true; }
-    // 大炮：先打信号，过一会儿才落。制导的自己找巨尸，没有就找最挤的地方
+    // 先打信号弹，支援到了信号就灭（mark.left 数到 0，画面那边看 hit 收烟）
+    const mark = { left: K.wait, hit: 0 }; this.marks.push(mark); this.emit('flare', { x, z, k, K, mark });
+    if (K.fly === 'pass') { for (let i = 0; i < K.n; i++) this.planes.push({ id: K.id, K, x: -900 - i * 420, z: clamp(z + (i ? rr(-.2, .2) : 0), .15, .85), y: this.wallH + 250 + i * 26, tx: x, a: 0, t: 0, pass: 1, i, wait: Math.max(0, K.wait - (x + 600) / K.v) }); return true; }
+    if (K.fly === 'orbit') { const T0 = Math.min(3, K.wait); this.planes.push({ id: K.id, K, x: -700, z: .5, y: this.wallH + 330, tx: x, tz: z, t: 0, T0, T: K.T, a: 0, i: 0, wait: K.wait - T0 }); return true; }
+    // 大炮：过一会儿才落。制导的临落下才锁目标：自己找巨尸，没有就找最挤的地方（supStep 里）
     for (let i = 0; i < K.n; i++) {
-      let gx = x, gz = K.drop ? z : 0; if (K.guided) { const g = this.el.find(j => this.type[j] > 9 && !this.st[j]), c = g !== undefined ? { x: this.x[g], z: this.z[g] } : this.cluster(110); if (c) { gx = c.x; gz = c.z; } }
-      const x1 = Math.max(50, gx + rr(-K.sx, K.sx)), z1 = K.drop ? gz : rr(.06, .94); this.shells.push({ ...(K.drop ? { x0: x1 - 60, y0: 1700, arc: 0, T: 1 } : K.rocket ? { x0: -900 + rr(-60, 60), y0: this.wallH + 420, arc: 210, T: 1.35, rocket: 2 } : { x0: x1 - 760, y0: 1100, arc: 10, T: .7 }), z0: z1, x1, z1, t: -K.wait - i * K.gap - rr(0, .12), fx: { ...K, up: 0 }, c: 'barrage', s: -1, big: K.big, k: 1 + K.big * .7, sk: K.id }); }
-    this.emit('flare', { x, z, k, K }); return true;
+      const x1 = Math.max(50, x + rr(-K.sx, K.sx)), z1 = K.drop ? z : rr(.06, .94), T = K.drop ? 1 : K.rocket ? 1.35 : .7; this.shells.push({ ...(K.drop ? { x0: x1 - 60, y0: 1700, arc: 0 } : K.rocket ? { x0: -900 + rr(-60, 60), y0: this.wallH + 420, arc: 210, rocket: 2 } : { x0: x1 - 760, y0: 1100, arc: 10 }), T, z0: z1, x1, z1, t: T - K.wait - i * K.gap - rr(0, .12), call: i < (K.rocket ? 12 : 4) ? 1 : 0, lock: K.guided ? 1 : 0, fx: { ...K, up: 0 }, c: 'barrage', s: -1, big: K.big, k: 1 + K.big * .7, sk: K.id }); }
+    return true;
   },
   // 子弹药：一发炸开撒一片
   scatter(K, x, z, c) { for (let i = 0; i < K.sub; i++) this.subs.push({ t: rr(0, .5), x: Math.max(20, x + rr(-1, 1) * (K.spread || 150)), z: clamp(z + rr(-.45, .45), .03, .97), K, c }); },
   supStep(dt) {
+    for (let k = this.marks.length - 1; k >= 0; k--) { const m = this.marks[k]; if ((m.left -= dt) <= 0) { m.hit = 1; this.marks.splice(k, 1); } }
+    // 叫来的炮弹：远处的炮先响，快到了才有啸叫（call 1→2→0）；制导的这时候才认准目标
+    for (const S of this.shells) { if (S.lock && S.t > -.05) { S.lock = 0; const g = this.el.find(j => this.type[j] > 9 && !this.st[j]), c = g !== undefined ? { x: this.x[g], z: this.z[g] } : this.cluster(110); if (c) { S.x1 = Math.max(50, c.x); S.x0 = S.x1 - 60; S.z0 = S.z1 = c.z; } }
+      if (S.call === 1 && S.t > -1.6) { S.call = 2; this.emit('gunfar', { K: S.fx }); } if (S.call === 2 && S.t > (S.fx.rocket ? -.2 : S.fx.drop ? -.6 : -.1)) { S.call = 0; this.emit('inc', { K: S.fx }); } }
     if (this.rally > 0) this.rally -= dt; if (this.rapid > 0) this.rapid -= dt; const top = (x, z) => this.topAt(clamp((z * LANES) | 0, 0, LANES - 1), x);
     for (let k = this.subs.length - 1; k >= 0; k--) { const s = this.subs[k]; if ((s.t -= dt) > 0) continue; this.subs[k] = this.subs[this.subs.length - 1]; this.subs.pop(); this.bang(s.x, Math.max(5, top(s.x, s.z) - 6), s.z, s.K.W, s.K.N, s.c, null, .3); }
     for (let k = this.lures.length - 1; k >= 0; k--) { const L = this.lures[k]; L.t += dt; if (L.t > L.T || this.phase !== 'night') { this.emit('lureoff', { x: L.x, z: L.z }); this.lures.splice(k, 1); } }
@@ -90,6 +97,7 @@ export const Support = {
     if (this.hoseT > 0) this.hoseStep(dt); for (let k = this.doz.length - 1; k >= 0; k--) this.dozStep(this.doz[k], dt) || this.doz.splice(k, 1);
   },
   fly(p, dt) {
+    if (p.wait > 0) { p.wait -= dt; return true; } if (p.wait !== undefined) { p.wait = undefined; if (!p.i) this.emit('plane', { id: p.id, orbit: p.pass ? 0 : 1 }); }
     const K = p.K, top = (x, z) => this.topAt(clamp((z * LANES) | 0, 0, LANES - 1), x); p.t += dt; const far = this.viewR + 500;
     if (p.pass) { // 从左飞到右，机炮在前面犁一条线，到了指的地方扔火箭弹、航弹
       p.x += K.v * dt; const ix = p.x + 330, on = ix > 60 && ix < this.viewR - 20 && this.phase === 'night'; p.on = on; if (on) { p.a += K.rps * dt; while (p.a >= 1) { p.a--; const x = ix + rr(-30, 30) * K.tight, z = clamp(p.z + rr(-.09, .09) * K.tight, .03, .97), y = Math.max(5, top(x, z) - 6); if (rand() < .5) this.emit('strafe', { x0: p.x + 40, y0: p.y, z0: p.z, x, y, z }); this.bang(x, y, z, K.W, K.N, 'air', null, 0); } }
@@ -97,7 +105,7 @@ export const Support = {
       return p.x < far;
     }
     // 盘旋：进场、转圈、离场，三挺一起压一片
-    const T0 = 1.6 * K.tight, u = p.t - T0; if (u < 0) { p.x = -700 + (p.tx - 280 + 700) * (p.t / T0); return true; } if (u > p.T) { p.x += 420 * dt; p.y += 60 * dt; p.on = 0; return p.x < far; }
+    const T0 = p.T0, u = p.t - T0; if (u < 0) { p.x = -700 + (p.tx - 280 + 700) * (p.t / T0); return true; } if (u > p.T) { p.x += 420 * dt; p.y += 60 * dt; p.on = 0; return p.x < far; }
     const a = u * .55 - Math.PI; p.x = p.tx + Math.cos(a) * 280; p.dir = -Math.sin(a) >= 0 ? 1 : -1; p.y = this.wallH + 330 + Math.sin(a) * 34; p.dep = Math.sin(a); p.on = this.phase === 'night'; if (!p.on) return true;
     if (((p.t * 60) | 0) % 40 === 0) { const c = this.cluster(80); if (c) { p.gx = c.x; p.gz = c.z; } } p.ax = (p.ax ?? p.tx) + ((p.gx ?? p.tx) - (p.ax ?? p.tx)) * .03; p.az = (p.az ?? p.tz) + ((p.gz ?? p.tz) - (p.az ?? p.tz)) * .03;
     let h = 0; for (let k = 0; k < 130 && h < 5 && this.n; k++) { const i = (rand() * this.n) | 0; if (this.st[i]) continue; const dx = this.x[i] - p.ax, dz = (this.z[i] - p.az) * 170; if (dx * dx + dz * dz > GR * GR || this.topAt(this.lane[i], this.x[i]) - this.y[i] > this.r[i] * 3) continue; h++; this.hurt(i, 100 * rr(.35, 1.65), 'air', 0, -30); }
