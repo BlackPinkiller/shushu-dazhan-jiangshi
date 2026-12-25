@@ -198,7 +198,7 @@ export const Fire = {
   shellY(S, u) { return S.y0 + ((S.y1 || 0) - S.y0) * u + 4 * (S.arc ?? 330) * u * (1 - u); },
   shellStep(dt) {
     for (let k = this.shells.length - 1; k >= 0; k--) { const S = this.shells[k]; S.t += dt; if (S.t < 0) continue; const u = S.t / S.T, l = clamp((S.z1 * LANES) | 0, 0, LANES - 1); if (u < 1 && !(u > .5 && this.topAt(l, S.x1) + (S.fx?.up || 0) > this.shellY(S, u))) continue;
-      this.shells.splice(k, 1); this.land(S.fx, S.x1, Math.max(5, this.topAt(l, S.x1) - 6), S.z1, S.c, S.s >= 0 ? this.slots[S.s] : null, S.big); }
+      this.shells.splice(k, 1); if (S.mark) S.mark.hit = 1; this.land(S.fx, S.x1, Math.max(5, this.topAt(l, S.x1) - 6), S.z1, S.c, S.s >= 0 ? this.slots[S.s] : null, S.big); }
   },
   flame(s, A, dt) { // 喷一阵歇一阵：换罐、背新罐
     const G = s.G; if (s.ft < 0) { s.ft += dt * this.rlK(s); s.on = 0; return; } const Z = this.muzzle(s), mx = Z.x + Z.z * SHX, my = Z.y + Z.z * SHY; s.range = A.rng; s.wide = A.wide * (1 + s.K.wide);
