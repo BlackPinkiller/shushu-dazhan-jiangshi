@@ -1,12 +1,13 @@
-"""城外：路、田野、河、对岸的村子、桥、河这边的农场、远处的山和城。a = 完好，b = 沦陷以后；同一个机位，游戏里一户一户换过去"""
-import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+"""城外：路、田野、河、对岸的村子、桥、河这边的农场、远处的山和城。分层渲：city 天边的城、hill 山林、wat 河、bank 对岸的地、near 河这边；房子和树一栋一栋单独一张（a 完好，b 沦陷以后），游戏里按远近各挪各的"""
+import sys, os, json; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from things import *; import scrap as SC
 TEST = float(os.environ.get('T', 0)); K = TEST or 2.2; SPP = 24 if TEST else 72; TL = 1 if TEST else 3
-HOR = 340.; BX = (-140, -150, 2500, 420)
+HOR = 340.; BX = dict(near=(-140, -150, 2500, 350), wat=(-140, 190, 2500, 320), bank=(-140, 236, 2500, 350), hill=(-640, 286, 2500, 420), city=(900, 300, 2500, 420), far=(-140, 236, 2500, 440), fore=(-140, 150, 2500, 400)); SHADE = getattr(__import__('kit'), 'SHADE', False)
 def sy(Y): Y = np.asarray(Y, float); return np.where(Y <= 230, BY * Y, 190 + (HOR - 190) * (1 - np.exp(-np.maximum(Y - 230, 0) * BY / (HOR - 190))))
 def pp(Y): return np.where(np.asarray(Y, float) <= 230, 1., np.exp(-np.maximum(np.asarray(Y, float) - 230, 0) * BY / (HOR - 190)))
 bend = lambda Y: sy(Y) - BY * np.asarray(Y, float); ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((np.asarray(x, float) - a) / (b - a), 0, 1))
-Yn = lambda x: 262 + 9 * np.sin(np.asarray(x) / 330) + 5 * np.sin(np.asarray(x) / 97); Yf = lambda x: 342 + 12 * np.sin(np.asarray(x) / 270 + 1) + 4 * np.sin(np.asarray(x) / 80)
+# 河在城墙那头往后拐，从墙后头绕过来：墙脚是直着往里伸的（336 那么远），不拐的话墙角就站在河里（12-25 她看见车穿帮）。游戏里的 map.js 跟这里要一样
+turn = lambda x: 140 * (1 - ss(40, 330, x)); Yn = lambda x: 262 + 9 * np.sin(np.asarray(x) / 330) + 5 * np.sin(np.asarray(x) / 97) + turn(x); Yf = lambda x: 342 + 12 * np.sin(np.asarray(x) / 270 + 1) + 4 * np.sin(np.asarray(x) / 80) + turn(x)
 XB = 640.; road = lambda x: 118 + 17 * np.sin(np.asarray(x) / 260) + 7 * np.sin(np.asarray(x) / 93); CR = [(330, 40, 17), (560, 176, 13), (820, 62, 20), (1130, 150, 15), (1480, 30, 18), (1900, 180, 16), (210, 170, 11)]
 PUD = [(300, 128, 34, 11), (702, 96, 44, 13), (980, 30, 30, 12), (1210, 118, 52, 14), (1420, 196, 36, 10), (1680, 84, 40, 13), (2030, 132, 46, 13), (160, 46, 26, 9), (460, 10, 38, 11), (2300, 60, 40, 12)]
 def surf(x, Y):
@@ -15,16 +16,16 @@ def surf(x, Y):
     for x_, y_, a, b in PUD: e -= 1.6 * (1 - ss(.7, 1.3, np.hypot((x - x_) / a, (Y - y_) / b / 1.6)))
     e -= 11 * p * ss(Yn(x) - 7, Yn(x) + 5, Y) * (1 - ss(Yf(x) - 4, Yf(x) + 9, Y)); fu = ss(900, 960, x) * (1 - ss(1700, 1780, x)) * ss(172, 180, Y) * (1 - ss(232, 240, Y)); e += fu * 2.2 * np.sin(Y * .78 + x * .012)
     e += np.where(Y > 470, ss(470, 800, Y) * (26 + 30 * fbm(x * .0032, Y * .002, 0, 9, 3) + 5 * fbm(x * .03, Y * .02, 0, 2, 3)), 0) * 1.; return bend(Y) + e, r, fu
-def terrain(g):
-    xs = np.arange(-420, 2620, 4. if TEST else 2.6); ys = np.concatenate([np.arange(-200, 350, 4. if TEST else 2.6), np.arange(350, 480, 5), np.geomspace(480, 1500, 60)]); X, Y = np.meshgrid(xs, ys, indexing='ij'); Z, r, fu = surf(X, Y); n1, n2, n3 = fbm(X * .008, Y * .012, 0, 21), fbm(X * .045, Y * .06, 0, 22), fbm(X * .2, Y * .24, 0, 23)
+def terrain(g, x0, ys, keep):
+    xs = np.arange(x0, 2620, 4. if TEST else 2.6); X, Y = np.meshgrid(xs, ys, indexing='ij'); Z, r, fu = surf(X, Y); n1, n2, n3 = fbm(X * .008, Y * .012, 0, 21), fbm(X * .045, Y * .06, 0, 22), fbm(X * .2, Y * .24, 0, 23)
     L = lambda h: lin(h)[None, None]; mx = lambda a, b, k: a * (1 - k[..., None]) + b * k[..., None]; c = mx(L('#675a45'), L('#6e6747'), ss(-.25, .35, n1 + .3 * n2)); c = mx(c, L('#54493a'), ss(.05, .5, n2 - .3 * n1)); c = mx(c, L('#5b4a37'), fu * .8); c = c * (1 + .28 * n3)[..., None]
     main = np.abs(Y - road(X)) / 30; asp = (1 - ss(.80, .98, r + .16 * n2 + .06 * n3)); hole = ss(.42, .56, fbm(X * .03, Y * .04, 0, 31)); sh = 1 - ss(.95, 1.5, r); c = mx(c, L('#75684f'), sh * .8); a = L('#4c4a47') * (1 + .16 * n2 + .14 * n3)[..., None]; a = mx(a, L('#3b3937'), ss(.1, .4, np.abs(fbm(X * .02, Y * .5, 0, 8)))); line = (1 - ss(.03, .05, main)) * (np.sin(X * .11) > -.1) * ss(-.2, .2, n2 + .1); a = mx(a, L('#a8925a'), line * .7); c = mx(c, a, asp * (1 - hole * .85))
     d = np.minimum(np.abs(Y - Yn(X)), np.abs(Y - Yf(X))); c = mx(c, L('#4a4335'), (1 - ss(3, 13, d)) * .85); far = ss(430, 620, Y); c = mx(c, L('#585c4b') * (1 + .5 * fbm(X * .02, Y * .012, 0, 44))[..., None], far * .85)
     for cx, cy, cr in CR: q = np.hypot(X - cx, (Y - cy) * 1.15) / cr; c = mx(c, L('#2f2822'), (1 - ss(.7, 1.7, q + .2 * n2)) * .8)
     for x, y, a, b in PUD: q = np.hypot((X - x) / a, (Y - y) / b / 1.6); c = mx(c, L('#2c2823'), (1 - ss(.85, 1.55, q + .5 * n2 + .1 * n3)) * .85)
-    V, F = grid(X, Y, Z); g['stone'].add(V, F, np.clip(c.reshape(-1, 3), .01, 1))
+    V, F = grid(X, Y, Z); g['stone'].add(V, F[keep(V[:, 0], V[:, 1])[F].all(1)], np.clip(c.reshape(-1, 3), .01, 1))
 def water():
-    g = Geo(); xs = np.arange(-420, 2620, 3.); t = np.linspace(-.12, 1.12, 40); X, T = np.meshgrid(xs, t, indexing='ij'); Y = Yn(X) + (Yf(X) - Yn(X)) * T; V, F = grid(X, Y, bend(Y) - 6.4 * pp(Y) + .35 * fbm(X * .05, Y * .16, 0, 3)); g.add(V, F, lin('#3c4a44')); m = mat('水', .16, .35, .09, .3, grime=.25, stretch=(.2, 1, 1), fine=1.6); return g.obj('水', m)
+    g = Geo(); xs = np.arange(-420, 2620, 3.); t = np.linspace(-.7, 1.6, 74); X, T = np.meshgrid(xs, t, indexing='ij'); Y = Yn(X) + (Yf(X) - Yn(X)) * T; V, F = grid(X, Y, bend(Y) - 6.4 * pp(Y) + .35 * fbm(X * .05, Y * .16, 0, 3)); g.add(V, F, lin('#3c4a44')); m = mat('水', .16, .35, .09, .3, grime=.25, stretch=(.2, 1, 1), fine=1.6); return g.obj('水', m)
 def on(x, Y, dz=0): return (x, Y, float(surf(x, Y)[0]) + dz)
 def farm(g, ruin):
     p = float(pp(248)); x = 1290
@@ -42,17 +43,23 @@ def bridge(g, ruin):
         for s in (-1, 1):
             if ruin and noise(m * .3, s) > .25: continue
             box(g['stone'], (XB + s * W * p - 2 * p, a, z), (XB + s * W * p + 1.6 * p, b + .3, z + (9 if i % 6 else 13) * p), lin('#99917f') * R(.88, 1.08), .1, 2, .3 * ruin)
-            if i % 18 == 3 and not ruin: tb(g['metal'], [(XB + s * W * p, m, z), (XB + s * W * p, m, z + 46 * p)], 1.1 * p, lin('#3b3a38'), 6); V, F = stone((6 * p,) * 3, 1, 4, 0); g['win'].add(V + (XB + s * W * p, m, z + 48 * p), F, lin('#ffc06a') * 1.5)
     if ruin:
         for i in range(46): m = R(286, 326); p = float(pp(m)); s = R(6, 20) * p; V, F = stone((s * 1.5, s, s * .8), .2, 3, .1, i); g['stone'].add(V @ rot(*rng.uniform(-1.2, 1.2, 3)).T + (XB + R(-34, 34) * p, m, float(bend(m)) - 6 * p + R(-2, 5) * p), F, lin('#7d776c') * R(.7, 1.1), R(.1, .5))
-def cluster(g, k, x, ruin):
+def lamps(ruin):
+    """桥上的灯，一根一根单独的：桥是斜着拉的，灯杆得一直站直"""
+    ys = np.linspace(240, 356, 60)
+    for i in range(3, 59, 18):
+        for s in (-1, 1): m = (ys[i] + ys[i + 1]) / 2; p = float(pp(m)); z = float(bend(m)) + 2 + 5 * (1 - 4 * ((m - 240) / 116 - .5) ** 2) * p; g = geos(); tb(g['metal'], [(XB + s * 21 * p, m, z), (XB + s * 21 * p, m, z + 46 * p)], 1.1 * p, lin('#3b3a38'), 6); V, F = stone((6 * p,) * 3, 1, 4, 0); g['win'].add(V + (XB + s * 21 * p, m, z + 48 * p), F, lin('#ffc06a') * 1.5); yield g, m
+def cluster(k, x, ruin):
     r = np.random.default_rng(k * 17 + 3); q = lambda a, b: a + (b - a) * r.random(); H = [(q(-76, -58), q(382, 392)), (q(24, 50), q(366, 374)), (q(-20, 10), q(424, 440)), (q(86, 110), q(404, 424)), (q(-128, -104), q(420, 446)), (q(50, 80), q(462, 490)), (q(-70, -40), q(470, 500))]
     for i, (dx, Y) in enumerate(sorted(H, key=lambda h: -h[1])):
-        Y += float(Yf(x + dx)) - 342
+        Y += float(Yf(x + dx)) - 342; g = geos()
         with At(g, on(x + dx, Y, -1.5), 2.0 * float(pp(Y)), q(-.16, .16)) as t: house(t, q(52, 78), q(34, 42), [28, 44, 32][(i + k) % 3], q(.6, .9), (i + k) % 3 != 0, ruin, .72, 10, sd=k * 7 + i + 200)
+        yield g, Y
     for i in range(3):
-        dx, Y = q(-130, 130), q(378, 460)
+        dx, Y = q(-130, 130), q(378, 460); g = geos()
         with At(g, on(x + dx, Y, -1), q(1., 1.7) * float(pp(Y))) as t: tree(t, 105, ruin, 1100, k * 5 + i, col=('#7a6a34', '#6b6a3a', '#86602c', '#5a5e36'))
+        yield g, Y
 def clock(g, ruin):
     x, Y = 556, 388; p = float(pp(Y)) * 1.95; h = 118
     with At(g, on(x, Y, -2), p) as t:
@@ -106,23 +113,52 @@ def static(g, sg):
     # 远处的山林、城
     n = 5200; x, Y = rng.uniform(-420, 2620, n), 470 + 560 * rng.random(n) ** 1.5; z, _, _ = surf(x, Y); k = fbm(x * .006, Y * .006, 0, 81) > -.05; x, Y, z = x[k], Y[k], z[k]
     for a, b, c in zip(x, Y, z): s = max(4.5, 17 * float(pp(b)) ** .6) * R(.6, 1.3); V, F = stone((s, s, s * R(1, 1.5)), 1., 3, .2, int(a)); g['leaf'].add(V + (a, b, c + s * .3), F, pick(['#454a38', '#4f523c', '#565240', '#3f4436']))
+    r2 = np.random.default_rng(31)       # 往左接到镇子后头
+    x, Y = r2.uniform(-1300, -420, 2200), 470 + 560 * r2.random(2200) ** 1.5; z, _, _ = surf(x, Y); k = fbm(x * .006, Y * .006, 0, 81) > -.05
+    for a, b, c in zip(x[k], Y[k], z[k]): s = max(4.5, 17 * float(pp(b)) ** .6) * r2.uniform(.6, 1.3); V, F = stone((s, s, s * r2.uniform(1, 1.5)), 1., 3, .2, int(a)); g['leaf'].add(V + (a, b, c + s * .3), F, lin(['#454a38', '#4f523c', '#565240', '#3f4436'][int(4 * r2.random())]))
     for i in range(110): x = 1150 + 1100 * rng.random() + R(-160, 160); w = R(9, 24); c = 1 - min(1, abs(x - 1740) / 760); h = R(2, 10) + 34 * c ** 1.3 * rng.random() ** 1.6; z = float(bend(1500)) - 6; box(g['city'], (x - w / 2, 1500, z), (x + w / 2, 1503, z + 22 + h), lin('#6f7478') * R(.8, 1.1), .02, 1); (rng.random() < .5) and box(g['city'], (x - w / 2, 1500, z), (x - w * R(-.1, .2), 1503, z + 24 + h * R(1.02, 1.3)), lin('#6f7478') * R(.8, 1.1), .02, 1)
 UP_ = (0, 0, 1)
 CX = [208, 400, 760, 960, 1160, 1380, 1600, 1830, 2060, 2290]; BT = [(320, 0), (520, 1), (1090, 2), (1510, 3), (1760, 0), (2010, 1), (2370, 2)]
-PARTS = [(f'v{i}', cluster, (i, x)) for i, x in enumerate(CX)] + [('clock', clock, ()), ('bridge', bridge, ()), ('farm', farm, ())] + [(f't{i}', bank, (k, x)) for i, (x, k) in enumerate(BT)]
-def ypass(name):
-    override('n'); mt = bpy.context.view_layer.material_override; N, L = mt.node_tree.nodes, mt.node_tree.links; e = next(n for n in N if n.type == 'EMISSION'); ge = N.new('ShaderNodeNewGeometry'); s = N.new('ShaderNodeSeparateXYZ'); L.new(ge.outputs['Position'], s.inputs[0]); q = N.new('ShaderNodeMath'); q.operation = 'DIVIDE'; L.new(s.outputs[1], q.inputs[0]); q.inputs[1].default_value = 1600; L.new(q.outputs[0], e.inputs[0]); shoot(name, BX, K / 2, 8, raw=True); override(None)
-def main():
+def one(fn, Y, *a):
+    def f(ruin): g = geos(); fn(g, *a, ruin); yield g, Y
+    return f
+# 名字、怎么搭、是不是河这边的
+PARTS = [(f'v{i}', lambda r, i=i, x=x: cluster(i, x, r), 0) for i, x in enumerate(CX)] + [('clock', one(clock, 388), 0), ('bridge', one(bridge, 300), 1), ('farm', one(farm, 258), 1)] + [(f't{i}', one(bank, [250, 246, 252, 247][k % 4], k, x), 1) for i, (x, k) in enumerate(BT)] + [('bridge', lamps, 2)]        # 2：立在桥上的，塌了就没了
+def layer(x, Y): x, Y = np.asarray(x, float), np.asarray(Y, float); return np.select([Y >= 1400, Y < Yn(x) + 9, Y < Yf(x) - 9, Y < 560], [4, 0, 1, 2], 3)
+def main(what=('base', 'a', 'b')):
+    """base 各层的地，a 完好的房子和树，b 沦陷以后的；三份可以同时开着渲"""
     global rng
-    begin(); M = mats(); M['stone'] = mat('地', .93, .75, .12, .24, 0, grime=.28, stretch=(1, 1, 1), fine=1.7); MS = SC.mats(); g = geos(); g['city'] = Geo(); g['pud'] = Geo(); g['bone'] = Geo(); M['pud'] = mat('水洼', .06, 0, .1, .1, grime=0); M['bone'] = mat('骨', .8, .2, .2, .2, grime=.4); M['city'] = mat('城', .9, 0, .1, .3, grime=.4); sg = SC.geos(); terrain(g); static(g, sg); g['stone'].n and None; W = water(); base = place(g, '地', M) + SC.place(sg, '车', MS) + [W]; st = mat('石', .9, .7, .16, .3, .35, 30, .5); M2 = dict(M, stone=st); O = {}
-    for name, fn, a in PARTS:
-        for ruin in (0, 1): q = geos(); fn(q, *a, bool(ruin)); O[name, ruin] = place(q, f'{name}{ruin}', M2)
+    begin(); M = mats(); M['stone'] = mat('地', .93, .75, .12, .24, 0, grime=.28, stretch=(1, 1, 1), fine=1.7); MS = SC.mats(); g = geos(); g['city'] = Geo(); g['pud'] = Geo(); g['bone'] = Geo(); M['pud'] = mat('水洼', .06, 0, .1, .1, grime=0); M['bone'] = mat('骨', .8, .2, .2, .2, grime=.4); M['city'] = mat('城', .9, 0, .1, .3, grime=.4); sg = SC.geos(); static(g, sg); d = 4. if TEST else 2.6
+    L = cut(g, layer, 5); T = [(-420, np.arange(-200, 440, d), lambda x, Y: Y < Yn(x) + 11), (-420, np.arange(190, 570, d), lambda x, Y: (Y > Yn(x) - 60) & (Y < Yf(x) + 60)), (-420, np.r_[np.arange(326, 420, d), np.arange(420, 576, 5)], lambda x, Y: (Y > Yf(x) - 9) & (Y < 572)), (-1300, np.geomspace(486, 1500, 60), lambda x, Y: Y > 0)]; lay = []
+    for i, q in enumerate(L): o = place(q, f'层{i}', M); i < 4 and (terrain(e := geos(), *T[i]), o.extend(place(e, f'地{i}', M))); lay.append(o)
+    lay[0] += SC.place(sg, '车', MS); W = water(); near, bed, bnk, hill, city = lay; st = mat('石', .9, .7, .16, .3, .35, 30, .5); M2 = dict(M, stone=st); O, S = {}, []
+    def rect(g): V = np.vstack([v for q in g.values() for v in q.V if len(v)]); x, y = V[:, 0] + AX * V[:, 1], BY * V[:, 1] + V[:, 2]; return [round(float(v), 2) for v in (x.min() - 1.5, y.min() - 1.5, x.max() + 1.5, y.max() + 1.5)]
+    for name, fn, nr in PARTS:
+        for i, ((ga, Y), (gb, _)) in enumerate(zip(fn(False), fn(True))): k = f'{name}{nr}.{i}'; O[k, 0], O[k, 1] = place(ga, k + 'a', M2), place(gb, k + 'b', M2) if nr < 2 else []; S.append(dict(n=name, k=k, near=min(nr, 1), up=nr // 2, Y=round(float(Y), 1), a=rect(ga), b=rect(gb)))
+    # 画面上不叠着的凑一张
+    G = {0: [], 1: []}
+    for q in S:
+        u = [min(q['a'][0], q['b'][0]), min(q['a'][1], q['b'][1]), max(q['a'][2], q['b'][2]), max(q['a'][3], q['b'][3])]; hit = lambda v: u[0] < v[2] + 3 and v[0] < u[2] + 3 and u[1] < v[3] + 3 and v[1] < u[3] + 3; q['g'] = next((i for i, c in enumerate(G[q['near']]) if not any(hit(v) for v in c)), len(G[q['near']])); q['g'] == len(G[q['near']]) and G[q['near']].append([]); G[q['near']][q['g']].append(u)
+    json.dump(dict(box=BX, sp=S), open(os.path.join(OUT, 'land.json'), 'w')); print('一栋一栋的', len(S), '分几张', [len(G[0]), len(G[1])], flush=True)
     show = lambda r: [hide(v, k[1] != r) for k, v in O.items()]; sky(.62, 2.6, (-.5, -.42, .76), .6)
-    show(0); shoot('land_a', BX, K, SPP, tiles=TL); normals('land_n', BX, K / 2); ypass('land_ya'); show(1); shoot('land_b', BX, K, SPP, tiles=TL); ypass('land_yb')
-    # 每一组的蒙版：完好的和塌了的轮廓并在一起
-    hide(base); override('w')
-    for name, _, _ in PARTS: [hide(v, k[0] != name) for k, v in O.items()]; shoot('land_m_' + name, BX, .8, 6, raw=True)
-    override(None); hide(base, False); show(0); lightsoff(M, 6.); shoot('land_e', BX, K / 2, SPP)
+    if 'base' in what: base(show, near, bed, bnk, hill, city, W)
+    def sheet(pre, r, k, n):       # 只留这一张上的，别的连影子都不要：挪开了露出来的那面不能是黑的
+        for nr in (0, 1):
+            for i in range(len(G[nr])):
+                if os.environ.get('RESUME') and os.path.exists(os.path.join(OUT, f'{pre}{nr}{i}{"_s" if SHADE else ""}.npy')): continue       # RESUME=1：断了接着渲
+                show(2); mine = [o for q in S if q['near'] == nr and q['g'] == i for o in O[q['k'], r]]; hide(mine, False); see(mine, (near if nr else bnk) + bed + [W]); shoot(f'{pre}{nr}{i}', BX['fore' if nr else 'far'], k if nr else k * .76, n)       # 对岸的隔着雾，小一号就够
+    for r in (0, 1):
+        if 'ab'[r] in what: sheet('ab'[r], r, K, SPP // 2)
+    if 'a' in what and not SHADE: lightsoff(M, 6.); sheet('e', 0, K / 2, SPP // 2)
+def base(show, near, bed, bnk, hill, city, W):
+    have = lambda n: os.environ.get('RESUME') and os.path.exists(os.path.join(OUT, n + ('_s' if SHADE else '') + '.npy')); lands = [o for q in (near, bed, bnk, hill) for o in q if o.name.startswith('地')]
+    def go(n, vis, hold, box, k, spp=SPP, tiles=1, r=2, more=()):       # 相邻两层的地叠着一段，不拍的那层要整个拿掉，不然互相投影，露出黑的碎块
+        if have(n) and all(have(f'{n}_{m}') for m in more): return
+        show(r); hide(lands); hide([o for o in lands if o in vis], False); see(vis, hold); have(n) or shoot(n, BX[box], k, spp, tiles=tiles); 'n' in more and (have(n + '_n') or normals(n + '_n', BX[box], K / 2)); 'y' in more and (have(n + '_y') or ypass(n + '_y', BX[box], k / 2)); hide(lands, False)
+    go('near', near, [W], 'near', K, tiles=TL, more='ny'); go('wat', bed + [W], [], 'wat', K)
+    if SHADE: go('shb', near + [W], [], 'near', K, r=1); go('sha', near + [W], [], 'near', K, r=0)
+    go('bank', bnk, [W], 'bank', K, r=0 if SHADE else 2, more='y'); go('hill', hill, [], 'hill', K * .6, more='y'); go('city', city, [], 'city', K * .6)
+whole, ruin, ground = (lambda: main(('a',))), (lambda: main(('b',))), (lambda: main(('base',)))
 def fore():
     """最前头的一排草、桩子、废料，挡在丧尸脚前面"""
     begin(); M = mats(); MS = SC.mats(); g = geos(); sg = SC.geos(); n = 5200; x, Y = rng.uniform(-60, 2560, n), rng.uniform(-150, -26, n); k = fbm(x * .012, 0, 0, 91) + .3 * fbm(x * .05, Y * .05, 0, 92) > -.02; x, Y = x[k], Y[k]; blades(g['grass'], np.c_[x, Y, np.zeros(len(x)) - 1], rng.uniform(9, 25, len(x)), .55, ['#8d8250', '#776f42', '#9c8d58', '#5d5a36', '#7d683f'], .4, 6)

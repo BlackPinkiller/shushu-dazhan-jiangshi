@@ -1,9 +1,10 @@
 """场景的光影层：同一套场景换成白模，只记太阳照不照得到、缝里角落有多暗，给 compile.py shade 用。原来的画不动。
-bash run.sh shade.py land|town|top|face"""
+bash run.sh shade.py land [ground|whole|ruin] | town | top | face"""
 import sys, os; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
-import kit, bpy, math
-WHAT = {'land': ('land.py', ['main']), 'town': ('town.py', []), 'top': ('wall3.py', ['top3']), 'face': ('wall.py', ['face'])}[sys.argv[sys.argv.index('--') + 1]]
-shoot, SUN = kit.shoot, []
+import kit, bpy, math, re
+A_ = sys.argv[sys.argv.index('--') + 1:]
+WHAT = {'land': ('land.py', A_[1:] or ['main']), 'town': ('town.py', []), 'top': ('wall3.py', ['top3']), 'face': ('wall.py', ['face'])}[A_[0]]
+shoot, SUN = kit.shoot, []; kit.SHADE = True
 def clay():
     m = bpy.data.materials.new('白模'); m.use_nodes = True; N, L = m.node_tree.nodes, m.node_tree.links; N.clear(); new = lambda k: N.new('ShaderNode' + k)
     d, e, a, c, s, o = new('BsdfDiffuse'), new('Emission'), new('AmbientOcclusion'), new('CombineColor'), new('AddShader'), new('OutputMaterial'); d.inputs[0].default_value = (1, 1, 1, 1); a.inputs['Distance'].default_value = 34; a.samples = 12
@@ -11,8 +12,7 @@ def clay():
 def sky(k=1., key=2.2, kd=(-.55, -.35, .76), ang=.5): SUN[:] = [kd]; real_sky(k, key, kd, ang)
 real_sky = kit.sky
 def bake(path, box, K, spp=48, **k):
-    if path.startswith(('land_m_', 'land_y')): return shoot(path, box, K, spp, **k)       # 蒙版和远近：切图要用
-    if path not in ('land_a', 'land_b', 'town', 'wall_top', 'wall_face'): return
+    if path not in ('sha', 'shb', 'bank', 'town', 'wall_top', 'wall_face') and not re.fullmatch(r'[ab]\d+', path): return
     from mathutils import Vector
     S = bpy.context.scene; S.world.node_tree.nodes['Background'].inputs[1].default_value = 0; [bpy.data.objects.remove(o) for o in [o for o in S.objects if o.type == 'LIGHT']]
     for col, cast in (((1, 0, 0), True), ((0, 1, 0), False)): # 红：有遮挡的太阳；绿：没遮挡的。一除就是照不照得到

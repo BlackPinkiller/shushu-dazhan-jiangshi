@@ -1,6 +1,6 @@
 """把 Blender 渲出来的原图（art/raw/*.npy）调好颜色、加上远近的雾，切成游戏用的贴图：python compile.py"""
 import os, json, numpy as np; from PIL import Image; from scipy import ndimage as nd
-H_ = os.path.dirname(os.path.abspath(__file__)); RAW, OUT = f'{H_}/../../art/raw', f'{H_}/../../art/scene'; os.makedirs(OUT, exist_ok=True)
+H_ = os.path.dirname(os.path.abspath(__file__)); RAW, OUT = os.environ.get('RAW', f'{H_}/../../art/raw'), f'{H_}/../../art/scene'; os.makedirs(OUT, exist_ok=True)
 from look import BOX
 ld = lambda n: np.load(f'{RAW}/{n}.npy').astype(np.float32); FOG = np.array([.36, .45, .56], np.float32)
 def grade(c, sat=.74, con=1.10, lift=1.06, warm=(1.02, 1., .965)):
@@ -28,48 +28,58 @@ def trench(J):
     # 火沟：外沿化到地里去
     t = ld('trench'); q = json.load(open(f'{RAW}/trench.json')); bx = q['box']; h, w = t.shape[:2]; py, px = np.mgrid[:h, :w].astype(np.float32); sx = bx[0] + (px + .5) / w * (bx[2] - bx[0]); sy = bx[3] - (py + .5) / h * (bx[3] - bx[1]); Y = sy / q['by']; rn = np.random.default_rng(5); N = nd.zoom(rn.normal(0, 1, (h // 12 + 2, w // 12 + 2)), 12, order=1)[:h, :w] * 3.2 + nd.gaussian_filter(rn.normal(0, 1, (h, w)), 1.2) * 5
     u = np.abs(sx - q['ax'] * Y) + N; k = np.clip((51 - u) / 12, 0, 1) * np.clip((Y + 5 + N * .5) / 8, 0, 1) * np.clip((q['d'] + 9 - Y + N * .5) / 9, 0, 1); a = t[..., 3] * k * k * (3 - 2 * k); put('trench', bleed(sharp(grade(t[..., :3]), t[..., 3]), t[..., 3]), a, 88); J['box'] = {**J['box'], 'trench': bx}
+def fogk(Y): p = np.where(Y <= 230, 1., np.exp(-np.maximum(np.asarray(Y, float) - 230, 0) * (190 / 230) / 150)); return .80 * np.clip(1 - p, 0, 1) ** 1.35       # 离这么远，雾有几成
+def haze(c, Y): f = np.asarray(fogk(Y), np.float32); f = f[..., None] if f.ndim else f; return c * (1 - f) + FOG * f
+def layer(name, to, q=86, bake=None, sh=.72):
+    a = ld(name); H, W = a.shape[:2]
+    if name in ('wat', 'hill'): bad = nd.binary_dilation(a[..., :3].max(-1) < .07, iterations=3); a[..., :3] = bleed(a[..., :3], a[..., 3] * ~bad)       # 压在别层石头、树底下的是黑的，填上旁边的颜色
+    c = sharp(grade(a[..., :3]), a[..., 3])
+    if bake is not None: c = c * (1 - bake[..., None])
+    if os.path.exists(f'{RAW}/{name}_y.npy'): c = haze(c, rs(ld(name + '_y')[..., 0], W, H, Image.BILINEAR) * 1600)
+    if name == 'city': c = haze(c, 1500)
+    if name == 'wat': y = 320 + 5 - (np.arange(H) + .5) / H * 130; c = haze(c, np.repeat((230 - 150 * 230 / 190 * np.log(1 - np.clip(y - 190, 0, 140) / 150))[:, None], W, 1))       # 水面是平的，多高就是多远
+    al = a[..., 3].copy()
+    if name in ('bank', 'wat'): n = max(4, int(H * .16)); al[:n] *= np.linspace(0, 1, n)[:, None] ** 1.5       # 上沿化开，跟后面一层接上
+    put(to, bleed(c, a[..., 3]), al, q); return c, a[..., 3]
+def baked(n, W, H, k): d = dark(n); d = rs(d.astype(np.float32), W, H, Image.BILINEAR); return k * (1 - (1 - np.clip(d[..., 0], 0, 1)) * (1 - np.clip(d[..., 1], 0, 1)))
+def land(J):
+    """城外分层：各层的地各一张，房子和树一栋一栋拼一张。光影：远处的直接烘进去；河这边的单独一张，游戏里白天夜里两样浓"""
+    I = json.load(open(f'{RAW}/land.json')); J['box'] = {**BOX, **{k: list(v) for k, v in I['box'].items() if k != 'fore'}}; bx = I['box']
+    hw = ld('bank').shape; layer('city', 'land_c', 80); layer('hill', 'land_h', 84); layer('bank', 'land_v', 84, baked('bank', hw[1], hw[0], .62)); layer('near', 'land', 86); normal('land_n', 'near_n')
+    # 河这边的影子：塌没塌都有的一张；只有完好才有的、只有塌了才有的，跟着那棵树、那座桥走
+    A, B = np.clip(dark('sha') * 1.3, 0, 1), np.clip(dark('shb') * 1.3, 0, 1); m = np.minimum(A, B) / 1.3; A, B = np.maximum(A, m), np.maximum(B, m); H, W = m.shape[:2]; b = bx['near']; K = W / (b[2] - b[0]); al = rs(ld('near')[..., 3], W, H, Image.BILINEAR)[..., None]; puts('land_ns', m * al)
+    w_ = ld('wat'); wh, ww = w_.shape[:2]; bw = bx['wat']; q0, q1 = int((b[3] - bw[3]) * K), int((b[3] - bw[1]) * K); d = rs((m * (1 - al))[q0:q1].astype(np.float32), ww, wh, Image.BILINEAR); layer('wat', 'land_w', 86, .45 * (1 - (1 - d[..., 0]) * (1 - d[..., 1])))
+    SP = I['sp']; near = [q for q in SP if q['near'] and not q['up']]; parts = {}; ims, who, es, ew = [], [], [], []; sheets = {}
+    def sheet(n):
+        if n not in sheets: a = ld(n); sheets[n] = (sharp(grade(a[..., :3]) if n[0] == 'a' else grade(a[..., :3], .66, 1.12, .98), a[..., 3]) * (1 - baked(n, a.shape[1], a.shape[0], .45 if n[1] == '1' else .34)[..., None]), a[..., 3]) if n[0] != 'e' else (ld(n), None)
+        return sheets[n]
+    def crop(r, bb, k, W, H): return max(0, int((r[0] - bb[0]) * k)), min(W, int((r[2] - bb[0]) * k) + 1), max(0, int((bb[3] - r[3]) * k)), min(H, int((bb[3] - r[1]) * k) + 1)
+    def world(q, bb, k): return [round(float(v), 2) for v in (bb[0] + q[0] / k, bb[3] - q[3] / k, bb[0] + q[1] / k, bb[3] - q[2] / k)]
+    for q in SP:
+        bb = bx['fore' if q['near'] else 'far']; Y = q['Y']; g = 190 / 230 * Y if Y <= 230 else 190 + 150 * (1 - np.exp(-(Y - 230) * (190 / 230) / 150)); p = parts.setdefault(q['n'], dict(n=q['n'], near=q['near'], fire=[], sp=[])); o = dict(g=round(float(q['a'][1] + 1.5 if q['up'] else g), 1), **({'up': 1} if q['up'] else {})); p['sp'].append(o)
+        for s in 'ab':
+            c, a = sheet(f"{s}{q['near']}{q['g']}"); hh, w = a.shape; k = w / (bb[2] - bb[0]); x0, x1, y0, y1 = crop(q[s], bb, k, w, hh); al = a[y0:y1, x0:x1]; ys, xs = np.nonzero(al > .02)
+            if len(ys) < 20: continue
+            e = (x0 + xs.min(), x0 + xs.max() + 1, y0 + ys.min(), y0 + ys.max() + 1); al = a[e[2]:e[3], e[0]:e[1]]; im = np.dstack([bleed(haze(c[e[2]:e[3], e[0]:e[1]], Y), al), al]); ims.append(im); who.append((o, s)); o[s + 'r'] = world(e, bb, k)
+            if s == 'b': # 着火的点：塌了以后的轮廓里，偏上的几处
+                r = np.random.default_rng(len(p['fire']) + len(parts)); cols = np.nonzero((al > .5).any(0))[0]
+                for t in np.linspace(.2, .8, max(1, int(len(cols) / k / 30))) if len(cols) else []: x = cols[int(t * (len(cols) - 1))]; v = np.nonzero(al[:, x] > .5)[0]; p['fire'].append([round(bb[0] + (e[0] + x) / k, 1), round(float(bb[3] - (e[2] + v[0] + (v[-1] - v[0]) * (.35 + .4 * r.random())) / k), 1), round(float((v[-1] - v[0]) / k), 1), o['g']])
+        E, _ = sheet(f"e{q['near']}{q['g']}"); hh, w = E.shape[:2]; k = w / (bb[2] - bb[0]); x0, x1, y0, y1 = crop(q['a'], bb, k, w, hh); e = np.clip(E[y0:y1, x0:x1, :3] * E[y0:y1, x0:x1, 3:], 0, 1)
+        if (e.max(-1) > .03).sum() > 6: es.append(e); ew.append(o); o['er'] = world((x0, x1, y0, y1), bb, k)
+    S, p = pack(ims, 2400); put('land_p', S[..., :3], S[..., 3], 84); [who[i][0].__setitem__(who[i][1], [round(v, 5) for v in q]) for i, q in p.items()]; S, p = pack(es, 1200); put('land_e', S, None, 84); [ew[i].__setitem__('e', [round(v, 5) for v in q]) for i, q in p.items()]
+    bb = bx['fore']; D = []
+    for q in near: a = np.maximum(sheet(f"a1{q['g']}")[1], sheet(f"b1{q['g']}")[1]); k = a.shape[1] / (bb[2] - bb[0]); M = np.zeros((int((b[3] - b[1] + 60) * K), W), np.float32); u = rs(a, int((bb[2] - bb[0]) * K), int((bb[3] - bb[1]) * K), Image.BILINEAR); r = [min(q['a'][0], q['b'][0]), min(q['a'][1], q['b'][1]), max(q['a'][2], q['b'][2]), max(q['a'][3], q['b'][3])]; x0, x1, y0, y1 = crop(r, bb, K, u.shape[1], u.shape[0]); t = int(round((bb[3] - (b[3] + 60)) * K)); yy = np.arange(y0, y1) - t; ok = (yy >= 0) & (yy < M.shape[0]); M[yy[ok], x0:x1] = u[y0:y1, x0:x1][ok]; M = M[int(60 * K):int(60 * K) + H]; M = np.pad(M, ((0, H - M.shape[0]), (0, 0))); D.append(nd.distance_transform_edt(M < .5) / K if (M > .5).any() else np.full((H, W), 1e3))
+    D = np.stack(D); w = np.exp(-(D - D.min(0)) / 5) * (D < 110); w /= np.maximum(w.sum(0), 1e-5); ims, who = [], []; SY = b[3] - (np.arange(H) + .5) / K
+    for i, q in enumerate(near):
+        for key, c in (('sa', A), ('sb', B)):
+            e = (c - m) * w[i][..., None]; e = e * (SY > 190)[:, None, None] if q['n'] == 'bridge' else e; ys, xs = np.nonzero(nd.uniform_filter(e.max(-1), 3) > .035)
+            if len(ys) < 80 * (K / 1.1) ** 2: continue
+            r = (xs.min(), xs.max() + 1, ys.min(), ys.max() + 1); ims.append(np.dstack([e[r[2]:r[3], r[0]:r[1]], np.zeros((r[3] - r[2], r[1] - r[0]))])); who.append((parts[q['n']], key)); parts[q['n']][key + 'r'] = world(r, b, K)
+    S, p = pack(ims, 1600); puts('land_ps', S[..., :2]); [who[i][0].__setitem__(who[i][1], [round(v, 5) for v in q]) for i, q in p.items()]
+    for p in parts.values(): R_ = [q['br'] for q in p['sp'] if 'br' in q]; p['r'] = [min(r[0] for r in R_), min(r[1] for r in R_), max(r[2] for r in R_), max(r[3] for r in R_)]; p['g'] = round(sum(q['g'] for q in p['sp']) / len(p['sp']), 1)
+    J['parts'] = list(parts.values())
 def main():
-    J = {}
-    # 城外
-    A, B, E = ld('land_a'), ld('land_b'), ld('land_e'); H, W = A.shape[:2]; b = BOX['land']; K = W / (b[2] - b[0])
-    def haze(c, y):
-        Y = rs(y[..., 0], W, H, Image.BILINEAR) * 1600; p = np.where(Y <= 230, 1., np.exp(-np.maximum(Y - 230, 0) * (190 / 230) / 150)); f = .80 * np.clip(1 - p, 0, 1) ** 1.35; return c * (1 - f[..., None]) + FOG * f[..., None]
-    ca = haze(sharp(grade(A[..., :3]), A[..., 3]), ld('land_ya')); cb = haze(sharp(grade(B[..., :3], .66, 1.12, .98), B[..., 3]), ld('land_yb')); normal('land_n', 'land_n')
-    names = sorted(f[7:-4] for f in os.listdir(RAW) if f.startswith('land_m_')); hw, hh = E.shape[1], E.shape[0]; M = {n: rs(ld('land_m_' + n)[..., 3], W, H, Image.BILINEAR) for n in names}
-    near = [n for n in names if n[0] == 't' or n == 'farm']; soft = lambda m, d, s: np.clip(nd.gaussian_filter((nd.gaussian_filter(m, d * K * .5) > .12).astype(np.float32), s * K), 0, 1); dil = {n: soft(m, 5, 2.2) for n, m in M.items()}; front = np.zeros((H, W), np.float32)
-    for n in near: front = np.maximum(front, dil[n])
-    E[..., :3] *= np.clip((b[3] - (np.arange(hh) + .5) * (b[3] - b[1]) / hh - 192) / 26, 0, 1)[:, None, None]; g = {n: nd.gaussian_filter(rs(m, hw, hh, Image.BILINEAR), 13 * K / 2) + 2.5 * rs(m, hw, hh, Image.BILINEAR) for n, m in M.items()}; tot = sum(v * v for v in g.values()) + 1e-5; sheets = {'b': [], 'e': []}; parts = []
-    for n in names:
-        m = dil[n] * (1 - front) if n not in near else dil[n]; ys, xs = np.nonzero(m > .01); x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1; al = m[y0:y1, x0:x1] * 1.; w = g[n] ** 2 / tot; e = np.clip(E[..., :3] * E[..., 3:] * w[..., None], 0, 1); lum = e.max(-1); ey, ex = np.nonzero(lum > .015); eb = (ex.min(), ex.max() + 1, ey.min(), ey.max() + 1) if len(ex) > 20 else None
-        # 着火的点：塌了以后的轮廓里，偏上的几处
-        s = M[n] > .5; f = []; r = np.random.default_rng(len(parts)); cols = np.nonzero(s.any(0))[0]
-        for q in np.linspace(.06, .94, max(2, int(len(cols) / K / 26))): c = cols[int(q * (len(cols) - 1))]; r_ = np.nonzero(s[:, c])[0]; f.append([round(b[0] + c / K, 1), round(b[3] - (r_[0] + (r_[-1] - r_[0]) * (.35 + .4 * r.random())) / K, 1), round(float((r_[-1] - r_[0]) / K), 1)])
-        parts.append(dict(n=n, r=[round(b[0] + x0 / K, 2), round(b[3] - y1 / K, 2), round(b[0] + x1 / K, 2), round(b[3] - y0 / K, 2)], fire=f)); sheets['b'].append((np.dstack([cb[y0:y1, x0:x1], al * B[y0:y1, x0:x1, 3] + al * 0])))
-        if eb: k = hw / (b[2] - b[0]); parts[-1]['er'] = [round(b[0] + eb[0] / k, 2), round(b[3] - eb[3] / k, 2), round(b[0] + eb[1] / k, 2), round(b[3] - eb[2] / k, 2)]; sheets['e'].append((e[eb[2]:eb[3], eb[0]:eb[1]], len(parts) - 1))
-    S, p = pack(sheets['b'], 2400); put('land_b', bleed(S[..., :3], S[..., 3]), S[..., 3], 84); [parts[i].__setitem__('b', [round(v, 5) for v in q]) for i, q in p.items()]; S, p = pack([q[0] for q in sheets['e']], 1600); put('land_e', S, None, 84); [parts[sheets['e'][i][1]].__setitem__('e', [round(v, 5) for v in q]) for i, q in p.items()]
-    # 顶上露在天上的（钟楼尖、树冠）：底图里不留，单独一片，塌了才收得走
-    ca0, a0 = ca.copy(), A[..., 3].copy(); sky = []; who = []
-    for i, n in enumerate(names):
-        d = np.clip((A[..., 3] - B[..., 3]) * 1.02, 0, 1) * dil[n]; d[d < .03] = 0; ys, xs = np.nonzero(d > .05)
-        if len(ys) < 60: continue
-        q = (ys.min(), ys.max() + 1, xs.min(), xs.max() + 1); sky.append(np.dstack([ca[q[0]:q[1], q[2]:q[3]], d[q[0]:q[1], q[2]:q[3]]])); who.append(i); a0 = np.minimum(a0, np.where(d > 0, 1 - (1 - B[..., 3]), 1) * 1.); w = nd.gaussian_filter((d > 0).astype(np.float32), 1.)[..., None]; ca0 = ca0 * (1 - w) + cb * w; parts[i]['ar'] = [round(float(v), 2) for v in (b[0] + q[2] / K, b[3] - q[1] / K, b[0] + q[3] / K, b[3] - q[0] / K)]
-    put('land', bleed(ca0, a0), a0, 86); S, p = pack(sky, 1200); put('land_a', bleed(S[..., :3], S[..., 3]), S[..., 3], 86); [parts[who[i]].__setitem__('a', [round(v, 5) for v in q]) for i, q in p.items()]; print('单独的', [names[i] for i in who])
-    # 河这边的树、电线杆、草、桥：远处的丧尸和漂在河里的要从它们后面过
-    Yn = lambda x: 262 + 9 * np.sin(x / 330) + 5 * np.sin(x / 97); X, SY = np.meshgrid(b[0] + (np.arange(W) + .5) / K, b[3] - (np.arange(H) + .5) / K)
-    def near_mask(y, al):
-        Y = rs(y[..., 0], W, H, Image.BILINEAR) * 1600; wx = X - 90 / 230 * np.minimum(Y, 400); m = ((Y < Yn(wx) + 1.5) & (SY > 203) & (al > .3)).astype(np.float32); return np.clip(nd.gaussian_filter(m, .8), 0, 1) * np.clip((SY - 203) / 6, 0, 1) * al
-    fa, fb = near_mask(ld('land_ya'), A[..., 3]), near_mask(ld('land_yb'), B[..., 3]); br = rs(ld('land_m_bridge')[..., 3], W, H, Image.BILINEAR); fa = np.maximum(fa, np.clip(br * 1.3 - .15, 0, 1) * (ld_wat := (rs(ld('land_ya')[..., 0], W, H, Image.BILINEAR) * 1600 < 361))); nd_ = near + ['bridge']; cover = np.zeros((H, W), np.float32)
-    for n in nd_: cover = np.maximum(cover, dil[n])
-    st = fa * (1 - cover); y1 = int((b[3] - 203) * K) + 1; ys = np.nonzero((st > .02).any(1))[0]; y0 = ys.min(); put('land_f', bleed(ca, A[..., 3])[y0:y1], st[y0:y1], 84); J['front'] = [b[0], round(b[3] - y1 / K, 2), b[2], round(b[3] - y0 / K, 2)]; ims = []; where = []
-    for n in nd_:
-        p_ = next(q for q in parts if q['n'] == n)
-        for key, m, c in (('fa', fa, ca), ('fb', fb, cb)):
-            m = m * dil[n]; ys, xs = np.nonzero(m > .02)
-            if len(ys) < 30: continue
-            q = (ys.min(), ys.max() + 1, xs.min(), xs.max() + 1); ims.append(np.dstack([bleed(c[q[0]:q[1], q[2]:q[3]], m[q[0]:q[1], q[2]:q[3]]), m[q[0]:q[1], q[2]:q[3]]])); where.append((p_, key)); p_[key + 'r'] = [round(float(v), 2) for v in (b[0] + q[2] / K, b[3] - q[1] / K, b[0] + q[3] / K, b[3] - q[0] / K)]
-    S, p = pack(ims, 2048); put('land_fp', S[..., :3], S[..., 3], 84); [where[i][0].__setitem__(where[i][1], [round(v, 5) for v in q]) for i, q in p.items()]
-    J['parts'] = parts; J['box'] = BOX
-    trench(J)
+    J = {}; land(J); trench(J)
     L = ld('logs'); put('logs', bleed(sharp(grade(L[..., :3], .9, 1.2, 1.05), L[..., 3], .8), L[..., 3]), L[..., 3], 88); J['logs'] = json.load(open(f'{RAW}/logs.json'))
     # 前头的草、镇子、墙
     F = ld('fore'); h, w = F.shape[:2]; bx = BOX['fore']; k = w / (bx[2] - bx[0]); gx, gy = np.meshgrid(bx[0] + np.arange(w) / k, bx[3] - np.arange(h) / k); F[..., 3] *= np.clip((gx - .4737 * np.minimum(gy, 0) - 6) / 8, 0, 1); put('fore', bleed(sharp(grade(F[..., :3], .7, 1.1, .72), F[..., 3]), F[..., 3]), F[..., 3], 82)
@@ -82,29 +92,13 @@ def dark(n, r=.55):
     s = ld(n + '_s'); k = np.clip((s[..., 1] - .05) / .22, 0, 1); v = np.clip(1 - s[..., 0] / np.maximum(s[..., 1], .02), 0, 1) * k; o = np.clip((1 - s[..., 2] - .04) / .8, 0, 1)
     return np.dstack([nd.gaussian_filter(v, r), nd.gaussian_filter(o, r)]) * s[..., 3:]
 def puts(name, d): im = (np.clip(np.dstack([d, np.zeros(d.shape[:2])]), 0, 1) * 255 + .5).astype(np.uint8); Image.fromarray(im).save(f'{OUT}/{name}.webp', quality=82, method=5, use_sharp_yuv=True); print(name, im.shape, os.path.getsize(f'{OUT}/{name}.webp') // 1024, 'KB')
-def shade(which):
-    if which == 'land': return shadeland()
-    puts({'town': 'town_s', 'top': 'wall_top_s', 'face': 'wall_face_s'}[which], dark({'town': 'town', 'top': 'wall_top', 'face': 'wall_face'}[which]))
-def shadeland():
-    """城外：完好和沦陷都有的影子一张（河这边、对岸分开，中间要过丧尸）；只有完好才有的、只有塌了才有的，按户拆开"""
-    J = json.load(open(f'{OUT}/scene.json')); A, B = dark('land_a'), dark('land_b'); H, W = A.shape[:2]; b = BOX['land']; K = W / (b[2] - b[0]); X, SY = np.meshgrid(b[0] + (np.arange(W) + .5) / K, b[3] - (np.arange(H) + .5) / K); Yn = lambda x: 262 + 9 * np.sin(x / 330) + 5 * np.sin(x / 97)
-    def far(y): Y = rs(ld(y)[..., 0], W, H, Image.BILINEAR) * 1600; p = np.where(Y <= 230, 1., np.exp(-np.maximum(Y - 230, 0) * (190 / 230) / 150)); return 1 - .85 * np.clip(1 - p, 0, 1) ** 1.2, Y < Yn(X - 90 / 230 * np.minimum(Y, 400)) + 1.5
-    (fa, na), (fb, nb) = far('land_ya'), far('land_yb'); A *= fa[..., None]; B *= fb[..., None]; near = nd.gaussian_filter((na | nb).astype(np.float32), .7)[..., None]; m = np.minimum(A, B); y0 = int((b[3] - 330) * K)
-    puts('land_s', (m * (1 - near))[y0:]); puts('land_ns', (m * near)[y0:]); J['shade'] = [b[0], b[1], b[2], round(b[3] - y0 / K, 2)]
-    ps = J['parts']; D = []
-    for q in ps: M = ld('land_m_' + q['n'])[..., 3]; D.append(rs((nd.distance_transform_edt(M < .5) / (M.shape[1] / (b[2] - b[0]))).astype(np.float32), W, H, Image.BILINEAR))
-    D = np.stack(D); w = np.exp(-(D - D.min(0)) / 5) * (D < 110); w /= np.maximum(w.sum(0), 1e-5); ims, who = [], []
-    for i, q in enumerate(ps):
-        for key, c in (('sa', A), ('sb', B)):
-            q.pop(key, 0); e = (c - m) * w[i][..., None]; ys, xs = np.nonzero(nd.uniform_filter(e.max(-1), 3) > .035)
-            if len(ys) < 80: continue
-            r = (ys.min(), ys.max() + 1, xs.min(), xs.max() + 1); ims.append(np.dstack([e[r[0]:r[1], r[2]:r[3]], np.zeros((r[1] - r[0], r[3] - r[2]))])); who.append((q, key)); q[key + 'r'] = [round(float(v), 2) for v in (b[0] + r[2] / K, b[3] - r[1] / K, b[0] + r[3] / K, b[3] - r[0] / K)]
-    S, p = pack(ims, 1600); puts('land_ps', S[..., :2]); [who[i][0].__setitem__(who[i][1], [round(v, 5) for v in q]) for i, q in p.items()]; json.dump(J, open(f'{OUT}/scene.json', 'w'), separators=(',', ':'))
-def town(): T = ld('town'); put('town', bleed(sharp(grade(T[..., :3], .78, 1.1, 1.0), T[..., 3]), T[..., 3]), T[..., 3], 84); normal('town_n', 'town_n'); e = ld('town_e'); put('town_e', e[..., :3] * e[..., 3:], None, 84)
+def shade(which): puts({'town': 'town_s', 'top': 'wall_top_s', 'face': 'wall_face_s'}[which], dark({'town': 'town', 'top': 'wall_top', 'face': 'wall_face'}[which]))        # 城外的在 land() 里
+def town(): T = ld('town'); Y = rs(ld('town_y')[..., 0], T.shape[1], T.shape[0], Image.BILINEAR) * 1600; put('town', bleed(haze(sharp(grade(T[..., :3], .78, 1.1, 1.0), T[..., 3]), Y), T[..., 3]), T[..., 3], 84); normal('town_n', 'town_n'); e = ld('town_e'); put('town_e', e[..., :3] * e[..., 3:], None, 84)
 def walltop(): T = ld('wall_top'); put('wall_top', bleed(sharp(grade(T[..., :3], .86, 1.12, .98), T[..., 3], .7), T[..., 3]), T[..., 3], 88); normal('wall_top_n', 'wall_top_n'); e = ld('wall_top_e'); put('wall_top_e', e[..., :3] * e[..., 3:], None, 84)
 import sys
 if sys.argv[1:] == ['top']: walltop()  # 只切墙头
 elif sys.argv[1:] == ['town']: town()  # 只切村子
-elif sys.argv[1:2] == ['shade']: [shade(w) for w in sys.argv[2:] or ['land', 'town', 'top', 'face']]  # 只切光影层
+elif sys.argv[1:2] == ['shade']: [shade(w) for w in sys.argv[2:] or ['town', 'top', 'face']]  # 只切光影层
+elif sys.argv[1:] == ['land']: J = json.load(open(f'{OUT}/scene.json')); [J.pop(k, 0) for k in ('front', 'shade')]; t = J['box']['trench']; land(J); J['box']['trench'] = t; json.dump(J, open(f'{OUT}/scene.json', 'w'), separators=(',', ':'))  # 只切城外
 elif sys.argv[1:] == ['trench']: J = json.load(open(f'{OUT}/scene.json')); trench(J); json.dump(J, open(f'{OUT}/scene.json', 'w'), separators=(',', ':'))  # 只切火沟
 else: main()
