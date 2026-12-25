@@ -29,7 +29,7 @@ void main(){
   float edge=exp(-pow((gx-sunX)/70.,2.))*step(-400.,sunX)*step(sunX,8000.);
   vec3 amb=mix(aN,aD,d)*clamp(1.+dot(N,vec2(-.35,.45)),.6,1.5)+vec3(1.,.62,.28)*edge*.9;
   float up=smoothstep(-60.,420.,w.y); amb*=mix(.86,1.12,up);
-  float own=nn.a>.01?1.-nn.b/nn.a:0.; vec3 c=sk*(1.-s.a)+s.rgb*mix(amb+L,vec3(1.5),own);
+  float own=nn.a>.01?1.-nn.b/nn.a:0.; vec3 c=sk*(1.-s.a)+s.rgb*mix(amb+L,vec3(1.12),own);
   float fog=smoothstep(60.,310.,w.y)*(1.-smoothstep(310.,520.,w.y))*smoothstep(100.,900.,w.x); c=mix(c,mix(vec3(.075,.105,.16),vec3(.78,.55,.42),d*skyK),fog*.32);
   c+=e+b*.75;
   c=c/(1.+max(max(c.r,c.g),c.b)*.18)*1.14;
