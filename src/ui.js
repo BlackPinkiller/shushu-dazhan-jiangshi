@@ -120,5 +120,5 @@ export const UI = {
 };
 // 一次放多少
 const skn = k => { const K = S.sk(k); return K.fly === 'pass' ? `每次出动 ${K.n} 架次` : K.T && k !== 'flare' ? `持续 ${K.T} 秒` : k === 'flare' ? `每次 ${K.n} 发，持续 ${K.T} 秒` : `每次 ${K.n} ${{ log: '根', drum: '桶', dozer: '辆' }[k] || '发'}`; };
-const at = () => G.lamp === 'mouse' || !G.mouse ? [S.light.x, S.light.y] : G.toWorld(...G.mouse);      // 用键盘放技能的时候落在哪
+const at = () => G.lamp === 'mouse' || !G.mouse ? (L => [L.x, L.y])(S.lights.find(l => l.man) || S.light) : G.toWorld(...G.mouse);      // 用键盘放技能的时候落在哪
 const bump = e => { e.animate([{ scale: 1 }, { scale: 1.09 }, { scale: 1 }], { duration: 180 }); }, shakeE = e => { e.animate([{ translate: '0' }, { translate: '-4px' }, { translate: '4px' }, { translate: '0' }], { duration: 160 }); };

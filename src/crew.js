@@ -28,7 +28,8 @@ export class Mate {
   go(x, z, then) { let a = [this.x, this.z]; for (const c of this.q) if (c.go) a = [c.x, c.z]; for (const p of way(a, [x, z])) this.q.push({ go: 1, x: p[0], z: p[1] }); if (then) this.q.push(then); return this; }
   day(sim, all) { // 白天的打算：每次不一样
     const s = sim.slots[this.i]; this.q.length = 0; const u = R(), dd = all[DD], ny = all[NY], nap = { do: 'nap', t: 99 }, home = () => this.go(...this.post(s), { ...nap });
-    this.who = this.kin(s); this.q.push({ do: 'idle', t: rr(.3, 1.4) });
+    this.who = this.kin(s); if (s.duty) { this.q.push({ do: 'post', t: 1e9 }); return; }        // 今天白天值班
+    this.q.push({ do: 'idle', t: rr(.3, 1.4) });
     if (s.row === 'tower' || (this.who === 'x' && R() < .55)) { this.q.push(u < .4 ? { do: 'look', t: rr(2, 5) } : { do: 'wash', t: rr(2, 4) }, { ...nap }); return; }      // 塔顶那只不下来；别的也不会一窝蜂地乱走
     if (this.who === 'dd') {
       if (u < .4) { this.go(rr(-76, -64), rr(.2, .8), { do: 'look', t: rr(1.6, 3) }); if (R() < .6) this.go(rr(-84, -66), rr(.3, .95), { do: 'dig', t: rr(.8, 1.6) }); home(); }

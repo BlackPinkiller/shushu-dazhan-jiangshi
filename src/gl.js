@@ -12,16 +12,17 @@ void main(){ vec4 c=texture(t,vuv);
   vec3 k=c.rgb*vc.rgb; k=mix(k,fogc*c.a,vf); o=vec4(k,c.a)*vc.a;
   if(mode>1.5&&mode<2.5){ float l=dot(o.rgb,vec3(.34)); vec2 d=vq.z>5.?vec2(cos(vq.z-10.),sin(vq.z-10.))*.8:-vq.xy/(length(vq.xy)+18.); o2=vec4(d*l,0.,0.); }
   else if(mode>.5&&mode<1.5){ vec4 n=texture(tn,vuv); if(cut>0.&&n.a*512.>cut) discard; o2=vec4(n.rg,1.,1.)*o.a; }
+  else if(mode<.5&&vq.z>25.){ vec2 N=vq.xy/(length(vq.xy)+13.)*1.05; o2=vec4(N*.5+.5,1.,1.)*o.a; }        // 扬尘：当成鼓起来的一团，灯、照明弹、爆炸从哪边照哪边亮
   else o2=vec4(.5,.5,mode<.5&&vq.z>19.?0.:1.,1.)*o.a; }        // 蓝格：1 要灯照，0 自己亮（火）`;
 const QV = `#version 300 es
 layout(location=0) in vec2 q; out vec2 uv; void main(){ uv=q+.5; gl_Position=vec4(q*2.,0.,1.); }`;
 const BLUR = `#version 300 es
 precision highp float; in vec2 uv; uniform sampler2D t; uniform vec2 d; out vec4 o;
 void main(){ vec4 s=texture(t,uv)*.227; s+=(texture(t,uv+d*1.385)+texture(t,uv-d*1.385))*.316; s+=(texture(t,uv+d*3.231)+texture(t,uv-d*3.231))*.0703; o=s; }`;
-// 把影子图盖到场景上：亮的地方影子重（lt 是探照灯照着的一圈），暗处淡；墙头的影子出了墙沿就没了
+// 把影子图盖到场景上：亮的地方影子重（lt 是两盏探照灯照着的地方），暗处淡；墙头的影子出了墙沿就没了
 const CAST = `#version 300 es
-precision highp float; in vec2 uv; uniform sampler2D t; uniform vec4 cam, lt; uniform vec3 k; layout(location=0) out vec4 o; layout(location=1) out vec4 o2;
-void main(){ vec2 w=(uv*2.-1.)/cam.zw+cam.xy; float a=smoothstep(.05,.5,texture(t,uv).r); if(k.z>0.) a*=1.-smoothstep(-4.,4.,w.x-(w.y-k.z)*.474); a*=mix(k.y,k.x,1.-smoothstep(.7,1.5,length(w-lt.xy)/lt.z)*lt.w); o=vec4(vec3(.012,.018,.045)*a,a); o2=vec4(0.); }`;
+precision highp float; in vec2 uv; uniform sampler2D t; uniform vec4 cam, lt[2]; uniform vec3 k; layout(location=0) out vec4 o; layout(location=1) out vec4 o2;
+void main(){ vec2 w=(uv*2.-1.)/cam.zw+cam.xy; float a=smoothstep(.05,.5,texture(t,uv).r); if(k.z>0.) a*=1.-smoothstep(-4.,4.,w.x-(w.y-k.z)*.474); float q=0.; for(int i=0;i<2;i++) q=max(q,(1.-smoothstep(.7,1.5,length(w-lt[i].xy)/lt[i].z))*lt[i].w); a*=mix(k.y,k.x,q); o=vec4(vec3(.012,.018,.045)*a,a); o2=vec4(0.); }`;
 const COMP = `#version 300 es
 precision highp float; in vec2 uv; uniform sampler2D sc, li, em, bl, s0, s1, nm, ld; uniform vec4 cam, sky; uniform vec3 aN, aD; uniform float sunX, skyK, time, danger, fade; uniform vec2 px; out vec4 o;
 float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
@@ -68,12 +69,12 @@ export function makeGL(canvas) {
   const CO = new Map(); R.coat = (t, wt, k) => CO.set(t, [wt, k]);        // 这张图上的鼠要上毛色：wt 毛的明暗，k 两张图差几倍高
   let cur = ''; R.begin = (which, clear = true) => { const f = typeof which === 'string' ? F[which] : which; cur = which; gl.bindFramebuffer(gl.FRAMEBUFFER, f.f); gl.viewport(0, 0, f.w, f.h); if (clear) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); } gl.enable(gl.BLEND); if (which === 'sc' || which === f) gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); else gl.blendFunc(gl.ONE, gl.ONE); };
   R.flush = (t, cam, fogc, nt = null, cut = 0) => { if (!n) return; gl.useProgram(P.p); const co = cur === 'sc' && !nt ? CO.get(t) : null; if (co) { nt = co[0]; gl.uniform1f(P.u.wv, co[1]); gl.uniform3fv(P.u['K[0]'], COAT_DATA); } gl.uniform1f(P.u.mode, cur === 'sh' ? 4 : SHD.has(t) ? 5 : cur === 'li' ? 2 : co ? 3 : nt ? 1 : 0); gl.uniform1f(P.u.cut, cut); gl.uniform1i(P.u.tn, 1); if (nt) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, nt); } gl.uniform4f(P.u.cam, ...cam); gl.uniform3f(P.u.fogc, ...fogc); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(P.u.t, 0); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, n * STR); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); R.n += n; n = 0; };
-  // 投影：draw 里把轮廓都画进影子图（叠着的取最浓的，不会越叠越黑），化开一点，盖回场景上。k [照亮处多浓, 暗处多浓, 墙头高（0 是地上）]，lt [灯 x, y, 半径, 夜里几成]
+  // 投影：draw 里把轮廓都画进影子图（叠着的取最浓的，不会越叠越黑），化开一点，盖回场景上。k [照亮处多浓, 暗处多浓, 墙头高（0 是地上）]，lt 两盏灯各 [x, y, 半径, 夜里几成]
   R.cast = (cam, k, lt, draw) => {
     R.begin('sh'); gl.blendEquation(gl.MAX); draw(); gl.blendEquation(gl.FUNC_ADD); gl.disable(gl.BLEND); gl.bindVertexArray(qv); gl.useProgram(B.p); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(B.u.t, 0);
     for (const [a, b, dx, dy] of [[F.sh, F.sh2, .6, 0], [F.sh2, F.sh, 0, .6]]) { gl.bindFramebuffer(gl.FRAMEBUFFER, b.f); gl.bindTexture(gl.TEXTURE_2D, a.t); gl.uniform2f(B.u.d, dx / b.w, dy / b.h); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
     R.begin('sc', false); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.bindVertexArray(qv);        // 只压暗已经画上的东西，天上不落影子
-    gl.useProgram(H.p); gl.bindTexture(gl.TEXTURE_2D, F.sh.t); gl.uniform1i(H.u.t, 0); gl.uniform4f(H.u.cam, ...cam); gl.uniform4f(H.u.lt, ...lt); gl.uniform3f(H.u.k, ...k); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(H.p); gl.bindTexture(gl.TEXTURE_2D, F.sh.t); gl.uniform1i(H.u.t, 0); gl.uniform4f(H.u.cam, ...cam); gl.uniform4fv(H.u['lt[0]'], lt); gl.uniform3f(H.u.k, ...k); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   };
   R.finish = (o) => {
     cur = ''; gl.disable(gl.BLEND); gl.bindVertexArray(qv); gl.useProgram(B.p); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(B.u.t, 0);
