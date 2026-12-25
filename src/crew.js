@@ -1,0 +1,112 @@
+// 墙上的鼠：在岗位上打枪、扔手榴弹、装炮、喷火；白天各干各的。帧都是 tools/paint/ 离线画好的：平时的在 art/rats，上墙打仗的在 art/units
+import { clamp } from './core.js';
+import { SHX, SHY, RK } from './sim.js';
+import { DD, NY } from './arms.js';
+import { MUZ, AIMS } from './muzzle.js';
+const R = Math.random, rr = (a, b) => a + (b - a) * R();
+export const whoOf = s => s.g ? s.who || 'x' : null;
+export const LADDER = [-306, .405], NEST = [-232, 1.12], BOWL = [-190, 1.14], DEEP = 62;   // 墙后头的梯子；下到 DEEP 就整只藏到墙后面了
+const WALK = 52 * RK, RUN = 84 * RK, MO = [0, 1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 10, 12, 13];   // 装一发炮的先后
+// 脚底下多高：中排那几门炮站的台子
+export const floorY = (x, z) => x > -188 && x < -88 && z > -1.26 && z < 1.01 ? 21 : 0;
+// 后排是麻袋坑，口朝后；进出、穿过去都从坑和坑之间走
+const GAP = [.53, .07, -.39, -.85], back = p => p[0] < -204 && p[1] > -1.3 && p[1] < 1, way = (a, b) => { const A = back(a), B = back(b); if (!A && !B) return [b]; const o = [], g = GAP.reduce((m, v) => Math.abs(v - a[1]) + Math.abs(v - b[1]) < Math.abs(m - a[1]) + Math.abs(m - b[1]) ? v : m); if (A && a[0] > -284) o.push([-290, a[1]]); if (A !== B) o.push(...(A ? [[-290, g], [-203, g]] : [[-203, g], [-290, g]])); if (B && b[0] > -284) o.push([-290, b[1]]); o.push(b); return o; };
+// 瞄到这个角度该用第几格、还差多少（剩下的靠整只歪一点补上）
+const cell = (k, aim) => { const [a, b, n] = AIMS[k], u = clamp(Math.round((-aim - a) / (b - a) * (n - 1)), 0, n - 1); return [u, clamp(aim + a + (b - a) * u / (n - 1), -.3, .3)]; };
+// 岗位上不归鼠拿着的东西：[图, 横, 竖, 转, 红不红]。held：鼠正拿着枪；worn：头盔在头上
+export function gear(s, held, worn) {
+  const G = s.G, id = s.g, P = MUZ[id], o = [], k = G.kind;
+  if (P.p) { const q = -(k === 'hmg' ? 1.7 : 2.4) * s.rec, c = Math.cos(s.aim), n = Math.sin(s.aim); o.push([id + 'b', 0, 0, 0], [id + 'g', P.p[0] * RK + c * q, P.p[1] * RK + n * q, s.aim, s.heat]); if (k === 'cram' && !held) o.push(['aaboxb', 0, 0, 0]); }
+  else if (k === 'mortar' || k === 'clip') o.push([id + 'b', 0, -1.4 * s.rec, 0]); else if (!held) o.push([id + 'r', 0, 0, 0]);
+  if (!worn) o.push([`hat${G.hat}h`, k === 'fire' || k === 'stick' || k === 'lob' || k === 'rg' || k === 'tube' ? -7 : 0, 0, 0]); return o;
+}
+export class Mate {
+  rat(s) { return s.r; }
+  constructor(i) { this.i = i; this.x = -300; this.z = .4; this.dir = 1; this.q = []; this.act = 'post'; this.t = R() * 9; this.wk = R(); this.idle = 0; this.sp = 46; this.joy = 0; this.dy = 0; this.h = 0; this.coat = -1; }
+  kin(s) { return whoOf(s); }
+  post(s) { return [s.x, s.z]; }
+  go(x, z, then) { let a = [this.x, this.z]; for (const c of this.q) if (c.go) a = [c.x, c.z]; for (const p of way(a, [x, z])) this.q.push({ go: 1, x: p[0], z: p[1] }); if (then) this.q.push(then); return this; }
+  day(sim, all) { // 白天的打算：每次不一样
+    const s = sim.slots[this.i]; this.q.length = 0; const u = R(), dd = all[DD], ny = all[NY], nap = { do: 'nap', t: 99 }, home = () => this.go(...this.post(s), { ...nap });
+    this.who = this.kin(s); this.q.push({ do: 'idle', t: rr(.3, 1.4) });
+    if (s.row === 'tower' || (this.who === 'x' && R() < .55)) { this.q.push(u < .4 ? { do: 'look', t: rr(2, 5) } : { do: 'wash', t: rr(2, 4) }, { ...nap }); return; }      // 塔顶那只不下来；别的也不会一窝蜂地乱走
+    if (this.who === 'dd') {
+      if (u < .4) { this.go(rr(-76, -64), rr(.2, .8), { do: 'look', t: rr(1.6, 3) }); if (R() < .6) this.go(rr(-84, -66), rr(.3, .95), { do: 'dig', t: rr(.8, 1.6) }); home(); }
+      else if (u < .7) this.go(NEST[0] - 3, NEST[1] + .004, nap);
+      else { this.q.push({ do: 'wash', t: rr(2, 3.6) }); home(); }
+    } else if (this.who === 'ny') {
+      if (u < .36) { this.go(BOWL[0] - 15, BOWL[1], { do: 'eat', t: rr(3, 5) }); this.q.push({ do: 'near', to: dd }); }
+      else if (u < .64) { this.go(NEST[0] + 12, NEST[1] - .02, { do: 'dig', t: rr(2, 3.4) }); if (R() < .6) this.go(NEST[0] + 2, NEST[1] - .004, nap); else this.q.push({ do: 'near', to: dd }); }
+      else this.q.push({ do: 'near', to: dd }, { do: 'wash', t: 2.4 });
+      this.q.push(nap);
+    } else { if (u < .35) this.q.push({ do: 'wash', t: rr(2, 4) }); else if (u < .55) this.go(BOWL[0] + 14 + 7 * (this.i % 3), BOWL[1] + .05 * (this.i % 4 - 1), { do: 'eat', t: rr(2, 4) }); else if (u < .8) this.go(rr(-78, -62), clamp(s.z + rr(-.1, .1), -1.2, .96), { do: 'look', t: rr(2, 4) }); home(); }
+  }
+  back(sim) { this.q.length = 0; this.joy = 0; const s = sim.slots[this.i]; if (this.dy < 0) { const y = this.dy; this.climbUp(s, 0, 150, 'post'); this.dy = y; return; } const d = Math.abs(this.x - s.x) + Math.abs(this.z - s.z) * SHY; this.sp = Math.max(rr(108, 126), d / 2.6); if (s.row !== 'tower') this.go(...this.post(s)); this.q.push({ do: 'post', t: 1e9 }); }
+  flee(s) { this.q.length = 0; this.joy = 0; if (s.row === 'tower') { this.q.push({ do: this.rat(s) ? 'duck' : 'gone', t: 1e9 }); return; } if (this.dy < 0) { this.q.push({ climb: -1 }, { do: 'gone', t: 1e9 }); return; } this.sp = rr(175, 225); this.go(...LADDER, { climb: -1 }); this.q.push({ do: 'gone', t: 1e9 }); }
+  // 刚打开游戏，还没动的时候
+  seat(s) { const r = this.rat(s); if (r) this.coat = r.core ? -1 : r.coat; }
+  climbUp(s, wait, sp, act) { this.seat(s); this.who = this.kin(s); this.q.length = 0; this.joy = 0; this.h = 0; if (s.row === 'tower') { [this.x, this.z] = this.post(s); this.dy = 0; this.h = s.y; this.q.push({ do: act, t: 1e9 }); return; } [this.x, this.z] = LADDER; this.dy = -DEEP; this.q.push({ do: 'gone', t: wait }, { climb: 1 }, { sp }); this.go(...this.post(s)); this.q.push({ do: act, t: 1e9 }); }
+  update(dt, sim) {
+    this.t += dt; const s = sim.slots[this.i]; if (this.rat(s)) this.seat(s); else if (this.act !== 'gone' && (!this.q.length || this.act === 'post')) this.flee(s); const c = this.q[0]; this.who = this.kin(s); if (s.row === 'tower') this.h = s.y; else this.h += (floorY(this.x, this.z) - this.h) * Math.min(1, dt * 16);
+    if (this.joy > 0) { this.joy -= dt; this.act = 'cheer'; this.dir = 1; return; }
+    if (!c) this.act = 'post';
+    else if (c.sp) { this.sp = c.sp; this.q.shift(); return; }
+    else if (c.climb) { this.act = 'run'; this.dir = 1; this.wk += dt * 2.4; this.dy = clamp(this.dy + c.climb * 130 * dt, -DEEP, 0); if (this.dy === (c.climb > 0 ? 0 : -DEEP)) this.q.shift(); }
+    else if (c.go) { const dx = c.x - this.x, dz = (c.z - this.z) * SHY, d = Math.hypot(dx + dz * .47, dz), st = this.sp * dt; this.act = this.sp > 80 ? 'run' : 'walk'; if (d <= st + .3) { this.x = c.x; this.z = c.z; this.q.shift(); if (!this.q[0]?.go) this.sp = 46; } else { const k = st / d, vx = dx + dz * .47; this.x += dx * k; this.z += (c.z - this.z) * k; if (Math.abs(vx) > 3) this.dir = vx < 0 ? -1 : 1; this.wk += st / (this.act === 'run' ? RUN : WALK); } }
+    else { if (c.do === 'near') { const o = c.to, up = floorY(o.x, o.z); this.q.shift(); const q = this.q; this.q = []; this.go(clamp(o.x - 20 - 14 * R(), up ? -180 : -276, -34), clamp(o.z - .06, -1.24, .97), { do: R() < .5 ? 'nap' : 'idle', t: rr(4, 8) }); this.q.push(...q); return; }
+      if (!c.on) { c.on = 1; this.t0 = this.t; if (c.do === 'post' || c.do === 'look') this.dir = 1; if (c.do === 'eat') this.dir = this.x < BOWL[0] ? 1 : -1; } this.act = c.do; if (this.t - this.t0 > c.t) this.q.shift(); }
+    if (this.act === 'post') { this.dir = 1; const [px, pz] = this.post(s); this.x += (px - this.x) * .2; this.z += (pz - this.z) * .2; if (Math.abs(px - this.x) < 2) this.h = s.y; }
+    if (s.on || (s.type === 'mortar' && s.cyc < .9 && s.cyc > 0) || s.rl > 0) this.idle = 0; else this.idle += dt;
+  }
+  // 现在该用哪一格：[名字, 翻不翻, 歪多少, 枪在手里吗, 头盔戴着吗]
+  frame(sim) {
+    const s = sim.slots[this.i], w = this.who = this.kin(s), lf = this.dir < 0, two = w === 'dd' || w === 'ny', T = this.t, br = (n, sp) => ((T * sp % 1) * n) | 0, G = s.G, id = s.g, K = G.kind, hat = G.hat;
+    const D = (nm, k) => [`${w}.${nm}${lf && two ? 'L' : ''}${k}`, lf];
+    switch (this.act) {
+      case 'gone': return ['', false];
+      case 'walk': return D('walk', ((this.wk % 1) * 8) | 0);
+      case 'run': return D('run', ((this.wk % 1) * 8) | 0);
+      case 'nap': return D('nap', [0, 1, 2, 1, 0, 3][br(6, .28)]);
+      case 'idle': return D('idle', br(4, .5));
+      case 'look': return [`${w}.look${br(4, .35)}`, false];
+      case 'wash': return [`${w}.wash${br(6, 1.7)}`, false];
+      case 'cheer': return [`${w}.cheer${br(6, 1.9)}`, false];
+      case 'eat': return w === 'ny' && lf ? [`ny.eatL${br(4, 2.2)}`, true] : [`${w}.eat${br(4, 2.2)}`, lf];
+      case 'dig': return two ? w === 'ny' && lf ? [`ny.digL${br(6, 1.8)}`, true] : [`${w}.dig${br(6, 1.8)}`, lf] : D('idle', br(4, .5));
+      case 'duck': return [`${w}.duck${hat}${br(2, 3)}`, false, 0, false, true];
+    }
+    // 在岗位上
+    if (this.j !== undefined) return this.hand(s, sim);
+    if (s.pin > 0) return [`${w}.duck${hat}${br(2, 4)}`, false, 0, false, true];
+    const rest = sim.phase !== 'night' || this.idle > 2.4, low = br(2, .45), fl = s.dir < 0, o = (k, a = 0) => [`${w}.${id}${k}`, fl, fl ? -a : a, true, true], c = s.cyc;
+    switch (K) {
+      case 'rifle': case 'lmg': case 'snipe': case 'hmg': { if (rest || s.rl > 0) return o('i' + (s.rl > 0 ? br(2, 1.6) : low)); const [k, d] = cell(K, s.aim); return o((s.rec > .5 ? 'r' : 'a') + k, K === 'hmg' ? 0 : d); }
+      case 'fire': { const [k, d] = cell('fire', rest ? -.5 : s.aim); return o((s.on && T * 17 & 1 ? 'r' : 'a') + k, d); }
+      case 'tube': { const [k, d] = cell('tube', rest ? -.2 : s.aim); return c < .07 ? o('r' + k, d) : c < .5 ? o('x0') : c < .84 ? o('x1') : o('a' + k, d); }
+      case 'stick': return o('x' + (rest ? 0 : c < .1 ? 4 : c < .24 ? 5 : c < .44 ? 1 : c < .84 || !s.on ? 0 : c < .95 ? 2 : 3));
+      case 'rg': return o('x' + (rest ? 0 : c < .07 ? 1 : c < .32 ? 2 : c < .52 ? 3 : 0));
+      case 'lob': return o('x' + (s.rec > .5 ? 1 : G.mag > 1 ? (s.rl > 0 ? 2 : 0) : c > .08 && c < .62 ? 2 : 0), G.ammo[s.am].shot && !rest ? clamp(s.aim - .36, -.4, .1) : 0);      // 霰弹是平着打的，整只往下压
+      case 'mortar': { if (rest && this.idle > 1.2) return [`${w}.stand${hat}${low}`, false, 0, true, true]; const k = MO[clamp((c * MO.length) | 0, 0, MO.length - 1)], L = k >= 3 && k <= 6; return [`${w}.mort${hat}m${k}`, L, 0, true, true]; }
+      case 'clip': { if (rest && this.idle > 1.2) return [`${w}.stand${hat}${low}`, false, 0, true, true]; return o('x' + (s.rl > 0 ? c < .16 ? 1 : c < .52 ? 2 : c < .9 ? 3 : 0 : s.rec > .3 ? 1 : 0)); }
+      case 'aa1': { const [k] = cell('aa1', s.aim); return o((s.rec > .5 ? 'r' : 'a') + k); }
+      default: return o('w' + (K === 'cram' ? br(3, s.on ? 1.6 : .5) : Math.floor(((s.aim * 5) % 3 + 3) % 3)));
+    }
+  }
+}
+
+// 装填手：站在炮边上，照着这门炮这会儿在干什么递弹链、送弹匣、抱炮弹。站哪：[离射手多远, 往近处挪多少]
+const SPOT = { hmg: [[11, -.078]], aa: [[-24, -.085], [-20, .10]], mortar: [[-23, -.05], [-25, .06]] };
+export class Hand extends Mate {
+  constructor(i, j) { super(i); this.j = j; this.o = R(); }
+  rat(s) { return s.lds[this.j]; } kin(s) { return s.g ? 'x' : null; }
+  post(s) { const [x, z] = (SPOT[s.G?.kind === 'hmg' ? 'hmg' : s.type] || SPOT.hmg)[this.j] || [-20, .05]; return [s.x + x, s.z + z]; }
+  hand(s, sim) {
+    const h = s.G.hat, p = s.G.hold, T = this.t, br = (n, sp) => ((T * sp % 1) * n) | 0, o = k => [`x.ld${p}${h}${k}`, false, 0, false, true]; if (s.pin > 0) return [`x.duck${h}${br(2, 4)}`, false, 0, false, true];
+    const rest = sim.phase !== 'night' || this.idle > 2.4;
+    if (p === 'belt') return o(s.rl > 0 ? (T * 1.5 + this.o) % 1 < .45 ? 2 : 3 : s.on && !rest ? br(2, 5) : 0);
+    if (rest) return [`x.stand${h}${br(2, .45)}`, false, 0, false, true];
+    // 送炮弹的跟着炮的节奏；两名错开半拍
+    if (p === 'shell') { const c = (s.cyc + (this.j ? .5 : 0)) % 1; return o(c < .1 ? 4 : c < .3 ? 1 : c < .45 ? 2 : c < .7 ? 0 : c < .92 ? 3 : 4); }
+    const q = s.rl > 0 ? (T * .8 + this.o) % 1 : s.on ? (T * .42 + this.o + this.j * .5) % 1 : .2; return o(q < .3 ? 0 : q < .48 ? 1 : q < .64 ? 2 : q < .86 ? 3 : 4);
+  }
+}

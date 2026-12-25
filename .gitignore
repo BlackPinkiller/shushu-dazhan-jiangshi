@@ -1,0 +1,5 @@
+# 中间文件，脚本会重新生成
+tools/.bake/
+tools/.shots/
+art/raw/
+__pycache__/

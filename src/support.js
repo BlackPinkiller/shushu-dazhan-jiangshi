@@ -1,0 +1,114 @@
+// 支援：五条装备线（跟武器一样研发、购买、更换）和单个的支援技能。上半截是数据，下半截是怎么打（挂在 Sim 上用）。
+// W 装药折成 TNT 几公斤，N 有杀伤的破片几块，n 三档弹药各打几发，gap 两发隔几秒，wait 从叫到落几秒，sx 横着散多开，big 炸起来多大（画面），cd 冷却（真的装填时间大约十分之一）
+// 加新型号：在那条线里插一行，图在 tools/paint/support.py 里画，重跑 tools/paint/icons.py。存档记的是 id
+import { GU, rand, rr, clamp, LANES, SHX, SHY } from './base.js';
+export const SK_MAX = 3;       // 技能一回带三个；支援装备不占位置，每条线买了就能用
+const S = (id, rank, year, name, btn, cal, rate, note, o) => ({ id, rank, year, name, full: name, btn, cal, rate, note, ...o });
+const LINES5 = {
+  field: { name: '野战炮', desc: '齐射，冷却时间短', up: ['弹药', '炮弹'], items: [
+    S('gun75', 1, 1897, 'M1897 式 75 毫米野战炮', '75 毫米<br>野战炮', '75 毫米 · 5.3 公斤', '15 发/分', '首次采用液压气动式反后坐装置，射速快', { W: .78, N: 900, n: [4, 6, 9], gap: .22, wait: 1.1, sx: 88, big: 1, cd: 42 }),
+    S('m101', 2, 1941, 'M101 式 105 毫米榴弹炮', '105 毫米<br>榴弹炮', '105 毫米 · 15 公斤', '最大 10 发/分', '师属榴弹炮，可靠耐用', { W: 2.18, N: 2600, n: [4, 6, 8], gap: .3, wait: 1.2, sx: 84, big: 1.25, cd: 46 }),
+    S('d30', 4, 1963, 'D-30 式 122 毫米榴弹炮', '122 毫米<br>榴弹炮', '122 毫米 · 21.8 公斤', '7～8 发/分', '三脚炮架，可 360 度射击', { W: 3.67, N: 3600, n: [4, 6, 8], gap: .36, wait: 1.2, sx: 80, big: 1.4, cd: 48 }),
+    S('m777', 5, 2005, 'M777 式 155 毫米榴弹炮', '155 毫米<br>榴弹炮', '155 毫米 · 43.2 公斤', '最大 5 发/分', '钛合金轻型榴弹炮，数字化瞄准，精度高', { W: 6.86, N: 5600, n: [4, 6, 8], gap: .5, wait: 1.2, sx: 42, big: 1.7, cd: 50 })] },
+  heavy: { name: '重炮', desc: '单发威力大，冷却时间长', up: ['弹药', '炮弹'], items: [
+    S('s1917', 1, 1917, '施耐德 1917 式 155 毫米榴弹炮', '155 毫米<br>重榴弹炮', '155 毫米 · 43.6 公斤', '3 发/分', '一战重型榴弹炮，射速慢', { W: 6.6, N: 4200, n: [2, 3, 4], gap: 1.2, wait: 1.6, sx: 110, big: 1.7, cd: 95 }),
+    S('gun152', 3, 1937, 'ML-20 式 152 毫米加榴炮', '152 毫米<br>加榴炮', '152 毫米 · 43.6 公斤', '3～4 发/分', '兼有加农炮和榴弹炮的弹道', { W: 5.86, N: 5200, n: [4, 6, 8], gap: .8, wait: 1.5, sx: 90, big: 1.7, cd: 85 }),
+    S('gun203', 3, 1931, 'B-4 式 203 毫米榴弹炮', '203 毫米<br>榴弹炮', '203 毫米 · 100 公斤', '1 发/2 分', '履带式炮架，单发威力极大', { W: 15.8, N: 9500, n: [2, 3, 4], gap: 1.8, wait: 1.8, sx: 60, big: 2.4, cd: 110 }),
+    S('s7', 4, 1975, '2S7“芍药”203 毫米自行火炮', '“芍药”<br>203 毫米', '203 毫米 · 110 公斤', '1.5～2 发/分', '自行重炮，单发装药 17.8 公斤高能炸药', { W: 26, N: 11500, n: [2, 3, 4], gap: 1.5, wait: 1.6, sx: 50, big: 2.7, cd: 100 }),
+    S('pzh', 5, 1998, 'PzH 2000 式 155 毫米自行榴弹炮', 'PzH 2000<br>155 毫米', '155 毫米 · 43.5 公斤', '10 秒 3 发，10 发/分', '自动装填，多发炮弹同时弹着', { W: 12.5, N: 7000, n: [6, 9, 12], gap: .32, wait: 1.3, sx: 46, big: 2, cd: 78 })] },
+  hmort: { name: '重型迫击炮', desc: '垂直落下，摧毁大面积尸墙', up: ['弹药', '炮弹'], items: [
+    S('m240fr', 1, 1916, '1916 式 240 毫米重型迫击炮', '240 毫米<br>堑壕炮', '240 毫米 · 81 公斤', '', '一战堑壕迫击炮，单发装药约 42 公斤', { W: 42, N: 5200, n: [1, 2, 3], gap: 2.6, wait: 2.8, sx: 40, big: 3.3, drop: 1, cd: 140 }),
+    S('mort240', 4, 1950, 'M-240 式 240 毫米迫击炮', '240 毫米<br>迫击炮', '240 毫米 · 130 公斤', '1 发/分', '尾装式重型迫击炮', { W: 34, N: 9000, n: [1, 2, 3], gap: 2.2, wait: 2.4, sx: 0, big: 3.2, drop: 1, cd: 118 }),
+    S('s4', 5, 1972, '2S4“郁金香”240 毫米自行迫击炮', '“郁金香”<br>240 毫米', '240 毫米 · 134 公斤', '1 发/分', '发射激光制导炮弹，自动命中巨尸或最密集处', { W: 34, N: 9000, n: [2, 3, 4], gap: 1.5, wait: 2, sx: 0, big: 3.2, drop: 1, guided: 1, cd: 105 })] },
+  rocket: { name: '火箭炮', desc: '覆盖范围大，精度低', up: ['弹药', '火箭弹'], items: [
+    S('katyusha', 2, 1941, 'BM-13“喀秋莎”火箭炮', '喀秋莎', '132 毫米 · 42.5 公斤', '16 发/10 秒', '车载多管火箭炮', { W: 4.9, N: 3200, n: [16, 24, 32], gap: .5, wait: 1.6, sx: 250, big: 1.5, rocket: 1, cd: 95 }),
+    S('bm21', 4, 1963, 'BM-21“冰雹”火箭炮', '“冰雹”<br>火箭炮', '122 毫米 · 66 公斤', '40 发/20 秒', '四十管火箭炮，火力密集', { W: 6.4, N: 3900, n: [40, 50, 60], gap: .18, wait: 1.6, sx: 270, big: 1.5, rocket: 1, cd: 105 }),
+    S('m270', 5, 1983, 'M270 式火箭炮', 'M270<br>火箭炮', '227 毫米 · 306 公斤', '12 发/1 分以内', '每发抛撒 644 枚子弹药，覆盖整个战场', { W: .06, N: 260, sub: 22, n: [12, 18, 24], gap: .4, wait: 1.8, sx: 330, big: .6, rocket: 1, cd: 110 })] },
+  air: { name: '对地攻击机', desc: '沿战场飞行并扫射地面目标', up: ['出动', '架次'], items: [
+    S('il2', 2, 1941, '伊尔-2 攻击机', '伊尔-2<br>攻击机', '23 毫米机炮 ×2，火箭弹 ×8', '600 发/分 ×2', '装甲强击机，低空扫射并发射火箭弹', { fly: 'pass', v: 620, rps: 20, W: .016, N: 60, rk: { W: .36, N: 500, n: 8 }, n: [1, 2, 3], cd: 90 }),
+    S('ac47', 4, 1965, 'AC-47“幽灵”炮艇机', 'AC-47<br>“幽灵”', '7.62 毫米速射机枪 ×3', '6000 发/分 ×3', '盘旋飞行，持续压制目标区域', { fly: 'orbit', T: [12, 16, 20], cd: 110 }),
+    S('a10', 5, 1976, 'A-10“雷电Ⅱ”攻击机', 'A-10<br>攻击机', '30 毫米机炮，Mk 82 航弹 ×2', '3900 发/分', '30 毫米机炮扫射，投掷两枚 500 磅航弹', { fly: 'pass', v: 760, rps: 65, W: .055, N: 120, bomb: { W: 92, N: 14000, n: 2 }, n: [1, 2, 3], cd: 98 })] },
+};
+const am = (w, n, txt, o) => ({ w, n, txt, ...o }), P = (name, rank, rp, cd, desc, o) => ({ name, full: name, rank, rp, cd, desc, ...o });
+export const SKILLS = {
+  ...Object.fromEntries(Object.entries(LINES5).map(([k, L]) => [k, { ...L, line: k, aim: 1, rank: L.items[0].rank }])),
+  log: P('滚木', 1, 0, 32, '沿城墙滚下，撞飞沿途的丧尸', { night: 3, n: 5, up: am('数量', [5, 7, 10, 14], ['滚木 +2', '滚木 +3', '滚木 +4']) }),
+  drum: P('燃烧桶', 1, 2200, 45, '装满凝固汽油的 200 升油桶，落地后形成燃烧区域', { n: 3, up: am('数量', [3, 4, 6, 9], ['燃烧桶 +1', '燃烧桶 +2', '燃烧桶 +3']) }),
+  flare: P('照明弹', 1, 4500, 70, '照亮整个战场，期间无需探照灯', { n: 3, T: 34, up: am('弹药', [3, 4, 5, 6], ['照明弹 +1，持续时间 +10 秒', '照明弹 +1，持续时间 +16 秒', '照明弹 +1，持续时间 +20 秒'], { T: [34, 44, 60, 80] }) }),
+  rally: P('鼓舞士气', 1, 9000, 80, '全体伤害 +30%，且不受尖啸影响', { T: 20, art: 'horn', btn: '鼓舞<br>士气', up: am('广播', 0, ['持续时间 +5 秒', '持续时间 +5 秒', '持续时间 +6 秒'], { T: [20, 25, 30, 36] }) }),
+  lure: P('诱饵', 1, 18000, 60, '投掷发声装置，吸引附近的丧尸聚集', { aim: 1, T: 14, art: 'lure', up: am('电池', 0, ['持续时间 +4 秒', '持续时间 +4 秒', '持续时间 +5 秒'], { T: [14, 18, 22, 27] }) }),
+  hose: P('高压水龙', 2, 60000, 55, '冲击城墙底部，冲垮尸墙', { T: 6, art: 'hose', btn: '高压<br>水龙', up: am('水泵', 0, ['持续时间 +2 秒', '持续时间 +2 秒', '持续时间 +3 秒'], { T: [6, 8, 10, 13] }) }),
+  glare: P('强光照射', 2, 80000, 45, '眩晕照射范围内的丧尸，并驱散尸鸦', { btn: '强光', aim: 1, T: 5.5, up: am('电池', 0, ['持续时间 +2 秒', '持续时间 +2.5 秒', '持续时间 +3 秒'], { T: [5.5, 7.5, 10, 13] }) }),
+  rapid: P('急速射', 2, 150000, 90, '中排和后排装填速度翻倍', { T: 10, art: 'shells', up: am('弹药', 0, ['持续时间 +3 秒', '持续时间 +3 秒', '持续时间 +4 秒'], { T: [10, 13, 16, 20] }) }),
+  dozer: P('装甲推土机', 3, 600000, 100, '从城门驶出，推平城墙下的尸堆', { n: 1, art: 'dozer', btn: '装甲<br>推土机', up: am('车辆', [1, 2, 3, 4], ['推土机 +1', '推土机 +1', '推土机 +1']) }),
+};
+const RP = [0, 13000, 100000, 380000, 1300000, 5600000], COST = [0, 1500, 30000, 130000, 750000, 3800000];
+export const SUP = {}; for (const k in SKILLS) { const K = SKILLS[k]; K.id = k; if (!K.items) continue; K.items.forEach((q, i) => { q.line = k; q.i = i; q.L = K; q.prev = K.items[i - 1] || null; q.next = K.items[i + 1] || null; q.desc = K.desc; q.rp = q.id === 'gun75' ? 0 : Math.round(RP[q.rank] * (k === 'field' ? .9 : k === 'hmort' ? 1.2 : 1)); q.cost = q.id === 'gun75' ? 0 : Math.round(COST[q.rank] * (k === 'field' ? .8 : k === 'hmort' ? 1.3 : 1) / 10) * 10; const A = q.T || q.n; for (let j = 1; j <= 3; j++) A.push(A[2] + Math.max(j, Math.round((A[2] - A[0]) * .4 * j))); const df = A.slice(1).map((v, j) => v - A[j]);      // 五级弹药：后三级接着往上加
+  q.up = q.fly === 'orbit' ? { w: '油料', T: A, txt: df.map(v => `盘旋时间 +${v} 秒`) } : { w: K.up[0], n: A, txt: df.map(v => `${K.up[1]} +${v}`) }; SUP[q.id] = q; }); }
+// 以前的技能是一样一个钮，现在归到线里
+export const OLDSK = { gun75: 'field', gun152: 'heavy', gun203: 'heavy', mort240: 'hmort', katyusha: 'rocket' };
+export const TRAIN = [1, .9, .7, .64, .58, .5], TRAINTXT = ['冷却时间 −10%', '冷却时间再 −20%', '冷却时间再 −6%', '冷却时间再 −6%', '冷却时间再 −8%'];
+export const AIMTXT = k => k === 'air' ? '飞抵时间 −10%，扫射更集中' : '散布 −10%，呼叫时间 −10%';
+
+const LK = Object.keys(LINES5); export const SUPL = LK;
+export const Support = {
+  hasSk(k) { return SKILLS[k].items ? !!this.sup[k] : this.done.has(k); },
+  // 这会儿是什么样：装备线看用的是哪一件，再算上两样升级
+  sk(k) { const K = SKILLS[k], q = K.items ? SUP[this.sup[k]] || K.items[0] : null, o = { ...K, ...q, key: k }, a = this.mod(k, 0), u = o.up; o.cd = +(o.cd * TRAIN[this.mod(k, 1)] * Math.pow(K.items ? .95 : .94, (this.loot || {})[K.items ? 'phone' : 'horn'] || 0)).toFixed(1); if (u.n) o.n = u.n[a]; if (u.T) o.T = u.T[a]; o.tight = 1 - .1 * this.mod(k, 2); if (K.items) { o.sx = (o.sx || 0) * o.tight; o.wait = (o.wait || 0) * o.tight; } return o; },
+  // 买一件支援装备，买了就换上
+  buySup(id) { const q = SUP[id]; if (!this.done.has(id) || this.sown[id] || this.money < q.cost) return false; this.money -= q.cost; this.sown[id] = 1; this.sup[q.line] = id; return true; },
+  useSup(id) { const q = SUP[id]; if (!this.sown[id] || this.sup[q.line] === id) return false; this.sup[q.line] = id; return true; },
+  deckIn(k) { if (!SKILLS[k].items && !this.deck.includes(k) && this.deck.length < SK_MAX) this.deck.push(k); },
+  deckTog(k) { const i = this.deck.indexOf(k); if (i >= 0) { this.deck.splice(i, 1); return true; } if (this.deck.length >= SK_MAX || SKILLS[k].items || !this.hasSk(k)) return false; this.deck.push(k); return true; },
+  ready(k) { return (SKILLS[k].items || this.deck.includes(k)) && this.hasSk(k) && !(this.cd[k] > 0) && this.phase === 'night' && this.night >= (SKILLS[k].night || 1); },
+  sups() { return LK.filter(k => this.sup[k]); },
+  use(k, sx, sy) {
+    if (!this.ready(k)) return false; const K = this.sk(k); this.cd[k] = this.freeCd ? .5 : K.cd;
+    switch (k) {
+      case 'log': return this.rollLog(K.n); case 'drum': return this.rollDrum(K.n); case 'glare': return this.glare(sx, sy, K.T);
+      case 'flare': this.lumT = K.T; this.emit('flares', { x: 520, z: .5, T: K.T, n: K.n }); return true;
+      case 'rally': this.rally = K.T; this.emit('rally', { T: K.T }); return true; case 'rapid': this.rapid = K.T; this.emit('rapid', { T: K.T }); return true; case 'hose': this.hoseT = K.T; this.hose0 = K.T; this.emit('hose', {}); return true;
+      case 'dozer': for (let i = 0; i < K.n; i++) this.doz.push({ x: -70 - i * 40, z: [[.5], [.3, .72], [.2, .5, .8], [.14, .38, .62, .86]][K.n - 1][i], t: 0, v: 0, wait: i * .5, back: 0 }); this.emit('dozer', {}); return true;
+    }
+    let z = clamp(sy / SHY, .1, .9) * .6 + .2, x = Math.max(60, sx - z * SHX);
+    if (k === 'lure') { this.shells.push({ x0: -30, y0: this.wallH + 40, z0: z, x1: x, z1: z, t: 0, T: 1 + x / 1400, fx: { lure: K.T }, c: 'lure', s: -1, arc: 110, k: 1, lure: 1 }); this.emit('throw', {}); return true; }
+    if (K.fly === 'pass') { for (let i = 0; i < K.n; i++) this.planes.push({ id: K.id, K, x: -900 * K.tight - i * 420, z: clamp(z + (i ? rr(-.2, .2) : 0), .15, .85), y: this.wallH + 250 + i * 26, tx: x, a: 0, t: 0, pass: 1 }); this.emit('plane', { id: K.id, n: K.n }); return true; }
+    if (K.fly === 'orbit') { this.planes.push({ id: K.id, K, x: -700, z: .5, y: this.wallH + 330, tx: x, tz: z, t: 0, T: K.T, a: 0 }); this.emit('plane', { id: K.id, n: 1, orbit: 1 }); return true; }
+    // 大炮：先打信号，过一会儿才落。制导的自己找巨尸，没有就找最挤的地方
+    for (let i = 0; i < K.n; i++) {
+      let gx = x, gz = K.drop ? z : 0; if (K.guided) { const g = this.el.find(j => this.type[j] > 9 && !this.st[j]), c = g !== undefined ? { x: this.x[g], z: this.z[g] } : this.cluster(110); if (c) { gx = c.x; gz = c.z; } }
+      const x1 = Math.max(50, gx + rr(-K.sx, K.sx)), z1 = K.drop ? gz : rr(.06, .94); this.shells.push({ ...(K.drop ? { x0: x1 - 60, y0: 1700, arc: 0, T: 1 } : K.rocket ? { x0: -900 + rr(-60, 60), y0: this.wallH + 420, arc: 210, T: 1.35, rocket: 2 } : { x0: x1 - 760, y0: 1100, arc: 10, T: .7 }), z0: z1, x1, z1, t: -K.wait - i * K.gap - rr(0, .12), fx: { ...K, up: 0 }, c: 'barrage', s: -1, big: K.big, k: 1 + K.big * .7, sk: K.id }); }
+    this.emit('flare', { x, z, k, K }); return true;
+  },
+  // 子弹药：一发炸开撒一片
+  scatter(K, x, z, c) { for (let i = 0; i < K.sub; i++) this.subs.push({ t: rr(0, .5), x: Math.max(20, x + rr(-1, 1) * 150), z: clamp(z + rr(-.45, .45), .03, .97), K, c }); },
+  supStep(dt) {
+    if (this.rally > 0) this.rally -= dt; if (this.rapid > 0) this.rapid -= dt; const top = (x, z) => this.topAt(clamp((z * LANES) | 0, 0, LANES - 1), x);
+    for (let k = this.subs.length - 1; k >= 0; k--) { const s = this.subs[k]; if ((s.t -= dt) > 0) continue; this.subs[k] = this.subs[this.subs.length - 1]; this.subs.pop(); this.bang(s.x, Math.max(5, top(s.x, s.z) - 6), s.z, s.K.W, s.K.N, s.c, null, .3); }
+    for (let k = this.lures.length - 1; k >= 0; k--) { const L = this.lures[k]; L.t += dt; if (L.t > L.T || this.phase !== 'night') { this.emit('lureoff', { x: L.x, z: L.z }); this.lures.splice(k, 1); } }
+    for (let k = this.planes.length - 1; k >= 0; k--) this.fly(this.planes[k], dt) || this.planes.splice(k, 1);
+    if (this.hoseT > 0) this.hoseStep(dt); for (let k = this.doz.length - 1; k >= 0; k--) this.dozStep(this.doz[k], dt) || this.doz.splice(k, 1);
+  },
+  fly(p, dt) {
+    const K = p.K, top = (x, z) => this.topAt(clamp((z * LANES) | 0, 0, LANES - 1), x); p.t += dt; const far = this.viewR + 500;
+    if (p.pass) { // 从左飞到右，机炮在前面犁一条线，到了指的地方扔火箭弹、航弹
+      p.x += K.v * dt; const ix = p.x + 330, on = ix > 60 && ix < this.viewR - 20 && this.phase === 'night'; p.on = on; if (on) { p.a += K.rps * dt; while (p.a >= 1) { p.a--; const x = ix + rr(-30, 30) * K.tight, z = clamp(p.z + rr(-.09, .09) * K.tight, .03, .97), y = Math.max(5, top(x, z) - 6); if (rand() < .5) this.emit('strafe', { x0: p.x + 40, y0: p.y, z0: p.z, x, y, z }); this.bang(x, y, z, K.W, K.N, 'air', null, 0); } }
+      const B = K.rk || K.bomb, w = Math.max(80, p.tx) - (K.bomb ? 300 : 420); if (!p.dn && p.x > w) { p.dn = 1; for (let i = 0; i < B.n; i++) { const x1 = Math.max(60, p.tx + (i - (B.n - 1) / 2) * (K.bomb ? 260 : 46) + rr(-24, 24)); this.shells.push({ x0: p.x + 10, y0: p.y - 14, z0: p.z, x1, z1: clamp(p.z + rr(-.16, .16), .05, .95), t: -i * (K.bomb ? .3 : .07), T: K.bomb ? .95 : .5, arc: K.bomb ? -30 : 0, fx: B, c: 'air', s: -1, big: K.bomb ? 3.4 : 0, k: 1, ...(K.bomb ? { bomb: 1 } : { rocket: 1, sk: 'rs' }) }); } }
+      return p.x < far;
+    }
+    // 盘旋：进场、转圈、离场，三挺一起压一片
+    const T0 = 1.6 * K.tight, u = p.t - T0; if (u < 0) { p.x = -700 + (p.tx - 280 + 700) * (p.t / T0); return true; } if (u > p.T) { p.x += 420 * dt; p.y += 60 * dt; p.on = 0; return p.x < far; }
+    const a = u * .55 - Math.PI; p.x = p.tx + Math.cos(a) * 280; p.dir = -Math.sin(a) >= 0 ? 1 : -1; p.y = this.wallH + 330 + Math.sin(a) * 34; p.dep = Math.sin(a); p.on = this.phase === 'night'; if (!p.on) return true;
+    if (((p.t * 60) | 0) % 40 === 0) { const c = this.cluster(80); if (c) { p.gx = c.x; p.gz = c.z; } } p.ax = (p.ax ?? p.tx) + ((p.gx ?? p.tx) - (p.ax ?? p.tx)) * .03; p.az = (p.az ?? p.tz) + ((p.gz ?? p.tz) - (p.az ?? p.tz)) * .03;
+    let h = 0; for (let k = 0; k < 60 && h < 2 && this.n; k++) { const i = (rand() * this.n) | 0; if (this.st[i]) continue; const dx = this.x[i] - p.ax, dz = (this.z[i] - p.az) * 170; if (dx * dx + dz * dz > 92 * 92 || this.topAt(this.lane[i], this.x[i]) - this.y[i] > this.r[i] * 3) continue; h++; this.hurt(i, 100 * rr(.35, 1.65), 'air', 0, -30); }
+    if (((p.t * 60) | 0) % 2 === 0) { const q = rr(0, 6.28), d = Math.sqrt(rand()) * 92, x = p.ax + Math.cos(q) * d, z = clamp(p.az + Math.sin(q) * d / 170, .02, .98); this.emit('strafe', { x0: p.x, y0: p.y - 6, z0: .5, x, y: top(x, z), z, mg: 1 }); } return true;
+  },
+  // 水龙：一条水柱沿墙根来回扫，冲着的站不住，尸堆往外塌
+  hoseStep(dt) { this.hoseT -= dt; const t = this.hose0 - this.hoseT, z = this.hoseZ = .5 + .46 * Math.sin(t * 1.9), R = 230; for (let i = 0; i < this.n; i++) { const x = this.x[i]; if (x > R || x < -4 || this.tp[i] || Math.abs(this.z[i] - z) > .15) continue; const k = Math.min(1, this.im[i] * 1.4) * (1 - x / R * .6); this.vx[i] += 3400 * k * dt; this.vy[i] += 700 * k * dt; if (this.fl[i] < .12) this.fl[i] = .12; if (!this.st[i] && this.tum[i] < .4 && rand() < .1) this.tum[i] = GU + rr(.2, .7); this.burn[i] = Math.min(this.burn[i], .01); } },
+  // 推土机：开出去把尸堆往外推，再倒回来
+  dozStep(d, dt) {
+    if (d.wait > 0) { d.wait -= dt; return true; } d.t += dt; if (!d.back) { d.v += (150 - d.v) * dt * 2.4; if (d.x > 470) d.back = 1; } else { d.v += (-210 - d.v) * dt * 2.4; if (d.x < -90) return false; } d.x += d.v * dt;
+    for (let i = 0; i < this.n; i++) { const dx = this.x[i] - d.x; if (dx > 62 || dx < -54 || Math.abs(this.z[i] - d.z) > .17 || this.y[i] > 118 || this.tp[i] || this.x[i] < 0) continue; const k = this.im[i] < .1 ? .06 : 1; if (dx > 20 && !d.back) { this.vx[i] = Math.max(this.vx[i], (d.v * 1.25 + 40) * k); if (this.y[i] < 60) this.vy[i] += rr(0, 26) * k; if (this.fl[i] < .1) this.fl[i] = .1; if (this.st[i]) this.ct[i] += dt * 2; else if (this.y[i] < 34 && dx < 44 && rand() < dt * 5) { this.tum[i] = GU + .5; this.hurt(i, 900, 'log', 0, 0); } } else if (this.y[i] < 40 && rand() < dt * 9) { if (this.st[i]) this.ct[i] += 1; else this.hurt(i, 900, 'log', 0, 0); } }
+    return true;
+  },
+};

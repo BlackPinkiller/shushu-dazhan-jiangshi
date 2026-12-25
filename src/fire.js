@@ -1,0 +1,234 @@
+// 枪炮怎么打，打在身上是什么样。挂在 Sim 上用。数据在 arms.js，单位是真的：一米 22。
+// 丧尸 100 血，不随夜数涨。子弹：留在身子里的能量（焦耳）除以 13 是伤害，再看能穿几只。
+// 爆炸分两样。冲击波看比例距离 Z = 离炸点几米 / 装药（公斤 TNT）的立方根，地面爆炸的超压：Z 1.25 以内上千千帕，身子当场碎；2.6 以内一百七十千帕往上，断肢、掀飞，活不了；3.6 以内八十千帕，内伤；6.5 以内还有二三十千帕，站不住，往外倒一圈。
+// 破片往四面八方飞，前面的身子替后面的挡：小炮弹的破片轻，一个身子就挡住了；大炮弹的又重又快，能穿过去。碎掉的身子不挡。
+import { GUN, SEE } from './arms.js';
+import { MUZ } from './muzzle.js';
+import { LANES, SHX, SHY, DT, MAX, M, NX, NY, NC, X0, CELL, RK, WD, GRAV, GU, rand, rr, clamp, HEAD, ARM, ARMF, LEG, LEGF, HALF } from './base.js';
+// 直着打的枪口能压多低、抬多高（往上为正）。抛着打的不看这个
+const ARC = { rifle: [-1.12, .82], lmg: [-1.06, .4], hmg: [-.98, .44], snipe: [-.76, .22], fire: [-1.2, .32], tube: [-.95, .28], aa1: [-.62, 1.05], crew: [-.6, 1.15], cram: [-.6, 1.15], lob: [-.1, .5] };
+const HSX = { 2: .45, 4: .2, 5: .34, 6: .4, 7: .3, 8: .25, 10: .008, 11: .008, 12: .008, 13: .006 };      // 高级丧尸挨一枪爆头掉几成血
+const BLAST = new Set(['gren', 'aa', 'mortar', 'barrage', 'mine', 'gas', 'air']), GUNS = new Set(['rifle', 'lmg', 'hmg', 'snipe']);
+const BI = new Int32Array(MAX), BD = new Float32Array(MAX), BO = new Int32Array(MAX), BUK = 80, BC = new Int32Array(BUK + 2), LEFT = new Float32Array(24);
+const Z1 = 1.25, Z2 = 2.6, Z3 = 3.6, Z4 = 6.5;
+export const waveR = W => 3 * Math.cbrt(W) * M, fragR = N => Math.min(30 * M, Math.sqrt(N * .5 / (4 * Math.PI * .08)) * M);
+export const FIELD = {
+  wire: { name: '铁丝网', desc: '使经过的丧尸减速，并造成持续伤害', cost: 160, unlock: 1, lv: [{ n: '单层铁丝网', slow: .42, dps: 5 }, { n: '双层铁丝网', slow: .32, dps: 8 }, { n: '三层铁丝网', slow: .24, dps: 12 }], line: s => `${s.n}：减速 ${Math.round(100 - s.slow * 100)}%，每秒伤害 ${s.dps}` },
+  mine: { name: '地雷', desc: '丧尸经过时引爆，自动补充', cost: 300, unlock: 6, lv: [{ n: 'S 型反步兵跳雷', W: .18, N: 360, cd: 11 }, { n: 'M16 反步兵跳雷', W: .52, N: 560, cd: 10 }, { n: 'M18A1 “阔剑”地雷', W: .68, N: 1000, cd: 8 }], line: s => `${s.n}：装药 ${Math.round(s.W * 1000)} 克，${s.cd} 秒补充一次` },
+  trench: { name: '燃烧壕', desc: '尸潮到来时点燃，持续灼烧经过的丧尸', cost: 520, unlock: 11, lv: [{ n: '废机油燃烧壕', dps: 18, p: .1 }, { n: '柴油燃烧壕', dps: 24, p: .2 }, { n: '凝固汽油燃烧壕', dps: 32, p: .4 }], line: s => `${s.n}：每秒伤害 ${s.dps}` },
+};
+const FCOST = [1, 11, 90], FPOS = [1, 1.8, 3, 4.6, 6.4];
+export const Fire = {
+  // ---------- 爆炸 ----------
+  // fx：W 装药（TNT 公斤），N 有杀伤的破片，up 炸点比人堆高多少，at 破甲，inc 着火，fire 落地烧一片，lum 照明
+  land(fx, x, y, z, c, s, big) {
+    if (fx.lure) { this.lures.push({ x, z, t: 0, T: fx.lure }); this.emit('lure', { x, z }); return 0; } if (fx.sub) { this.scatter(fx, x, z, c); return 0; }
+    if (fx.lum) { this.lumT = Math.max(this.lumT, fx.lum); this.emit('flares', { x, z, T: fx.lum, n: 1 }); return 0; }
+    let h = 0; if (fx.W || fx.N) h = this.bang(x, y + (fx.up || 0), z, fx.W || 0, fx.N || 0, c, fx, big, s ? s.i + 1 : 0);
+    if (fx.at) { let b = -1, bd = 2500; for (let i = 0; i < this.n; i++) { const ty = this.type[i]; if (this.st[i] || ty !== 2 && ty !== 4 && ty < 9) continue; const dx = this.x[i] - x, dy = this.near(i, y) - y, dz = (this.z[i] - z) * 170, d = dx * dx + dy * dy + dz * dz; if (d < bd) { bd = d; b = i; } } if (b >= 0 && this.hurt(b, this.type[b] > 9 ? 4200 : 1e4, 'at', 200, 60)) h++; }
+    if (fx.fire) { this.pools.push({ x, z, r: fx.fire[0], t: 0, T: fx.fire[1], c, by: s ? s.i + 1 : 0 }); this.emit('pool', { x, y, z, r: fx.fire[0] }); }
+    if (s && h) s.kills += h; return h;
+  },
+  // 巨尸有四层楼高：炸在哪个高度都算挨着
+  near(i, y) { return this.type[i] > 9 ? clamp(y, this.y[i], this.y[i] + this.tall(i)) : this.y[i]; },
+  bang(x, y, z, W, N, c, fx, big, by = 0) {
+    const w1 = Math.cbrt(W) * M, Rf = N ? fragR(N) : 0, R = Math.max(w1 * Z4, Rf, 8), R2 = R * R, k0 = this.kills, inc = fx?.inc || 0, { ord, cs } = this; this.emit('boom', { x, y, z, R: Math.max(w1 * 3, 14), W, N, c, big: big || 0 });
+    // 只看炸得到的格子。格子是上一步排好的，刚倒下的、刚来的不要紧
+    let m = 0; const l0 = Math.max(0, Math.floor((z - R / 170) * LANES - .6)), l1 = Math.min(LANES - 1, Math.floor((z + R / 170) * LANES + .6)), c0 = clamp(((x - R - X0) / CELL | 0) - 1, 0, NX - 1), c1 = clamp(((x + R - X0) / CELL | 0) + 1, 0, NX - 1), r0 = clamp(((y - R) / CELL | 0) - 1, 0, NY - 1), r1 = clamp(((y + R) / CELL | 0) + 1, 0, NY - 1), n = this.n;
+    const see = i => { const dx = this.x[i] - x, dy = this.near(i, y) - y, dz = (this.z[i] - z) * 170, d = dx * dx + dy * dy + dz * dz; if (d < R2) { BI[m] = i; BD[m++] = Math.sqrt(d); } };
+    if (this.gridN > 0) { for (let l = l0; l <= l1; l++) for (let r = r0; r <= r1; r++) { const a = l * NC + r * NX; for (let b = cs[a + c0 + 1], e = a + c1 + 2 <= NC * LANES ? cs[a + c1 + 2] : this.gridN; b < e; b++) { const i = ord[b]; if (i < n) see(i); } } for (const i of this.el) if (i < n && (this.type[i] > 9 && y > 60 || this.type[i] === 6 && this.isKin(i))) see(i); } else for (let i = 0; i < n; i++) see(i);
+    // 从近到远
+    BC.fill(0); const q = BUK / R; for (let k = 0; k < m; k++) BC[((BD[k] * q) | 0) + 1]++; for (let k = 0; k <= BUK; k++) BC[k + 1] += BC[k]; for (let k = 0; k < m; k++) BO[BC[(BD[k] * q) | 0]++] = k;
+    LEFT.fill(1); const gas = c === 'gas', V = 230 + 330 * Math.min(1.9, w1 / M), stop = clamp(1 - .3 * Math.log10(1 + W * 9), .5, .95); let nb = 0;
+    for (let k = 0; k < m; k++) {
+      const i = BI[BO[k]], d = BD[BO[k]], dx = this.x[i] - x, dy = this.near(i, y) - y, dz = (this.z[i] - z) * 170, im = Math.min(1, this.im[i]), ty = this.type[i], big2 = im < .4 && ty !== 4 && ty !== 8; let h = 0, Z = w1 > 0 ? d / w1 : 99; if (dy < -20) Z *= 1.25;       // 压在底下的，上面的身子替它挡一点
+      if (Z < Z1) { // 炸点跟前：整个碎掉，躺着的也一样
+        if (this.st[i]) { if (this.mi[i] !== 255 && nb++ < 34) this.shed(i, 0, 1, V * .7); this.mi[i] = 255; this.life[i] = .01; continue; }
+        this.push(i, dx, dy, V, d); if (!big2 && !gas && ty < 4) { if (ty !== 3) { if (nb++ < 34) this.shed(i, 0, 1, V * .75); this.mi[i] = 255; } this.kill(i, c); continue; } h = 1000; }
+      else if (Z < Z2) h = 330 - 200 * (Z - Z1) / (Z2 - Z1); else if (Z < Z3) h = 90 * (Z3 - Z) / (Z3 - Z2);
+      if (N) { const o = ((Math.atan2(dz, dx) / 6.2832 + .5) * 8 | 0) % 8 + (dy > d * .5 ? 8 : dy < -d * .5 ? 16 : 0), r = Math.max(.35, d / M), e = N * .5 / (12.566 * r * r) * LEFT[o]; if (e > .02) { let w = 0, p = Math.exp(-e), u = rand(), a = p; while (u > a && w < 6) { w++; p *= e / w; a += p; } h += w * rr(35, 95); LEFT[o] *= 1 - Math.min(.85, .955 / (r * r)) * stop; } }
+      const dead = this.st[i]; if (Z < Z4) { const v = V * Math.exp(-(Z - 1) * .4) * rr(.75, 1.2); if (Z < Z3) { this.push(i, dx, dy, v, d); if (dead) this.ct[i] += this.life[i] * .3; else if (rand() < .6 && Math.abs(dz) > 9) this.lane[i] = clamp(this.lane[i] + Math.sign(dz), 0, LANES - 1); } else if (!big2) { this.vx[i] += Math.sign(dx || 1) * v * im; if (!dead && rand() < 1.15 - .16 * (Z - Z3)) { this.vy[i] += rr(20, 70) * im; this.fl[i] = Math.max(this.fl[i], .22); this.tum[i] = Math.max(this.tum[i], GU + rr(.3, 1.1)); } } }
+      if (h <= 0 || dead) continue; if (gas && this.type[i] === 3) h *= .3; if (inc && rand() < inc) this.ignite(i, 20, .004, by);
+      if (Z < Z2 && !big2 && this.type[i] !== 3 && this.hp[i] <= h && nb < 60) { const v = rand(), a = v < .3 ? LEG | LEGF : v < .5 ? HALF : v < .66 ? ARM | ARMF : v < .78 ? HEAD | ARM : v < .92 ? LEG | ARMF : 0; if (a && !(this.mi[i] & HALF)) { nb++; this.shed(i, a, 0, V * .5); this.mi[i] |= a; } this.hit[i] = 1; this.hp[i] -= h; this.kill(i, c); continue; }
+      this.hurt(i, h, c, 0, 0);
+    }
+    return this.kills - k0;
+  },
+  push(i, dx, dy, v, d) { const on = Math.max(1, Math.hypot(dx, dy + 24)), k = Math.min(1, this.im[i]); this.vx[i] += dx / on * v * k; this.vy[i] += (dy + 24) / on * v * k; this.fl[i] = Math.max(this.fl[i], .3 + v / 1100); this.tum[i] = Math.max(this.tum[i], GU + rr(.5, 1.5)); },
+  hurt(i, d, c, ix = 0, iy = 0) {
+    if (this.st[i]) { this.vx[i] += ix * .5; this.vy[i] += iy * .5; return false; } if (this.lit(i)) d *= 1.25; const ty = this.type[i];
+    if (this.rally > 0 && c !== 'glare') d *= 1.3; if (ty > 3 && !this.raw) { if (ty === 4) { if ((GUNS.has(c) || c === 'aa' && d < 600) && !this.ap) { d *= .07; if (rand() < .35) this.emit('ping', { x: this.x[i], y: this.y[i] + 8, z: this.z[i] }); } else if (BLAST.has(c)) d *= .6; } else if (ty < 9) { if (BLAST.has(c)) d *= .5; if (ty === 6 && c !== 'fire' && c !== 'gren') d *= .45; } else if (ty > 9) { const pl = ty === 12 && !this.vr[i]; if (BLAST.has(c)) d *= pl ? 2 : 3; else if (pl && c !== 'at') { d *= this.ap ? .3 : .04; if (rand() < .3) this.emit('ping', { x: this.x[i], y: this.y[i] + rr(20, this.tall(i) * .8), z: this.z[i] }); } else if (!this.ap && ty !== 11) d *= .3; ix = iy = 0; } else if (ty === 9) { if (BLAST.has(c)) d *= 2; ix *= .1; iy = 0; } }
+    this.hp[i] -= Math.min(d, 1e6); this.hit[i] = 1; this.vx[i] += ix * this.im[i]; this.vy[i] += iy * this.im[i];
+    if (ty !== 3 && ty < 9) this.sever(i, d, c); if (this.hp[i] > 0) { if (d > 30 && this.im[i] > .5 && ty !== 6 && rand() < .5) this.tum[i] = Math.max(this.tum[i], GU + rr(.2, .7)); return false; }
+    this.kill(i, c); return true;
+  },
+  // 打断。步枪子弹偶尔掀掉脑袋、打断一条胳膊；12.7 毫米往上、爆炸跟前的，胳膊腿当场就没了，正中的整个碎掉。没死的缺了胳膊接着走，腿没了就爬
+  sever(i, d, c) {
+    const dead = this.hp[i] <= 0, big = this.type[i] === 2 || this.type[i] === 4, had = this.mi[i], B = BLAST.has(c); if (!B && !GUNS.has(c) || had & HALF || this.st[i]) return; let m = 0; const u = rand(), v = rand();
+    if (B) { if (dead && d > (big ? 420 : 235) && u < .8) { this.shed(i, 0, 1, 250); this.mi[i] = 255; return; } if (d < 55 || u > (dead ? .5 : .24) * (big ? .4 : 1)) return; m = v < .42 ? LEG | LEGF : v < .62 ? ARM : v < .76 ? ARMF : dead ? v < .92 ? HALF : HEAD : ARM; }
+    else { const h = d > (big ? 500 : 260); if (u > (h ? .68 : dead ? .13 : .035) * (big && !h ? .1 : 1)) return; m = h ? dead ? v < .3 ? HALF : v < .52 ? HEAD : v < .72 ? ARM : v < .84 ? ARMF : LEG | LEGF : v < .6 ? ARM : v < .8 ? ARMF : LEG | LEGF : dead ? v < .62 ? HEAD : v < .85 ? ARM : ARMF : v < .75 ? ARM : LEG | LEGF; }
+    if (!(m & ~had)) return; this.shed(i, m, 0, B ? 210 : d > 260 ? 190 : 110); this.mi[i] |= m; if (!dead && m & LEG) { this.sp[i] *= .3; this.tum[i] = Math.max(this.tum[i], GU + .5); }
+  },
+  shed(i, m, all, p) { this.emit('gib', { x: this.ax[i], y: this.ay[i], z: this.z[i], i, id: this.id[i], v: this.vr[i], ty: this.type[i], f: this.fr[i], ro: this.dro[i], had: this.mi[i], m, all, p, vx: this.vx[i], vy: this.vy[i], r0: this.r0[i], burn: this.burn[i] > 0 }); },
+  // by：谁点着的（岗位序号加一），烧死了算在它头上；烧到旁边的也算它的
+  ignite(i, d, sp, by = 0) { if (by) this.by[i] = by; if (this.burn[i] <= 0) this.emit('ignite', { x: this.x[i], y: this.y[i], z: this.z[i] }); this.burn[i] = 3.2; this.bd[i] = Math.max(this.bd[i] * .98, d); this.spr = sp; if (this.st[i] && this.life[i] - this.ct[i] > 2.6) this.life[i] = this.ct[i] + 2.6; },
+  poolStep(dt) { // 地上烧着的一片
+    for (let k = this.pools.length - 1; k >= 0; k--) { const P = this.pools[k]; P.t += dt; if (P.t > P.T) { this.pools.splice(k, 1); continue; } P.k = (P.k || 0) + 1; if (P.k % 8) continue; const r2 = P.r * P.r;
+      for (let i = 0; i < this.n; i++) { const dx = this.x[i] - P.x; if (dx > P.r || dx < -P.r) continue; const dz = (this.z[i] - P.z) * 170; if (dx * dx + dz * dz > r2 || this.burn[i] > 1.4 || rand() > .06) continue; if (this.topAt(this.lane[i], this.x[i]) - this.y[i] > 34) continue; this.ignite(i, 26, .005, P.by || 0); } }
+  },
+  // 爆头。普通的一枪就倒，脑袋当场碎了；高级的按血量另算一大笔（重甲扣着铁锅，不是穿甲弹打不透多少）
+  headshot(j, d, c, ix, iy) {
+    const ty = this.type[j]; if (ty === 9 || this.st[j] || this.mi[j] & HEAD) return false; const at = { x: this.ax[j], y: this.ay[j], z: this.z[j], i: j, id: this.id[j], ty, f: this.fr[j], ro: this.dro[j], r0: this.r0[j], v: this.vr[j], vx: ix, d: 0 };
+    if (ty < 4 && ty !== 2) { this.mi[j] |= HEAD; this.emit('head', at); this.hurt(j, this.hp[j] + this.mhp[j], c, ix, iy); return true; }
+    const D = Math.round(d * 2.5 + this.mhp[j] * (HSX[ty] || .3) * (ty === 4 && !this.ap ? .3 : 1)); this.raw = 1; const k = this.hurt(j, D, c, ix, iy); this.raw = 0; if (k && ty < 9) this.mi[j] |= HEAD; at.d = D; at.dead = k; this.emit('head', at); return true;
+  },
+  // ---------- 找目标 ----------
+  sees(i, R = 560) { return this.x[i] < R || this.lumT > 0 || this.burn[i] > 0 || this.lit(i); }, // 没照着的时候能看清多远，看拿的什么
+  pick(R, range, k0 = 40, near = 0, mob = 0, G0 = null) { // 随机看一些，挑最该打的
+    let b = -1, bs = -1e9; const n = this.n, mk = this.markT > 0; if (!n) return -1;
+    for (let k = 0; k < k0; k++) {
+      const i = (rand() * n) | 0; if (this.st[i] || this.x[i] < -30 || this.x[i] > range || !this.sees(i, R)) continue; const dep = this.topAt(this.lane[i], this.x[i]) - this.y[i]; if (dep > this.r[i] * 3.2) continue;
+      let s = this.y[i] / this.wallH * 2.4 - this.x[i] / range * 1.3 + rand() * .7 - (this.fl[i] > 0 ? 1 : 0); if (this.lit(i)) s += 1.6; if (this.type[i] === 3 && this.x[i] > 90) s += .5; if (this.y[i] > this.wallH * .7) s += 1.6; if (mk && Math.abs(this.x[i] - this.markX) < 70) s += 1.5; if (near && Math.abs(this.x[i] - near) < 60) s += 1.2; if (G0) s -= 9 * this.off(G0, this.sx(i), this.sy(i));
+      if (s > bs) { bs = s; b = i; }
+    }
+    // 高级丧尸少，随机碰不上，单独看一遍：都会多打它几下，专打它的更上心
+    for (const i of this.el) { if (i >= n || this.st[i] || this.x[i] < -30 || this.x[i] > range || !this.sees(i, R * 1.15) || rand() > (.16 + .5 * mob) * clamp(1.3 - this.x[i] / 800, .15, 1) * (this.type[i] === 6 && this.es[i] !== 1 ? .25 : 1)) continue; if (this.topAt(this.lane[i], this.x[i]) - this.y[i] > this.r[i] * 3.2) continue; const s = 1.1 + 1.4 * mob + this.y[i] / this.wallH * 2.4 - this.x[i] / range * 1.3 + rand() * .9 - (this.type[i] === 4 && !this.apNow ? 2.2 : 0) + (this.es[i] === 1 ? .8 : 0) - (G0 ? 9 * this.off(G0, this.sx(i), this.sy(i)) : 0); if (s > bs) { bs = s; b = i; } }
+    return b;
+  },
+  cluster(R, far = 1e9, see = 560, min = 46, G0 = null) { // 找最挤的一团；太靠墙的不炸
+    let best = null, bs = 0; const n = this.n; if (!n) return null; const st = Math.max(1, (n / 200) | 0);
+    for (let k = 0; k < 14; k++) { const i = (rand() * n) | 0; if (this.st[i] || this.x[i] < min || this.x[i] > Math.min(far, this.viewR - 30) || (far < 1e8 && !this.sees(i, see))) continue; let s = 0; const x = this.x[i], z = this.z[i]; for (let j = k % st; j < n; j += st) { const dx = this.x[j] - x; if (dx > R || dx < -R || this.st[j]) continue; const dz = (this.z[j] - z) * 170; if (dx * dx + dz * dz < R * R) s += st; }
+      s *= 1 + .9 * Math.max(0, 1 - x / 420); if (this.lit(i)) s = s * 1.8 + 3; if (G0) s *= Math.max(.02, 1 - 3 * this.off(G0, x + z * SHX, this.y[i] + z * SHY)); if (s > bs) { bs = s; best = { x, z, i, id: this.id[i], t: this.t }; } }
+    return bs >= 1 ? best : null;
+  },
+  onTop(s) { let b = -1, d = 230; for (const i of this.tops) { const q = Math.hypot(this.sx(i) - s.x - s.z * SHX, this.sy(i) - this.wallH - s.z * SHY); if (i < this.n && !this.st[i] && q < d) { d = q; b = i; } } return b; },
+  birdNear(s, far) { let b = null, d = far; const x = s.x + s.z * SHX, y = this.wallH + s.y + s.z * SHY + 25; for (const q of this.birds) { if (q.st >= 8 || q.st === 5) continue; const e = Math.hypot(q.x + q.z * SHX - x, q.y + q.z * SHY - y) * (q.st === 3 ? .5 : 1); if (e < d) { d = e; b = q; } } return b; },
+  // ---------- 枪口 ----------
+  muzzle(s) { // 鼠的姿势是一格一格画好的，枪口跟着画走（tools/paint/combat.py 算的）
+    const Z = MUZ[s.g]; let a, b; if (!Z) return { x: s.x + 18, y: this.wallH + s.y + 20, z: s.z }; if (Z.tip) [a, b] = Z.tip; else if (Z.p) { const c = Math.cos(s.aim), q = Math.sin(s.aim); a = Z.p[0] + c * Z.l - q * Z.o; b = Z.p[1] + q * Z.l + c * Z.o; }
+    else { const n = Z.length - 1, u = clamp((s.aim - Z[0][0]) / (Z[n][0] - Z[0][0]), 0, 1) * n, k = Math.min(n - 1, u | 0), f = u - k; a = Z[k][1] + (Z[k + 1][1] - Z[k][1]) * f; b = Z[k][2] + (Z[k + 1][2] - Z[k][2]) * f; const e = s.aim < Z[0][0] ? s.aim - Z[0][0] : s.aim > Z[n][0] ? s.aim - Z[n][0] : 0; if (e) { const c = Math.cos(e), q = Math.sin(e); [a, b] = [a * c - b * q, a * q + b * c]; } }
+    return { x: s.x + a * RK * s.dir, y: this.wallH + s.y + b * RK, z: s.z };
+  },
+  // 枪口能转到哪：[最低, 最高]。画好的格子不够的，整只再歪一点补上（crew.js 的 frame 也照这个歪）
+  aimR(s) { return ARC[s.G.kind] || ARC.rifle; },
+  // 打 (tx, ty) 要转出枪口的范围多少；0 就是够得着
+  off(s, tx, ty) { const R = this.aimR(s), z = s.z * SHX, a = Math.atan2(ty - this.wallH - s.y - s.z * SHY - 18, Math.abs(tx - s.x - z - 14)); return a < R[0] ? R[0] - a : a > R[1] ? a - R[1] : 0; },
+  aimAt(s, tx, ty) { const Z = this.muzzle(s), mx = Z.x + Z.z * SHX, my = Z.y + Z.z * SHY, R = this.aimR(s); s.aimT = clamp(Math.atan2(ty - my, (tx - mx) * s.dir), R[0], R[1]); },
+  // ---------- 每把枪 ----------
+  weaponStep(dt) {
+    if (this.markT > 0) this.markT -= dt;
+    if (this.phase === 'lost' || this.phase === 'day') { for (const s of this.slots) { if (!s.K) continue; s.on = 0; s.rec *= .8; s.heat = 0; s.dir = 1; s.aimT = -.12; if (this.phase === 'lost') s.aim += (s.aimT - s.aim) * .1; } if (this.phase === 'lost') return; }
+    for (const s of this.slots) {
+      if (!s.g || !s.r) continue; if (s.on) s.ls = this.t; if (this.mute1) { s.on = 0; continue; } s.rec *= .82; if (s.pin > 0) { s.pin -= dt; s.on = 0; s.tid = -1; s.tb = null; s.dir = 1; continue; }        // 让鸟啄着、让丧尸扑着，缩着头打不了
+      s.aim += (s.aimT - s.aim) * .22; const G = s.G, A = G.ammo[s.am]; if (G.kind === 'fire') this.flame(s, A, dt); else if (G.kind === 'stick' || G.kind === 'rg' || G.kind === 'lob' || G.kind === 'tube' || G.kind === 'mortar' || G.kind === 'clip') this.lobber(s, G, A, dt); else this.gunner(s, G, A, dt);
+    }
+    this.shellStep(dt); this.logStep(dt); this.poolStep(dt);
+  },
+  // 直着打的：步枪、机枪、狙击、防空炮
+  gunner(s, G, A, dt) {
+    if (s.heat > 0) s.heat = Math.max(0, s.heat - dt * .16);
+    if (s.rl > 0) { s.rl -= dt * this.rlK(s); s.on = 0; if (s.rl <= 0) s.mag = G.mag; else return; }
+    if (s.mag <= 0 && G.mag < 2) s.mag = 1; if (s.mag <= 0) { s.rl = G.rl; s.bn = 0; s.tid = -1; this.emit('reload', { i: s.i }); return; }
+    s.cd -= dt * this.rofK(s) * (G.mag < 2 ? this.rlK(s) : 1); if (s.cd > .22) return; const aa = G.line === 'aa', see = SEE[G.rank], w1 = 60 / G.rpm;
+    // 先挑好、瞄上，再打。墙头上的、来啄的鸟先打
+    let b = s.tb, i = s.ti; if (b && (b.st >= 8 || b.st === 5 || aa && this.offAA(s, b) > 0 || !this.birds.includes(b))) b = s.tb = null;
+    if (!b && (s.tid < 0 || i >= this.n || this.id[i] !== s.tid || this.st[i])) {
+      i = -1; if (this.birds.length && G.line !== 'snipe' && !(s.nb > this.t) && (b = aa ? this.birdAA(s) : s.bn % G.bst ? null : this.birdNear(s, G.line === 'hmg' ? 260 : 380))) s.tb = b;
+      else if (aa) { // 盯住一团打完这一轮再换：每一步都换地方的话，枪口永远转不到位，就卡着不打了
+        const g = s.gc; if (!g || this.t - g.t > 3) s.gc = this.cluster(40, 2600, see, 16, s); else if (g.i < this.n && this.id[g.i] === g.id && !this.st[g.i]) g.x += (Math.max(16, this.x[g.i]) - g.x) * .15; if (!s.gc) { s.on = 0; s.cd = .16; s.aimT = .2; this.topUp(s, G); return; } s.gx = s.gc.x; s.gz = s.gc.z; s.gy = Math.max(5, this.topAt(clamp((s.gz * LANES) | 0, 0, LANES - 1), s.gx) - 6); }
+      else { i = this.onTop(s); if (i < 0) { this.apNow = A.ap; i = G.line === 'snipe' ? this.bigOne(s) : this.pick(see, 1900, G.rpm > 700 ? 22 : 40, s.bn % G.bst ? s.nx : 0, s.K.mob ? 1 : 0, s); } if (i < 0) { s.on = 0; s.cd = Math.max(s.cd, .12); s.dir = 1; this.topUp(s, G); return; } s.ti = i; s.tid = this.id[i]; s.nx = this.x[i]; } }
+    const tx = b ? b.x + b.z * SHX + b.vx * .08 : aa ? s.gx + s.gz * SHX : this.sx(i), ty = b ? b.y + b.z * SHY + b.vy * .08 : aa ? s.gy + s.gz * SHY : this.sy(i);
+    s.dir = G.L.turn && tx < s.x + s.z * SHX - 6 ? -1 : 1; this.aimAt(s, tx, ty); s.on = 1; if (b) s.aim += (s.aimT - s.aim) * .3; if (s.cd > 0) return;
+    // 枪口转到位了才打。离得近的一点点角度差不碍事；老是对不上的（绕着飞的鸟、窜得快的）换一个打
+    if (Math.abs(s.aimT - s.aim) > Math.max(.1, 15 / Math.hypot(tx - s.x - s.z * SHX, ty - this.wallH - s.y - s.z * SHY))) { s.cd = .03; if ((s.wt = (s.wt || 0) + .03 + dt) > .7) { s.wt = 0; if (b) s.nb = this.t + 1.6; s.tb = s.gc = null; s.tid = -1; } return; } s.wt = 0;
+    let g = 0; while (s.cd <= 0 && s.mag > 0 && g++ < 4) {
+      if (!(s.K.save && rand() < s.K.save)) s.mag--; s.bn++; s.cd += w1 * (G.bst > 1 ? 1 : rr(.9, 1.1)); if (G.bst > 1 && s.bn % G.bst === 0) { s.cd += G.gap * rr(.85, 1.15); s.tid = -1; s.tb = null; s.gc = null; }
+      s.heat = Math.min(1, s.heat + (G.kind === 'hmg' && !A.W ? .0035 : .002) * (G.id === 'vickers' ? 0 : 1)); if (aa && !b) { const q = 1 - s.K.spr; s.gx = Math.max(12, s.gc ? s.gc.x + rr(-34, 34) * q : s.gx); s.gz = clamp((s.gc ? s.gc.z : s.gz) + rr(-.12, .12) * q, .02, .98); s.gy = Math.max(5, this.topAt(clamp((s.gz * LANES) | 0, 0, LANES - 1), s.gx) - 6); } this.shoot(s, G, A, b, i, aa);
+      if (G.rpm > 200 && s.bn % (G.bst > 1 ? 4 : 1) === 0) s.tid = -1; if (i >= 0 && (i >= this.n || this.st[i])) { s.tid = -1; break; } if (aa) s.tid = -1;
+    }
+  },
+  topUp(s, G) { if (s.mag < G.mag * .5 && G.mag > 1 && (s.bn || s.mag)) { s.rl = G.rl; s.mag = 0; s.bn = 0; } },       // 没得打的时候把弹匣换满
+  birdAA(s) { let b = null, bd = 1100; const x0 = s.x + s.z * SHX + 10; for (const q of this.birds) { if (q.st >= 8 || q.st === 5) continue; const X = q.x + q.z * SHX, Y = q.y + q.z * SHY - this.wallH - s.z * SHY; if (X < x0 + 14 || Y < -20 || this.offAA(s, q) > 0) continue; const d = Math.hypot(X - x0, Y) * (q.v ? .45 : 1); if (d < bd) { bd = d; b = q; } } return b; },
+  // 防空炮打这只鸟，枪口要转出范围多少
+  offAA(s, q) { return this.off(s, q.x + q.z * SHX, q.y + q.z * SHY); },
+  bigOne(s) { let b = -1, bs = -1e9; const n = this.n, k0 = Math.max(1, (n / 1200) | 0); const E = this.el, m = E.length; for (let q = 0, j = 0; q < m || j < n; ) { let i0; if (q < m) i0 = E[q++]; else { i0 = j; j += k0; } const j0 = i0; if (j0 >= n) continue; { const j = j0; if (this.st[j] || this.x[j] < 10 || this.x[j] > this.viewR || this.z[j] > 1.06) continue; if (this.topAt(this.lane[j], this.x[j]) - this.y[j] > this.r[j] * 2.4) continue; const ty = this.type[j], v = (ty === 5 ? 12 : ty === 7 || ty === 8 ? 11 : ty === 4 ? (this.apNow ? 9 : 1) : ty === 10 ? (this.apNow ? 9.5 : 5) : ty === 9 ? 4 : ty === 2 || ty === 6 ? 9 : ty === 3 && this.x[j] > 140 ? 2 : 0) + this.y[j] / this.wallH * 3 - this.x[j] / 900 + rand() - 14 * this.off(s, this.sx(j), this.sy(j)); if (v > bs) { bs = v; b = j; } } } return b; },
+  shoot(s, G, A, b, i, aa) {
+    const Z = this.muzzle(s), x0 = Z.x + Z.z * SHX, y0 = Z.y + Z.z * SHY, tr = G.rpm < 700 || s.bn % (G.rpm > 2500 ? 5 : 2) === 0; s.rec = 1; const fx = (x1, y1) => { if (tr) this.emit('shot', { i: s.i, g: G.id, x0, y0, x1, y1 }); };
+    if (b) { const X = b.x + b.z * SHX, Y = b.y + b.z * SHY, k = (A.air || 1) * (1 + s.K.air); if (aa && (A.W || A.N)) { const jx = rr(-26, 26) / k, jy = rr(-22, 22) / k; fx(X + jx, Y + jy); this.flak(X + jx, Y + jy, (waveR(A.W) + 10 + A.N * .05) * Math.sqrt(k), 95 * k); } else if (rand() < (aa ? .3 : .16) * k) { fx(X, Y); this.birdHurt(b, A.dep / 13); } else fx(X + rr(-24, 24), Y + rr(-20, 20)); return; }
+    if (aa) { const x = s.gx + rr(-10, 10), l = clamp((s.gz * LANES) | 0, 0, LANES - 1); if (A.dep) { let j = -1, bd = 60; for (let k = 0; k < 40; k++) { const q = (rand() * this.n) | 0; if (this.st[q]) continue; const d = Math.abs(this.x[q] - x) + Math.abs(this.lane[q] - l) * 7; if (d < bd && this.topAt(this.lane[q], this.x[q]) - this.y[q] < this.r[q] * 3) { bd = d; j = q; } } if (j < 0) { fx(x + s.gz * SHX, s.gy + s.gz * SHY); return; } this.pierce(s, G, A, j, fx); return; } fx(x + s.gz * SHX, s.gy + s.gz * SHY + (A.up || 0)); this.land(A, x, s.gy, s.gz, 'aa', s); return; }
+    if (rand() < (1 - G.acc) * (1 - Math.min(.8, this.alive / 700)) * (1 - this.accK(s, i))) { fx(this.sx(i) + rr(-30, 50), this.sy(i) + rr(-16, 16)); return; }      // 打散的单只容易打空，人挤人的时候打不空
+    if (A.mark) { this.markT = 1.2; this.markX = this.x[i]; } if (A.W || A.N) { fx(this.sx(i), this.sy(i)); this.ap = A.ap; this.hurt(i, (A.dep || 4000) / 13 * rr(.5, 1.5), G.line, 120, 40) && s.kills++; this.ap = 0; this.land(A, this.x[i], this.y[i], this.z[i], G.line, s); return; }
+    this.pierce(s, G, A, i, fx);
+  },
+  // 一发子弹打中 i，同一条线上后面的接着穿
+  pierce(s, G, A, i, fx) {
+    const Z = this.muzzle(s), k0 = this.kills, x0 = this.x[i], y0 = this.y[i], X = this.sx(i), Y = this.sy(i), dn = Math.hypot(x0 - Z.x, y0 - Z.y) || 1, ux = (x0 - Z.x) / dn, uy = (y0 - Z.y) / dn, l = this.lane[i], p = Math.min(200, A.dep / 25); let left = A.pen - 1, d = A.dep / 13, ex = x0, ey = y0;
+    this.ap = A.ap; const hit = j => { if (s.K.slow) this.slow[j] = Math.min(this.slow[j], s.K.slow); if (A.inc && rand() < A.inc) this.ignite(j, 18, .004, s.i + 1); const q = d * rr(.35, 1.65) * (A.dep > 4000 ? 1.4 : 1); if (rand() < this.hsOf(s, j) && this.headshot(j, q, G.line, ux * p + 20 * s.dir, 20)) s.hd = (s.hd || 0) + 1; else this.hurt(j, q, G.line, ux * p + 20 * s.dir, 20); }; hit(i);
+    if (left > 0) { let m = 0; const { ord, cs } = this, a = this.gridN > 0 ? cs[l * NC + 1] : 0, e = this.gridN > 0 ? (l + 1 < LANES ? cs[(l + 1) * NC + 1] : this.gridN) : this.n; for (let b = a; b < e; b++) { const j = this.gridN > 0 ? ord[b] : b; if (j >= this.n || this.st[j] || j === i || this.lane[j] !== l) continue; const ax = this.x[j] - x0, ay = this.y[j] - y0, t = ax * ux + ay * uy; if (t < 0 || t > (A.dep > 7000 ? 340 : 220) || Math.abs(ax * uy - ay * ux) > this.r[j] * .8) continue; BI[m] = j; BD[m++] = t; }
+      while (left-- > 0 && m > 0) { let q = 0; for (let k = 1; k < m; k++) if (BD[k] < BD[q]) q = k; const j = BI[q]; BI[q] = BI[--m]; BD[q] = BD[m]; d *= .85; hit(j); ex = this.x[j]; ey = this.y[j]; } }
+    this.ap = 0; s.kills += this.kills - k0; fx(X + ex - x0, Y + ey - y0);
+  },
+  // 抛着打的：手榴弹、榴弹、火箭筒、迫击炮
+  lobber(s, G, A, dt) {
+    const k = A.slow || 1, T = 60 / G.rpm * k, rk = this.rlK(s), q0 = 1 - s.K.spr; s.cd -= dt * this.rofK(s) * (G.mag < 2 ? rk : 1); if (s.rl > 0) { s.rl -= dt * rk; s.cyc = clamp(1 - s.rl / G.rl, 0, 1); if (s.rl <= 0) s.mag = G.mag; else return; } if (G.mag < 2) s.cyc = clamp(1 - s.cd / T, 0, 1); if (s.cd > 0) return;
+    if (s.mag <= 0 && G.mag > 1) { s.rl = G.rl; s.cyc = 0; return; } const see = SEE[G.rank], rng = Math.min((A.rng || G.rng || 1e4) * (1 + s.K.rng), this.viewR), mor = G.line === 'mortar', dir = G.kind === 'tube' || A.shot; let X = 0, Z = 0, i = -1; const g = dir ? s.tg : null;
+    if (g && this.t - g.t < 1.2 && (g.i < 0 || g.i < this.n && this.id[g.i] === g.id && !this.st[g.i])) { i = g.i; X = i >= 0 ? this.x[i] : g.x; Z = i >= 0 ? this.z[i] : g.z; } else
+    if (A.lum) { if (this.lumT > 3 || !this.horde && this.alive < 8) { s.cd = .3; s.cyc = .96; s.on = 0; return; } X = 420; Z = .5; }
+    else if (A.shot) { i = this.pick(see, rng, 40); if (i < 0) { s.cd = .15; s.on = 0; s.cyc = 1; return; } X = this.x[i]; Z = this.z[i]; }
+    else {
+      if (A.at) { let bs = 1e9; for (let j = 0; j < this.n; j++) if ((this.type[j] === 2 || this.type[j] === 4 || this.type[j] > 8) && !this.st[j] && this.x[j] > (mor ? 90 : 20) && this.x[j] < rng && this.sees(j, see)) { const v = this.x[j] + rand() * 200; if (v < bs) { bs = v; X = this.x[j]; Z = this.z[j]; } } }
+      if (!X && mor && this.el.length && rand() < .3) { const e = this.el[(rand() * this.el.length) | 0]; if (e < this.n && !this.st[e] && this.type[e] !== 6 && this.x[e] > 150 && this.x[e] < rng && this.sees(e, see)) { X = this.x[e]; Z = this.z[e]; } }
+      if (!X && G.line === 'gren') { let h = s.K.pile ? 16 : 34; for (let l = 0; l < LANES; l++) for (let x = 20; x < Math.min(300, rng); x += 16) { const t = this.topAt(l, x) - x * .12 + rand() * 12; if (t > h) { h = t; X = x; Z = (l + .5) / LANES; } } }
+      if (!X) { const c = this.cluster(50, rng, see, mor && A.W > 1 ? 150 : 46, G.kind === 'tube' ? s : null); if (!c) { s.cd = .15; s.cyc = Math.max(s.cyc, .96); s.on = 0; return; } X = c.x; Z = c.z; } }
+    if (dir && (!g || X !== g.x)) s.tg = { x: X, z: Z, i, id: i >= 0 ? this.id[i] : 0, t: g && g.i === i && i >= 0 && this.t - g.t < 1.2 ? g.t : this.t }; const l = clamp((Z * LANES) | 0, 0, LANES - 1), ty = this.topAt(l, X); if (G.kind === 'tube') { this.aimAt(s, X + Z * SHX, ty * .7 + Z * SHY); s.on = 1; if (Math.abs(s.aimT - s.aim) > .1) { s.cd = .03; return; } } else if (A.shot) { this.aimAt(s, X + Z * SHX, this.sy(i)); if (Math.abs(s.aimT - s.aim) > .1) { s.cd = .03; return; } } s.tg = null; s.on = 1; s.mag--; s.cd = T * rr(.95, 1.05); if (G.mag < 2) { s.mag = 1; s.cyc = 0; } s.rec = 1; s.bn++;
+    const Q = this.muzzle(s), sc = mor ? 26 : 12;
+    if (A.shot) { this.emit('shot', { i: s.i, g: G.id, x0: Q.x + Q.z * SHX, y0: Q.y + Q.z * SHY, x1: X + Z * SHX, y1: this.y[i] + Z * SHY }); const k0 = this.kills; for (let k = 0; k < A.shot; k++) { let j = -1, bd = 50; const x = X + rr(-46, 46), z = clamp(Z + rr(-.26, .26), 0, 1); for (let q = 0; q < 22; q++) { const e = (rand() * this.n) | 0; if (this.st[e]) continue; const d = Math.abs(this.x[e] - x) + Math.abs(this.z[e] - z) * 90; if (d < bd) { bd = d; j = e; } } if (j >= 0) this.hurt(j, A.dep / 13 * rr(1, 3.4), 'gren', 90, 30); } s.kills += this.kills - k0; return; }
+    const tube = G.rocket, D = Math.hypot(X - Q.x, Q.y - ty); this.shells.push({ x0: Q.x, y0: Q.y, z0: s.z, x1: Math.max(14, X + rr(-sc, sc) * q0), z1: clamp(Z + rr(-.1, .1) * q0, .02, .98), t: 0, T: tube ? .12 + D / 2600 : mor ? .95 + X / 1500 : .62 + this.wallH / 900 + X / 1400, fx: A, c: G.line, g: G.id, s: s.i, arc: tube ? 12 : mor ? 330 : G.kind === 'stick' ? 120 : 90, k: G.k || 1, rocket: tube ? 1 : 0 });
+    this.emit(mor ? 'launch' : 'toss', { i: s.i, g: G.id, x: Q.x, y: Q.y, z: s.z, a: s.aim });
+  },
+  shellY(S, u) { return S.y0 + ((S.y1 || 0) - S.y0) * u + 4 * (S.arc ?? 330) * u * (1 - u); },
+  shellStep(dt) {
+    for (let k = this.shells.length - 1; k >= 0; k--) { const S = this.shells[k]; S.t += dt; if (S.t < 0) continue; const u = S.t / S.T, l = clamp((S.z1 * LANES) | 0, 0, LANES - 1); if (u < 1 && !(u > .5 && this.topAt(l, S.x1) + (S.fx?.up || 0) > this.shellY(S, u))) continue;
+      this.shells.splice(k, 1); this.land(S.fx, S.x1, Math.max(5, this.topAt(l, S.x1) - 6), S.z1, S.c, S.s >= 0 ? this.slots[S.s] : null, S.big); }
+  },
+  flame(s, A, dt) { // 喷一阵歇一阵：换罐、背新罐
+    const G = s.G; if (s.ft < 0) { s.ft += dt * this.rlK(s); s.on = 0; return; } const Z = this.muzzle(s), mx = Z.x + Z.z * SHX, my = Z.y + Z.z * SHY; s.range = A.rng; s.wide = A.wide * (1 + s.K.wide);
+    s.tk -= dt; if (s.tk <= 0) { s.tk = .12; const i = this.pick(560, A.rng + 30); if (i >= 0) { s.tx = this.sx(i); s.ty = this.sy(i); if (!s.on) { s.fx = s.tx; s.fy = s.ty; } s.on = 1; } else s.on = 0; }
+    if (!s.on) return; s.ft += dt; if (s.ft > G.on * (1 + s.K.on)) { s.ft = -G.off; this.emit('reload', { i: s.i }); } const e = Math.min(1, dt * 2.6); s.fx += (s.tx - s.fx) * e; s.fy += (s.ty - s.fy) * e; this.aimAt(s, s.fx, s.fy); const da = Math.atan2(s.fy - my, s.fx - mx); s.sag = Math.max(0, s.aim - da); s.fu = Math.min(A.n * .5, (s.fu || 0) + A.n * dt); s.rec = .3 + .3 * rand(); s.dx = Math.cos(da); s.dy = Math.sin(da);
+    for (let k = 0; k < 60 && s.fu >= 1; k++) { const i = (rand() * this.n) | 0; if (i >= this.n) break; if (this.burn[i] > 1 || this.st[i]) continue; const ax = this.sx(i) - mx, ay = this.sy(i) - my, t = ax * s.dx + ay * s.dy; if (t < 8 || t > A.rng || Math.abs(ax * s.dy - ay * s.dx) > (14 + t * .15) * s.wide) continue; s.fu--; this.ignite(i, A.dps, .006, s.i + 1); }
+  },
+  // ---------- 技能 ----------
+  rollLog(n = 5) {
+    const dmg = 260; for (let k = 0; k < n; k++) { const zc = clamp([.2, .53, .83][k % 3] + rr(-.05, .05), .18, .84); this.logs.push({ x: -14, y: this.wallH + 22, z: zc, hl: .185, wait: k * .2 + (k / 3 | 0) * .55 + rr(0, .06), vx: rr(215, 270), vy: rr(120, 180), r: rr(15.5, 18.5), rot: rr(0, 6), yaw: rr(-.07, .07), vyaw: rr(-.12, .12), t: 0, dmg, fire: 0, v: k & 1, rest: 0 }); }
+    this.emit('log', { n }); return true; },
+  rollDrum(n = 3) { for (let k = 0; k < n; k++) this.logs.push({ drum: 1, x: -14, y: this.wallH + 16, z: [.2, .5, .8, .35, .65, .5][k % 6] + rr(-.05, .05), hl: .075, wait: k * .38, vx: rr(190, 330), vy: rr(90, 170), r: 12, rot: rr(0, 6), yaw: 0, vyaw: rr(-.1, .1), t: 0, dmg: 160, v: 0, rest: 0 }); this.emit('log', { n: 2 }); return true; },
+  burst(L) { const l = clamp((L.z * LANES) | 0, 0, LANES - 1); this.pools.push({ x: L.x, z: L.z, r: 78, t: 0, T: 15, c: 'fire' }); this.bang(L.x, this.topAt(l, L.x) * .8 + 8, L.z, .16, 0, 'fire', { inc: .9 }, .9); this.emit('pool', { x: L.x, y: L.y, z: L.z, r: 78 }); },
+  topIn(L, x) { let a = 0, c = 0; for (let l = Math.max(0, Math.floor((L.z - L.hl) * LANES)); l <= Math.min(LANES - 1, Math.floor((L.z + L.hl) * LANES)); l++) { a += this.topAt(l, x); c++; } return c ? a / c : 0; },
+  logStep(dt) {
+    for (let k = this.logs.length - 1; k >= 0; k--) {
+      const L = this.logs[k]; if (L.wait > 0) { L.wait -= dt; if (L.wait <= 0) this.emit('logoff', { x: L.x, y: L.y, z: L.z }); continue; } L.t += dt;
+      if (L.rest) { L.rest += dt; L.y += (Math.max(0, this.topIn(L, L.x) * .5) + L.r * .8 - L.y) * .1; if (L.rest > 7) this.logs.splice(k, 1); continue; }
+      L.vy -= GRAV * .62 * dt; L.x += L.vx * dt; L.y += L.vy * dt; L.yaw += L.vyaw * dt; const av = this.topIn(L, L.x), fl = (L.x < 4 ? this.wallH : av * .72) + L.r * .92;
+      if (L.y < fl) { const imp = -L.vy; if (L.drum && L.x > 10 && (imp > 130 || L.t > 1.6)) { this.burst(L); this.logs.splice(k, 1); continue; } L.y += (fl - L.y) * .6; if (imp > 130) { this.emit('thud', { x: L.x, y: fl - L.r, z: L.z, p: imp, log: 1 }); L.vyaw = rr(-.5, .5) * Math.min(1, imp / 500); } L.vy = imp > 130 ? imp * rr(.22, .36) : 0; const sl = (this.topIn(L, L.x - 16) - this.topIn(L, L.x + 16)) / 32; L.vx += clamp(sl, -.25, 1.6) * 1250 * dt; L.w = L.vx / L.r; if (av < 14 && L.x > 10) L.vx *= .9955; }
+      L.vx = Math.min(L.vx, 640); L.w = L.w === undefined ? 8 : L.w; L.rot += L.w * dt; const R = L.r + 9;
+      for (let i = 0; i < this.n; i++) { const dx = this.x[i] - L.x; if (dx > R + 8 || dx < -R) continue; const dy = this.y[i] - L.y; if (dy > R || dy < -R - 12) continue; const dz = this.z[i] - L.z; if (dz > L.hl + .03 || dz < -L.hl - .03 || dx * dx + dy * dy > (R + 5) * (R + 5)) continue; if (this.hit[i] > .75 && !this.st[i]) continue; const v = Math.max(120, L.vx), up = dy > -4, was = this.st[i]; this.fl[i] = up ? .55 : .3; this.tum[i] = GU + rr(.5, 1.2); this.hurt(i, L.dmg * (v / 380), 'log', 0, 0); const j = Math.min(1, this.im[i] * 1.1); if (up && rand() < .75) { this.vx[i] = v * rr(.7, 1.5) * j; this.vy[i] = rr(140, 430) * j; } else { this.vx[i] += v * .4 * j; this.vy[i] += rr(-30, 60); } if (!was) L.vx *= this.im[i] < .3 ? .88 : .9975; }
+      if ((L.t > .8 && L.vx < 46) || L.t > 9) { L.rest = .001; this.emit('logend', { x: L.x, y: L.y, z: L.z }); } if (L.x > this.spawnX + 60) this.logs.splice(k, 1);
+    }
+  },
+  // 强光：几秒钟里把灯开到头，照着的走不动、冒烟
+  glare(x, y, T = 5.5) { const L = this.light; L.hot = L.hot0 = T; if (x !== undefined) { L.x = this.auto.x = x; L.y = this.auto.y = y; } this.emit('glare', {}); return true; },
+  glareStep(dt) { const L = this.light; L.hot -= dt; L.k = (L.k || 0) + 1; if (L.k % 6) return; for (let i = 0; i < this.n; i++) { if (!this.lit(i)) continue; if (this.st[i]) { this.ct[i] += .2; continue; } this.dz[i] = 1; this.eye[i] = 0; this.hp[i] -= 14 * dt * 6; if (rand() < .03) this.emit('sear', { x: this.x[i], y: this.y[i], z: this.z[i] }); if (this.hp[i] <= 0) this.kill(i, 'glare'); } },
+  // ---------- 场上的东西 ----------
+  fst(s, up = 0) { return FIELD[s.type].lv[Math.min(2, s.lv - 1 + up)]; },
+  fCost(s, type) { const W = FIELD[type || s.type]; return s.type && s.lv >= 3 ? 1e99 : Math.round(W.cost * FCOST[s.type ? s.lv : 0] * FPOS[s.i] / 10) * 10; },
+  buyField(s, type) { const c = this.fCost(s, type); if (this.money < c) return false; this.money -= c; if (!s.type) { s.type = type; s.lv = 1; s.armed = 1; } else s.lv++; this.emit('build', { x: s.x, z: .3, y: 0, i: -1 }); return true; },
+  fieldStep(dt) {
+    for (const s of this.fslots) { if (!s.type) continue; const S = this.fst(s); if (s.type === 'mine' && !s.armed) { s.cd -= dt; if (s.cd <= 0) { s.armed = 1; } }
+      if (s.type === 'trench') s.on += ((this.phase === 'night' && this.horde ? 1 : 0) - s.on) * .03;
+      if (this.phase !== 'night') continue; const w = s.type === 'wire' ? 34 : s.type === 'mine' ? 12 : 22;
+      for (let i = 0; i < this.n; i++) { if (this.st[i]) continue; const dx = this.x[i] - s.x; if (dx > w || dx < -w || this.y[i] > 34) continue;
+        if (s.type === 'wire') { this.slow[i] = S.slow; this.hp[i] -= S.dps * dt; if (this.hp[i] <= 0) this.kill(i, 'wire'); }
+        else if (s.type === 'mine') { if (s.armed && rand() < .25) { s.armed = 0; s.cd = S.cd; for (const z of [.2, .5, .8]) this.bang(s.x + rr(-8, 8), 14, z, S.W, S.N, 'mine', null, 1); break; } }
+        else if (s.on > .5 && rand() < S.p) this.ignite(i, S.dps, .01); } }
+  },
+};
