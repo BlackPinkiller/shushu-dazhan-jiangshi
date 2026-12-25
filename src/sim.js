@@ -8,6 +8,7 @@ import { Elite, elitePlan } from './elite.js';
 import { Fire } from './fire.js';
 import { Boss, BOSS, bossAt, bossName } from './boss.js';
 import { Tech } from './tech.js';
+import { MyGun } from './mygun.js';
 export * from './base.js'; export { FIELD, WIREW } from './fire.js'; export { LINES, LINE, GUN, SLOTS } from './arms.js'; export { SKILLS, SUP, SK_MAX } from './support.js'; export { EL } from './elite.js'; export { BOSS, LOOT, bossAt, bossName } from './boss.js';
 const DAZE = 2.4, ITER = 4; export const GRAV_R = 520;
 
@@ -43,7 +44,7 @@ export class Sim {
     this.cs = new Int32Array(NC * LANES + 1); this.ord = I(); this.pair = new Int32Array(MAX * 14); this.np = 0;
     this.top = new Float32Array(LANES * NCOL);   // 每条、每一列尸堆有多高
     this.cap = MAX; this.shells = []; this.logs = []; this.birds = []; this.tops = []; this.queue = []; this.pools = []; this.gasQ = []; this.el = []; this.acid = []; this.hurl = []; this.subs = []; this.lures = []; this.planes = []; this.marks = []; this.doz = []; this.rally = this.rapid = this.hoseT = 0; this.spawnX = 1430; this.viewR = 1290;
-    this.scrap = 0; this.mods = {}; this.lights = [0, 1].map(k => ({ k, x: 300 + k * 700, y: 60, tx: 300 + k * 700, ty: 60, gx: 300 + k * 700, gy: 60, vx: 0, vy: 0, tt: 0, id: -1, r: 95, man: false, hot: 0 })); this.light = this.lights[0]; this.lumT = 0; this.markT = 0; this.markX = 0;
+    this.scrap = 0; this.mods = {}; this.lights = [0, 1].map(k => ({ k, x: 300 + k * 700, y: 60, tx: 300 + k * 700, ty: 60, gx: 300 + k * 700, gy: 60, vx: 0, vy: 0, tt: 0, id: -1, r: 95, hot: 0 })); this.myInit(); this.light = this.lights[0]; this.lumT = 0; this.markT = 0; this.markX = 0;
     this.money = 0; this.night = 1; this.best = 0; this.phase = 'day'; this.pt = 0; this.kills = 0; this.earned = 0; this.wall = 0;
     this.done = new Set([...Object.values(GUN).filter(g => g.rank === 1).map(g => g.id), ...Object.keys(SKILLS).filter(k => !SKILLS[k].items && !SKILLS[k].rp), 'gun75']); this.sown = { gun75: 1 }; this.sup = { field: 'gun75' }; this.deck = ['log']; this.curs = { gun: null, sup: null, sk: null }; this.banks = { gun: 0, sup: 0, sk: 0 }; this.pts = {}; this.loot = {}; this.lootN = 0; this.lootQ = []; this.boss = null; this.bossN = 0; this.bossQ = []; this.bossK = 0; this.eN = 0; this.rN = 0; this.rack = {}; this.pref = {}; this.cd = {};
     this.slots = SLOTS.map((q, i) => ({ y: 0, ...q, i, x: ROWX[q.row], g: null, G: null, type: null, am: 0, kills: 0, r: null, lds: [null, null], K: null })); for (const s of this.slots) this.idle(s); for (const k in START) this.arm(this.slots[k], START[k]);
@@ -84,7 +85,7 @@ export class Sim {
   // ---------- 一步 ----------
   step() {
     const dt = DT; this.t += dt; this.wallH += (wallHOf(this.wall) - this.wallH) * .06;
-    this.phaseStep(dt); this.spawnStep(dt); this.lightStep(dt); this.eliteStep(dt); this.bossStep(dt); this.weaponStep(dt); this.supStep(dt); this.ratStep(dt); this.birdStep(dt); this.fieldStep(dt); if (this.gasQ.length) for (const q of this.gasQ.splice(0, 6)) this.bang(...q, .03, 0, 'gas'); this.physics(dt); this.statStep(dt);
+    this.phaseStep(dt); this.spawnStep(dt); this.lightStep(dt); this.eliteStep(dt); this.bossStep(dt); this.weaponStep(dt); this.myStep(dt); this.supStep(dt); this.ratStep(dt); this.birdStep(dt); this.fieldStep(dt); if (this.gasQ.length) for (const q of this.gasQ.splice(0, 6)) this.bang(...q, .03, 0, 'gas'); this.physics(dt); this.statStep(dt);
   }
   phaseStep(dt) {
     this.pt += dt; const P = this.plan; for (const k in this.cd) if (this.cd[k] > 0) this.cd[k] = Math.max(0, this.cd[k] - dt); if (this.lumT > 0) this.lumT -= dt;
@@ -124,12 +125,12 @@ export class Sim {
     }
   }
   // ---------- 探照灯 ----------
-  // 两盏（12-26 她要的：“一个负责里面一个负责外面半段”）：0 塔前角，管墙根到半路；1 塔后角，管半路到路尽头。手动的时候鼠标在哪半段就拿哪盏，另一盏照旧自己找。
+  // 两盏（12-26 她要的：“一个负责里面一个负责外面半段”）：0 塔前角，管墙根到半路；1 塔后角，管半路到路尽头。只有自动和关闭两档，强光照射的时候才由玩家指地方（12-26 她定的）。
   // 自己找：每三分之一秒把自己那半段切成格子数一遍，谁那儿最要紧照谁；看中了就跟着走，别处要紧出一半以上才换，换完至少照一会儿。
   // 灯是有分量的，拿弹簧带着转，不会一跳一跳（原来每帧随机抽 26 只算平均，人少的时候乱晃，她说“有时候会鬼畜”）
   get midL() { return 60 + this.spawnX * .5; }
   lightStep(dt) {
-    for (const L of this.lights) { if (L.hot > 0) this.glareStep(dt, L); if (L.man) { L.vx = L.vy = 0; L.tx = L.gx = L.x; L.ty = L.gy = L.y; L.id = -1; L.tt = 0; continue; }
+    for (const L of this.lights) { if (L.hot > 0) this.glareStep(dt, L);
       if (!(L.hot > 0) && (L.tt -= dt) <= 0) { L.tt = .33; this.pickL(L); }
       const w = L.id < 0 ? 1.5 : 3.4, cap = L.id < 0 ? 150 : 520, g = Math.min(1, dt * 4.5); L.gx += (L.tx - L.gx) * g; L.gy += (L.ty - L.gy) * g; L.vx += (w * w * (L.gx - L.x) - 2 * w * L.vx) * dt; L.vy += (w * w * (L.gy - L.y) - 2 * w * L.vy) * dt; const v = Math.hypot(L.vx, L.vy); if (v > cap) { L.vx *= cap / v; L.vy *= cap / v; } L.x += L.vx * dt; L.y += L.vy * dt; }
   }
@@ -250,4 +251,4 @@ export class Sim {
     this.incT = (this.incT || 0) + dt; if (this.incT > 5) { this.inc += ((this.incA || 0) / this.incT - this.inc) * .35; this.incA = 0; this.incT = 0; }
   }
 }
-Object.assign(Sim.prototype, Fire, Support, Rats, Elite, Boss); for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(Tech))) Object.defineProperty(Sim.prototype, k, d);
+Object.assign(Sim.prototype, Fire, Support, Rats, Elite, Boss, MyGun); for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(Tech))) Object.defineProperty(Sim.prototype, k, d);

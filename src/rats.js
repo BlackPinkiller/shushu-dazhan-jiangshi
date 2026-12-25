@@ -42,7 +42,7 @@ export const statOf = (r, j) => r.st[j] + Math.floor((r.gr[j] || 0) * (r.lv - 1)
 const ROWK = { front: 1, mid: 1.8, back: 1.6, tower: 1.8 }, CLSW = { rifle: 5, lmg: 4, hmg: 3, gren: 4, fire: 3, snipe: 1.4, aa: 3.4, mortar: 3 };
 const LDT = new Set(['calm', 'near', 'quick', 'tough', 'brave', 'teach', 'thrift', 'read', 'strong', 'ready', 'belt', 'save']);      // 装填手能学的
 const pickOf = L => L[(rand() * L.length) | 0], traitsFor = (cls, no) => Object.keys(TRAITS).filter(k => !no.includes(k) && (cls === 'loader' ? LDT.has(k) : !TRAITS[k].L || TRAITS[k].L.includes(cls)));
-const K0 = { rl: 0, rof: 0, acc: 0, spr: 0, rng: 0, dark: 0, mov: 0, elite: 0, air: 0, save: 0, heat: 0, on: 0, wide: 0, mob: 0, pile: 0, slow: 0, calm: 0, first: 0, tough: 0, xp: 0, nerve: 5 };
+export const K0 = { rl: 0, rof: 0, acc: 0, spr: 0, rng: 0, dark: 0, mov: 0, elite: 0, air: 0, save: 0, heat: 0, on: 0, wide: 0, mob: 0, pile: 0, slow: 0, calm: 0, first: 0, tough: 0, xp: 0, nerve: 5 };
 export const Rats = {
   ratOf(id) { return this.rats.find(r => r.id === id) || null; },
   name1() { const u = new Set([...this.rats, ...this.cands].map(r => r.n)), L = NAMES.filter(n => !u.has(n)); return L.length ? pickOf(L) : pickOf(NAMES) + ((rand() * 90 + 10) | 0); },

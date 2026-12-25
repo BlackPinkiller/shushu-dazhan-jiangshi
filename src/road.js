@@ -1,4 +1,4 @@
-// 左右滚动：拖地面、滚轮、A/D、方向键；右上角一条小地图，点哪儿看哪儿
+// 左右滚动：鼠标右键或中键拖、手指划、滚轮、A/D、方向键；右上角一条小地图，点哪儿看哪儿
 import { clamp } from './core.js';
 let G, S, bar, g, tgt = 0, held = 0, drag = null, acc = 0;
 const W = 296, H = 26, el = document.createElement.bind(document), BIN = 74, hist = new Float32Array(BIN);
@@ -15,6 +15,7 @@ export const Road = {
     const K = { a: -1, A: -1, ArrowLeft: -1, d: 1, D: 1, ArrowRight: 1 }; addEventListener('keydown', e => { if (K[e.key] && !e.ctrlKey && !e.metaKey && !/INPUT|TEXTAREA/.test(e.target.tagName)) held = K[e.key]; }); addEventListener('keyup', e => { if (K[e.key] === held) held = 0; });
   },
   full() { return G.cam.vw + this.max; },
+  drop() { drag = null; }, still: () => !!drag && !drag.on,
   grab(e) { drag = { x: e.clientX, y: e.clientY, p: this.x, q: this.y, on: 0, touch: e.pointerType === 'touch' }; },
   to(x) { tgt = clamp(x - G.cam.left0 - G.cam.vw / 2, 0, this.max); },
   step(dt, busy) { if (held && !busy) tgt = clamp(tgt + held * dt * 1150, 0, this.max); tgt = clamp(tgt, 0, this.max); this.y = clamp(this.y, 0, this.maxY); this.x += (tgt - this.x) * Math.min(1, dt * 12); if (Math.abs(tgt - this.x) < .3) this.x = tgt; },
