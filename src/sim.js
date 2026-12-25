@@ -43,13 +43,13 @@ export class Sim {
     this.cs = new Int32Array(NC * LANES + 1); this.ord = I(); this.pair = new Int32Array(MAX * 14); this.np = 0;
     this.top = new Float32Array(LANES * NCOL);   // 每条、每一列尸堆有多高
     this.cap = MAX; this.shells = []; this.logs = []; this.birds = []; this.tops = []; this.queue = []; this.pools = []; this.gasQ = []; this.el = []; this.acid = []; this.hurl = []; this.subs = []; this.lures = []; this.planes = []; this.doz = []; this.rally = this.rapid = this.hoseT = 0; this.spawnX = 1430; this.viewR = 1290;
-    this.scrap = 0; this.mods = {}; this.light = { x: 300, y: 60, r: 95, man: false, hot: 0 }; this.auto = { x: 400, y: 90 }; this.lumT = 0; this.markT = 0; this.markX = 0;
+    this.scrap = 0; this.mods = {}; this.lights = [0, 1].map(k => ({ k, x: 300 + k * 700, y: 60, tx: 300 + k * 700, ty: 60, gx: 300 + k * 700, gy: 60, vx: 0, vy: 0, tt: 0, id: -1, r: 95, man: false, hot: 0 })); this.light = this.lights[0]; this.lumT = 0; this.markT = 0; this.markX = 0;
     this.money = 0; this.night = 1; this.best = 0; this.phase = 'day'; this.pt = 0; this.kills = 0; this.earned = 0; this.wall = 0;
     this.done = new Set([...Object.values(GUN).filter(g => g.rank === 1).map(g => g.id), ...Object.keys(SKILLS).filter(k => !SKILLS[k].items && !SKILLS[k].rp), 'gun75']); this.sown = { gun75: 1 }; this.sup = { field: 'gun75' }; this.deck = ['log']; this.curs = { gun: null, sup: null, sk: null }; this.banks = { gun: 0, sup: 0, sk: 0 }; this.pts = {}; this.loot = {}; this.lootN = 0; this.lootQ = []; this.boss = null; this.bossN = 0; this.bossQ = []; this.bossK = 0; this.eN = 0; this.rN = 0; this.rack = {}; this.pref = {}; this.cd = {};
     this.slots = SLOTS.map((q, i) => ({ y: 0, ...q, i, x: ROWX[q.row], g: null, G: null, type: null, am: 0, kills: 0, r: null, lds: [null, null], K: null })); for (const s of this.slots) this.idle(s); for (const k in START) this.arm(this.slots[k], START[k]);
     this.fslots = FSLOTS.map((s, i) => ({ ...s, i, type: null, lv: 0, cd: 0, armed: 1, on: 0 }));
     this.over = 0; this.pile = 0; this.pileMax = 0; this.surge = 0; this.surgeT = 3; this.sunX = 9999; this.losses = 0; this.alive = 0; this.inc = 0; this.incR = 0;
-    this.wallH = wallHOf(0); this.plan = nightPlan(1); this.dayLen = 20; this.ratStart(); this.nextStudy();
+    this.wallH = wallHOf(0); this.plan = nightPlan(1); this.dayLen = 20; this.ratStart(); this.nextStudy(); this.duty();
   }
   emit(t, o) { if (this.ev.length < 900) this.ev.push(Object.assign({ t }, o)); }
   wallCost() { return this.wall >= WALLMAX ? 1e99 : Math.round(TU.wall * Math.pow(TU.wallg, this.wall) * (this.ratWall || 1) / 10) * 10; }
@@ -72,7 +72,8 @@ export class Sim {
   del(i) { if (this.rg[i]) this.freed.push(this.rg[i] - 1); const j = --this.n; if (i !== j) for (const k of ['x', 'y', 'px', 'py', 'vx', 'vy', 'r', 'r0', 'hp', 'mhp', 'z', 'zo', 'ct', 'life', 'fl', 'tum', 'burn', 'bd', 'ph', 'rot', 'hit', 'drv', 'sp', 'im', 'slow', 'lane', 'type', 'st', 'vr', 'con', 'id', 'eye', 'dz', 'why', 'by', 'rg', 'mi', 'fr', 'dro', 'ax', 'ay', 'avx', 'avy', 'hs', 'ant', 'an', 'tp', 'et', 'mad', 'es', 'dn']) this[k][i] = this[k][j]; }
   sx(i) { return this.x[i] + this.z[i] * SHX; } sy(i) { return this.y[i] + this.z[i] * SHY + (this.type[i] > 9 ? (this.es[i] >= 4 ? 14 : (.43 + .27 * Math.sin(this.t * 3.1 + i)) * this.tall(i) / this.gk()) * this.gk() : 0); }
   lit(i) { return this.beam(this.sx(i), this.sy(i)); }
-  beam(x, y) { const L = this.light; if (L.off && L.hot <= 0) return false; const dx = x - L.x, dy = (y - L.y) * 1.25, r = L.r * (L.hot > 0 ? 1.75 : 1); return dx * dx + dy * dy < r * r; }
+  beam(x, y) { for (const L of this.lights) if (this.inL(L, x, y)) return true; return false; }
+  inL(L, x, y) { if (L.off && L.hot <= 0) return false; const dx = x - L.x, dy = (y - L.y) * 1.25, r = L.r * (L.hot > 0 ? 1.75 : 1); return dx * dx + dy * dy < r * r; }
   topAt(l, x) { const c = ((x + 620) / COLW) | 0; return c < 0 || c >= NCOL ? 0 : this.top[l * NCOL + c]; }
   kill(i, c, burnt) {
     if (this.st[i]) return; const ty = this.type[i], T = TYPES[ty], sun = c === 'sun';
@@ -87,7 +88,7 @@ export class Sim {
   }
   phaseStep(dt) {
     this.pt += dt; const P = this.plan; for (const k in this.cd) if (this.cd[k] > 0) this.cd[k] = Math.max(0, this.cd[k] - dt); if (this.lumT > 0) this.lumT -= dt;
-    if (this.phase === 'day') { if (this.pt >= this.dayLen) this.startNight(); }
+    if (this.phase === 'day') { this.strayStep(dt); if (this.pt >= this.dayLen) this.startNight(); }
     else if (this.phase === 'night') {
       while (P.small.length && P.small[0].t <= this.pt) { const w = P.small.shift(); this.queue.push({ n: w.n, rate: w.n / 3.2, small: 1 }); }
       while (P.birds.length && P.birds[0].t <= this.pt) this.flock(P.birds.shift());
@@ -99,9 +100,16 @@ export class Sim {
     } else if (this.phase === 'dawn') { if (this.pt > 1.1) this.sunX -= this.sunV * dt; if (this.pt > 6.5) { this.best = Math.max(this.best, this.night); this.night++; this.toDay(true); } }
     else if (this.phase === 'lost') { if (this.pt > 6.5) this.toDay(false); }
   }
+  // 白天零星走来几只（12-26 她要的：“让丧尸在白天也来一些零星的, 增加一些氛围感”）。走得慢，让太阳晒得冒烟，从画面外头进来；几只值班的鼠会打。不算进尸潮，也不影响输赢
+  strayStep(dt) {
+    if ((this.sg -= dt) > 0) return; this.sg = rr(2.2, 4.6); if (this.pt > this.dayLen - 5 || this.alive > 3) return;
+    const z = rand(), v = this.seeR ? Math.max(430, this.seeR + 40) - z * SHX : 1e9, i = this.add(0, Math.min(this.spawnX + 40, v) + rr(0, 90), Math.min(LANES - 1, (z * LANES) | 0)); if (i < 0) return; this.sp[i] *= rr(.55, .85); this.hp[i] *= .7;
+  }
+  // 白天谁值班：先是狙击手、步枪，不够了再叫机枪；点点和奶油歇着
+  duty() { const N = this.slots.filter(s => s.r).length, m = N < 7 ? 1 : N < 16 ? 2 : 3, o = { snipe: 0, rifle: 1, lmg: 2, hmg: 3 }; for (const s of this.slots) s.duty = 0; this.slots.filter(s => s.r && s.g && s.G && o[s.G.line] !== undefined).map(s => [s, o[s.G.line] + (s.r.core ? 9 : 0) + rand() * 1.4]).sort((a, b) => a[1] - b[1]).slice(0, m).forEach(q => { q[0].duty = 1; }); this.sg = rr(.2, 1.2); }
   replan() { this.plan = nightPlan(this.night); }
   startNight() { this.phase = 'night'; this.pt = 0; this.plan = nightPlan(this.night); this.bell = this.horde = false; this.over = 0; this.pileMax = 0; this.sunX = 9999; this.nk = this.kills; this.ratNight(); this.bossNight(); this.emit('night', { n: this.night }); }
-  toDay(won) { this.phase = 'day'; this.pt = 0; this.over = 0; this.sunX = 9999; this.won = won; for (let i = this.n - 1; i >= 0; i--) if (!won || !this.st[i]) this.del(i); this.gridN = 0; this.lumT = 0; this.queue.length = this.gasQ.length = this.pools.length = this.shells.length = this.birds.length = this.acid.length = this.hurl.length = this.subs.length = this.lures.length = this.planes.length = this.doz.length = 0; this.rally = this.rapid = this.hoseT = 0; this.ratDay(won); for (const s of this.slots) this.idle(s); this.plan = nightPlan(this.night); this.emit('day', { won, n: this.night }); }
+  toDay(won) { this.phase = 'day'; this.pt = 0; this.over = 0; this.sunX = 9999; this.won = won; for (let i = this.n - 1; i >= 0; i--) if (!won || !this.st[i]) this.del(i); this.gridN = 0; this.lumT = 0; this.queue.length = this.gasQ.length = this.pools.length = this.shells.length = this.birds.length = this.acid.length = this.hurl.length = this.subs.length = this.lures.length = this.planes.length = this.doz.length = 0; this.rally = this.rapid = this.hoseT = 0; this.ratDay(won); for (const s of this.slots) this.idle(s); this.duty(); this.plan = nightPlan(this.night); this.emit('day', { won, n: this.night }); }
   lose() { this.bossGone('lost'); this.phase = 'lost'; this.left = this.plan.T - this.pt; this.pt = 0; this.losses++; this.queue.length = 0; this.emit('lost', { left: this.left }); }
   spawnStep(dt) {
     const P = this.plan;
@@ -115,11 +123,25 @@ export class Sim {
       if (Q.n <= 0) this.queue.splice(q, 1);
     }
   }
+  // ---------- 探照灯 ----------
+  // 两盏（12-26 她要的：“一个负责里面一个负责外面半段”）：0 塔前角，管墙根到半路；1 塔后角，管半路到路尽头。手动的时候鼠标在哪半段就拿哪盏，另一盏照旧自己找。
+  // 自己找：每三分之一秒把自己那半段切成格子数一遍，谁那儿最要紧照谁；看中了就跟着走，别处要紧出一半以上才换，换完至少照一会儿。
+  // 灯是有分量的，拿弹簧带着转，不会一跳一跳（原来每帧随机抽 26 只算平均，人少的时候乱晃，她说“有时候会鬼畜”）
+  get midL() { return 60 + this.spawnX * .5; }
   lightStep(dt) {
-    const L = this.light; if (L.hot > 0) this.glareStep(dt); if (L.man) return;
-    { let bx = 0, by = 0, bw = 0; for (let k = 0; k < 26 && this.n; k++) { const i = (rand() * this.n) | 0; if (this.st[i]) continue; const w = Math.pow(Math.max(.02, this.y[i] / this.wallH), 2) * 6 + Math.max(0, 1 - this.x[i] / 900) * .6; bx += this.sx(i) * w; by += this.sy(i) * w; bw += w; }
-      if (bw > 0) { this.auto.x += (bx / bw - this.auto.x) * .035; this.auto.y += (by / bw - this.auto.y) * .035; } else { this.auto.x = 480 + Math.sin(this.t * .33) * 260; this.auto.y = 95 + Math.sin(this.t * .21) * 40; } }
-    L.x += (this.auto.x - L.x) * .05; L.y += (this.auto.y - L.y) * .05;
+    for (const L of this.lights) { if (L.hot > 0) this.glareStep(dt, L); if (L.man) { L.vx = L.vy = 0; L.tx = L.gx = L.x; L.ty = L.gy = L.y; L.id = -1; L.tt = 0; continue; }
+      if (!(L.hot > 0) && (L.tt -= dt) <= 0) { L.tt = .33; this.pickL(L); }
+      const w = L.id < 0 ? 1.5 : 3.4, cap = L.id < 0 ? 150 : 520, g = Math.min(1, dt * 4.5); L.gx += (L.tx - L.gx) * g; L.gy += (L.ty - L.gy) * g; L.vx += (w * w * (L.gx - L.x) - 2 * w * L.vx) * dt; L.vy += (w * w * (L.gy - L.y) - 2 * w * L.vy) * dt; const v = Math.hypot(L.vx, L.vy); if (v > cap) { L.vx *= cap / v; L.vy *= cap / v; } L.x += L.vx * dt; L.y += L.vy * dt; }
+  }
+  pickL(L) {
+    const a = L.k ? this.midL : 20, b = L.k ? this.spawnX - 30 : this.midL, NX = 9, NY = 5, cw = (b - a) / NX, ch = (this.wallH + SHY) / NY, W = this.gl || (this.gl = new Float32Array(NX * NY)); W.fill(0); let any = 0; L.hold = (L.hold || 0) - .33;
+    const o = L.k && this.lights[0].id >= 0 ? this.lights[0] : null, O2 = (L.r * 1.7) ** 2;        // 里面那盏已经照着的，外面这盏往后找
+    const wt = i => { const u = Math.max(0, this.y[i] - 26) / this.wallH, t = this.type[i]; return (o && (this.sx(i) - o.tx) ** 2 + (this.sy(i) - o.ty) ** 2 < O2 ? .15 : 1) * (1 + 7 * u * u) * (t > 8 ? 14 : t > 3 ? 5 : t === 2 ? 2 : 1) * (L.k ? 1.5 - .8 * (this.sx(i) - a) / (b - a) : 1.7 - 1.4 * (this.sx(i) - a) / (b - a)); };
+    for (let i = 0; i < this.n; i++) { if (this.st[i]) continue; const X = this.sx(i); if (X < a || X > b) continue; W[clamp(((X - a) / cw) | 0, 0, NX - 1) + NX * clamp((this.sy(i) / ch) | 0, 0, NY - 1)] += wt(i); any = 1; }
+    if (!any) { if (L.id >= 0 || (L.go = (L.go || 0) - .33) <= 0) { L.id = -1; L.go = rr(3, 6); L.tx = rr(a + (L.k ? 60 : 160), b - (L.k ? 100 : 60)); L.ty = rr(30, 150); } return; }        // 没人：慢慢巡
+    const at = (x, y) => { let s = 0; for (let v = -1; v < 2; v++) for (let u = -1; u < 2; u++) if (x + u >= 0 && x + u < NX && y + v >= 0 && y + v < NY) s += W[x + u + NX * (y + v)] * (u || v ? .35 : 1); return s; }; let bs = 0, bc = 0; for (let c = 0; c < NX * NY; c++) if (W[c]) { const s = at(c % NX, (c / NX) | 0); if (s > bs) { bs = s; bc = c; } }
+    const cx = clamp(((L.tx - a) / cw) | 0, 0, NX - 1), cy = clamp((L.ty / ch) | 0, 0, NY - 1), now = L.id >= 0 && L.tx >= a && L.tx <= b ? at(cx, cy) : 0; let x = L.tx, y = L.ty; if (!now || L.hold <= 0 && bs > now * 1.5) { x = a + (bc % NX + .5) * cw; y = (((bc / NX) | 0) + .5) * ch; L.hold = 1.8; } L.id = 1;
+    let sx = 0, sy = 0, sw = 0; const R2 = (L.r * 1.25) ** 2; for (let i = 0; i < this.n; i++) { if (this.st[i]) continue; const X = this.sx(i), Y = this.sy(i), d = (X - x) ** 2 + (Y - y) ** 2; if (d > R2 || X < a - 30 || X > b + 30) continue; const w = wt(i) * (1.1 - d / R2); sx += X * w; sy += (Y + 10) * w; sw += w; } L.tx = Math.min(sw ? sx / sw : x, this.spawnX - 40 - L.r * .8); L.ty = sw ? sy / sw : y;        // 别照到画面外头去
   }
   // ---------- 天上飞的 ----------
   flock({ c, v }) { // 一群从天边过来
@@ -131,7 +153,7 @@ export class Sim {
     for (let k = this.birds.length - 1; k >= 0; k--) {
       const b = this.birds[k]; b.t += dt; if (b.hit > 0) b.hit -= dt * 5; let tx, ty, sp = b.sp, turn = 2.6;
       if (b.st === 8) { b.vy -= 760 * dt; b.vx *= .995; b.x += b.vx * dt; b.y += b.vy * dt; const f = b.x < 0 && b.x > -WD ? this.wallH : 0; if (b.y <= f + 3) { this.emit('splat', { x: b.x, y: f, z: b.z, v: b.v }); this.birds.splice(k, 1); } continue; }        // 打下来了，往下掉
-      if (this.light.hot > 0 && !b.v && b.st < 5) { const dx = b.x + b.z * SHX - this.light.x, dy = b.y + b.z * SHY - this.light.y; if (dx * dx + dy * dy < this.light.r * this.light.r * 3) { b.st = 1; b.cd = rr(4, 7); } }     // 强光晃着的不敢下来
+      for (const L of this.lights) if (L.hot > 0 && !b.v && b.st < 5) { const dx = b.x + b.z * SHX - L.x, dy = b.y + b.z * SHY - L.y; if (dx * dx + dy * dy < L.r * L.r * 3) { b.st = 1; b.cd = rr(4, 7); } }     // 强光晃着的不敢下来
       if (b.king) { if (!this.kingStep(b, dt)) this.birds.splice(k, 1); continue; }
       if (b.v) { // 秃鹫：慢慢飞到墙头上空，撒手，飞走
         if (b.st === 0) { tx = b.dx; ty = this.wallH + 96 + 10 * Math.sin(b.t * 1.3) + Math.max(0, b.x) * .12; if (b.x < b.dx + 5) { this.dropOne(b, 1); b.st = 5; b.sp = 150; } } else { tx = 900; ty = this.wallH + 700; turn = 1.4; if (b.y > this.wallH + 420) { this.birds.splice(k, 1); continue; } }
