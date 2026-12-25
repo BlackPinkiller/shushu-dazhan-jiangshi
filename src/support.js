@@ -74,19 +74,19 @@ export const Support = {
     }
     let z = clamp(sy / SHY, .1, .9) * .6 + .2, x = Math.max(60, sx - z * SHX);
     if (k === 'lure') { this.shells.push({ x0: -30, y0: this.wallH + 40, z0: z, x1: x, z1: z, t: 0, T: 1 + x / 1400, fx: { lure: K.T }, c: 'lure', s: -1, arc: 110, k: 1, lure: 1 }); this.emit('throw', {}); return true; }
-    // 先打信号弹，支援到了信号就灭（mark.left 数到 0，画面那边看 hit 收烟）
-    const mark = { left: K.wait, hit: 0 }; this.marks.push(mark); this.emit('flare', { x, z, k, K, mark });
-    if (K.fly === 'pass') { for (let i = 0; i < K.n; i++) this.planes.push({ id: K.id, K, x: -900 - i * 420, z: clamp(z + (i ? rr(-.2, .2) : 0), .15, .85), y: this.wallH + 250 + i * 26, tx: x, a: 0, t: 0, pass: 1, i, wait: Math.max(0, K.wait - (x + 600) / K.v) }); return true; }
-    if (K.fly === 'orbit') { const T0 = Math.min(3, K.wait); this.planes.push({ id: K.id, K, x: -700, z: .5, y: this.wallH + 330, tx: x, tz: z, t: 0, T0, T: K.T, a: 0, i: 0, wait: K.wait - T0 }); return true; }
+    // 先打信号弹。第一发真的打到了（炮弹、航弹落地，炮艇机开火）才算到，由打到的那一下来记 hit；到了以后烟再冒 hold 秒才散（12-26 她说“支援到达后一小段时间烟雾才消失”）：等这一轮最后一发打完，只打一下的落地就散（她：“打一下的其实落地就能散了”）；火箭炮、炮艇机打得久，最多留 5 秒。left 只是保底
+    const mark = { left: K.wait + 8, hit: 0, hold: K.fly === 'orbit' ? 4 : Math.min(5, (K.n - 1) * (K.fly ? 420 / K.v : K.gap)) }; this.marks.push(mark); this.emit('flare', { x, z, k, K, mark });
+    if (K.fly === 'pass') { for (let i = 0; i < K.n; i++) this.planes.push({ id: K.id, K, x: -900 - i * 420, z: clamp(z + (i ? rr(-.2, .2) : 0), .15, .85), y: this.wallH + 250 + i * 26, tx: x, a: 0, t: 0, pass: 1, i, mark, wait: Math.max(0, K.wait - (x + (K.bomb ? 600 : 480)) / K.v - (K.bomb ? .95 : .5)) }); return true; }
+    if (K.fly === 'orbit') { const T0 = Math.min(3, K.wait); this.planes.push({ id: K.id, K, x: -700, z: .5, y: this.wallH + 330, tx: x, tz: z, t: 0, T0, T: K.T, a: 0, i: 0, mark, wait: K.wait - T0 }); return true; }
     // 大炮：过一会儿才落。制导的临落下才锁目标：自己找巨尸，没有就找最挤的地方（supStep 里）
     for (let i = 0; i < K.n; i++) {
-      const x1 = Math.max(50, x + rr(-K.sx, K.sx)), z1 = K.drop ? z : rr(.06, .94), T = K.drop ? 1 : K.rocket ? 1.35 : .7; this.shells.push({ ...(K.drop ? { x0: x1 - 60, y0: 1700, arc: 0 } : K.rocket ? { x0: -900 + rr(-60, 60), y0: this.wallH + 420, arc: 210, rocket: 2 } : { x0: x1 - 760, y0: 1100, arc: 10 }), T, z0: z1, x1, z1, t: T - K.wait - i * K.gap - rr(0, .12), call: i < (K.rocket ? 12 : 4) ? 1 : 0, lock: K.guided ? 1 : 0, fx: { ...K, up: 0 }, c: 'barrage', s: -1, big: K.big, k: 1 + K.big * .7, sk: K.id }); }
+      const x1 = Math.max(50, x + rr(-K.sx, K.sx)), z1 = K.drop ? z : rr(.06, .94), T = K.drop ? 1 : K.rocket ? 1.35 : .7; this.shells.push({ ...(K.drop ? { x0: x1 - 60, y0: 1700, arc: 0 } : K.rocket ? { x0: -900 + rr(-60, 60), y0: this.wallH + 420, arc: 210, rocket: 2 } : { x0: x1 - 760, y0: 1100, arc: 10 }), T, z0: z1, x1, z1, t: T - K.wait - i * K.gap - rr(0, .12), mark, call: i < (K.rocket ? 12 : 4) ? 1 : 0, lock: K.guided ? 1 : 0, fx: { ...K, up: 0 }, c: 'barrage', s: -1, big: K.big, k: 1 + K.big * .7, sk: K.id }); }
     return true;
   },
   // 子弹药：一发炸开撒一片
   scatter(K, x, z, c) { for (let i = 0; i < K.sub; i++) this.subs.push({ t: rr(0, .5), x: Math.max(20, x + rr(-1, 1) * (K.spread || 150)), z: clamp(z + rr(-.45, .45), .03, .97), K, c }); },
   supStep(dt) {
-    for (let k = this.marks.length - 1; k >= 0; k--) { const m = this.marks[k]; if ((m.left -= dt) <= 0) { m.hit = 1; this.marks.splice(k, 1); } }
+    for (let k = this.marks.length - 1; k >= 0; k--) { const m = this.marks[k]; if ((m.left -= dt) <= 0) m.hit = 1; if (m.hit) this.marks.splice(k, 1); }
     // 叫来的炮弹：远处的炮先响，快到了才有啸叫（call 1→2→0）；制导的这时候才认准目标
     for (const S of this.shells) { if (S.lock && S.t > -.05) { S.lock = 0; const g = this.el.find(j => this.type[j] > 9 && !this.st[j]), c = g !== undefined ? { x: this.x[g], z: this.z[g] } : this.cluster(110); if (c) { S.x1 = Math.max(50, c.x); S.x0 = S.x1 - 60; S.z0 = S.z1 = c.z; } }
       if (S.call === 1 && S.t > -1.6) { S.call = 2; this.emit('gunfar', { K: S.fx }); } if (S.call === 2 && S.t > (S.fx.rocket ? -.2 : S.fx.drop ? -.6 : -.1)) { S.call = 0; this.emit('inc', { K: S.fx }); } }
@@ -101,12 +101,12 @@ export const Support = {
     const K = p.K, top = (x, z) => this.topAt(clamp((z * LANES) | 0, 0, LANES - 1), x); p.t += dt; const far = this.viewR + 500;
     if (p.pass) { // 从左飞到右，机炮在前面犁一条线，到了指的地方扔火箭弹、航弹
       p.x += K.v * dt; const ix = p.x + 330, on = ix > 60 && ix < this.viewR - 20 && this.phase === 'night'; p.on = on; if (on) { p.a += K.rps * dt; while (p.a >= 1) { p.a--; const x = ix + rr(-30, 30) * K.tight, z = clamp(p.z + rr(-.09, .09) * K.tight, .03, .97), y = Math.max(5, top(x, z) - 6); if (rand() < .5) this.emit('strafe', { x0: p.x + 40, y0: p.y, z0: p.z, x, y, z }); this.bang(x, y, z, K.W, K.N, 'air', null, 0); } }
-      const B = K.rk || K.bomb, w = Math.max(80, p.tx) - (K.bomb ? 300 : 420); if (!p.dn && p.x > w) { p.dn = 1; for (let i = 0; i < B.n; i++) { const x1 = Math.max(60, p.tx + (i - (B.n - 1) / 2) * (K.bomb ? 260 : 46) + rr(-24, 24)); this.shells.push({ x0: p.x + 10, y0: p.y - 14, z0: p.z, x1, z1: clamp(p.z + rr(-.16, .16), .05, .95), t: -i * (K.bomb ? .3 : .07), T: K.bomb ? .95 : .5, arc: K.bomb ? -30 : 0, fx: B, c: 'air', s: -1, big: K.bomb ? 3.4 : 0, k: 1, ...(K.bomb ? { bomb: 1 } : { rocket: 1, sk: 'rs' }) }); } }
+      const B = K.rk || K.bomb, w = Math.max(80, p.tx) - (K.bomb ? 300 : 420); if (!p.dn && p.x > w) { p.dn = 1; for (let i = 0; i < B.n; i++) { const x1 = Math.max(60, p.tx + (i - (B.n - 1) / 2) * (K.bomb ? 260 : 46) + rr(-24, 24)); this.shells.push({ x0: p.x + 10, y0: p.y - 14, z0: p.z, x1, z1: clamp(p.z + rr(-.16, .16), .05, .95), t: -i * (K.bomb ? .3 : .07), T: K.bomb ? .95 : .5, arc: K.bomb ? -30 : 0, fx: B, mark: p.mark, c: 'air', s: -1, big: K.bomb ? 3.4 : 0, k: 1, ...(K.bomb ? { bomb: 1 } : { rocket: 1, sk: 'rs' }) }); } }
       return p.x < far;
     }
     // 盘旋：进场、转圈、离场，三挺一起压一片
     const T0 = p.T0, u = p.t - T0; if (u < 0) { p.x = -700 + (p.tx - 280 + 700) * (p.t / T0); return true; } if (u > p.T) { p.x += 420 * dt; p.y += 60 * dt; p.on = 0; return p.x < far; }
-    const a = u * .55 - Math.PI; p.x = p.tx + Math.cos(a) * 280; p.dir = -Math.sin(a) >= 0 ? 1 : -1; p.y = this.wallH + 330 + Math.sin(a) * 34; p.dep = Math.sin(a); p.on = this.phase === 'night'; if (!p.on) return true;
+    const a = u * .55 - Math.PI; p.x = p.tx + Math.cos(a) * 280; p.dir = -Math.sin(a) >= 0 ? 1 : -1; p.y = this.wallH + 330 + Math.sin(a) * 34; p.dep = Math.sin(a); p.on = this.phase === 'night'; if (!p.on) return true; p.mark.hit = 1;
     if (((p.t * 60) | 0) % 40 === 0) { const c = this.cluster(80); if (c) { p.gx = c.x; p.gz = c.z; } } p.ax = (p.ax ?? p.tx) + ((p.gx ?? p.tx) - (p.ax ?? p.tx)) * .03; p.az = (p.az ?? p.tz) + ((p.gz ?? p.tz) - (p.az ?? p.tz)) * .03;
     let h = 0; for (let k = 0; k < 130 && h < 5 && this.n; k++) { const i = (rand() * this.n) | 0; if (this.st[i]) continue; const dx = this.x[i] - p.ax, dz = (this.z[i] - p.az) * 170; if (dx * dx + dz * dz > GR * GR || this.topAt(this.lane[i], this.x[i]) - this.y[i] > this.r[i] * 3) continue; h++; this.hurt(i, 100 * rr(.35, 1.65), 'air', 0, -30); }
     if (((p.t * 60) | 0) % 2 === 0) { const q = rr(0, 6.28), d = Math.sqrt(rand()) * GR, x = p.ax + Math.cos(q) * d, z = clamp(p.az + Math.sin(q) * d / 170, .02, .98); this.emit('strafe', { x0: p.x, y0: p.y - 6, z0: .5, x, y: top(x, z), z, mg: 1 }); } return true;
