@@ -24,10 +24,13 @@ const CAST = `#version 300 es
 precision highp float; in vec2 uv; uniform sampler2D t; uniform vec4 cam, lt[2]; uniform vec3 k; layout(location=0) out vec4 o; layout(location=1) out vec4 o2;
 void main(){ vec2 w=(uv*2.-1.)/cam.zw+cam.xy; float a=smoothstep(.05,.5,texture(t,uv).r); if(k.z>0.) a*=1.-smoothstep(-4.,4.,w.x-(w.y-k.z)*.474); float q=0.; for(int i=0;i<2;i++) q=max(q,(1.-smoothstep(.7,1.5,length(w-lt[i].xy)/lt[i].z))*lt[i].w); a*=mix(k.y,k.x,q); o=vec4(vec3(.012,.018,.045)*a,a); o2=vec4(0.); }`;
 const COMP = `#version 300 es
-precision highp float; in vec2 uv; uniform sampler2D sc, li, em, bl, s0, s1, nm, ld; uniform vec4 cam, sky; uniform vec3 aN, aD; uniform float sunX, skyK, time, danger, fade; uniform vec2 px; out vec4 o;
+precision highp float; in vec2 uv0; uniform sampler2D sc, li, em, bl, s0, s1, nm, ld; uniform vec4 cam, sky; uniform vec3 aN, aD; uniform float sunX, skyK, time, danger, fade; uniform vec2 px; uniform vec4 wv[6]; uniform int wn; out vec4 o;
 float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 void main(){
-  vec2 w=(uv*2.-1.)/cam.zw+cam.xy;
+  vec2 w=(uv0*2.-1.)/cam.zw+cam.xy, dw=vec2(0.); float rim=0.;
+  // 冲击波（12-26 她说原来那圈“太难看了”）：往外跑的一层压紧的空气，自己没颜色，只把后面的东西往外顶弯一点。wv [x, y, 跑到多远, 顶弯多少]
+  for(int i=0;i<wn;i++){ vec2 q=w-wv[i].xy; float d=length(q), s=(d-wv[i].z)/(wv[i].z*.13+4.); if(abs(s)<1.){ float p=1.-s*s; p*=p; dw-=q/(d+1.)*p*wv[i].w; rim+=p*(s*.9+.25)*wv[i].w*.022; } }
+  w+=dw; vec2 uv=uv0+dw*cam.zw*.5;
   vec4 s=texture(sc,uv); vec3 L=texture(li,uv).rgb; vec4 nn=texture(nm,uv); vec2 N=(nn.xy-.5*nn.a)*2.; vec2 D=texture(ld,uv).xy/(dot(L,vec3(.34))+.03); L*=clamp(1.+dot(N,D)*1.9,.22,2.4); vec3 e=texture(em,uv).rgb; vec3 b=texture(bl,uv).rgb;
   float gx=w.x-clamp(w.y,0.,190.)*.47; float d=smoothstep(sunX-150.,sunX+70.,gx);
   vec2 su=vec2((w.x-sky.x)/sky.y,1.-(w.y-sky.z)/sky.w); vec3 sk=mix(texture(s0,su).rgb,texture(s1,su).rgb,clamp(skyK*(.75+.25*d),0.,1.));
@@ -37,17 +40,17 @@ void main(){
   float up=smoothstep(-60.,420.,w.y); amb*=mix(.86,1.12,up);
   float own=nn.a>.01?1.-nn.b/nn.a:0.; vec3 c=sk*(1.-s.a)+s.rgb*mix(amb+L,vec3(1.12),own);
   float fog=smoothstep(60.,310.,w.y)*(1.-smoothstep(310.,520.,w.y))*smoothstep(100.,900.,w.x); c=mix(c,mix(vec3(.075,.105,.16),vec3(.78,.55,.42),d*skyK),fog*.32);
-  c+=e+b*.75;
+  c*=1.+rim; c+=e+b*.75;
   c=c/(1.+max(max(c.r,c.g),c.b)*.18)*1.14;
   float g=dot(c,vec3(.3,.59,.11)); c=mix(vec3(g),c,1.08);
-  vec2 v=uv-.5; float vg=1.-dot(v,v)*.62; c*=vg; c=mix(c,c*vec3(1.18,.62,.52),danger*(.18+smoothstep(.2,.7,length(v))*.75));
-  c+=(h(uv*px+fract(time)*61.)-.5)*.022; o=vec4(c*fade,1.);
+  vec2 v=uv0-.5; float vg=1.-dot(v,v)*.62; c*=vg; c=mix(c,c*vec3(1.18,.62,.52),danger*(.18+smoothstep(.2,.7,length(v))*.75));
+  c+=(h(uv0*px+fract(time)*61.)-.5)*.022; o=vec4(c*fade,1.);
 }`;
 export function makeGL(canvas) {
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: true }); if (!gl) throw new Error('这个浏览器不支持 WebGL2');
   const half = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'); gl.getExtension('OES_texture_float_linear');
   const prog = (v, f) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h)); gl.attachShader(p, h); } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); const u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const k = gl.getActiveUniform(p, i).name; u[k] = gl.getUniformLocation(p, k); } return { p, u }; };
-  const P = prog(VS, FS), B = prog(QV, BLUR), C = prog(QV, COMP), H = prog(QV, CAST);
+  const P = prog(VS, FS), B = prog(QV, BLUR), C = prog(QV.replace(/\buv\b/g, 'uv0'), COMP), H = prog(QV, CAST);
   const STR = 16, CAP = 40000, data = new Float32Array(CAP * STR), quad = gl.createBuffer(), inst = gl.createBuffer(), vao = gl.createVertexArray();
   gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-.5, -.5, .5, -.5, -.5, .5, .5, .5]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.bufferData(gl.ARRAY_BUFFER, data.byteLength, gl.DYNAMIC_DRAW); for (let i = 0; i < 4; i++) { gl.enableVertexAttribArray(i + 1); gl.vertexAttribPointer(i + 1, 4, gl.FLOAT, false, STR * 4, i * 16); gl.vertexAttribDivisor(i + 1, 1); }
@@ -81,7 +84,7 @@ export function makeGL(canvas) {
     const pass = (src, dst, dx, dy) => { gl.bindFramebuffer(gl.FRAMEBUFFER, dst.f); gl.viewport(0, 0, dst.w, dst.h); gl.bindTexture(gl.TEXTURE_2D, src.t); gl.uniform2f(B.u.d, dx / dst.w, dy / dst.h); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
     pass(F.em, F.b1, 1, 0); pass(F.b1, F.b2, 0, 1); pass(F.b2, F.b1, 2.2, 0); pass(F.b1, F.b2, 0, 2.2);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, F.w, F.h); gl.useProgram(C.p); [['sc', F.sc.t], ['li', F.li.t], ['em', F.em.t], ['bl', F.b2.t], ['s0', o.s0], ['s1', o.s1], ['nm', F.sc.t2], ['ld', F.li.t2]].forEach(([k, t], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(C.u[k], i); });
-    gl.uniform4f(C.u.cam, ...o.cam); gl.uniform4f(C.u.sky, ...o.sky); gl.uniform3f(C.u.aN, ...o.aN); gl.uniform3f(C.u.aD, ...o.aD); for (const k of ['sunX', 'skyK', 'time', 'danger', 'fade']) gl.uniform1f(C.u[k], o[k]); gl.uniform2f(C.u.px, F.w, F.h); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.uniform4f(C.u.cam, ...o.cam); gl.uniform4f(C.u.sky, ...o.sky); gl.uniform3f(C.u.aN, ...o.aN); gl.uniform3f(C.u.aD, ...o.aD); for (const k of ['sunX', 'skyK', 'time', 'danger', 'fade']) gl.uniform1f(C.u[k], o[k]); gl.uniform2f(C.u.px, F.w, F.h); gl.uniform1i(C.u.wn, o.wv.length >> 2); if (o.wv.length) gl.uniform4fv(C.u['wv[0]'], o.wv); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
   return R;
 }
