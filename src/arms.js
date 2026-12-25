@@ -1,5 +1,5 @@
-// 研发线：八条线，从旧到新，一格一把真枪真炮。中间随时能插新型号：在那条线的 guns 里插一行，tools/paint/ 里画上，重跑 bake.py。
-// 存档记的是 id，插新的、挪位置都不坏旧档。
+// 科技树：八条线，一格一把真枪真炮。LINES 里照年代写每把枪的真数据，在科技树上排第几、算第几级看下面的 TREE。
+// 插新型号：那条线的 guns 里加一行、TREE 里排个位置，tools/paint/ 里画上，重跑 bake.py。存档记的是 id，插新的、挪位置都不坏旧档。
 //
 // 弹药怎么写（数是查来的，单位是真的）：
 //   dep 打进一个身子里卸掉多少焦耳   pen 能穿几个身子   inc 打中了有几成会着火   mark 曳光，别的鼠跟着打
@@ -10,15 +10,15 @@ const T = {
   b303: [a('Mk VII 普通弹', '命中后翻滚，单体伤害高', B(1900, 2)), a('W Mk I 穿甲弹', '穿透更多目标，单体伤害较低', B(1250, 4))],
   m792: [a('sS 重尖弹', '标准弹，远距离弹道稳定', B(1700, 2)), a('SmK 穿甲弹', '穿透 +2，单体伤害较低', B(1250, 4)), a('PmK 穿甲燃烧弹', '命中后有概率点燃目标', B(1350, 2, { inc: .35 }))],
   r54: [a('LPS 普通弹', '标准弹', B(1500, 3)), a('B-32 穿甲燃烧弹', '穿透 +1，有概率点燃目标', B(1350, 4, { inc: .06 }))],
-  n556: [a('M855 普通弹', '标准弹，近距离伤害更高', B(1200, 1)), a('Mk 262 空尖弹', '单体伤害高，无穿透', B(1500, 1)), a('M995 穿甲弹', '穿透 +2，单体伤害较低', B(720, 3))],
+  n556: [a('M855 普通弹', '标准弹，可穿透 1 个目标', B(1200, 2)), a('Mk 262 空尖弹', '单体伤害高，无穿透', B(1500, 1)), a('M995 穿甲弹', '穿透 +2，单体伤害较低', B(720, 3))],
   bmg: [a('M2 普通弹', '可穿透 4 个以上目标', B(4500, 5)), a('M8 穿甲燃烧弹', '穿透更多目标，有概率点燃', B(4000, 6, { inc: .05 })), a('Mk 211 高爆燃烧穿甲弹', '命中后爆炸，造成小范围伤害', B(4800, 1, { W: .003, N: 22, inc: .06 }))],
   v145: [a('B-32 穿甲燃烧弹', '可穿透 6 个以上目标，有概率点燃', B(6500, 7, { inc: .12 })), a('MDZ 高爆燃烧弹', '命中后爆炸，无穿透', B(4000, 1, { W: .006, N: 36, inc: .1 }))],
   g46: [a('M406 高爆榴弹', '约 300 块破片，杀伤半径 5 米', H(.043, 300)), a('M576 霰弹', '一发 20 颗钢珠，射程短，适合近距离', B(620, 1, { shot: 20, rng: 420 })), a('M433 高爆双用途弹', '爆炸范围较小，对重型目标有效', H(.045, 220, { at: 1 }))],
 };
-const g = (id, art, rank, name, year, cal, rate, feed, note, kind, D, ammo) => ({ id, art, rank, name, year, cal, rate, feed, note, kind, ...D, ammo });
-// rpm 连着打的射速，mag 一个弹匣几发，rl 换弹几秒，bst 一次点射几发，gap 点射之间停几秒，acc 打散开的单只命中几成，k 弹道和枪口火有多大
+const g = (id, art, era, name, year, cal, rate, feed, note, kind, D, ammo) => ({ id, art, era, name, year, cal, rate, feed, note, kind, ...D, ammo });
+// era 哪个年代的（1 一战、2 二战早、3 二战晚、4 冷战、5 现代）：头盔、夜里能看多远看它。rpm 连着打的射速，mag 一个弹匣几发，rl 换弹几秒，bst 一次点射几发，gap 点射之间停几秒，acc 打散开的单只命中几成，k 弹道和枪口火有多大
 const D = (rpm, mag, rl, bst = 1, gap = 0, acc = 1, o) => ({ rpm, mag, rl, bst, gap, acc, ...o });
-export const RANKS = ['', '一战', '二战', '二战', '冷战', '现代'], ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'], ROWN = { front: '前排', mid: '中排', back: '后排', tower: '哨塔' };
+export const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'], ROWN = { front: '前排', mid: '中排', back: '后排', tower: '哨塔' };
 export const LINES = [
   { id: 'rifle', name: '步枪兵', row: 'front', w: .4, turn: 1, x: -38, desc: '单体射击，清理零散目标，可对空', guns: [
     g('gew98', 'rifle1', 1, '毛瑟 Gew 98', 1898, '7.92×57', '15 发/分', '5 发桥夹', '栓动步枪，精度高，单发伤害高', 'rifle', D(20, 5, 4, 1, 0, .9), T.m792),
@@ -71,10 +71,22 @@ export const LINES = [
     g('m252', 'mort3', 5, 'M252 迫击炮', 1987, '81 毫米 · 4 公斤', '15 发/分（最大 30 发/分）', '单发，炮口装填', '多用途引信，弹药种类多', 'mortar', D(18, 1, 0), [a('M821 高爆弹', '空中起爆，杀伤范围最大', H(.95, 1300, { up: 40 })), a('M375 白磷弹', '落地后形成燃烧区域', H(.05, 0, { fire: [62, 13] })), a('M853 照明弹', '照亮战场，持续 26 秒', { lum: 26 })]),
     g('m120', 'm120', 5, 'M120 迫击炮', 1991, '120 毫米 · 14 公斤', '4 发/分（最大 16 发/分）', '单发，炮口装填', '120 毫米重型迫击炮，杀伤范围极大', 'mortar', D(10, 1, 0, 1, 0, 1, { k: 1.5 }), [a('M934 高爆弹', '空中起爆，杀伤范围大', H(3.9, 3200, { up: 40 })), a('M929 白磷弹', '落地后形成燃烧区域', H(.1, 0, { fire: [96, 16] })), a('M930 照明弹', '照亮战场，持续 40 秒', { lum: 40 })])] },
 ];
+// 科技树的先后和级别，跟战争雷霆一样不看年代，看打起来怎么样：从左到右越来越强，数字是第几级。照 node tools/power.mjs 量出来的排，排反了它会打 ✗；差不到一成的算打平，每分钟打得多的往后放
+const TREE = {
+  rifle: { gew98: 1, m1: 2, stg44: 3, m4a1: 4, akm: 5 },
+  lmg: { bren: 1, lewis: 1, m249: 2, mg42: 3, pkm: 4 },
+  hmg: { vickers: 1, m2: 2, kpv: 2, m134: 4, gau19: 5 },
+  gren: { stick: 1, rg: 2, m79: 3, rpg7: 3, m32: 4, mk19: 5 },
+  fire: { grof: 1, rpoa: 2, m2f: 2, lpo: 4 },
+  snipe: { gew98s: 1, ptrd: 2, ntw: 3, svd: 4, m82: 5 },
+  aa: { pdr2: 1, bofors: 2, flak38: 3, zu23: 4, cram: 4, gdf: 5 },
+  mortar: { stokes: 1, grw34: 2, m252: 3, pm38: 3, m120: 4, vasilek: 5 },
+};
+for (const l of LINES) { const T = TREE[l.id], O = Object.keys(T); for (const q of l.guns) if (!T[q.id]) throw Error('科技树里没排 ' + q.id); l.guns.sort((a, b) => O.indexOf(a.id) - O.indexOf(b.id)); let n = 0, p = 0; for (const q of l.guns) { q.rank = T[q.id]; q.nth = n = q.rank === p ? n + 1 : 0; p = q.rank; } }
 export const LINE = Object.fromEntries(LINES.map(l => [l.id, l])), GUN = {};
-// 一把枪要多少零件、多少研发点：看它是第几代，再乘这个兵种的分量。插新的不用另外定价
+// 一把枪要多少零件、多少研发点：看它是第几级，再乘这个兵种的分量；同一级里排在后面的强一些，也贵一些。插新的不用另外定价
 const { PART = [0, 150, 6000, 28000, 170000, 900000], RP = [0, 0, 56000, 230000, 1100000, 5000000] } = globalThis.TUNE || {};
-for (const l of LINES) l.guns.forEach((q, i) => { q.line = l.id; q.i = i; q.L = l; q.prev = l.guns[i - 1] || null; q.next = l.guns[i + 1] || null; q.hat = [0, 1, 2, 2, 2, 3][q.rank]; q.x = q.x || l.x; q.cost = Math.round(PART[q.rank] * l.w / 5) * 5; q.rp = Math.round(RP[q.rank] * (.6 + .4 * l.w) / 10) * 10; for (const A of q.ammo) A.ap = /穿甲/.test(A.name) || A.dep >= 4000 ? 1 : 0; GUN[q.id] = q; });       // ap：打得穿铁皮
+for (const l of LINES) l.guns.forEach((q, i) => { q.line = l.id; q.i = i; q.L = l; q.prev = l.guns[i - 1] || null; q.next = l.guns[i + 1] || null; q.hat = [0, 1, 2, 2, 2, 3][q.era]; q.x = q.x || l.x; q.cost = Math.round(PART[q.rank] * l.w * (1 + .3 * q.nth) / 5) * 5; q.rp = Math.round(RP[q.rank] * (.6 + .4 * l.w) * (1 + .2 * q.nth) / 10) * 10; for (const A of q.ammo) A.ap = /穿甲/.test(A.name) || A.dep >= 4000 ? 1 : 0; GUN[q.id] = q; });       // ap：打得穿铁皮
 // 几个装填手、手里拿什么：照真的炮组配。重机枪、81 毫米迫击炮一名；四联 20 毫米、博福斯、ZU-23、厄利空左右各一名；120 毫米的弹重，两名。没配齐装填慢，一个都没有慢一半
 const CREW = { pdr2: [1, 'box'], flak38: [2, 'mag'], bofors: [2, 'clip'], zu23: [2, 'box'], gdf: [2, 'box'], cram: [1, 'box'], stokes: [1, 'shell'], grw34: [1, 'shell'], pm38: [2, 'shell'], vasilek: [2, 'shell'], m252: [1, 'shell'], m120: [2, 'shell'] };
 for (const id in GUN) { const c = CREW[id] || (GUN[id].kind === 'hmg' ? [1, 'belt'] : [0, '']); GUN[id].ld = c[0]; GUN[id].hold = c[1]; }

@@ -129,7 +129,7 @@ export const Fire = {
     if (s.heat > 0) s.heat = Math.max(0, s.heat - dt * .16);
     if (s.rl > 0) { s.rl -= dt * this.rlK(s); s.on = 0; if (s.rl <= 0) s.mag = G.mag; else return; }
     if (s.mag <= 0 && G.mag < 2) s.mag = 1; if (s.mag <= 0) { s.rl = G.rl; s.bn = 0; s.tid = -1; this.emit('reload', { i: s.i }); return; }
-    s.cd -= dt * this.rofK(s) * (G.mag < 2 ? this.rlK(s) : 1); if (s.cd > .22) return; const aa = G.line === 'aa', see = SEE[G.rank], w1 = 60 / G.rpm;
+    s.cd -= dt * this.rofK(s) * (G.mag < 2 ? this.rlK(s) : 1); if (s.cd > .22) return; const aa = G.line === 'aa', see = SEE[G.era], w1 = 60 / G.rpm;
     // 先挑好、瞄上，再打。墙头上的、来啄的鸟先打
     let b = s.tb, i = s.ti; if (b && (b.st >= 8 || b.st === 5 || aa && this.offAA(s, b) > 0 || !this.birds.includes(b))) b = s.tb = null;
     if (!b && (s.tid < 0 || i >= this.n || this.id[i] !== s.tid || this.st[i])) {
@@ -171,7 +171,7 @@ export const Fire = {
   // 抛着打的：手榴弹、榴弹、火箭筒、迫击炮
   lobber(s, G, A, dt) {
     const k = A.slow || 1, T = 60 / G.rpm * k, rk = this.rlK(s), q0 = 1 - s.K.spr; s.cd -= dt * this.rofK(s) * (G.mag < 2 ? rk : 1); if (s.rl > 0) { s.rl -= dt * rk; s.cyc = clamp(1 - s.rl / G.rl, 0, 1); if (s.rl <= 0) s.mag = G.mag; else return; } if (G.mag < 2) s.cyc = clamp(1 - s.cd / T, 0, 1); if (s.cd > 0) return;
-    if (s.mag <= 0 && G.mag > 1) { s.rl = G.rl; s.cyc = 0; return; } const see = SEE[G.rank], rng = Math.min((A.rng || G.rng || 1e4) * (1 + s.K.rng), this.viewR), mor = G.line === 'mortar', dir = G.kind === 'tube' || A.shot; let X = 0, Z = 0, i = -1; const g = dir ? s.tg : null;
+    if (s.mag <= 0 && G.mag > 1) { s.rl = G.rl; s.cyc = 0; return; } const see = SEE[G.era], rng = Math.min((A.rng || G.rng || 1e4) * (1 + s.K.rng), this.viewR), mor = G.line === 'mortar', dir = G.kind === 'tube' || A.shot; let X = 0, Z = 0, i = -1; const g = dir ? s.tg : null;
     if (g && this.t - g.t < 1.2 && (g.i < 0 || g.i < this.n && this.id[g.i] === g.id && !this.st[g.i])) { i = g.i; X = i >= 0 ? this.x[i] : g.x; Z = i >= 0 ? this.z[i] : g.z; } else
     if (A.lum) { if (this.lumT > 3 || !this.horde && this.alive < 8) { s.cd = .3; s.cyc = .96; s.on = 0; return; } X = 420; Z = .5; }
     else if (A.shot) { i = this.pick(see, rng, 40); if (i < 0) { s.cd = .15; s.on = 0; s.cyc = 1; return; } X = this.x[i]; Z = this.z[i]; }
