@@ -10,8 +10,8 @@ void main(){ vec4 c=texture(t,vuv);
   if(mode>2.5&&vq.z>-.5){ vec4 w=texture(tn,vec2(vuv.x,vuv.y*wv)); int i=int(vq.z+.5)*5; vec3 b=mix(K[i],K[i+3],clamp(w.a*2.-1.,0.,1.)); b=mix(b,K[i+4],clamp(1.-w.a*2.,0.,1.)); c.rgb+=1.6*(w.r*b+w.g*K[i+1]+w.b*K[i+2]); }
   vec3 k=c.rgb*vc.rgb; k=mix(k,fogc*c.a,vf); o=vec4(k,c.a)*vc.a;
   if(mode>1.5&&mode<2.5){ float l=dot(o.rgb,vec3(.34)); vec2 d=vq.z>5.?vec2(cos(vq.z-10.),sin(vq.z-10.))*.8:-vq.xy/(length(vq.xy)+18.); o2=vec4(d*l,0.,0.); }
-  else if(mode>.5&&mode<1.5){ vec4 n=texture(tn,vuv); if(cut>0.&&n.a*512.>cut) discard; o2=vec4(n.rgb,1.)*o.a; }
-  else o2=vec4(.5,.5,1.,1.)*o.a; }`;
+  else if(mode>.5&&mode<1.5){ vec4 n=texture(tn,vuv); if(cut>0.&&n.a*512.>cut) discard; o2=vec4(n.rg,1.,1.)*o.a; }
+  else o2=vec4(.5,.5,mode<.5&&vq.z>19.?0.:1.,1.)*o.a; }        // 蓝格：1 要灯照，0 自己亮（火）`;
 const QV = `#version 300 es
 layout(location=0) in vec2 q; out vec2 uv; void main(){ uv=q+.5; gl_Position=vec4(q*2.,0.,1.); }`;
 const BLUR = `#version 300 es
@@ -29,7 +29,7 @@ void main(){
   float edge=exp(-pow((gx-sunX)/70.,2.))*step(-400.,sunX)*step(sunX,8000.);
   vec3 amb=mix(aN,aD,d)*clamp(1.+dot(N,vec2(-.35,.45)),.6,1.5)+vec3(1.,.62,.28)*edge*.9;
   float up=smoothstep(-60.,420.,w.y); amb*=mix(.86,1.12,up);
-  vec3 c=sk*(1.-s.a)+s.rgb*(amb+L);
+  float own=nn.a>.01?1.-nn.b/nn.a:0.; vec3 c=sk*(1.-s.a)+s.rgb*mix(amb+L,vec3(1.5),own);
   float fog=smoothstep(60.,310.,w.y)*(1.-smoothstep(310.,520.,w.y))*smoothstep(100.,900.,w.x); c=mix(c,mix(vec3(.075,.105,.16),vec3(.78,.55,.42),d*skyK),fog*.32);
   c+=e+b*.75;
   c=c/(1.+max(max(c.r,c.g),c.b)*.18)*1.14;
