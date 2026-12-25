@@ -22,7 +22,7 @@
 - 从头来：标题页“重新开始”，点两下。
 
 ## 改和打包
-- `python tools/serve.py`，开 `http://localhost:8985/?mute`。`&new` 不读存档，`&play` 跳过标题。
+- `python tools/serve.py`，开 `http://localhost:8985/?mute`。`&new` 不读也不写存档，`&play` 跳过标题。
 - `python tools/pack.py` 重新打成 `鼠鼠大战僵尸.html`。
 - 城墙、小镇、村子是 Blender 里搭的，重渲看 `docs/设计.md` 里“画法”。
 - 设计、案例来源、数值在哪、没做的：`docs/设计.md`。
