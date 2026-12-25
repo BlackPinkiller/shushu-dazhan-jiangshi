@@ -1,6 +1,6 @@
 // 放声音：波形在 sfx.js 一段段算好（每样几个样子，随机挑），这里管多响、偏左偏右、回响。钟、号、界面这些小声音直接用振荡器
 import * as F from './sfx.js';
-let ac = null, out, wet = [], VL = 0, VW = 1600, noiseB, loops = {}, muted = false, want = 0; const R = Math.random, rr = (a, b) => a + (b - a) * R();
+let ac = null, out, wet = [], VL = 0, VW = 1600, noiseB, loops = {}, muted = false, salvo = 0, salvoT = -1; const R = Math.random, rr = (a, b) => a + (b - a) * R();
 export const snd = {
   get on() { return !!ac; }, get muted() { return muted; },
   start() { if (ac) { ac.resume(); return; } ac = new (window.AudioContext || window.webkitAudioContext)(); const c = ac.createDynamicsCompressor(); c.threshold.value = -16; c.ratio.value = 5; c.attack.value = .005; c.release.value = .18; out = ac.createGain(); out.gain.value = muted ? 0 : .8; out.connect(c);
@@ -33,10 +33,11 @@ export const snd = {
   rocket(x) { put(bake('rk', 2, r => F.jet(r)), .17, { x, wet: 2, rate: rr(.93, 1.07) }); },
   whoosh() { if (!ok(.2, 'wh')) return; const t = ac.currentTime; nb(t, .7, 420, .3, 'lowpass', .09, 160); nb(t, .4, 1200, .08, 'bandpass', .06, 500); },
   done() { if (!ac) return; const t = ac.currentTime; [523, 659, 784].forEach((f, i) => tone('triangle', f, f, t + i * .09, .3, .09)); },
-  toss(m, x) { if (!ac) return; if (!m) nb(ac.currentTime, .16, 900, .05, 'bandpass', .06); else if (ok(.05, 'to')) put(bake('lob', 3, r => F.tube(r, rr(195, 225), .7)), .055, { x, wet: 1, rate: rr(.95, 1.06) }); },
+  toss(m, x) { if (!ac) return; if (!m) nb(ac.currentTime, .16, 900, .05, 'bandpass', .06); else if (ok(.05, 'to')) put(bake('lob', 4, r => F.tube(r, rr(180, 230), .8)), .055, { x, wet: 1, rate: rr(.95, 1.06) }); },
   hiss() { if (!ok(1, 'hi')) return; nb(ac.currentTime, 1.6, 3600, .06, 'highpass', .08); },
   caw(n = 1) { if (!ok(.35, 'cw')) return; let a = 0; for (let i = 0; i < n + (R() * 2 | 0); i++) { put(bake('cw', 5, r => F.caw(r), 24000), rr(.02, .034), { at: a, wet: 2, rate: rr(.92, 1.08) }); a += rr(.24, .4); } },
-  launch(k = 1, x) { if (ok(.04, 'la')) put(bake('tb' + k, 3, r => F.tube(r, 122 / k)), .10, { x, wet: 2, rate: rr(.96, 1.05) }); },
+  // 几门炮常常同一瞬间打第一发：错开一点、后面的轻一点，不然叠成很大的一声
+  launch(k = 1, x) { if (!ac) return; const t = ac.currentTime; salvo = t - salvoT < .3 ? salvo + 1 : 0; salvoT = t; if (salvo < 5) put(bake('tb' + k, 4, r => F.tube(r, 118 / k)), .135 * .8 ** salvo, { x, at: salvo * rr(.05, .1), wet: 1, rate: rr(.9, 1.1) }); },
   // 大炮打过来：远处先闷闷一响，再是空气被撕开的一阵；航弹带哨音；喀秋莎一发接一发地尖叫着冲出去
   fall(K) { if (!ac) return; const n = Math.min(K.rocket ? 12 : 4, K.n); for (let i = 0; i < n; i++) { const a = Math.max(0, K.wait + i * K.gap); if (K.rocket) { put(bake('ks', 3, r => F.incoming(r, 1.25, 1500, 1.6)), .07, { at: Math.max(0, a - .2), wet: 2, rate: rr(.9, 1.1) }); put(bake('rk', 2, r => F.jet(r)), .10, { at: a, wet: 3, rate: rr(.8, .95) }); continue; }
       if (!K.drop) put(bake('b8', 2, r => F.blast(r, 8)), .22, { at: Math.max(0, a - 1.1), wet: 3, lp: 230, rate: rr(.95, 1.05) }); const f = Math.round(1500 / Math.sqrt(K.big)); put(bake('in' + f + (K.drop ? 'd' : ''), 2, r => F.incoming(r, K.drop ? 1.7 : .85, f, K.drop ? 1 : 0)), .13 + .03 * K.big, { at: Math.max(0, a - (K.drop ? .6 : .1)), wet: 1, rate: rr(.94, 1.06) }); } },
