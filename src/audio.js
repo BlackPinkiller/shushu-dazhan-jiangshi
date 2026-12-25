@@ -39,8 +39,9 @@ export const snd = {
   // 几门炮常常同一瞬间打第一发：错开一点、后面的轻一点，不然叠成很大的一声
   launch(k = 1, x) { if (!ac) return; const t = ac.currentTime; salvo = t - salvoT < .3 ? salvo + 1 : 0; salvoT = t; if (salvo < 5) put(bake('tb' + k, 4, r => F.tube(r, 118 / k)), .135 * .8 ** salvo, { x, at: salvo * rr(.05, .1), wet: 1, rate: rr(.9, 1.1) }); },
   // 大炮打过来：远处先闷闷一响，再是空气被撕开的一阵；航弹带哨音；喀秋莎一发接一发地尖叫着冲出去
-  fall(K) { if (!ac) return; const n = Math.min(K.rocket ? 12 : 4, K.n); for (let i = 0; i < n; i++) { const a = Math.max(0, K.wait + i * K.gap); if (K.rocket) { put(bake('ks', 3, r => F.incoming(r, 1.25, 1500, 1.6)), .07, { at: Math.max(0, a - .2), wet: 2, rate: rr(.9, 1.1) }); put(bake('rk', 2, r => F.jet(r)), .10, { at: a, wet: 3, rate: rr(.8, .95) }); continue; }
-      if (!K.drop) put(bake('b8', 2, r => F.blast(r, 8)), .22, { at: Math.max(0, a - 1.1), wet: 3, lp: 230, rate: rr(.95, 1.05) }); const f = Math.round(1500 / Math.sqrt(K.big)); put(bake('in' + f + (K.drop ? 'd' : ''), 2, r => F.incoming(r, K.drop ? 1.7 : .85, f, K.drop ? 1 : 0)), .13 + .03 * K.big, { at: Math.max(0, a - (K.drop ? .6 : .1)), wet: 1, rate: rr(.94, 1.06) }); } },
+gunfar(K) { if (ac && !K.rocket && !K.drop && ok(.05, 'gf')) put(bake('b8', 2, r => F.blast(r, 8)), .22, { wet: 3, lp: 230, rate: rr(.95, 1.05) }); },
+  inc(K) { if (!ac) return; if (K.rocket) { put(bake('ks', 3, r => F.incoming(r, 1.25, 1500, 1.6)), .07, { wet: 2, rate: rr(.9, 1.1) }); put(bake('rk', 2, r => F.jet(r)), .10, { at: .2, wet: 3, rate: rr(.8, .95) }); return; }
+    const f = Math.round(1500 / Math.sqrt(K.big)); put(bake('in' + f + (K.drop ? 'd' : ''), 2, r => F.incoming(r, K.drop ? 1.7 : .85, f, K.drop ? 1 : 0)), .13 + .03 * K.big, { wet: 1, rate: rr(.94, 1.06) }); },
   // 打中了什么：1 肉、2 3 铁、0 土
   hit(h = 1, x, at = 0) { if (h === 1 ? ok(.05, 'h') : ok(.09, 'h' + h)) h === 1 ? put(bake('fl', 5, F.flesh), rr(.032, .055), { x, at, rate: rr(.85, 1.15) }) : h ? put(R() < .15 ? bake('rc', 3, r => F.clang(r, 1)) : bake('cl', 4, r => F.clang(r, 0)), .05, { x, at, wet: 1, rate: rr(.85, 1.2) }) : put(bake('dt', 4, F.dirt), .055, { x, at, rate: rr(.85, 1.2) }); },
   gas(x) { if (!ok(.08, 'g')) return; put(bake('b' + BLAST[1], 2, r => F.blast(r, BLAST[1])), .22, { x, wet: 1, lp: 1500, rate: rr(.8, .95) }); if (ok(.9, 'gs')) nb(ac.currentTime + .05, 1.3, 2600, .035, 'bandpass', .1, 900); },
