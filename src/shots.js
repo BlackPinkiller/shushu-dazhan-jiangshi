@@ -30,7 +30,7 @@ export function makeShots({ part, flash, decal, cam, sim, snd, chutes }) {
   }
   const late = [];        // 子弹飞到了才炸开，跟弹道对得上
   function shot(e) {
-    const s = sim.slots[e.i], G = GUN[e.g], a = Math.atan2(e.y1 - e.y0, e.x1 - e.x0), [w, len, mz, li, c, cs] = style(e.g), big = G.L.id === 'aa', fly = G.kind === 'snipe' ? .12 : big ? .1 : .08;
+    const s = sim.slots[e.i] || sim.my, G = GUN[e.g], a = Math.atan2(e.y1 - e.y0, e.x1 - e.x0), [w, len, mz, li, c, cs] = style(e.g), big = G.L.id === 'aa', fly = G.kind === 'snipe' ? .12 : big ? .1 : .08;
     if (G.kind === 'lob') for (let i = 0; i < 9; i++) { const b = a + rr(-.09, .09), d = Math.hypot(e.x1 - e.x0, e.y1 - e.y0) * rr(.85, 1.15); part({ k: 'tr', x: e.x0, y: e.y0, x1: e.x0 + Math.cos(b) * d, y1: e.y0 + Math.sin(b) * d, a: b, life: .07, w: w * rr(.8, 1.3), len: len * rr(.7, 1.3), c, b: rr(.6, 1) }); }
     else { // 写实一点（12-26 她说：“现实里子弹看不到, 除非是曳光弹”“写实一点, 但是让子弹变得可见”）：普通弹只有一道很淡的灰影，不发光。真的曳光弹才有颜色：机枪弹链里隔几发一发，防空炮密一些，装了曳光弹的发发都是
       const auto = G.rpm > 200 && G.line !== 'rifle', n = s.tn = (s.tn || 0) + 1, hot = e.m || auto && n % (big ? 2 : 4) === 0;

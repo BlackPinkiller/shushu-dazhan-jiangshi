@@ -113,7 +113,7 @@ export const Fire = {
   muzzle(s) { // 鼠的姿势是一格一格画好的，枪口跟着画走（tools/paint/combat.py 算的）
     const Z = MUZ[s.g]; let a, b; if (!Z) return { x: s.x + 18, y: this.wallH + s.y + 20, z: s.z }; if (Z.tip) [a, b] = Z.tip; else if (Z.p) { const c = Math.cos(s.aim), q = Math.sin(s.aim); a = Z.p[0] + c * Z.l - q * Z.o; b = Z.p[1] + q * Z.l + c * Z.o; }
     else { const n = Z.length - 1, u = clamp((s.aim - Z[0][0]) / (Z[n][0] - Z[0][0]), 0, 1) * n, k = Math.min(n - 1, u | 0), f = u - k; a = Z[k][1] + (Z[k + 1][1] - Z[k][1]) * f; b = Z[k][2] + (Z[k + 1][2] - Z[k][2]) * f; const e = s.aim < Z[0][0] ? s.aim - Z[0][0] : s.aim > Z[n][0] ? s.aim - Z[n][0] : 0; if (e) { const c = Math.cos(e), q = Math.sin(e); [a, b] = [a * c - b * q, a * q + b * c]; } }
-    return { x: s.x + a * RK * s.dir, y: this.wallH + s.y + b * RK, z: s.z };
+    const k = RK * (s.sc || 1); return { x: s.x + a * k * s.dir, y: this.wallH + s.y + b * k, z: s.z };
   },
   // 枪口能转到哪：[最低, 最高]。画好的格子不够的，整只再歪一点补上（crew.js 的 frame 也照这个歪）
   aimR(s) { return ARC[s.G.kind] || ARC.rifle; },
@@ -225,7 +225,7 @@ export const Fire = {
     }
   },
   // 强光：几秒钟里把灯开到头，照着的走不动、冒烟
-  glare(x, y, T = 5.5) { const L = x === undefined ? this.lights.find(l => l.man) || this.light : this.lights[x > this.midL ? 1 : 0]; L.hot = L.hot0 = T; if (x !== undefined) { L.x = L.tx = L.gx = x; L.y = L.ty = L.gy = y; L.vx = L.vy = 0; } this.emit('glare', {}); return true; },
+  glare(x, y, T = 5.5) { const L = x === undefined ? this.light : this.lights[x > this.midL ? 1 : 0]; L.hot = L.hot0 = T; if (x !== undefined) { L.x = L.tx = L.gx = x; L.y = L.ty = L.gy = y; L.vx = L.vy = 0; } this.emit('glare', {}); return true; },
   glareStep(dt, L) { L.hot -= dt; L.k = (L.k || 0) + 1; if (L.k % 6) return; for (let i = 0; i < this.n; i++) { if (!this.inL(L, this.sx(i), this.sy(i))) continue; if (this.st[i]) { this.ct[i] += .2; continue; } this.dz[i] = 1; this.eye[i] = 0; this.hp[i] -= 14 * dt * 6; if (rand() < .03) this.emit('sear', { x: this.x[i], y: this.y[i], z: this.z[i] }); if (this.hp[i] <= 0) this.kill(i, 'glare'); } },
   // ---------- 场上的东西 ----------
   fst(s, up = 0) { const L = FIELD[s.type].lv; return L[Math.min(L.length - 1, s.lv - 1 + up)]; },
