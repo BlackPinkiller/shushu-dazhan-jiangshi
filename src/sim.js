@@ -13,7 +13,7 @@ const DAZE = 2.4, ITER = 4; export const GRAV_R = 520;
 
 // ---------- 数值 ----------
 // 难度的总旋钮（tools/bot.mjs 可以换着试）：H 每夜尸潮多少只、run 尸潮跑多快、dur 多少秒涌完、tough 从第几夜起，一夜比一夜难死多少、往前挤得多使劲多少、wall 城墙价、scrap 收零件的升级（头一级多少钱、每级贵几倍、每级多拿几成）、pay 一只给多少零件、rp 一只给多少研发点
-export const TU = Object.assign({ H: [400, 900, 2800, 7000, 12500, 18000, 24000, 30000, 36000, 43000, 50000, 58000], Hg: 1.13, Hk: 1, run: 1.9, rung: .3, scrap: [240, 1.62, .15], dur: 9, wall: 260, wallg: 2, pay: 1, rp: 1, br: [.005, .06], rn: [.06, .7], tough: [8, .1, .15] }, globalThis.TUNE || {});
+export const TU = Object.assign({ H: [400, 900, 2800, 7000, 12500, 18000, 24000, 30000, 36000, 43000, 50000, 58000], Hg: 1.13, Hk: 1, run: 1.9, rung: .3, far: 1.2, late: .9, scrap: [240, 1.62, .15], dur: 9, wall: 260, wallg: 2, pay: 1, rp: 1, br: [.005, .06], rn: [.06, .7], tough: [8, .1, .15] }, globalThis.TUNE || {});
 // 空着、还没架过武器的位置在哪一排
 const ROWX = { front: -40, mid: -158, back: -250, tower: -50 };
 export const WALLMAX = 12, SCRAPMAX = 30;
@@ -23,7 +23,7 @@ const BIRDS = 4, VULT = 7;       // 走到哪一步起有尸鸦、有秃鹫（pa
 export const FIRST = { run: nightAt(2), brute: nightAt(3), bird: nightAt(BIRDS), vult: nightAt(VULT) };      // 各是第几夜头一回来
 const HP = p => { const A = TU.H, i = Math.min(A.length - 2, p - 1 | 0), u = p - 1 - i; return i + 1 + u >= A.length ? A[A.length - 1] * Math.pow(TU.Hg, p - A.length) : A[i] * Math.pow(A[i + 1] / A[i], u); };
 export const nightPlan = N => {
-  const n = pace(N), T0 = 56 + Math.min(n, 10) * 4.5, T = T0 + 8, tH = T0 * .45, H = Math.round(TU.Hk * HP(n) / 10) * 10, sm = [];
+  const n = pace(N), T0 = 56 + Math.min(n, 10) * 4.5, T = T0 + 8, tH = T0 * .45, H = Math.round(TU.Hk * HP(n) * (1 + TU.late * clamp((n - 3) / 2)) / 10) * 10, sm = [];
   const fl = Math.max(0, n - BIRDS), vu = n >= VULT ? 1 + (n - VULT >> 1) : 0, cr = k => Math.min(18, Math.round(k * (2.4 + 1.5 * fl))), birds = n < BIRDS ? [] : [{ t: tH * .3, c: cr(1), v: 0 }, { t: tH + 1, c: cr(1.4), v: vu }, { t: tH + (T - tH) * .5, c: cr(1), v: vu }];
   for (let t = 1.5, i = 0; t < tH - 7; t += 7.5 + rr(-1, 1), i++) sm.push({ t, n: Math.round(Math.max(9, H * .04) * (.7 + .4 * i)) });
   const E = elitePlan(N, tH, T);
@@ -163,7 +163,7 @@ export class Sim {
     // 一阵一阵地往上涌
     const mad = Math.min(3, 1 + TU.tough[2] * Math.max(0, this.lv - TU.tough[0]));      // 越往后挤得越疯，尸堆越陡
     this.surgeT -= dt; if (this.surgeT <= 0) { this.surgeT = rr(2.2, 5); this.surgeL = (rand() * LANES) | 0; this.surge = 1; } this.surge *= .985;
-    const sun = this.sunX, LU = this.lures.length > 0;
+    const sun = this.sunX, LU = this.lures.length > 0, FAR = siege ? TU.far * clamp((this.lv - 2.5) / 2) : 0;      // 路加长以后尸潮在远处那段走快些，不然没到墙根就死光了
     for (let i = this.n - 1; i >= 0; i--) {
       if (this.hit[i] > 0) this.hit[i] -= dt * 5; if (fl[i] > 0) { fl[i] -= dt; if (!st[i]) tum[i] = Math.max(tum[i], GU + .45 + this.id[i] % 8 * .1); }
       if (tum[i] > 0 && (fl[i] <= 0 && (con[i] || y[i] < r[i] + 6) || st[i])) tum[i] -= dt;      // 没落地之前不算时间：飞着、瘫着、正在爬起来的都不使劲
@@ -172,7 +172,7 @@ export class Sim {
       else if (x[i] + this.z[i] * SHX > sun) { this.kill(i, 'sun'); }
       if (!st[i]) { if (this.phase === 'night' && this.lit(i)) { this.eye[i] += dt; if (this.eye[i] < DAZE) { slow[i] = Math.min(slow[i], type[i] === 2 || type[i] > 8 ? .75 : .42); this.dz[i] = 1; } else this.dz[i] = 0; } else { this.dz[i] = 0; if (this.eye[i] > 0) this.eye[i] -= dt * .5; } }
       const base = type[i] === 2 ? 1.15 : 1, k = Math.abs(lane[i] - this.surgeL) < 2 ? 1 + .45 * this.surge : 1;
-      let A = 0; if (this.frz && !st[i]) { vx[i] *= .8; } else if (!st[i] && fl[i] <= 0 && tum[i] <= 0) { const m9 = this.mad[i] > 0 ? 1.7 : 1, tv = this.tp[i] ? this.topGo(i, dt) : type[i] > 3 ? this.eliteV(i) : LU ? this.lureV(i, m9) : -sp[i] * slow[i] * m9, want = (tv - vx[i]) * 9, lim = GRAV * (con[i] ? .86 : .5) * drv[i] * k * base * mad * m9 * (slow[i] < 1 ? .5 : 1) * (siege || this.phase === 'lost' ? 1 : .72); A = clamp(want, -lim, lim * .6); }
+      let A = 0; if (this.frz && !st[i]) { vx[i] *= .8; } else if (!st[i] && fl[i] <= 0 && tum[i] <= 0) { const m9 = this.mad[i] > 0 ? 1.7 : 1, tv = this.tp[i] ? this.topGo(i, dt) : type[i] > 3 ? this.eliteV(i) : LU ? this.lureV(i, m9) : -sp[i] * slow[i] * m9 * (FAR && x[i] > 620 ? 1 + FAR * Math.min(1, (x[i] - 620) / 320) : 1), want = (tv - vx[i]) * 9, lim = GRAV * (con[i] ? .86 : .5) * drv[i] * k * base * mad * m9 * (slow[i] < 1 ? .5 : 1) * (siege || this.phase === 'lost' ? 1 : .72); A = clamp(want, -lim, lim * .6); }
       else if ((st[i] || fl[i] <= 0) && y[i] < r[i] + 3) A = -vx[i] * (st[i] ? 24 : 12);
       if (type[i] === 6 && this.isKin(i)) { this.kinStep(i, dt); vx[i] = (px[i] - x[i]) / dt; vy[i] = (py[i] - y[i]) / dt; slow[i] = 1; continue; }
       slow[i] = 1; vx[i] += A * dt; vy[i] -= GRAV * dt; const mv = fl[i] > 0 ? 1100 : 330, s2 = vx[i] * vx[i] + vy[i] * vy[i]; if (s2 > mv * mv) { const q = mv / Math.sqrt(s2); vx[i] *= q; vy[i] *= q; }

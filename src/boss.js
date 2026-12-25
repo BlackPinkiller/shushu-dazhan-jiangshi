@@ -7,7 +7,7 @@ export const BOSS = [
   { k: 'giant', ty: 10, name: '巨尸', hp: 130000, tip: '用手扒城墙，打断双腿后仍会爬行。使用重炮和反坦克武器' },
   { k: 'iron', ty: 12, name: '铁甲巨尸', hp: 170000, tip: '装甲完好时子弹几乎无效，先用火炮和反坦克武器击碎装甲' },
   { k: 'brood', ty: 13, name: '巢母', hp: 260000, tip: '停在远处不断产出丧尸，使用迫击炮、狙击手和支援火力' },
-  { k: 'king', ty: 0, name: '秃鹫王', hp: 90000, tip: '空中单位，俯冲攻击炮手并空投丧尸，依靠防空炮击落' },
+  { k: 'king', ty: 0, name: '秃鹫王', hp: 220000, tip: '空中单位，俯冲攻击炮手并空投丧尸，依靠防空炮击落' },
 ];
 BOSS.forEach((B, i) => B.lv0 = pace(10 * (i + 1)));
 export const bossAt = n => n % 10 ? null : { k: (n / 10 - 1) % BOSS.length, t: Math.floor((n / 10 - 1) / BOSS.length) };
