@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.webp binary
+*.jpg binary
+*.png binary
+# 打包出来的，不看差异
+鼠鼠大战僵尸.html -diff -text
