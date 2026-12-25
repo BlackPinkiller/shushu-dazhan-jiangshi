@@ -71,7 +71,8 @@ export class Sim {
   }
   del(i) { if (this.rg[i]) this.freed.push(this.rg[i] - 1); const j = --this.n; if (i !== j) for (const k of ['x', 'y', 'px', 'py', 'vx', 'vy', 'r', 'r0', 'hp', 'mhp', 'z', 'zo', 'ct', 'life', 'fl', 'tum', 'burn', 'bd', 'ph', 'rot', 'hit', 'drv', 'sp', 'im', 'slow', 'lane', 'type', 'st', 'vr', 'con', 'id', 'eye', 'dz', 'why', 'by', 'rg', 'mi', 'fr', 'dro', 'ax', 'ay', 'avx', 'avy', 'hs', 'ant', 'an', 'tp', 'et', 'mad', 'es', 'dn']) this[k][i] = this[k][j]; }
   sx(i) { return this.x[i] + this.z[i] * SHX; } sy(i) { return this.y[i] + this.z[i] * SHY + (this.type[i] > 9 ? (this.es[i] >= 4 ? 14 : (.43 + .27 * Math.sin(this.t * 3.1 + i)) * this.tall(i) / this.gk()) * this.gk() : 0); }
-  lit(i) { const L = this.light; if (L.off && L.hot <= 0) return false; const dx = this.sx(i) - L.x, dy = (this.sy(i) - L.y) * 1.25, r = L.r * (L.hot > 0 ? 1.75 : 1); return dx * dx + dy * dy < r * r; }
+  lit(i) { return this.beam(this.sx(i), this.sy(i)); }
+  beam(x, y) { const L = this.light; if (L.off && L.hot <= 0) return false; const dx = x - L.x, dy = (y - L.y) * 1.25, r = L.r * (L.hot > 0 ? 1.75 : 1); return dx * dx + dy * dy < r * r; }
   topAt(l, x) { const c = ((x + 620) / COLW) | 0; return c < 0 || c >= NCOL ? 0 : this.top[l * NCOL + c]; }
   kill(i, c, burnt) {
     if (this.st[i]) return; const ty = this.type[i], T = TYPES[ty], sun = c === 'sun';

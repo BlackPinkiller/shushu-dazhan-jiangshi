@@ -5,13 +5,14 @@ import { pace } from './base.js';
 const rr = (a, b) => a + (b - a) * Math.random(), AX = 90 / 230, BY = 190 / 230;
 const depY = Y => Y <= 230 ? BY * Y : 190 + (HOR - 190) * (1 - Math.exp(-(Y - 230) * BY / (HOR - 190)));
 export const depS = y => y <= 190 ? 1 : Math.max(.03, 1 - (y - 190) / (HOR - 190));     // 画面上这么高的地方，东西缩成多大
-// 分层移动：镜头左右挪的时候，越远跟得越紧。lag(画面上地面那么高) × (镜头中心 - 750) 就是往旁边让多少；750 是桥那儿，看着桥的时候都在原位。河到对岸是连续的，桥两头才接得住
-const LX = 750, L1 = .04 / 62, L2 = .0012, HILL = .20, CITY = .28; export const lag = y => y < 200 ? 0 : y < 262 ? (y - 200) * L1 : Math.min(.12, .04 + (y - 262) * L2);
+// 分层移动：镜头左右挪，东西在画面上走的比例跟它缩小的比例一样，到地平线那儿几乎不动（她：“山那么远…顶多移动一点点位置”）。lag(画面上地面那么高) × (镜头中心 - 750) 就是往旁边让多少；750 是桥那儿，看着桥的时候都在原位
+// 河和桥跟着主场景，对岸才 LK；从对岸到地平线一条直线拉上去，地是连着的，接得上山脚
+const LX = 750, LK = .09, L1 = LK / 62, L2 = (.96 - LK) / (HOR - 262), HILL = .95, CITY = .98; export const lag = y => y < 200 ? 0 : y < 262 ? (y - 200) * L1 : Math.min(.96, LK + (y - 262) * L2);
 const key = (K, p) => { if (p <= K[0][0]) return K[0][1]; for (let i = 1; i < K.length; i++) if (p <= K[i][0]) return lerp(K[i - 1][1], K[i][1], sstep(K[i - 1][0], K[i][0], p)); return K[K.length - 1][1]; };
 const FAR = []; for (let i = 0; i < 2700; i++) FAR.push({ a: rnd(i * 3 + 1), d: rnd(i * 5 + 2), u: rnd(i * 7 + 3), v: (rnd(i * 11) * 8) | 0, k: rnd(i * 13) }); FAR.sort((a, b) => b.d - a.d);
 const BOD = []; for (let i = 0; i < 420; i++) BOD.push({ x: rnd(i * 3 + 9), v: rnd(i * 5 + 4), r: rnd(i * 7 + 1), f: (rnd(i * 11 + 2) * 8) | 0, k: rnd(i * 13 + 5), up: rnd(i * 17 + 3) < .3 }); BOD.sort((a, b) => b.v - a.v);
 export class Scene {
-  constructor(R, map, J, T) { this.R = R; this.m = map; this.J = J; this.T = T; this.parts = J.parts; this.off = 0; for (const q of this.parts) { q.f = map.fall[q.n] ?? 99; q.l = q.n === 'bridge' ? 0 : lag(q.g); for (const w of q.sp) { w.p = q; w.l = q.near && !w.up ? 0 : lag(w.g); w.sl = q.n === 'bridge' && !w.up; } for (const f of q.fire) f[3] = q.near && q.n !== 'bridge' ? 0 : lag(f[3] ?? 0); } this.far = this.parts.filter(q => !q.near).flatMap(q => q.sp).sort((a, b) => b.g - a.g); this.p = 0; this.smoke = []; this.ref = []; this.drift = 0; this.blown = false; this.first = true; }
+  constructor(R, map, J, T) { this.R = R; this.m = map; this.J = J; this.T = T; this.parts = J.parts; this.off = 0; for (const q of this.parts) { q.f = map.fall[q.n] ?? 99; q.l = q.near ? 0 : q.sp.length ? q.sp.reduce((a, w) => a + lag(w.g), 0) / q.sp.length : lag(q.g); for (const w of q.sp) { w.p = q; w.l = q.near && !w.up ? 0 : lag(w.g); w.sl = q.n === 'bridge' && !w.up; } for (const f of q.fire) f[3] = q.near && q.n !== 'bridge' ? 0 : lag(f[3] ?? 0); } this.far = this.parts.filter(q => !q.near).flatMap(q => q.sp).sort((a, b) => b.g - a.g); this.p = 0; this.smoke = []; this.ref = []; this.drift = 0; this.blown = false; this.first = true; }
   st(q) { // 这一户现在什么样
     const u = this.p - q.f; if (this.m.boom[q.n]) return { light: u < 0 ? 1 : 0, burn: u < 0 ? 0 : .5 * (1 - sstep(.05, .5, u)), ruin: u < 0 ? 0 : 1, smoke: u < 0 ? 0 : .8 * (1 - sstep(.1, .8, u)) };
     const tr = q.n[0] === 't'; return { light: u < -.05 ? 1 : u < 0 ? (Math.sin(u * 900) > -.2 ? 1 : .1) : 0, burn: sstep(0, .04, u) * (1 - sstep(tr ? .12 : .3, tr ? .3 : .75, u)), ruin: sstep(.05, .24, u), smoke: u < 0 ? 0 : tr ? .5 * (1 - sstep(.1, .4, u)) : Math.max(.55 * (1 - sstep(.9, 2.2, u)), sstep(0, .04, u) * (1 - sstep(.4, 1, u))) };
@@ -31,13 +32,17 @@ export class Scene {
   rc(r, dx = 0) { return [(r[0] + r[2]) / 2 + dx, (r[1] + r[3]) / 2, r[2] - r[0], r[3] - r[1]]; }
   // 一条横着的地：下沿、上沿各挪各的，中间斜着拉过去（m 每高一单位多挪几成，y0 从哪儿起，k0 那儿挪几成）
   slant(uv, r, y0, k0, m, c, a = 1) { const w = this.rc(r), sk = m * this.off; w[0] += this.off * (k0 + m * (w[1] - y0)); this.R.spr(uv, ...w, 0, c[0], c[1], c[2], a, 0, false, sk); }
+  // 对岸的地：底下一张整个斜着拉，接得顺；上头再半透明盖一层切成条平着挪的，草才不是一片斜线
+  bands(r, c) {
+    this.slant([0, 0, 1, 1], r, 262, LK, L2, c); const H = r[3] - r[1], X = (r[0] + r[2]) / 2, W = r[2] - r[0], n = Math.round(H / 3); for (const [q, a] of [[0, .5], [.5, .4]]) for (let i = 0; i < n; i++) { const t = (i + q) / n, y = r[3] - (t + .5 / n) * H; if (t + 1 / n > 1) break; this.R.spr([0, t, 1, t + 1 / n], X + this.off * (LK + (y - 262) * L2), y, W, H / n, 0, ...c, a); }
+  }
   // 一栋房子、一棵树：塌的垫在底下，完好的盖在上头慢慢没掉
   piece(w, k, kb) { const S = this.R.spr, u = w.p.s.ruin, br = w.sl, c = [k, k, k], d = [kb, kb, kb]; if (br) { if (u > .004 && w.b) this.slant(w.b, w.br, 200, 0, L1, d); if (u < .996 && w.a) this.slant(w.a, w.ar, 200, 0, L1, c, 1 - u); return; } const dx = w.l * this.off; if (u > .004 && w.b) S(w.b, ...this.rc(w.br, dx), 0, ...d); if (u < .996 && w.a) S(w.a, ...this.rc(w.ar, dx), 0, ...c, 1 - u); }
   // 城外的地、对岸、河
   land(C, fogc, o) {
     const R = this.R, S = R.spr, T = this.T, U = [0, 0, 1, 1], k = 1 + .22 * o.nl, kk = [k, k, k], B = this.J.box, off = this.off = o.cx - LX;       // 画的时候算：暂停着也能拖
     { const h = this.box('city'); h[0] += CITY * off; S(U, ...h, 0, k, k, k); R.flush(T.land_c, C, fogc); } { const h = this.box('hill'); h[0] += HILL * off; S(U, ...h, 0, k, k, k); R.flush(T.land_h, C, fogc); }
-    this.slant(U, B.wat, 200, 0, L1, kk); R.flush(T.land_w, C, fogc); this.slant(U, B.bank, 262, .04, L2, kk); R.flush(T.land_v, C, fogc); for (const w of this.far) this.piece(w, k, 1 + .5 * o.nl); R.flush(T.land_p, C, fogc);
+    this.slant(U, B.wat, 200, 0, L1, kk); R.flush(T.land_w, C, fogc); this.bands(B.bank, kk); R.flush(T.land_v, C, fogc); for (const w of this.far) this.piece(w, k, 1 + .5 * o.nl); R.flush(T.land_p, C, fogc);
     const { Z, X, tZ, time, farK, right } = o, p = this.p, fr = key(this.m.front, p), run = ANIM.run[0], wk = ANIM.walk[0];
     // 对岸：远的先画
     for (const f of FAR) { const den = .16 + .9 * farK; if (f.a > den) continue; const y = 258 + 66 * Math.pow(f.d, 1.15), c = depS(y), span = right + 260 - fr, x = fr + span - ((f.u * span + time * 58 * c * (.6 + .6 * f.k)) % span), lim = fr + (y - 262) * 1.6 * (p < 5.4 ? 1 : .2), al = clamp((x - lim) / 46); if (al <= 0) continue; const dx = lag(y) * off, far = farK > .3 || f.k > .5, k = ((time * (far ? 1.5 : .9) * (.8 + f.k * .5) + f.u * 9) % 1 * 8) | 0, v = (.5 + .3 * f.k) * (1 + .9 * o.nl); S(Z.n[f.v][(far ? run : wk) + k], x + dx, y + 18 * c, 60 * c, 60 * c, 0, v, v, v, al, .2 + .4 * f.d); }
