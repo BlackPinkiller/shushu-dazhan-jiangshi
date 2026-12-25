@@ -8,7 +8,7 @@ import { Elite, elitePlan } from './elite.js';
 import { Fire } from './fire.js';
 import { Boss, BOSS, bossAt, bossName } from './boss.js';
 import { Tech } from './tech.js';
-export * from './base.js'; export { FIELD } from './fire.js'; export { LINES, LINE, GUN, SLOTS } from './arms.js'; export { SKILLS, SUP, SK_MAX } from './support.js'; export { EL } from './elite.js'; export { BOSS, LOOT, bossAt, bossName } from './boss.js';
+export * from './base.js'; export { FIELD, WIREW } from './fire.js'; export { LINES, LINE, GUN, SLOTS } from './arms.js'; export { SKILLS, SUP, SK_MAX } from './support.js'; export { EL } from './elite.js'; export { BOSS, LOOT, bossAt, bossName } from './boss.js';
 const DAZE = 2.4, ITER = 4; export const GRAV_R = 520;
 
 // ---------- 数值 ----------

@@ -12,8 +12,11 @@ const BLAST = new Set(['gren', 'aa', 'mortar', 'barrage', 'mine', 'gas', 'air'])
 const BI = new Int32Array(MAX), BD = new Float32Array(MAX), BO = new Int32Array(MAX), BUK = 80, BC = new Int32Array(BUK + 2), LEFT = new Float32Array(24);
 const Z1 = 1.25, Z2 = 2.6, Z3 = 3.6, Z4 = 6.5;
 export const waveR = W => 3 * Math.cbrt(W) * M, fragR = N => Math.min(30 * M, Math.sqrt(N * .5 / (4 * Math.PI * .08)) * M);
+// 铁丝网：一道道拦在路上，从近到远整条拉满。升到 5、10、15 级各多一道；一道占 30 宽，挨着排
+export const WIREW = 30, wireN = l => l < 5 ? 1 : l < 10 ? 2 : l < 15 ? 3 : 4;
+const WIRE = Array.from({ length: 20 }, (_, i) => ({ n: `铁丝网 ${i + 1} 级`, k: wireN(i + 1), slow: +(.36 - .18 * (i / 19) ** .85).toFixed(3), dps: Math.round(8 + 14 * (i / 19) ** 1.4) }));
 export const FIELD = {
-  wire: { name: '铁丝网', desc: '使经过的丧尸减速，并造成持续伤害', cost: 160, unlock: 1, lv: [{ n: '单层铁丝网', slow: .42, dps: 5 }, { n: '双层铁丝网', slow: .32, dps: 8 }, { n: '三层铁丝网', slow: .24, dps: 12 }], line: s => `${s.n}：减速 ${Math.round(100 - s.slow * 100)}%，每秒伤害 ${s.dps}` },
+  wire: { name: '铁丝网', desc: '使经过的丧尸减速，并造成持续伤害', cost: 160, unlock: 1, up: l => 1.5 * 1.42 ** (l - 1), lv: WIRE, more: l => l < 15 ? `升到 ${l < 5 ? 5 : l < 10 ? 10 : 15} 级增加到 ${wireN(l) + 1} 道` : '', line: s => `${s.k} 道，减速 ${Math.round(100 - s.slow * 100)}%，每秒伤害 ${s.dps}` },
   mine: { name: '地雷', desc: '丧尸经过时引爆，自动补充', cost: 300, unlock: 6, lv: [{ n: 'S 型反步兵跳雷', W: .18, N: 360, cd: 11 }, { n: 'M16 反步兵跳雷', W: .52, N: 560, cd: 10 }, { n: 'M18A1 “阔剑”地雷', W: .68, N: 1000, cd: 8 }], line: s => `${s.n}：装药 ${Math.round(s.W * 1000)} 克，${s.cd} 秒补充一次` },
   trench: { name: '燃烧壕', desc: '尸潮到来时点燃，持续灼烧经过的丧尸', cost: 520, unlock: 11, lv: [{ n: '废机油燃烧壕', dps: 18, p: .1 }, { n: '柴油燃烧壕', dps: 24, p: .2 }, { n: '凝固汽油燃烧壕', dps: 32, p: .4 }], line: s => `${s.n}：每秒伤害 ${s.dps}` },
 };
@@ -219,13 +222,13 @@ export const Fire = {
   glare(x, y, T = 5.5) { const L = this.light; L.hot = L.hot0 = T; if (x !== undefined) { L.x = this.auto.x = x; L.y = this.auto.y = y; } this.emit('glare', {}); return true; },
   glareStep(dt) { const L = this.light; L.hot -= dt; L.k = (L.k || 0) + 1; if (L.k % 6) return; for (let i = 0; i < this.n; i++) { if (!this.lit(i)) continue; if (this.st[i]) { this.ct[i] += .2; continue; } this.dz[i] = 1; this.eye[i] = 0; this.hp[i] -= 14 * dt * 6; if (rand() < .03) this.emit('sear', { x: this.x[i], y: this.y[i], z: this.z[i] }); if (this.hp[i] <= 0) this.kill(i, 'glare'); } },
   // ---------- 场上的东西 ----------
-  fst(s, up = 0) { return FIELD[s.type].lv[Math.min(2, s.lv - 1 + up)]; },
-  fCost(s, type) { const W = FIELD[type || s.type]; return s.type && s.lv >= 3 ? 1e99 : Math.round(W.cost * FCOST[s.type ? s.lv : 0] * FPOS[s.i] / 10) * 10; },
+  fst(s, up = 0) { const L = FIELD[s.type].lv; return L[Math.min(L.length - 1, s.lv - 1 + up)]; },
+  fCost(s, type) { const W = FIELD[type || s.type]; return s.type && s.lv >= W.lv.length ? 1e99 : Math.round(W.cost * (!s.type ? 1 : W.up ? W.up(s.lv) : FCOST[s.lv]) * FPOS[s.i] / 10) * 10; },
   buyField(s, type) { const c = this.fCost(s, type); if (this.money < c) return false; this.money -= c; if (!s.type) { s.type = type; s.lv = 1; s.armed = 1; } else s.lv++; this.emit('build', { x: s.x, z: .3, y: 0, i: -1 }); return true; },
   fieldStep(dt) {
     for (const s of this.fslots) { if (!s.type) continue; const S = this.fst(s); if (s.type === 'mine' && !s.armed) { s.cd -= dt; if (s.cd <= 0) { s.armed = 1; } }
       if (s.type === 'trench') s.on += ((this.phase === 'night' && this.horde ? 1 : 0) - s.on) * .03;
-      if (this.phase !== 'night') continue; const w = s.type === 'wire' ? 34 : s.type === 'mine' ? 12 : 22;
+      if (this.phase !== 'night') continue; const w = s.type === 'wire' ? S.k * WIREW / 2 + 5 : s.type === 'mine' ? 12 : 22;
       for (let i = 0; i < this.n; i++) { if (this.st[i]) continue; const dx = this.x[i] - s.x; if (dx > w || dx < -w || this.y[i] > 34) continue;
         if (s.type === 'wire') { this.slow[i] = S.slow; this.hp[i] -= S.dps * dt; if (this.hp[i] <= 0) this.kill(i, 'wire'); }
         else if (s.type === 'mine') { if (s.armed && rand() < .25) { s.armed = 0; s.cd = S.cd; for (const z of [.2, .5, .8]) this.bang(s.x + rr(-8, 8), 14, z, S.W, S.N, 'mine', null, 1); break; } }

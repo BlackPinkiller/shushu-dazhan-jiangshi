@@ -92,3 +92,22 @@ def hide(objs, on=True):
     for o in objs: o.hide_render = on
 def lightsoff(M, e=6.):
     S = bpy.context.scene; S.world.node_tree.nodes['Background'].inputs[1].default_value = 0; [bpy.data.objects.remove(o) for o in list(S.objects) if o.type == 'LIGHT']; M['win'].node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = e
+def cut(g, which, n):
+    """一组 Geo 按 which(x, Y) 分成 n 组；一件东西整个归一层，成片的草按一根一根分"""
+    out = [{k: Geo() for k in g} for _ in range(n)]
+    for k, v in g.items():
+        if not v.n: continue
+        V, C = np.vstack(v.V), np.vstack(v.C); lab = np.concatenate([np.full(len(q), int(which(q[:, 0].mean(), q[:, 1].mean()))) if np.ptp(q[:, 1]) < 60 else which(q[:, 0], q[:, 1]) for q in v.V if len(q)])
+        for i in range(n):
+            fs = [f[lab[f[:, 0]] == i] for f in v.F if len(f)]; fs = [f for f in fs if len(f)]
+            if not fs: continue
+            u = np.unique(np.concatenate([f.ravel() for f in fs])); m = np.zeros(len(V), int); m[u] = np.arange(len(u)); o = out[i][k]; o.V, o.C, o.F, o.n = [V[u]], [C[u]], [m[f] for f in fs], len(u)
+    return out
+def see(vis, hold=()):
+    """只拍 vis；hold 自己不拍，挡住的地方留空；别的不拍，影子照投"""
+    a, b = {o.name for o in vis}, {o.name for o in hold}
+    for o in bpy.context.scene.objects:
+        if o.type == 'MESH': o.is_holdout = o.name in b; o.visible_camera = o.name in a or o.name in b
+def ypass(name, box, K):
+    """每个像素离多远（Y / 1600），切图的时候照它加雾"""
+    override('n'); mt = bpy.context.view_layer.material_override; N, L = mt.node_tree.nodes, mt.node_tree.links; e = next(n for n in N if n.type == 'EMISSION'); ge = N.new('ShaderNodeNewGeometry'); s = N.new('ShaderNodeSeparateXYZ'); L.new(ge.outputs['Position'], s.inputs[0]); q = N.new('ShaderNodeMath'); q.operation = 'DIVIDE'; L.new(s.outputs[1], q.inputs[0]); q.inputs[1].default_value = 1600; L.new(q.outputs[0], e.inputs[0]); shoot(name, box, K, 8, raw=True); override(None)
