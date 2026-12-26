@@ -2,11 +2,11 @@
 import { clamp, lerp, sstep, TAU } from './core.js';
 import { SHX, SHY, LANES, GUN, SUP } from './sim.js';
 const rr = (a, b) => a + (b - a) * Math.random(), sxy = (x, y, z) => [x + z * SHX, y + z * SHY];
-const RED = [1, .60, .34], GRN = [.66, 1, .46], YEL = [1, .84, .5], EAST = new Set(['akm', 'pkm', 'kpv', 'svd', 'ptrd', 'zu23']), WEST = new Set(['m2', 'm249', 'gau19', 'm134', 'm82', 'cram', 'bofors', 'gdf', 'mk19']);
+const RED = [1, .60, .34], GRN = [.66, 1, .46], YEL = [1, .84, .5], EAST = new Set(['akm', 'pkm', 'kpv', 'svd', 'ptrd', 'zu23', 'qbz95', 'an94', 'dp27', 'qjy88', 'dshk', 'qjz89', 'ags17', 'qlz87', 's60', 'pj11', 'zis3', 'ppsh', 'mosin', 'maxim10']), WEST = new Set(['m2', 'm249', 'gau19', 'm134', 'm82', 'cram', 'bofors', 'gdf', 'mk19', 'fal', 'hk416', 'm60', 'm45', 'awm', 'p90', 'm40rr', 'ontos']);
 // 每种枪：弹道多粗、多长，枪口火多大、照多亮，弹道什么颜色，抛不抛壳
 const STY = {}; export const style = id => STY[id] || (STY[id] = (() => { const G = GUN[id], k = G.k || 1, fast = G.rpm > 1100 ? .6 : 1, c = EAST.has(id) ? GRN : WEST.has(id) ? RED : YEL;
-  switch (G.kind) { case 'rifle': return G.rpm < 100 ? [2.6, 170, .42, .7, YEL, 1] : [2.1, 120, .36, .45, c, .6]; case 'lmg': return [2.2, 130, .4 * (fast < 1 ? 1.1 : 1), .45 * fast, c, .5]; case 'snipe': return [3 + k, 440, .55 + .25 * k, 1.1, c, 1];
-    case 'hmg': return id === 'mk19' ? [3.4, 30, .5, .5, YEL, .3] : [2.2 + .9 * k, 160, .4 + .14 * k, (.42 + .12 * k) * fast, c, .5]; case 'lob': return [1.6, 60, .5, .7, YEL, 0]; default: return [2.6 + 1.2 * k, 140, .5 + .26 * k, .72 * fast, c, .25]; } })());
+  switch (G.kind) { case 'rifle': return G.line === 'smg' ? G.ammo[0].shot ? [2.2, 70, .5, .7, YEL, 1] : [1.8, 90, .3, .4 * fast, c, .6] : G.rpm < 100 ? [2.6, 170, .42, .7, YEL, 1] : [2.1, 120, .36, .45, c, .6]; case 'lmg': return [2.2, 130, .4 * (fast < 1 ? 1.1 : 1), .45 * fast, c, .5]; case 'snipe': return [3 + k, 440, .55 + .25 * k, 1.1, c, 1];
+    case 'hmg': return G.line === 'gren' ? [3.4, 30, .5, .5, YEL, .3] : [2.2 + .9 * k, 160, .4 + .14 * k, (.42 + .12 * k) * fast, c, .5]; case 'lob': return [1.6, 60, .5, .7, YEL, 0]; default: return [2.6 + 1.2 * k, 140, .5 + .26 * k, .72 * fast, c, .25]; } })());
 export function makeShots({ part, flash, decal, cam, sim, snd, chutes }) {
   const smoke = (x, y, n, s, o = {}) => { for (let i = 0; i < n; i++) part({ k: 'sm', x: x + rr(-s, s) * .4, y: y + rr(-s, s) * .3, vx: rr(-20, 20), vy: rr(10, 46), life: rr(.6, 1.2), s: rr(.6, 1.1) * s, gr: s * 1.2, a: .3, f: i & 3, ...o }); };
   const shake = v => { cam.sh = Math.max(cam.sh, v); };
@@ -31,11 +31,12 @@ export function makeShots({ part, flash, decal, cam, sim, snd, chutes }) {
   const late = [];        // 子弹飞到了才炸开，跟弹道对得上
   function shot(e) {
     const s = sim.slots[e.i] || sim.my, G = GUN[e.g], a = Math.atan2(e.y1 - e.y0, e.x1 - e.x0), [w, len, mz, li, c, cs] = style(e.g), big = G.L.id === 'aa', fly = G.kind === 'snipe' ? .12 : big ? .1 : .08;
-    if (G.kind === 'lob') for (let i = 0; i < 9; i++) { const b = a + rr(-.09, .09), d = Math.hypot(e.x1 - e.x0, e.y1 - e.y0) * rr(.85, 1.15); part({ k: 'tr', x: e.x0, y: e.y0, x1: e.x0 + Math.cos(b) * d, y1: e.y0 + Math.sin(b) * d, a: b, life: .07, w: w * rr(.8, 1.3), len: len * rr(.7, 1.3), c, b: rr(.6, 1) }); }
+    if (e.sh) for (let i = 0, m = e.q ? 22 : 9; i < m; i++) { const b = a + rr(-.09, .09) * (e.q ? 1.5 : 1), d = Math.hypot(e.x1 - e.x0, e.y1 - e.y0) * rr(.85, 1.15); part({ k: 'tr', x: e.x0, y: e.y0, x1: e.x0 + Math.cos(b) * d, y1: e.y0 + Math.sin(b) * d, a: b, life: .07, w: w * rr(.8, 1.3), len: len * rr(.7, 1.3), c, b: rr(.6, 1) }); }
     else { // 写实一点（12-26 她说：“现实里子弹看不到, 除非是曳光弹”“写实一点, 但是让子弹变得可见”）：普通弹只有一道很淡的灰影，不发光。真的曳光弹才有颜色：机枪弹链里隔几发一发，防空炮密一些，装了曳光弹的发发都是
       const auto = G.rpm > 200 && G.line !== 'rifle', n = s.tn = (s.tn || 0) + 1, hot = e.m || auto && n % (big ? 2 : 4) === 0;
       part({ k: 'tr', x: e.x0, y: e.y0, x1: e.x1, y1: e.y1, a, life: fly, w: (hot ? w * rr(.85, 1.1) : Math.min(3, w) * rr(.7, 1)), len: len * (hot ? rr(.6, 1) : rr(.9, 1.5)), c: hot ? c : null, b: rr(.75, 1.1) });
       const k = G.kind === 'snipe' ? .2 : big || G.k >= 1.3 ? .08 : 0; if (k && Math.random() < (auto ? .4 : 1)) part({ k: 'vp', x: e.x0, y: e.y0, x1: e.x1, y1: e.y1, a, life: rr(.28, .5) * (G.kind === 'snipe' ? 1.6 : 1), w: rr(2, 3.4) * (G.k || 1), b: k, vx: rr(-3, 5), vy: rr(2, 8) }); }
+    if (e.q) { if (e.h >= 0) late.push([fly * .7, e, a]); return; }
     part({ k: 'mz', x: e.x0, y: e.y0, a, life: .045, f: (Math.random() * 3) | 0, s: mz * rr(.8, 1.2) }); if (li > .25 || Math.random() < .5) flash(e.x0 + 8 * s.dir, e.y0, 84 + 60 * mz, [1, .72, .36], li, .06);
     if (cs && Math.random() < cs) part({ k: 'cs', x: e.x0 - (big ? 46 : 24) * Math.cos(a), y: e.y0 - 24 * Math.sin(a) + 1, vx: -s.dir * rr(10, 45), vy: rr(45, 95), life: .6, g: 420, r: 0, vr: rr(-14, 14), s: big ? 1.8 : G.k > 1.3 ? 1.5 : 1 });
     if (big) shake(.35 + .3 * (G.k || 1)); if (G.kind === 'snipe') { smoke(e.x0, e.y0, 1, 9, { vx: 40 * Math.cos(a), vy: 40 * Math.sin(a) }); shake(.6 + .4 * (G.k || 1)); } else if (G.k >= 1.5 && Math.random() < .3) smoke(e.x0, e.y0, 1, 7, { vx: 34 * Math.cos(a), a: .2 });
@@ -44,6 +45,8 @@ export function makeShots({ part, flash, decal, cam, sim, snd, chutes }) {
   // 扔出去、打出去：手榴弹没有火，榴弹噗一声，火箭筒往后喷一大口
   function toss(e) {
     const [x, y] = sxy(e.x, e.y, e.z), G = GUN[e.g], a = e.a || .4; if (G.kind === 'stick') { snd.toss(0); return; }
+    // 步兵炮：炮口一大口火、一团烟贴着炮口往前滚；无后坐力炮后头也喷一大口
+    if (G.kind === 'gun') { const c = Math.cos(a), q = Math.sin(a), k = G.k || 1; part({ k: 'mz', x, y, a, life: .07, f: (Math.random() * 3) | 0, s: 1.1 * k }); flash(x + c * 16, y + q * 16, 170 + 90 * k, [1, .72, .38], 1.2 + .3 * k, .1); for (let i = 0, m = G.id === 'nap12' ? 11 : 6; i < m; i++) part({ k: 'sm', x: x + c * (6 + i * 5), y: y + q * (6 + i * 5), vx: c * rr(40, 170), vy: q * 80 + rr(-6, 26), life: rr(.6, 1.2) * (G.id === 'nap12' ? 1.7 : 1), s: rr(8, 14) * k, gr: 26, a: G.id === 'nap12' ? .5 : .3, f: i & 3 }); if (G.rr) { const L = 62; part({ k: 'mz', x: x - c * L, y: y - q * L, a: a + Math.PI, life: .1, f: 1, s: 1.5 * k }); for (let i = 0; i < 7; i++) part({ k: 'sm', x: x - c * (L + 6 + i * 7), y: y - q * (L + i * 7), vx: -c * rr(80, 220), vy: -q * 60 + rr(-8, 30), life: rr(.6, 1.3), s: rr(9, 17), gr: 32, a: .34, f: i & 3 }); } snd.cannon(k, x); shake(1.3 + .9 * k); return; }
     if (G.kind === 'tube') { const c = Math.cos(a), q = Math.sin(a), L = 27; part({ k: 'mz', x: x - c * L, y: y - q * L, a: a + Math.PI, life: .09, f: 1, s: 1.25 }); part({ k: 'mz', x, y, a, life: .06, f: 0, s: .5 }); flash(x - c * 44, y - q * 44, 170, [1, .68, .34], 1.3, .12); for (let i = 0; i < 6; i++) part({ k: 'sm', x: x - c * (L + 8 + i * 7), y: y - q * (L + i * 7), vx: -c * rr(60, 190), vy: -q * 60 + rr(-8, 26), life: rr(.6, 1.2), s: rr(8, 15), gr: 30, a: .34, f: i & 3 }); snd.rocket(x); shake(1.6); return; }
     part({ k: 'mz', x, y, a: .4, life: .05, f: 1, s: .45 }); flash(x, y, 90, [1, .72, .36], .7, .07); smoke(x, y, 1, 7, { vx: 26 }); snd.toss(1, x);
   }
@@ -78,7 +81,7 @@ export function makeShots({ part, flash, decal, cam, sim, snd, chutes }) {
 // 飞着的炮弹长什么样：[图, 长, 高]
 export const shellArt = (X, s) => {
   if (s.lure) return [X.sup.lure, 24, 25]; if (s.sk === 'rs') return [X.rocket, 26, 6]; if (s.bomb) return [X.shell, 46, 15]; if (s.sk) { const K = SUP[s.sk]; return K.rocket ? [X.rocket, 30 + 10 * K.big, 6 + 2 * K.big] : K.drop ? [X.shell, 54, 22] : [X.round, 15 + 7 * s.big, 5.4 + 2.4 * s.big]; }
-  const G = GUN[s.g]; if (!G) return [X.shell, 17, 6.8]; if (G.kind === 'stick') return [X.stick, 13, 5]; if (G.kind === 'tube') return [X.rocket, 24, 5.6]; if (G.line === 'gren') return [X.gren, 8, 4.8]; const k = s.k || 1; return [X.shell, 14.5 * k, 5.2 * k]; };
+  const G = GUN[s.g]; if (!G) return [X.shell, 17, 6.8]; if (G.kind === 'stick') return [X.stick, 13, 5]; if (G.kind === 'tube') return [X.rocket, 24, 5.6]; if (G.kind === 'gun') return [X.round, 13 + 4 * (G.k || 1), 4 + 1.6 * (G.k || 1)]; if (G.line === 'gren') return [X.gren, 8, 4.8]; const k = s.k || 1; return [X.shell, 14.5 * k, 5.2 * k]; };
 export const isStick = s => !s.sk && GUN[s.g]?.kind === 'stick';
 // 自动放技能：k 该不该放
-export const wants = (k, sim) => { const a = sim.alive, p = sim.pile; switch (k) { case 'log': return p > .5; case 'drum': return p > .3 && a > 120; case 'flare': return !(sim.lumT > 0) && a > 120; case 'glare': return p > .5; case 'field': return a > 90; case 'rocket': case 'air': return a > 320; case 'heavy': return a > 450; case 'hmort': return a > 700 || p > .6; case 'hose': return p > .55; case 'dozer': return p > .5; case 'rally': return a > 300 || p > .55; case 'rapid': return a > 400; case 'lure': return a > 150; default: return a > 900; } };
+export const wants = (k, sim) => { const a = sim.alive, p = sim.pile; switch (k) { case 'log': return p > .5; case 'drum': return p > .3 && a > 120; case 'flare': return !(sim.lumT > 0) && a > 120; case 'glare': return p > .5; case 'field': return a > 90; case 'rocket': case 'air': return a > 320; case 'siege': return a > 1100; case 'heavy': return a > 450; case 'hmort': return a > 700 || p > .6; case 'hose': return p > .55; case 'dozer': return p > .5; case 'rally': return a > 300 || p > .55; case 'rapid': return a > 400; case 'lure': return a > 150; default: return a > 900; } };

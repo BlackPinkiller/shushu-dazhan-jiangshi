@@ -37,7 +37,8 @@ edge = lambda y: -222 - .32 * np.maximum(0, np.asarray(y, float) - 190)
 def gz0(x, y):
     x, y = np.asarray(x, float), np.asarray(y, float); e = edge(y); d = np.maximum(0, x - e); z = np.where(x < e, hz0(x, y), hz0(e, y) - d * (.36 + .5 * np.clip(d / 120, 0, 1)) + 6 * fbm(x * .021, y * .017, 0, 41) * np.clip(d / 40, 0, 1)); q = (z + 10) / 9; return np.where(x < e, z, -10 + 9 * np.log1p(np.exp(np.clip(q, -30, 30))))
 gz = lambda x, y: bend(y) + gz0(x, y) * pp(y)
-A, B = np.meshgrid(np.linspace(-1500, 120, 330), np.r_[np.linspace(-330, 420, 150), np.geomspace(428, 1300, 60)], indexing='ij'); g0 = Geo(); V, F = grid(A, B, gz(A, B) + (fbm(A * .03, B * .03) * 4 - 6) * pp(B)); F = F[gz0(V[:, 0], V[:, 1])[F].min(1) > -8.6]; g0.add(V, F, lin('#7a6c50')); g0.obj('坡', mat('土', .95, .9, .1, .4, .45, 900, .5, stretch=(1, 1, 1)))
+YARD = os.environ.get('YARD')      # 后院：坡顶那块平地往左接一段，菜地、伙房、鸡舍（yard.py 里摆）。镇子这边一样不动，两张图接得上
+A, B = np.meshgrid(np.r_[-1500 - 1620 / 329 * np.arange(110, 0, -1), np.linspace(-1500, 120, 330)] if YARD else np.linspace(-1500, 120, 330), np.r_[-330 - 750 / 149 * np.arange(90, 0, -1), np.linspace(-330, 420, 150), np.geomspace(428, 1300, 60)], indexing='ij'); g0 = Geo(); V, F = grid(A, B, gz(A, B) + (fbm(A * .03, B * .03) * 4 - 6) * pp(B)); F = F[gz0(V[:, 0], V[:, 1])[F].min(1) > -8.6]; F = F[~((V[F[:, 0], 1] < -331) & (V[F[:, 0], 0] > -470))]; g0.add(V, F, lin('#7a6c50')); g0.obj('坡', mat('土', .95, .9, .1, .4, .45, 900, .5, stretch=(1, 1, 1)))
 for k in range(20):
     x, y = R(-820, -190), R(-180, 330); z = float(gz(x, y))
     if hz0(x, y) < 400:
@@ -78,5 +79,7 @@ for y0, a, b in ((206, 4, 96), (268, -6, 120), (352, 10, 150)): # 矮石墙，�
             for h in range(3 if r2.random() < .75 else 2): V, F = stone((w - .6 * p, 7 * p, 6.2 * p), .3, 4, .07, int(x * 3) + h); G['stone'].add(V + (x + w / 2 + q2(-1, 1) * p, y0 + q2(-.8, .8), z + (5.8 * h - 3) * p), F, lin(['#8d877b', '#7c766b', '#99917f'][int(3 * r2.random())]) * q2(.85, 1.1), .05)
         x += w
 P2 = np.c_[r2.uniform(-900, 60, 26000), 120 + 700 * r2.random(26000) ** 1.6]; k_ = (P2[:, 0] > edge(P2[:, 1]) - 60) & (gz0(P2[:, 0], P2[:, 1]) > -9.2); P2 = P2[k_]; p_ = pp(P2[:, 1]); blades(G['grass'], np.c_[P2, gz(P2[:, 0], P2[:, 1]) - 6 * p_], r2.uniform(5, 13, len(P2)) * p_ ** .8, .5 * p_ ** .6, ['#72743f', '#857f48', '#958851', '#656c3c'], r=r2)
-place(G, '镇', M); sky(.62, 2.6, (-.5, -.42, .76), .6); box_ = (-760, -160, 60, 800)
-shoot('town', box_, K, SPP); ypass('town_y', box_, K / 2); normals('town_n', box_, K / 2); lightsoff(M); shoot('town_e', box_, K / 2, SPP)
+r4 = np.random.default_rng(404); P4 = np.c_[r4.uniform(-1080, -480, 9000), r4.uniform(-760, -290, 9000)]; P4 = P4[(gz0(P4[:, 0], P4[:, 1]) > 0) & ~((P4[:, 1] > -372) & (P4[:, 0] < -1036))]; blades(G['grass'], np.c_[P4, gz(P4[:, 0], P4[:, 1]) - 7], r4.uniform(5, 13, len(P4)), .5, ['#5d6236', '#6f6d3c', '#7d7446', '#4c5530'], r=r4)      # 最前头那片地（12-26 接后院的时候补的）
+if YARD: exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'yard.py'), encoding='utf8').read(), 'yard.py', 'exec'))
+place(G, '镇', M); sky(.62, 2.6, (-.5, -.42, .76), .6); box_, nm_ = ((-1640, -160, -760, 800), 'yard') if YARD else ((-760, -160, 60, 800), 'town'); K = TEST or (2. if YARD else K)
+shoot(nm_, box_, K, SPP); ypass(nm_ + '_y', box_, K / 2); normals(nm_ + '_n', box_, K / 2); lightsoff(M); shoot(nm_ + '_e', box_, K / 2, SPP)

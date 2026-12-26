@@ -10,7 +10,7 @@ const WALK = 52 * RK, RUN = 84 * RK, MO = [0, 1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 1
 // 脚底下多高：中排那几门炮站的台子
 export const floorY = (x, z) => x > -188 && x < -88 && z > -1.26 && z < 1.01 ? 21 : 0;
 // 后排是麻袋坑，口朝后；进出、穿过去都从坑和坑之间走
-const GAP = [.53, .07, -.39, -.85], back = p => p[0] < -204 && p[1] > -1.3 && p[1] < 1, way = (a, b) => { const A = back(a), B = back(b); if (!A && !B) return [b]; const o = [], g = GAP.reduce((m, v) => Math.abs(v - a[1]) + Math.abs(v - b[1]) < Math.abs(m - a[1]) + Math.abs(m - b[1]) ? v : m); if (A && a[0] > -284) o.push([-290, a[1]]); if (A !== B) o.push(...(A ? [[-290, g], [-203, g]] : [[-203, g], [-290, g]])); if (B && b[0] > -284) o.push([-290, b[1]]); o.push(b); return o; };
+const GAP = [.53, .07, -.39, -.85], back = p => p[0] < -204 && p[1] > -1.3 && p[1] < 1; export const way = (a, b) => { const A = back(a), B = back(b); if (!A && !B) return [b]; const o = [], g = GAP.reduce((m, v) => Math.abs(v - a[1]) + Math.abs(v - b[1]) < Math.abs(m - a[1]) + Math.abs(m - b[1]) ? v : m); if (A && a[0] > -284) o.push([-290, a[1]]); if (A !== B) o.push(...(A ? [[-290, g], [-203, g]] : [[-203, g], [-290, g]])); if (B && b[0] > -284) o.push([-290, b[1]]); o.push(b); return o; };
 // 瞄到这个角度该用第几格、还差多少（剩下的靠整只歪一点补上）
 const cell = (k, aim) => { const [a, b, n] = AIMS[k], u = clamp(Math.round((-aim - a) / (b - a) * (n - 1)), 0, n - 1); return [u, clamp(aim + a + (b - a) * u / (n - 1), -.3, .3)]; };
 // 岗位上不归鼠拿着的东西：[图, 横, 竖, 转, 红不红]。held：鼠正拿着枪；worn：头盔在头上
@@ -42,6 +42,8 @@ export class Mate {
       this.q.push(nap);
     } else { if (u < .35) this.q.push({ do: 'wash', t: rr(2, 4) }); else if (u < .55) this.go(BOWL[0] + 14 + 7 * (this.i % 3), BOWL[1] + .05 * (this.i % 4 - 1), { do: 'eat', t: rr(2, 4) }); else if (u < .8) this.go(rr(-78, -62), clamp(s.z + rr(-.1, .1), -1.2, .96), { do: 'look', t: rr(2, 4) }); home(); }
   }
+  // 炊事员递过来一碗：手上的事放下，先吃。奶油吃完去找炊事员再要，点点闷头吃自己的
+  meal(sim) { const s = sim.slots[this.i], w = this.who; if (this.act === 'gone' || this.joy > 0 || s.on) return; const e = { do: 'dine', t: s.duty ? 2.6 : w === 'ny' ? rr(4, 5.5) : w === 'dd' ? rr(6, 8) : rr(4.5, 7.5) }, k = this.q.findIndex(q => !q.go && !q.sp && !q.climb); if (k === 0) this.q[0].on = 0; this.q.splice(k < 0 ? this.q.length : k, 0, e); this.more = w === 'ny' && R() < .85 ? 1 : 0; }
   back(sim) { this.q.length = 0; this.joy = 0; const s = sim.slots[this.i]; if (this.dy < 0) { const y = this.dy; this.climbUp(s, 0, 150, 'post'); this.dy = y; return; } const d = Math.abs(this.x - s.x) + Math.abs(this.z - s.z) * SHY; this.sp = Math.max(rr(108, 126), d / 2.6); if (s.row !== 'tower') this.go(...this.post(s)); this.q.push({ do: 'post', t: 1e9 }); }
   flee(s) { this.q.length = 0; this.joy = 0; if (s.row === 'tower') { this.q.push({ do: this.rat(s) ? 'duck' : 'gone', t: 1e9 }); return; } if (this.dy < 0) { this.q.push({ climb: -1 }, { do: 'gone', t: 1e9 }); return; } this.sp = rr(175, 225); this.go(...LADDER, { climb: -1 }); this.q.push({ do: 'gone', t: 1e9 }); }
   // 刚打开游戏，还没动的时候
@@ -72,6 +74,7 @@ export class Mate {
       case 'look': return [`${w}.look${br(4, .35)}`, false];
       case 'wash': return [`${w}.wash${br(6, 1.7)}`, false];
       case 'cheer': return [`${w}.cheer${br(6, 1.9)}`, false];
+      case 'dine': return [`${w}.dine${br(4, 1.5)}`, false];
       case 'eat': return w === 'ny' && lf ? [`ny.eatL${br(4, 2.2)}`, true] : [`${w}.eat${br(4, 2.2)}`, lf];
       case 'dig': return two ? w === 'ny' && lf ? [`ny.digL${br(6, 1.8)}`, true] : [`${w}.dig${br(6, 1.8)}`, lf] : D('idle', br(4, .5));
       case 'duck': return [`${w}.duck${hat}${br(2, 3)}`, false, 0, false, true];
@@ -89,6 +92,8 @@ export class Mate {
       case 'lob': return o('x' + (s.rec > .5 ? 1 : G.mag > 1 ? (s.rl > 0 ? 2 : 0) : c > .08 && c < .62 ? 2 : 0), G.ammo[s.am].shot && !rest ? clamp(s.aim - .36, -.4, .1) : 0);      // 霰弹是平着打的，整只往下压
       case 'mortar': { if (rest && this.idle > 1.2) return [`${w}.stand${hat}${low}`, false, 0, true, true]; const k = MO[clamp((c * MO.length) | 0, 0, MO.length - 1)], L = k >= 3 && k <= 6; return [`${w}.mort${hat}m${k}`, L, 0, true, true]; }
       case 'clip': { if (rest && this.idle > 1.2) return [`${w}.stand${hat}${low}`, false, 0, true, true]; return o('x' + (s.rl > 0 ? c < .16 ? 1 : c < .52 ? 2 : c < .9 ? 3 : 0 : s.rec > .3 ? 1 : 0)); }
+      // 步兵炮：看瞄具、开炮（缩头捂耳朵）、弯腰抱炮弹、往炮尾塞
+      case 'gun': { if (rest && this.idle > 1.2) return [`${w}.stand${hat}${low}`, false, 0, true, true]; if (G.mag > 1) return o('x' + (s.rl > 0 ? 2 + (c * G.mag * 2 & 1) : s.rec > .25 ? 1 : 0)); return o('x' + (c < .12 ? 1 : c < .5 ? 2 : c < .86 ? 3 : 0)); }
       case 'aa1': { const [k] = cell('aa1', s.aim); return o((s.rec > .5 ? 'r' : 'a') + k); }
       default: return o('w' + (K === 'cram' ? br(3, s.on ? 1.6 : .5) : Math.floor(((s.aim * 5) % 3 + 3) % 3)));
     }
@@ -96,7 +101,7 @@ export class Mate {
 }
 
 // 装填手：站在炮边上，照着这门炮这会儿在干什么递弹链、送弹匣、抱炮弹。站哪：[离射手多远, 往近处挪多少]
-const SPOT = { hmg: [[11, -.078]], aa: [[-24, -.085], [-20, .10]], mortar: [[-23, -.05], [-25, .06]] };
+const SPOT = { hmg: [[11, -.078]], aa: [[-24, -.085], [-20, .10]], mortar: [[-23, -.05], [-25, .06]], ig: [[-27, -.085], [-31, .08]] };
 export class Hand extends Mate {
   constructor(i, j) { super(i); this.j = j; this.o = R(); }
   rat(s) { return s.lds[this.j]; } kin(s) { return s.g ? 'x' : null; }

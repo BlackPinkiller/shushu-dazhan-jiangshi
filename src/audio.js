@@ -22,7 +22,7 @@ export const snd = {
   level(k, v) { if (ac) loops[k].gain.setTargetAtTime(v, ac.currentTime, .25); },
   // 打得快的枪听不出一发一发，是连着撕开的一条：照这支枪自己的声音、自己的射速排好一圈循环放
   rip(k, v, hz, G) { if (!ac) return; const S = rips[k] ||= {}, id = v ? G.id : ''; if (v && !S[id]) { const g = ac.createGain(), s = ac.createBufferSource(), d = F.burst(ac.sampleRate, prop(G), hz), B = ac.createBuffer(1, d.length, ac.sampleRate); B.getChannelData(0).set(d); g.gain.value = 0; s.buffer = B; s.loop = true; s.connect(g); g.connect(out); g.connect(wet[1]); s.start(); S[id] = g; } for (const q in S) S[q].gain.setTargetAtTime(q === id ? v * VOL.rip : 0, ac.currentTime, q === id ? .012 : .03); },
-  gun(G, x) { if (!ac || G.rpm > 1100) return; if (G.id === 'mk19') return this.toss(1, x); const k = prop(G), sn = G.kind === 'snipe', one = G.rpm < 100, bolt = /^(gew98|ntw)/.test(G.id); if (!ok(one ? .035 : .045, G.L.id)) return; put(bake('g' + G.id, 4, r => F.shot(r, k, !bolt)), VOL.gun * k ** .5 * (sn ? 1.7 : one ? 1.3 : 1), { x, wet: sn || k > 2 ? 2 : one ? 1 : 0, rate: rr(.96, 1.04) });
+  gun(G, x) { if (!ac || G.rpm > 1100) return; if (G.line === 'gren') return this.toss(1, x); const k = prop(G), sn = G.kind === 'snipe', one = G.rpm < 100, bolt = /^(gew98|ntw|leef|mosin|awm)/.test(G.id); if (!ok(one ? .035 : .045, G.L.id)) return; put(bake('g' + G.id, 4, r => F.shot(r, k, !bolt)), VOL.gun * k ** .5 * (sn ? 1.7 : one ? 1.3 : 1), { x, wet: sn || k > 2 ? 2 : one ? 1 : 0, rate: rr(.96, 1.04) });
     if (bolt && ok(.3, 'bolt')) put(bake('bolt', 3, r => F.clack(r, [[.03, 1900, .5], [.13, 1500, .9], [.38, 1650, .8], [.47, 2100, .5]])), .035, { x, at: .45 }); else if (k < 2 && R() < .35 && ok(.14, 'br')) put(bake('br', 4, F.brass), .014, { x, at: rr(.35, .7), rate: rr(.8, 1.2) }); },
   // 换弹匣、上弹链；加兰德打空了漏夹弹出来，叮一声
   reload(G) { if (!ac || !G || G.L.id === 'aa' && G.rpm < 200 || G.kind === 'fire') return; if (G.id === 'm1' && ok(.25, 'pg')) tone('sine', 2780, 2760, ac.currentTime, .4, .035, .001); if (ok(.5, 'rl')) put(bake('rl', 4, r => F.clack(r, [[.04, 1500, .5], [rr(.34, .46), 1250, .9], [rr(.62, .7), 1900, .6], [.76, 1600, .8]])), .042, { at: .1 }); },
@@ -31,6 +31,13 @@ export const snd = {
   pop(x) { if (ok(.055, 'pp')) put(bake('b' + BLAST[0], 2, r => F.blast(r, BLAST[0])), VOL.boom * .16, { x, wet: 1, rate: rr(.95, 1.25) }); },
   flak(x) { if (ok(.07, 'fl')) put(bake('b' + BLAST[1], 2, r => F.blast(r, BLAST[1])), VOL.boom * .26, { x, wet: 2, rate: rr(.9, 1.1), lp: 2600 }); },
   rocket(x) { put(bake('rk', 2, r => F.jet(r)), .17, { x, wet: 2, rate: rr(.93, 1.07) }); },
+  // 步兵炮：近处开炮，又脆又沉的一声
+  cannon(k = 1, x) { if (!ok(.05, 'cn')) return; put(bake('cn' + Math.round(k * 4), 3, r => F.shot(r, 3.2 + 1.6 * k, true)), .15 + .05 * k, { x, wet: 2, rate: rr(.94, 1.05) }); put(bake('b0.17', 2, r => F.blast(r, .17)), .1 * k, { x, wet: 2, rate: rr(.9, 1.05) }); },
+  // 斯图卡的啸叫：越扎越高，拉起来又低下去
+  siren(i = 0) { if (!ac) return; const t = ac.currentTime + rr(0, .05), g = ac.createGain(), b = ac.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = 900; b.Q.value = .8; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.15 / (1 + i * .4), t + .5); g.gain.setValueAtTime(.15 / (1 + i * .4), t + 1.35); g.gain.exponentialRampToValueAtTime(.001, t + 2.6); b.connect(g); g.connect(out); g.connect(wet[2]); for (const f of [330, 336, 662]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f * .7, t); o.frequency.exponentialRampToValueAtTime(f * 1.75, t + 1.3); o.frequency.exponentialRampToValueAtTime(f * .8, t + 2.5); const k = ac.createGain(); k.gain.value = f > 600 ? .12 : .3; o.connect(k); k.connect(b); o.start(t); o.stop(t + 2.7); } },
+  // 城门开了、哨子响、步话机里有人说话
+  gate() { if (!ac) return; const t = ac.currentTime; nb(t, .5, 300, .16, 'lowpass', .05, 160); tone('sawtooth', 92, 74, t + .1, .7, .03, .1); }, whistle() { if (!ac) return; const t = ac.currentTime; for (const [a, d] of [[0, .16], [.22, .42]]) { tone('sine', 2350, 2450, t + a, d, .035, .02); tone('sine', 2310, 2400, t + a, d, .025, .02); } },
+  radioIn() { if (!ac) return; const t = ac.currentTime; nb(t, .5, 2200, .05, 'bandpass', .02); tone('square', 1180, 1180, t + .06, .07, .018); tone('square', 1480, 1480, t + .18, .1, .018); },
   whoosh() { if (!ok(.2, 'wh')) return; const t = ac.currentTime; nb(t, .7, 420, .3, 'lowpass', .09, 160); nb(t, .4, 1200, .08, 'bandpass', .06, 500); },
   done() { if (!ac) return; const t = ac.currentTime; [523, 659, 784].forEach((f, i) => tone('triangle', f, f, t + i * .09, .3, .09)); },
   toss(m, x) { if (!ac) return; if (!m) nb(ac.currentTime, .16, 900, .05, 'bandpass', .06); else if (ok(.05, 'to')) put(bake('lob', 4, r => F.tube(r, rr(180, 230), .8)), .055, { x, wet: 1, rate: rr(.95, 1.06) }); },
@@ -71,7 +78,7 @@ gunfar(K) { if (ac && !K.rocket && !K.drop && ok(.05, 'gf')) put(bake('b8', 2, r
 };
 const VOL = { gun: .092, boom: .46, rip: .42 }, BLAST = [.012, .05, .17, 1, 3, 8, 30], bank = {}, rips = {}, busy = [];
 // 火药多少的立方根：口径平方乘壳长，7.92×57 算 1
-const prop = G => { const m = /([\d.]+)×(\d+)/.exec(G.cal || ''); return m ? Math.cbrt(m[1] * m[1] * m[2] / 3575) : { hmg: 1.3, crew: 2.6, aa1: 4 }[G.kind] || 1; };
+const prop = G => { const m = /([\d.]+)×(\d+)/.exec(G.cal || ''); return m ? Math.cbrt(m[1] * m[1] * m[2] / 3575) : /^12 号/.test(G.cal) ? 1.35 : /^23 毫米/.test(G.cal) ? 1.7 : { hmg: 1.3, crew: 2.6, aa1: 4, gun: 5 }[G.kind] || 1; };
 // 同一样声音存 n 个样子，用到了才算，随机挑
 function bake(k, n, f, sr = ac.sampleRate) { const b = bank[k] ||= []; if (b.length >= n) return b[R() * b.length | 0]; const d = f(sr), B = ac.createBuffer(1, d.length, sr); B.getChannelData(0).set(d); b.push(B); return B; }
 function side(p, to) { if (!ac.createStereoPanner) return to; const n = ac.createStereoPanner(); n.pan.value = p; n.connect(to); return n; }

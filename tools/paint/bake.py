@@ -3,7 +3,7 @@ python bake.py            全画一遍再拼（约 4 分钟）
 python bake.py 名字开头,…   只重画这几样再拼，比如 x.gew98,crow
 画好的单格存在 tools/.bake/，没改过的不重画。
 帮手的鼠（x）身上的毛不带颜色，另存一张 _w：红绿蓝是底色、肚子、身上三块毛的明暗，透明那层是背深（>.5）还是嘴筒子（<.5）。毛色在 src/coats.js，游戏里现上。"""
-import sys, os, json, time, pathlib
+import sys, os, re, json, time, pathlib
 os.environ.setdefault('OMP_NUM_THREADS', '1'); os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
 import numpy as np
 from multiprocessing import Pool
@@ -25,6 +25,8 @@ def one(j):
         p = q[1] if q[0] == 'pose' else combat.pose(q)
         if hat: p['hat'] = hat
         paint(cv, who, p, left)
+    save(nm, who, cv, box); return nm
+def save(nm, who, cv, box):
     im = cv.image(); w, h = im.width // UP, im.height // UP; a = np.asarray(im.crop((0, 0, w * UP, h * UP)), np.float32) / 255; pre = a.copy(); pre[..., :3] *= a[..., 3:]; pre = pre.reshape(h, UP, w, UP, 4).mean((1, 3)); al = pre[..., 3:]; o = (np.clip(np.dstack([pre[..., :3] / np.maximum(al, 1e-4), al]), 0, 1) * 255 + .5).astype(np.uint8)
     ys, xs = np.nonzero(o[..., 3] > 3); x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1; E = {}
     if who == 'x':
@@ -45,8 +47,12 @@ def sheet(name, J):
         if wt is not None: B[y:y + a.shape[0], x:x + a.shape[1]] = wt
     f = lambda n: R / 'art' / n; Image.fromarray(A, 'RGBA').save(f(f'{name}.webp'), quality=86, alpha_quality=92, method=5, exact=False); Image.fromarray(B, 'RGBA').save(f(f'{name}_w.webp'), quality=84, alpha_quality=70, method=5, exact=True); json.dump(dict(w=W, h=H, q=Q, hw=hw, k=WK, f=M), open(f(f'{name}.json'), 'w'), separators=(',', ':')); print(name, W, H, hw, os.path.getsize(f(f'{name}.webp')) // 1024, os.path.getsize(f(f'{name}_w.webp')) // 1024, 'KB', len(it), '格')
 def pack(J):
-    n = {q[0] for q in __import__('combat').jobs()}; sheet('rats', [j for j in J if j[0] not in n]); sheet('units', [j for j in J if j[0] in n])
-    import combat; (R / 'src' / 'muzzle.js').write_text('// tools/paint/bake.py 写的，别手改：每把武器的枪口在哪。鼠的单位，原点在脚下，往上为正；[角度, x, y] 一排，或者转轴 p、枪管长 l、偏 o，或者炮口 tip\nexport const MUZ = ' + json.dumps(combat.muzzles(), separators=(',', ':')) + ';\n// 瞄准的格子：[最上, 最下, 几格]，往下为正\nexport const AIMS = ' + json.dumps({k: [round(float(v[0]), 3), round(float(v[-1]), 3), len(v)] for k, v in combat.NP.items()}) + ';\n', 'utf8')
+    import combat; g = {}
+    ID = re.compile('(?:.*\\.)?(%s)[arixwbg]\\d*' % '|'.join(combat.GROUP))
+    for q in combat.jobs(): m = ID.fullmatch(q[0]); g[q[0]] = 'u_' + combat.GROUP[m[1]] if m else 'units'
+    for n in ['rats', 'units'] + ['u_' + k for k in combat.NEW]: sheet(n, [j for j in J if g.get(j[0], 'rats') == n])
+    json.dump({i: 'u_' + k for i, k in combat.GROUP.items()}, open(R / 'art' / 'sheets.json', 'w'), separators=(',', ':'))
+    (R / 'src' / 'muzzle.js').write_text('// tools/paint/bake.py 写的，别手改：每把武器的枪口在哪。鼠的单位，原点在脚下，往上为正；[角度, x, y] 一排，或者转轴 p、枪管长 l、偏 o，或者炮口 tip\nexport const MUZ = ' + json.dumps(combat.muzzles(), separators=(',', ':')) + ';\n// 瞄准的格子：[最上, 最下, 几格]，往下为正\nexport const AIMS = ' + json.dumps({k: [round(float(v[0]), 3), round(float(v[-1]), 3), len(v)] for k, v in combat.NP.items()}) + ';\n', 'utf8')
 if __name__ == '__main__':
     sys.stdout.reconfigure(encoding='utf8'); OUT.mkdir(exist_ok=True); J = jobs(); pre = sys.argv[1].split(',') if len(sys.argv) > 1 else None; t = time.time()
     nop = 'nopack' in sys.argv; D = [j for j in J if (any(j[0].startswith(p) for p in pre) if pre else True) or (not nop and not (OUT / (j[0] + '.npz')).exists())]
