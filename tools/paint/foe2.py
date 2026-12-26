@@ -168,8 +168,8 @@ def onep(q):
 def lpart(cv, n, nm, L, t):   # 零件上只画这一节的东西
     if n == 'dig': nm == 'farm' and spade(cv, L[2] + A([0, 1.2]), 0., t); return
     g = L_[n][8]; a, k, h, a2, k2, f = L; far = A([500., 500.]); g(cv, n, [far, k if nm == 'farm' else far, h if nm == 'farm' else far + A([0, 6.]), a2 if nm == 'thigh' else far, (k2 if nm in ('thigh', 'shin') else far + A([0, 8.])), f if nm == 'shin' else (k2 if nm == 'thigh' else far) + A([0, 300.])])
-def helm():   # 守军的钢盔，戴在普通丧尸头上：原点在头中间
-    m = round(14 * KN); cv = Canvas((-7, -7, 7, 7.4), m * UP / 14, 3); h = G(cv, (0, 0), 0.); h.plate([(-5.2, 1.5), (-4.2, -.1), (-3.9, -2.6), (-2, -4.7), (.8, -5.), (3., -3.6), (3.9, -1.4), (4.9, -.1), (4.7, .7), (-2.4, 1.2)], OLIVE, bev=1.7, puff=.5, round=.7, wear=1.5, rust=.25, seed=9); h.line([(-4.4, .4), (0, .5), (4.2, -.3)], (.09, .10, .07), .3, .6); h.slot([(x - 1.3 + .5 * c(t), -2.6 + .5 * s(t)) for x in (0,) for t in np.linspace(0, 6.28, 10)], (.03, .025, .02), .9); cv.strands([[(-1.6, .9), (-.4, 2.6), (1.2, 3.4)]], (.16, .12, .09), .4, .3, .9); return down(cv, m)
+def hat(cv, o, a): h = G(cv, o, a); h.plate([(-5.2, 1.5), (-4.2, -.1), (-3.9, -2.6), (-2, -4.7), (.8, -5.), (3., -3.6), (3.9, -1.4), (4.9, -.1), (4.7, .7), (-2.4, 1.2)], OLIVE, bev=1.7, puff=.5, round=.7, wear=1.5, rust=.25, seed=9); h.line([(-4.4, .4), (0, .5), (4.2, -.3)], (.09, .10, .07), .3, .6); h.slot([(x - 1.3 + .5 * c(t), -2.6 + .5 * s(t)) for x in (0,) for t in np.linspace(0, 6.28, 10)], (.03, .025, .02), .9); cv.strands([[(o[0] + x, o[1] + y) for x, y in ((-1.6, .9), (-.4, 2.6), (1.2, 3.4))]], (.16, .12, .09), .4, .3, .9)
+def helm(): m = round(14 * KN); cv = Canvas((-7, -7, 7, 7.4), m * UP / 14, 3); hat(cv, (0, 0), 0.); return down(cv, m)   # 守军的钢盔，戴在普通丧尸头上：原点在头中间
 def mound():  # 掘地者在底下拱：一溜鼓起来的土
     im = []
     for f in range(4):
