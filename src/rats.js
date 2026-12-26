@@ -89,7 +89,7 @@ export const Rats = {
   ldNeed(s) { return s.G && this.opened(s) ? s.G.ld : 0; }, ldHave(s) { let n = 0; for (let j = 0; j < this.ldNeed(s); j++) if (s.lds[j]) n++; return n; },
   // 还差几名：架着枪炮的位置要的，减掉已经上岗的和后勤里闲着的
   ldLack() { let n = 0; for (const s of this.slots) if (s.r) n += this.ldNeed(s) - this.ldHave(s); return n - this.bench().filter(r => r.cls === 'loader' && !r.stay && !KP[r.job]).length; },
-  manLd(s, j, r) { if (r.core || r.hurt || r.out || j >= this.ldNeed(s)) return false; const o = this.postOf(r); if (o && o.s === s && o.k === j) return true; if (o) o.k < 0 ? (o.s.who || (o.s.r = null, o.s.hold = 1, this.idle(o.s), this.emit('unman', { i: o.s.i }))) : (o.s.lds[o.k] = null, this.emit('unmanld', { i: o.s.i, j: o.k })); const was = s.lds[j]; s.lds[j] = r; r.home = s.i; r.stay = 0; if (was) was.home = -1; this.emit('manld', { i: s.i, j }); this.tune(); return true; },
+  manLd(s, j, r) { if (r.core || r.hurt || r.out || j >= this.ldNeed(s)) return false; const o = this.postOf(r); if (o && o.s === s && o.k === j) return true; if (o) o.k < 0 ? (o.s.who || (o.s.r = null, o.s.hold = 1, this.idle(o.s), this.emit('unman', { i: o.s.i }))) : (o.s.lds[o.k] = null, this.emit('unmanld', { i: o.s.i, j: o.k })); const was = s.lds[j]; s.lds[j] = r; r.home = s.i; r.stay = r.fil = 0; if (was) was.home = -1; this.emit('manld', { i: s.i, j }); this.tune(); return true; },
   leaveLd(s, j) { const r = s.lds[j]; if (!r) return false; s.lds[j] = null; r.home = -1; r.stay = 1; this.emit('unmanld', { i: s.i, j }); this.tune(); return true; },
   // 换了枪，用不着的装填手回后勤
   trimLd(s) { for (let j = 0; j < 2; j++) if (s.lds[j] && j >= this.ldNeed(s)) { s.lds[j].home = -1; s.lds[j] = null; this.emit('unmanld', { i: s.i, j }); } },
@@ -150,7 +150,7 @@ export const Rats = {
   ldOld(lv) { for (const s of this.slots) { s.lds = s.lds || [null, null]; if (!s.r) continue; for (let j = 0; j < this.ldNeed(s); j++) if (!s.lds[j]) { const r = this.ratNew('loader', rr(.3, .8)); r.lv = Math.max(1, lv - 2); for (const l of PICKLV) if (r.lv >= l) r.tr.push(pickOf(traitsFor('loader', r.tr))); this.rats.push(r); s.lds[j] = r; r.home = s.i; } } },
   ratOld() {
     this.rats = []; this.cands = []; this.ruid = 0; const lv = Math.min(18, 1 + Math.floor(1.5 * Math.pow(this.night, .56))); const E = this.slots.filter(s => !s.g && !s.who && this.opened(s) && s.row !== 'tower'); for (const s of E.slice(0, Math.max(0, E.length - 2))) { const L = LINES.filter(l => l.row === s.row), l = L[(s.i * 7) % L.length], G = l.guns.filter(g => this.has(g.id)); if (G.length) this.arm(s, G[G.length - 1].id); }
-    for (const s of this.slots) { s.r = null; if (!s.g) continue; const r = s.who ? this.coreNew(s.who) : this.ratNew(s.type, rr(.3, .9)); r.lv = lv; r.kills = 0; if (!r.core) for (const l of PICKLV) if (lv >= l) r.tr.push(pickOf(traitsFor(r.cls, r.tr))); this.rats.push(r); s.r = r; r.home = s.i; this.offer(r); }
+    for (const s of this.slots) { s.r = null; s.lds = [null, null]; if (!s.g) continue; const r = s.who ? this.coreNew(s.who) : this.ratNew(s.type, rr(.3, .9)); r.lv = lv; r.kills = 0; if (!r.core) for (const l of PICKLV) if (lv >= l) r.tr.push(pickOf(traitsFor(r.cls, r.tr))); this.rats.push(r); s.r = r; r.home = s.i; this.offer(r); }
     this.ldOld(lv);
     for (const w of ['dd', 'ny']) if (!this.rats.some(r => r.core === w)) { const s = this.slots[w === 'dd' ? DD : NY], r = this.coreNew(w); r.lv = lv; this.rats.push(r); if (s.g) s.r = r; } this.candsNew(); this.tune();
   },

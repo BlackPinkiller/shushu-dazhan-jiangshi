@@ -17,18 +17,21 @@ export const Shift = {
     if (this.night <= SHIFT_N) return; const cold = won && seasonOf(this.night - 1) === WIN ? 5 - (this.camp.b.heat ? 2 : 0) : 0, warm = this.postV('camp'); let coat = this.coatN; const on = new Set(); for (const s of this.slots) { on.add(s.r); on.add(s.lds[0]); on.add(s.lds[1]); } const d = this.high ? DUTY - 5 : DUTY;
     for (const r of this.rats) if (!r.core) r.en = clamp(this.enOf(r) + (r.out ? -OUT : on.has(r) ? won ? -d - (cold ? coat-- > 0 ? cold - 3 : cold : 0) : 15 : OFF + (this.hasDsp('phy') ? 10 : 0)) + (r.out ? 0 : warm), 0, 100);
   },
-  // 换班：最累的先换。同兵种的顶上；没有同兵种的，累坏了才让别的兵种顶
+  // 换班：射手、装填手各排一队，最累的在前，换两只射手换一只装填手。先找同兵种的（装填手换装填手），没有的话，累坏了的别的兵种也来顶。
+  // 装填手缺得多，闲着的一有空位就上岗了，后勤里常常一名都没有，所以装填的活别的兵种也能搬（12-26 她报的“装填手不会轮班”）；顶着的记 fil，歇好的装填手一来就换回去
   shiftDay() {
-    this.shL = []; if (!this.shiftOn || !this.autoSh) return; const B = this.bench().filter(r => !r.core && !KP[r.job] && this.enOf(r) >= REST), P = [];
-    for (const s of this.slots) { if (s.r && !s.r.core && !s.who) P.push([s, -1, s.r]); for (let j = 0; j < 2; j++) if (s.lds[j]) P.push([s, j, s.lds[j]]); }
-    for (const [s, j, r] of P.filter(p => this.enOf(p[2]) <= SWAP).sort((a, b) => this.enOf(a[2]) - this.enOf(b[2]))) {
-      let b = -1, bs = -1; B.forEach((q, i) => { if ((q.cls === 'loader') !== (j >= 0)) return; const same = j >= 0 || q.cls === s.type; if (!same && !this.tired(r)) return; const v = (same ? 200 : 0) + q.lv + this.enOf(q) * .1; if (v > bs) { bs = v; b = i; } }); if (b < 0) continue;
-      const q = B.splice(b, 1)[0]; if (j < 0) { s.r = q; q.sub = 0; } else s.lds[j] = q; q.home = s.i; q.stay = 0; r.home = -1; this.shL.push([s.i, j]);
+    this.shL = []; if (!this.shiftOn || !this.autoSh) return; const B = this.bench().filter(r => !r.core && !KP[r.job] && this.enOf(r) >= REST), P = [], ld = q => q.cls === 'loader';
+    const add = (s, j, r) => { const fil = j >= 0 && r.fil; if (fil || this.enOf(r) <= SWAP) P.push([s, j, r, fil ? -1 : this.enOf(r), r.id * 7919 % 97]); };
+    for (const s of this.slots) { if (s.r && !s.r.core && !s.who) add(s, -1, s.r); for (let j = 0; j < 2; j++) if (s.lds[j]) add(s, j, s.lds[j]); } P.sort((a, b) => a[3] - b[3] || a[4] - b[4]); { let g = 0, l = 0; for (const p of P) p[5] = p[3] < 0 ? -1 : p[1] < 0 ? g++ : 2 * l++ + 1.5; P.sort((a, b) => a[5] - b[5]); }
+    for (let k = 0; k < P.length && B.length; k++) {
+      const [s, j, r] = P[k], want = new Set(P.slice(k + 1).filter(p => p[1] < 0).map(p => p[0].type)); let b = -1, bs = -1e9;
+      B.forEach((q, i) => { const same = j >= 0 ? ld(q) : q.cls === s.type; if (!same && (ld(q) || !this.tired(r))) return; const v = (same ? 200 : want.has(q.cls) ? -50 : 0) + (j >= 0 && !same ? -q.lv : q.lv) + this.enOf(q) * .1; if (v > bs) { bs = v; b = i; } }); if (b < 0) continue;
+      const q = B.splice(b, 1)[0]; if (j < 0) { s.r = q; q.sub = 0; } else s.lds[j] = q; q.home = s.i; q.stay = 0; q.fil = j >= 0 && !ld(q) ? 1 : 0; r.home = -1; r.fil = 0; this.shL.push([s.i, j]);
     }
   },
   setShift(on) { this.autoSh = on ? 1 : 0; if (on && this.phase === 'day') { this.shiftDay(); this.tune(); for (const [i, j] of this.shL) this.emit(j < 0 ? 'man' : 'manld', { i, j }); this.shL = []; } },
-  // 在岗几只、后勤里能顶班的几只、一共该备几只、累着的几只
-  shiftSum() { let on = 0, t1 = 0, t2 = 0; for (const s of this.slots) for (const r of [s.r, s.lds[0], s.lds[1]]) if (r && !r.core) { on++; const t = this.tired(r); if (t === 1) t1++; else if (t) t2++; } return { on, t1, t2, off: this.bench().filter(r => !r.core && !KP[r.job]).length, need: Math.ceil(on / 2) }; },
+  // 在岗几只、后勤里能顶班的几只、一共该备几只、累着的几只；ld 是装填手在岗几名、后勤里有几名
+  shiftSum() { let on = 0, t1 = 0, t2 = 0, ld = 0; for (const s of this.slots) for (const r of [s.r, s.lds[0], s.lds[1]]) if (r && !r.core) { on++; if (r !== s.r) ld++; const t = this.tired(r); if (t === 1) t1++; else if (t) t2++; } const B = this.bench().filter(r => !r.core && !KP[r.job]); return { on, t1, t2, ld, ldOff: B.filter(r => r.cls === 'loader').length, off: B.length, need: Math.ceil(on / 2) }; },
   // 哪个兵种最缺替班的，招募的时候多来一点；够了就不管
   shiftLack() { if (!this.shiftOn) return null; const n = {}; for (const s of this.slots) if (s.r && !s.r.core && s.type) { n[s.type] = (n[s.type] || 0) + 1; for (const r of s.lds) if (r) n.loader = (n.loader || 0) + 1; } for (const r of this.bench()) if (!KP[r.job] && n[r.cls]) n[r.cls] -= 2; let b = null; for (const k in n) if (n[k] > 0 && (!b || n[k] > n[b])) b = k; return b; },
   // 熬夜的守着守着就睡着了，几秒醒。尸潮刚来、尸墙高了、旁边有精神好的，醒得快
