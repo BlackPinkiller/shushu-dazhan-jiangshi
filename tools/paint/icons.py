@@ -3,15 +3,15 @@ import sys, os, json, math; H = os.path.dirname(os.path.abspath(__file__)); OUT 
 import numpy as np
 from PIL import Image
 from arms import *
-import arms, arms2, arms3
-from arms3 import *
+import arms, arms2, arms3, arms4
+from arms4 import *
 S = 4; W, HH = 420, 200         # 每张多大
 def draw(n):
     g = lambda cv, x=0, y=0, a=0, k=1: G(cv, (x, y), a, k)
     P = {**PODS, 'kpv': pod_kpv, 'gau19': pod_gau, 'mk19': pod_mk19, 'maxim10': pod_maxim, 'dshk': pod_dshk, 'qjz89': pod_qjz, 'm45': pod_m45, 'ags17': pod_ags, 'qlz87': pod_qlz}
     if n in P: return lambda cv: (P[n](g(cv)), GUNS[n](g(cv, a=-.04)))
-    if n in AAY: a = -.08 if n in ('m1916', 't92', 'leig18', 'zis3', 'm40rr', 'nap12', 'ontos') else -.24; return lambda cv: (next(getattr(m, n + '_b') for m in (arms, arms2, arms3) if hasattr(m, n + '_b'))(g(cv)), GUNS[n](g(cv, 0, AAY[n], a)))
-    if n in ('mort1', 'mort2', 'mort3', 'grw34', 'vasilek', 'm120', 'm2_107', 'amos'): return lambda cv: next(getattr(m, n) for m in (arms, arms2, arms3) if hasattr(m, n))(g(cv))
+    if n in AAY: a = -.08 if n in ('m1916', 't92', 'leig18', 'zis3', 'm40rr', 'nap12', 'ontos') else -.24; return lambda cv: (next(getattr(m, n + '_b') for m in (arms, arms2, arms3, arms4) if hasattr(m, n + '_b'))(g(cv)), GUNS[n](g(cv, 0, AAY[n], a)))
+    if n in ('mort1', 'mort2', 'mort3', 'grw34', 'vasilek', 'm120', 'm2_107', 'amos'): return lambda cv: next(getattr(m, n) for m in (arms, arms2, arms3, arms4) if hasattr(m, n))(g(cv))
     if n == 'mills': return lambda cv: [GUNS[n](g(cv, i * 17, (i % 2) * 4, -.35 + .5 * i, 1.)) for i in range(3)]
     if n == 'livens': return lambda cv: (tank_livens(g(cv, -34, 40, 0, .8)), hose(g(cv), [(-20, 6), (-14, 14), (0, 8), (4, 0)], 1.8), GUNS[n](g(cv, 24, -10, -.05)))
     if n == 'type41': return lambda cv: (pack41(g(cv, -24, 8)), hose(g(cv), [(-34, 22), (-14, 30), (4, 24), (8, 8), (15, 2)], 1.5), GUNS[n](g(cv, 28, -4, .08)))

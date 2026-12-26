@@ -1,7 +1,7 @@
 // 背景：城外、对岸的村子、河、墙后的镇子、城墙。图是 tools/scene 用 Blender 搭好渲出来的（art/scene/），这里管一户一户沦陷、漂在河里的、对岸的尸潮和逃过来的人。
 import { clamp, lerp, sstep, rnd, TAU } from './core.js';
 import { ANIM, HOR } from './art.js';
-import { pace } from './base.js';
+import { pace } from './base.js'; import { at } from './yard.js'; import { PROPS } from './life.js';
 const rr = (a, b) => a + (b - a) * Math.random(), AX = 90 / 230, BY = 190 / 230;
 const depY = Y => Y <= 230 ? BY * Y : 190 + (HOR - 190) * (1 - Math.exp(-(Y - 230) * BY / (HOR - 190)));
 export const depS = y => y <= 190 ? 1 : Math.max(.03, 1 - (y - 190) / (HOR - 190));     // 画面上这么高的地方，东西缩成多大
@@ -30,7 +30,7 @@ export class Scene {
   }
   // 小分队出门、回来：沿着逃过来的那条路反着走；桥炸了以后走河这边的大路
   march(s, sim, out) {
-    const F = this.m.flee.path, g = F[F.length - 1], P = this.blown ? [g, [690, 105], [1500, 101]] : [...F].reverse(), L = out ? P : [...P].reverse(), n = s.mem.length; s.mem.forEach(([i, id], j) => { const r = sim.ratOf(id), two = j % 2, gap = 25; this.sq.push({ out, path: L, d: -(j >> 0) * gap - (j > 4 ? 26 : 0) - 6, k: (two ? -7 : 6), kx: rr(-3, 3), ph: Math.random(), f: `x.sq${s.era}${'rrmgrrmgr'[i]}`, w: r && r.coat >= 0 ? r.coat : 3, sp: out ? 78 : 118, bag: !out }); });
+    const F = this.m.flee.path, g = F[F.length - 1], P = this.blown ? [g, [690, 105], [1500, 101]] : [...F].reverse(), L = out ? P : [...P].reverse(), n = s.mem.length; s.mem.forEach(([i, id], j) => { const r = sim.ratOf(id), two = j % 2, gap = 25; this.sq.push({ out, path: L, d: -(j >> 0) * gap - (j > 4 ? 26 : 0) - 6, k: (two ? -7 : 6), kx: rr(-3, 3), ph: Math.random(), f: `x.sq${s.era}${'ssmgrsmgr'[i]}`, w: r && r.coat >= 0 ? r.coat : 3, sp: out ? 78 : 118, bag: !out }); });
   }
   sqGo(dt, spd) { for (let i = this.sq.length - 1; i >= 0; i--) { const r = this.sq[i], P = r.path, c = depS(r.y ?? P[0][1]); r.d += r.sp * dt * (.35 + .65 * c); let d = Math.max(0, r.d), k = 0; for (; k < P.length - 1; k++) { const [a, b] = [P[k], P[k + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d < l) { r.x = lerp(a[0], b[0], d / l) + r.kx * c; r.y = lerp(a[1], b[1], d / l) + r.k * c; r.left = b[0] < a[0] - 1; r.a = r.d < 0 ? 0 : Math.min(1, k ? 1 : (r.d + 3) / 22, k === P.length - 2 ? (l - d) / 18 : 1); break; } d -= l; } if (k === P.length - 1) this.sq.splice(i, 1); else r.ph += r.sp * dt / 34; } }
   box(n, dy = 0) { const b = this.J.box[n]; return [(b[0] + b[2]) / 2 - (n === 'town' || n === 'yard' ? 146 : 0), (b[1] + b[3]) / 2 + dy, b[2] - b[0], b[3] - b[1]]; }
@@ -80,10 +80,12 @@ export class Scene {
     R.flush(tZ, C, fogc);
     // 镇子、城墙挡住后面的亮光，再加上它们自己的灯
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); for (const n of this.yard ? ['yard', 'town'] : ['town']) { S(U, ...this.box(n), 0, 0, 0, 0); R.flush(T[n], C, fogc); } gl.blendFunc(gl.ONE, gl.ONE); for (const n of this.yard ? ['yard', 'town'] : ['town']) { S(U, ...this.box(n), 0, nl * .95, nl * .95, nl * .95); R.flush(T[n + '_e'], C, fogc); }
+    for (const A of new Set(this.lit.map(q => q[5]))) { const L = this.lit.filter(q => q[5] === A), dr = k => { for (const [, , f, x, y] of L) { const [ox, oy, w, h] = f.o; S(f, x + w / 2 - ox, y + oy - h / 2, w, h, 0, k, k, k); } }; gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); dr(0); R.flush(A.t, C, fogc); gl.blendFunc(gl.ONE, gl.ONE); dr(nl); R.flush(A.e, C, fogc); }
+    if (this.lit.length) { const [x, y] = at(PROPS.fire[0], PROPS.fire[1] + 6), dk = .5 + .5 * nl; gl.blendFunc(gl.ONE, gl.ONE); S(X.glow, x, y + 8, 96, 70, 0, .34 * dk, .13 * dk, .03 * dk); for (let k = 0; k < 3; k++) { const e = rnd(k * 7 + 3), s = (.36 + .2 * e) * (.9 + .16 * Math.sin(time * (5 + 3 * e) + k * 2)); S(X.flame[((time * 12 + k * 2.7) % 8) | 0], x + (k - 1) * 5, y + 6 + 17 * s, 26 * s, 48 * s, 0, .5 * dk, .36 * dk, .25 * dk, 1, 0, k & 1); } R.flush(tZ, C, fogc); }
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); S(U, ...this.box('wall_face'), 0, 0, 0, 0); R.flush(T.wall_face, C, fogc, T.wall_face_n, H); S(U, ...this.box('wall_top', H), 0, 0, 0, 0); R.flush(T.wall_top, C, fogc); gl.blendFunc(gl.ONE, gl.ONE); S(U, ...this.box('wall_top', H), 0, nl, nl, nl); R.flush(T.wall_top_e, C, fogc);
   }
   lights(A, nl, time) {
-    if (this.yard) { A(-1330, 440, 170, [1, .74, .42], .7 * nl); A(-1150, 455, 130, [1, .7, .4], .4 * nl); }
+    if (this.yard) { A(-1330, 440, 170, [1, .74, .42], .7 * nl); A(-1150, 455, 130, [1, .7, .4], .4 * nl); for (const [, , f, x, y, A2] of this.lit) if (A2.f.med0 === undefined ? f === A2.f.table || f === A2.f.bench : 1) A(x, y + 14, A2.f.med0 ? 190 : 86, [1, .74, .42], (A2.f.med0 ? .75 : .6) * nl); if (this.lit.length) { const [x, y] = at(PROPS.fire[0], PROPS.fire[1]); A(x, y + 14, 215, [1, .54, .22], 1.3 * nl * (1 + .1 * Math.sin(time * 9) + .07 * Math.sin(time * 23))); } }
     for (const q of this.parts) { const [x, y, w] = this.rc(q.r, q.l * this.off), b = q.s.burn, r = q.n[0] === 't' || q.n === 'bridge' ? 0 : clamp((this.p - q.f - .5) * 4) * .3 * nl; if (b > .02 || r > .02) { const k = Math.max(b, r) * (1 + .13 * Math.sin(time * 9 + x) + .1 * Math.sin(time * 23 + x)); A(x, y - 14, Math.max(90, w * .8), [1, .45, .14], 2.3 * k, .5); A(x, y - 40, Math.max(150, w * 1.3), [1, .42, .13], .8 * k, .42); } }
     for (const r of this.ref) if (r.lan && r.a > 0) { const c = depS(r.y); A(r.x + lag(r.y) * this.off - 7 * c, r.y + 14 * c, 80 * c, [1, .68, .34], .95 * nl * r.a); }
   }
