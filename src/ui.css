@@ -183,3 +183,6 @@ body{font-family:var(--zh);-webkit-tap-highlight-color:transparent}#c{position:f
 body[data-pg=night] .toast{top:172px}
 /* 大字还在的时候，提示条排到它下面 */
 body:has(#say.on) .toast{top:348px}
+/* 一行里左边的字不折行；岗位卡站满八只以上头像叠一点 */
+p.r>span:first-child{white-space:nowrap;flex:none;margin-right:14px}
+.jc .sl:has(>:nth-child(8)){gap:1px}.jc .sl:has(>:nth-child(9))>*{margin-right:-3px}

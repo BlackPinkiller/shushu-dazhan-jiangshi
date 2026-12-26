@@ -8,7 +8,7 @@ const NAMES = '花卷 板栗 芝麻 年糕 土豆 豆包 麻薯 小满 铁蛋 �
 export const SEAT = {
   前排: ['墙上', '步兵', 'g_m1', '火力', '用步枪、冲锋枪、轻机枪射击，自己找位置'], 机枪位: ['墙上', '重机枪', 'g_vickers', '火力', '操作城墙上的重机枪'], 后排: ['墙上', '火炮', 'g_stokes', '炮击', '操作迫击炮、步兵炮'], 防空位: ['墙上', '防空', 'g_bofors', '防空火力', '操作高射炮、防空机枪'], 装填手: ['墙上', '装填', 'i_abox', '装填速度', '给重武器装填、散热。无装填手时装填 −50%'],
   探索队: ['小队', '侦察', 'i_comp', '队伍侦察', '编入探索小队，跟队出发'], 林地: ['后勤', '伐木', 'i_wood', '木料产量', '砍树、锯木板'], 工坊: ['后勤', '工匠', 'i_vise', '生产速度', '制造武器、弹药，维修重武器'], 工地: ['后勤', '工匠', 'i_hammer', '建造速度', '建造、升级营地建筑'], 研究所: ['后勤', '研究', 'i_roll', '研究速度', '研究新图纸'],
-  训练场: ['后勤', '步兵', 's_board', '经验', '带其他鼠鼠训练'], 菜地: ['后勤', '种植', 'f_carrot', '收成', '种植、收割'], 伙房: ['后勤', '烹饪', 'f_d_carrot', '备餐速度', '做饭，送上城墙'], 医务室: ['后勤', '医疗', 'i_med', '恢复速度', '治疗伤员'], 休息: ['后勤', '', 's_beds', '', '一夜恢复疲劳'] };
+  训练场: ['后勤', '步兵', 's_board', '经验', '带其他鼠鼠训练'], 菜地: ['后勤', '种植', 'f_carrot', '收成', '种植、收割'], 伙房: ['后勤', '烹饪', 'f_d_carrot', '备餐速度', '做饭，送上城墙'], 医务室: ['后勤', '医疗', 'i_med', '恢复速度', '治疗伤员'], 据点: ['后勤', '侦察', 'i_barrow', '物资产量', '驻守林场据点，运回木料、零件、建材。小队路程 −1 夜'], 休息: ['后勤', '', 's_beds', '', '一夜恢复疲劳'] };
 // 墙有几级，各排能站几只
 const CAPW = { 前排: [2, 3, 4, 5, 6, 7, 7, 8, 9, 10, 11, 12, 12], 机枪位: [1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 4], 后排: [0, 0, 1, 1, 2, 2, 3, 3, 3, 4, 4, 5, 5], 防空位: [0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 5, 6, 6], 装填手: [0, 1, 1, 2, 2, 3, 3, 3, 5, 6, 8, 10, 12] };
 // 墙上的位置先开哪几个。前排空出来的四个架重机枪；哨塔那两个给狙击手
@@ -52,7 +52,7 @@ export const Rats = {
   relearn(r, k) { if (r.hurt || r.out || r.rt || k >= r.sk.length) return false; r.sk.length = k; r.rt = 2; FX.delete(r); if (!k) r.main = ''; this.free(r); r.at = '训练场'; this.sync(); return true; },
   act(r) { for (const n of r.sk) { const q = SKD[r.job + '.' + n]; if (q?.k.act) return q; } return null; },
   // ---- 岗位 ----
-  seatCap(k) { const w = Math.min(12, this.wall); if (CAPW[k]) return k === '防空位' && this.si < 7 ? 0 : k === '后排' && this.si < 5 ? 0 : CAPW[k][w]; const L = q => this.bLv(q); switch (k) { case '林地': return L('saw') ? 3 + (this.si > 8 ? 1 : 0) + (this.si > 15 ? 2 : 0) : 0; case '工坊': return L('shop') * 2; case '工地': return 8; case '研究所': return L('lab') * 2 + (this.sciN ? Math.min(4, this.sciN) : 0); case '训练场': return L('board') ? 2 + (this.si > 15 ? 2 : 0) : 0; case '菜地': return [0, 2, 3, 4, 6][L('farm')]; case '伙房': return this.si > 2 ? this.si > 10 ? 4 : 3 : 0; case '医务室': return L('med') * 2; case '探索队': return this.si < 2 ? 0 : this.sqMax * 9; } return 999; },
+  seatCap(k) { const w = Math.min(12, this.wall); if (CAPW[k]) return k === '防空位' && this.si < 7 ? 0 : k === '后排' && this.si < 5 ? 0 : CAPW[k][w]; const L = q => this.bLv(q); switch (k) { case '林地': return L('saw') ? 3 + (this.si > 8 ? 1 : 0) + (this.si > 15 ? 2 : 0) : 0; case '工坊': return L('shop') * 2; case '工地': return 8; case '研究所': return L('lab') * 2 + (this.sciN ? Math.min(4, this.sciN) : 0); case '训练场': return L('board') ? 2 + (this.si > 15 ? 2 : 0) : 0; case '菜地': return [0, 2, 3, 4, 6][L('farm')]; case '伙房': return this.si > 2 ? this.si > 10 ? 4 : 3 : 0; case '医务室': return L('med') * 2; case '据点': return this.si < 20 ? 0 : this.si < 24 ? 4 : 6; case '探索队': return this.si < 2 ? 0 : this.sqMax * 9; } return 999; },
   seated(k) { return this.rats.filter(r => r.at === k && !r.hurt && !r.rt); }, onWall(r) { return SEAT[r.at]?.[0] === '墙上' && !r.hurt && !r.out; },
   // 一只顶几只：等级、手快手慢、困不困、士气
   unit(r, k) { const f = this.fx(r); return (1 + .18 * this.lvOf(r, SEAT[k][1])) * (1 + (f.spd || 0)) * (this.tired(r) ? .85 : 1) * (1 + this.morK * .5) * (r.sci && k === '研究所' ? 2.2 : 1); },

@@ -40,7 +40,7 @@ export class Life {
   }
   // 病床：帐篷里头和门前几张担架
   beds() { const k = this.sim.bLv('med') - 1; if (k < 0) return []; return [[[-28, -26]], [[-66, -34], [62, -34]], [[-98, -44], [24, -44], [78, -44]], [[-126, -48], [-10, -48], [44, -48], [100, -48]]][k].map(([a, b]) => { const q = this.by('med', a + 5, b); return [q[0], q[1] + 10]; }); }
-  who() { const S = this.sim, W = []; for (const r of S.rats) { if (r.out) continue; const wall = S.slots.some(s => s.r === r || s.lds.includes(r)); if (r.hurt) { W.push([r, 'sick']); continue; } if (wall || this.yard.cooks.some(c => c.id === r.id)) continue; W.push([r, r.at]); } return W.slice(0, 44); }
+  who() { const S = this.sim, W = []; for (const r of S.rats) { if (r.out || r.at === '据点') continue; const wall = S.slots.some(s => s.r === r || s.lds.includes(r)); if (r.hurt) { W.push([r, 'sick']); continue; } if (wall || this.yard.cooks.some(c => c.id === r.id)) continue; W.push([r, r.at]); } return W.slice(0, 44); }
   // 找下一件事做。now：直接摆在那儿，不走过去
   next(f, r, now) {
     const S = this.sim, night = S.phase !== 'day'; f.on = 0; f.up = 0; f.box = 0; f.wk = R() * 9; f.t = rr(8, 20);

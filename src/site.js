@@ -12,7 +12,7 @@ export const BLD = {
   table: B('饭棚', [3], ['饭棚'], ['s_table'], ['用餐士气 +6'], [{ wood: 35, part: 4 }], [60], { soft: 1 }),
   ammo: B('弹药棚', [4], ['弹药棚'], ['s_ammo'], ['每批弹药 +30%，挨着工坊再 +10%'], [{ wood: 45, part: 14 }], [180], { soft: 1 }),
   depot: B('仓库', [4, 8, 13, 20], ['木棚仓库', '木板仓库', '铁皮仓库', '集装箱仓库'], ['s_depot', 's_depot', 's_depot', 's_depot'], ['材料上限 ×2.5', '材料上限 ×7', '材料上限 ×18', '材料上限 ×45'], [{ wood: 50 }, { wood: 260, part: 90 }, { wood: 700, part: 600, build: 25 }, { wood: 1600, part: 2200, build: 120 }], [120, 900, 3600, 10800]),
-  radio: B('电台', [5], ['电台'], ['s_radio'], ['提前 2 夜显示来袭丧尸，支援到达时间 −10%'], [{ wood: 30, part: 38 }], [720], { S: 'M' }),
+  radio: B('电台', [5, 23], ['电台', '发电机'], ['s_radio', 's_radio'], ['提前 2 夜显示来袭丧尸，支援到达时间 −10%', '停电后 1 秒恢复照明'], [{ wood: 30, part: 38 }, { part: 1500, fuel: 40, build: 90 }], [720, 5400], { S: 'M' }),
   med: B('医务室', [8, 11, 15, 20], ['救护帐篷', '医务室', '战地医院', '野战医院'], ['s_med0', 's_med1', 's_med2', 's_med3'], ['病床 2，护士 2', '病床 4，护士 4', '病床 8，恢复速度 +100%', '病床 16，可治疗重伤'], [{ wood: 40, part: 10 }, { wood: 160, part: 90, med: 6 }, { wood: 260, part: 420, build: 40, med: 14 }, { part: 1500, build: 110, med: 40 }], [60, 1200, 3600, 10800], { soft: 3 }),
   board: B('训练场', [11], ['训练场'], ['s_board'], ['可带徒弟，训练经验 +50%'], [{ wood: 140, book: 2 }], [240], { S: 'M', flat: 1 }),
   smoke: B('熏房', [12], ['熏房'], ['s_smoke'], ['口粮消耗 −15%，探索口粮重量 −30%'], [{ wood: 160 }], [180], { S: 'M' }),
@@ -54,6 +54,8 @@ export const Site = {
   move(k, i) { if (!this.bLv(k) || this.upOf(k) || !this.fitsAt(k, i)) return false; this.at_[k] = i; return true; },
   // ---- 木料 ----
   get woodSpd() { const L = this.seated('林地'); if (!L.length) return 0; let v = 0; for (const r of L) v += this.unit(r, '林地') * (1 + this.has(r, 'wood')); return v * .0125 * [1, 1, 1.6, 2.5][this.bLv('saw')] * (1 + this.topFx('林地', 'team')) * (1 + this.topFx('林地', 'over') * .5) * (this.season === WIN && !this.topFx('林地', 'cold') ? .8 : 1); },
+  // 据点（第 21 小段起）：住在外头的鼠往回运东西
+  postOut(dt) { const L = this.seated('据点'); if (!L.length) return; let v = 0; for (const r of L) v += this.unit(r, '据点'); this.add1('part', v * dt * 110 * (1 + this.hourN) ** .82 / 3600 * .025); v *= dt / nightLen(this.hourN); this.add1('wood', v * 45); this.add1('build', v * 1.2); },
   // 自己点着砍：一下一根，点太快没用
   chop() { if (this.t - this.chopT < .22) return 0; this.chopT = this.t; const v = this.si < 2 ? 1 : 1 + .25 * this.me.lv; this.add1('wood', v); this.handN = (this.handN || 0) + 1; return v; },
   // ---- 菜地 ----
