@@ -21,6 +21,7 @@ export const elitePlan = (N, tH, T) => {
   pool.sort((a, b) => b[0] - a[0]); const m = Math.min(pool.length, p < 2.6 ? 1 : p < 3.6 ? 2 : p < 5.4 ? 3 : p < 7.5 ? 4 : 5) - (o.length ? 1 : 0); for (let i = 0; i < m; i++) o.push(pool[i][1]);
   const L = []; for (const k of o) { const E = EL[k] || EV[k], [ty, n0, g, max, first] = EL[k] ? [+k, E.n, E.g, E.max, E.first] : [...E, FN[k]], n = Math.max(1, Math.min(max, Math.round((n0 + g * (p - pace(first))) * (p < 3 ? .6 : 1)))); for (let i = 0; i < n; i++) { const a = ty === 10 ? tH + 3 + i * 7 : ty === 9 ? tH - 4 + (T - tH) * .7 * (i + .5) / n : tH * .45 + (T * .84 - tH * .45) * (i + rr(.1, .9)) / n; L.push({ t: a, ty, kd: EL[k] ? 0 : KDN[k] }); } }
   for (const [k, q, w] of [['pack', 2, 1], ['pack2', 3, 2], ['pack3', 4, 3]]) if (N >= FN[k] && (N === FN[k] || hash(N, 77 + w) < .55)) for (let i = 0; i < w; i++) L.push({ t: tH * .7 + i * 14 + rr(0, 5), ty: 0, pk: q });
+  if (N >= FN.fog2 && (N === FN.fog2 || hash(N, 91) < .4)) { const t = tH + 6 + rr(0, 8); for (let i = 0; i < 9; i++) L.push(i < 2 ? { t: t + i, ty: 7, kd: KDN.fog } : { t: t + 1 + i * .4, ty: 6, kd: 0 }); }        // 雾里的攀爬者：起雾，一串跟着上墙
   return { list: L.sort((a, b) => a.t - b.t), types: o.map(k => EL[k]?.id || k) };
 };
 // 高级丧尸越往后越结实（普通的一直是 100 血）

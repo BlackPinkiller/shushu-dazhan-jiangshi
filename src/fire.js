@@ -93,20 +93,20 @@ export const Fire = {
   // 白天的放近了再打，不急
   sees(i, R = 560) { return this.x[i] < R * this.wk.see * (this.fogT > 0 ? .55 : 1) || this.lumT > 0 || this.flash > 0 || this.burn[i] > 0 || this.lit(i); }, // 没照着的时候能看清多远，看拿的什么
   pick(R, range, k0 = 40, near = 0, mob = 0, G0 = null) { // 随机看一些，挑最该打的
-    let b = -1, bs = -1e9; const n = this.n, mk = this.markT > 0; if (!n) return -1;
+    let b = -1, bs = -1e9; const n = this.n, mk = this.markT > 0, dx0 = G0 && G0.row === 'mid' ? 130 : 0, dy0 = this.wallH * .55; if (!n) return -1;        // 中排的炮隔着墙垛，看不见城墙脚下那一截
     for (let k = 0; k < k0; k++) {
-      const i = (rand() * n) | 0; if (this.st[i] || this.x[i] < -30 || this.x[i] > range || !this.sees(i, R)) continue; const dep = this.topAt(this.lane[i], this.x[i]) - this.y[i]; if (dep > this.r[i] * 3.2) continue;
+      const i = (rand() * n) | 0; if (this.st[i] || this.x[i] < -30 || this.x[i] > range || this.x[i] < dx0 && this.y[i] < dy0 || !this.sees(i, R)) continue; const dep = this.topAt(this.lane[i], this.x[i]) - this.y[i]; if (dep > this.r[i] * 3.2) continue;
       let s = this.y[i] / this.wallH * 2.4 - this.x[i] / range * 1.3 + rand() * .7 - (this.fl[i] > 0 ? 1 : 0) + this.litK(i); if (this.type[i] === 3 && this.x[i] > 90) s += .5; if (this.y[i] > this.wallH * .7) s += 1.6; if (mk && Math.abs(this.x[i] - this.markX) < 70) s += 1.5; if (near && Math.abs(this.x[i] - near) < 60) s += 1.2; if (G0) { s -= 9 * this.off(G0, this.sx(i), this.sy(i)); if (G0.type === 'smg') s += 1.4 * Math.max(0, 1 - this.x[i] / 260) + this.y[i] / this.wallH; }      // 突击兵专管跟前的、爬上来的
       if (s > bs) { bs = s; b = i; }
     }
     // 高级丧尸少，随机碰不上，单独看一遍：都会多打它几下，专打它的更上心
-    for (const i of this.el) { const fo = this.focOn(i); if (i >= n || this.st[i] || this.x[i] < -30 || this.x[i] > range || !this.sees(i, R * 1.15) || rand() > (fo ? 1 : .16 + .5 * mob) * clamp(1.3 - this.x[i] / 800, .15, 1) * (this.type[i] === 6 && this.es[i] !== 1 ? .25 : 1)) continue; if (this.topAt(this.lane[i], this.x[i]) - this.y[i] > this.r[i] * 3.2) continue; const s = 1.1 + 1.4 * mob + (fo ? 3 : 0) + this.y[i] / this.wallH * 2.4 - this.x[i] / range * 1.3 + rand() * .9 - (this.type[i] === 4 && !this.apNow ? 2.2 : 0) + (this.es[i] === 1 ? .8 : 0) - (G0 ? 9 * this.off(G0, this.sx(i), this.sy(i)) : 0); if (s > bs) { bs = s; b = i; } }
+    for (const i of this.el) { const fo = this.focOn(i); if (i >= n || this.st[i] || this.x[i] < -30 || this.x[i] < dx0 && this.y[i] < dy0 || this.x[i] > range || !this.sees(i, R * 1.15) || rand() > (fo ? 1 : .16 + .5 * mob) * clamp(1.3 - this.x[i] / 800, .15, 1) * (this.type[i] === 6 && this.es[i] !== 1 ? .25 : 1)) continue; if (this.topAt(this.lane[i], this.x[i]) - this.y[i] > this.r[i] * 3.2) continue; const s = 1.1 + 1.4 * mob + (fo ? 3 : 0) + this.y[i] / this.wallH * 2.4 - this.x[i] / range * 1.3 + rand() * .9 - (this.type[i] === 4 && !this.apNow ? 2.2 : 0) + (this.es[i] === 1 ? .8 : 0) - (G0 ? 9 * this.off(G0, this.sx(i), this.sy(i)) : 0); if (s > bs) { bs = s; b = i; } }
     return b;
   },
   // 指挥官点了名的那种、刚让曳光弹打中的那只
   focOn(i) { return this.trT > 0 && this.id[i] === this.trId || this.tagT > 0 && this.type[i] > 3; },
   cluster(R, far = 1e9, see = 560, min = 46, G0 = null) { // 找最挤的一团；太靠墙的不炸
-    let best = null, bs = 0; const n = this.n; if (!n) return null; const st = Math.max(1, (n / 200) | 0);
+    let best = null, bs = 0; const n = this.n; if (!n) return null; if (G0 && G0.row !== 'front') min = Math.max(min, G0.row === 'mid' ? 130 : 80); const st = Math.max(1, (n / 200) | 0);
     for (let k = 0; k < 14; k++) { const i = (rand() * n) | 0; if (this.st[i] || this.x[i] < min || this.x[i] > Math.min(far, this.viewR - 30) || (far < 1e8 && !this.sees(i, see))) continue; let s = 0; const x = this.x[i], z = this.z[i]; for (let j = k % st; j < n; j += st) { const dx = this.x[j] - x; if (dx > R || dx < -R || this.st[j]) continue; const dz = (this.z[j] - z) * 170; if (dx * dx + dz * dz < R * R) s += st; }
       s *= 1 + .9 * Math.max(0, 1 - x / 420); const lk = this.litK(i); if (lk) s = lk > 1 ? s * 1.8 + 3 : s * 1.2 + 1; if (G0) s *= Math.max(.02, 1 - 3 * this.off(G0, x + z * SHX, this.y[i] + z * SHY)); if (s > bs) { bs = s; best = { x, z, i, id: this.id[i], t: this.t }; } }
     return bs >= 1 ? best : null;

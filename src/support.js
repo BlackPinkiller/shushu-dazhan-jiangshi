@@ -69,7 +69,7 @@ hasSk(k) { return SKILLS[k].items ? !!this.sup[k] : this.siN >= SKSI[k]; },
   supGet(id) { this.supSet(); this.emit('sup', { id }); }, useSup(id) { const q = SUP[id]; (this.supW ||= {})[q.line] = id; this.supSet(); return this.sup[q.line] === id; },
   // 叫一次用几份炮弹
   supShell(k) { const id = this.sup[k]; return id ? Math.round((3 + SUP[id].rank * 2.2) * (SKILLS[k].items && k === 'air' ? .6 : 1)) : 0; }, supFuel(k) { return k === 'air' ? 1 : 0; },
-  sk(k) { const K = SKILLS[k], q = K.items ? SUP[this.sup[k]] || K.items[0] : null, o = { ...K, ...q, key: k }, a = this.mod(k, 0), u = o.up, rq = 1 - (this.meK?.supq || 0) - (this.bLv('radio') ? .1 : 0); o.cd = +(o.cd * TRAIN[this.mod(k, 1)] * (K.items && this.dual4 ? .8 : 1)).toFixed(1); if (u.n) o.n = u.n[a]; if (u.T) o.T = u.T[a]; o.tight = 1 - .1 * this.mod(k, 2); if (K.items) { o.sx = (o.sx || 0) * o.tight; o.wait = (o.wait || 0) * (1 - .05 * this.mod(k, 2)) * rq; for (let i = 0; i < a; i++) if (u.n && u.n[i + 1] === u.n[i]) o.wait *= .92; } return o; },
+  sk(k) { const K = SKILLS[k], q = K.items ? SUP[this.sup[k]] || K.items[0] : null, o = { ...K, ...q, key: k }, a = this.mod(k, 0), u = o.up, rq = 1 - (this.meK?.supq || 0) - (this.bLv('radio') ? .1 : 0); o.cd = +(o.cd * TRAIN[this.mod(k, 1)] * (K.items ? 1.7 * (this.dual4 ? .8 : 1) : 1)).toFixed(1); if (u.n) o.n = u.n[a]; if (u.T) o.T = u.T[a]; o.tight = 1 - .1 * this.mod(k, 2); if (K.items) { o.sx = (o.sx || 0) * o.tight; o.wait = (o.wait || 0) * (1 - .05 * this.mod(k, 2)) * rq; for (let i = 0; i < a; i++) if (u.n && u.n[i + 1] === u.n[i]) o.wait *= .92; } return o; },
   deckIn(k) { if (!SKILLS[k].items && !this.deck.includes(k) && this.deck.length < SK_MAX) this.deck.push(k); },
   deckTog(k) { const i = this.deck.indexOf(k); if (i >= 0) { this.deck.splice(i, 1); return true; } if (this.deck.length >= SK_MAX || SKILLS[k].items || !this.hasSk(k)) return false; this.deck.push(k); return true; },
   // 叫不了是缺什么
@@ -78,7 +78,7 @@ hasSk(k) { return SKILLS[k].items ? !!this.sup[k] : this.siN >= SKSI[k]; },
   skPay(k) { if (this.freeSup && SKILLS[k].items) { this.freeSup = 0; return; } if (SKILLS[k].items) { if (k === 'air') this.res.fuel -= 1; else this.res.shell -= this.supShell(k); const it = this.supIt(k); if (it) { it.hp = Math.max(0, it.hp - 2.2 * [1.5, 1, .8, .65, .5][it.q]); if (it.hp <= 0) { this.supSet(); this.emit('supbreak', { id: it.g }); } } } else if (k === 'log' && this.freeLog > 0) this.freeLog--; else if (SKC[k]) this.pay(SKC[k]); },
   sups() { return LK.filter(k => this.sup[k]); },
   // 自动释放往哪打：最挤的那团，按到达时间让出它这会儿走多远。已经堆在墙根的走不动，就不用让
-  spot(k) { const c = this.cluster(90); if (!c || !SKILLS[k].items) return c; let v = 0, m = 0; for (let i = 0; i < this.n; i++) if (!this.st[i] && Math.abs(this.x[i] - c.x) < 90) { v -= this.vx[i]; m++; } return { ...c, x: Math.max(Math.min(c.x, 90), c.x - Math.max(0, v / Math.max(1, m)) * this.sk(k).wait * .85) }; },
+  spot(k) { const c = this.cluster(90); if (!c || !SKILLS[k].items) return c; let v = 0, m = 0; for (let i = 0; i < this.n; i++) if (!this.st[i] && Math.abs(this.x[i] - c.x) < 90) { v -= this.vx[i]; m++; } return { ...c, x: Math.max(Math.min(c.x, 160), c.x - Math.max(0, v / Math.max(1, m)) * this.sk(k).wait * .85) }; },
   use(k, sx, sy) {
     if (!this.ready(k)) return false; const K = this.sk(k); this.skPay(k); this.cd[k] = this.freeCd ? .5 : K.once ? 9999 : K.cd;
     switch (k) {
@@ -87,7 +87,7 @@ hasSk(k) { return SKILLS[k].items ? !!this.sup[k] : this.siN >= SKSI[k]; },
       case 'rally': this.rally = K.T; this.emit('rally', { T: K.T }); return true; case 'rapid': this.rapid = K.T; this.emit('rapid', { T: K.T }); return true; case 'hose': this.hoseT = K.T; this.hose0 = K.T; this.emit('hose', {}); return true;
       case 'dozer': for (let i = 0; i < K.n; i++) this.doz.push({ x: -70 - i * 40, z: [[.5], [.3, .72], [.2, .5, .8], [.14, .38, .62, .86]][K.n - 1][i], t: 0, v: 0, wait: i * .5, back: 0 }); this.emit('dozer', {}); return true;
     }
-    let z = clamp(sy / SHY, .1, .9) * .6 + .2, x = Math.max(60, sx - z * SHX);
+    let z = clamp(sy / SHY, .1, .9) * .6 + .2, safe = K.items && !K.fly ? 160 : 60, x = Math.max(safe, sx - z * SHX);        // 大口径不往自己城墙脚下打，墙根归前排
     if (k === 'lure') { this.shells.push({ x0: -30, y0: this.wallH + 40, z0: z, x1: x, z1: z, t: 0, T: 1 + x / 1400, fx: { lure: K.T }, c: 'lure', s: -1, arc: 110, k: 1, lure: 1 }); this.emit('throw', {}); return true; }
     // 先打信号弹。第一发真的打到了（炮弹、航弹落地，炮艇机开火）才算到，由打到的那一下来记 hit；到了以后烟再冒 hold 秒才散（12-26 她说“支援到达后一小段时间烟雾才消失”）：等这一轮最后一发打完，只打一下的落地就散（她：“打一下的其实落地就能散了”）；火箭炮、炮艇机打得久，最多留 5 秒。left 只是保底
     const mark = { left: K.wait + 8, hit: 0, hold: K.fly === 'orbit' ? 4 : Math.min(5, (K.n - 1) * (K.fly ? 420 / K.v : K.gap)) }; this.marks.push(mark); this.emit('flare', { x, z, k, K, mark });
@@ -96,7 +96,7 @@ hasSk(k) { return SKILLS[k].items ? !!this.sup[k] : this.siN >= SKSI[k]; },
     if (K.fly === 'orbit') { const T0 = Math.min(3, K.wait); this.planes.push({ id: K.id, K, x: -700, z: .5, y: this.wallH + 330, tx: x, tz: z, t: 0, T0, T: K.T, a: 0, i: 0, mark, wait: K.wait - T0 }); return true; }
     // 大炮：过一会儿才落。制导的临落下才锁目标：自己找巨尸，没有就找最挤的地方（supStep 里）
     for (let i = 0; i < K.n; i++) {
-      const x1 = Math.max(50, x + rr(-K.sx, K.sx)), z1 = K.drop ? z : rr(.06, .94), T = K.drop ? 1 : K.rocket ? 1.35 : .7; this.shells.push({ ...(K.drop ? { x0: x1 - 60, y0: 1700, arc: 0 } : K.rocket ? { x0: -900 + rr(-60, 60), y0: this.wallH + 420, arc: 210, rocket: 2 } : { x0: x1 - 760, y0: 1100, arc: 10 }), T, z0: z1, x1, z1, t: T - K.wait - i * K.gap - rr(0, .12), mark, call: i < (K.rocket ? 12 : 4) ? 1 : 0, lock: K.guided ? 1 : 0, fx: { ...K, up: 0 }, c: 'barrage', s: -1, big: K.big, k: 1 + K.big * .7, sk: K.id }); }
+      const x1 = Math.max(safe - 10, x + rr(-K.sx, K.sx)), z1 = K.drop ? z : rr(.06, .94), T = K.drop ? 1 : K.rocket ? 1.35 : .7; this.shells.push({ ...(K.drop ? { x0: x1 - 60, y0: 1700, arc: 0 } : K.rocket ? { x0: -900 + rr(-60, 60), y0: this.wallH + 420, arc: 210, rocket: 2 } : { x0: x1 - 760, y0: 1100, arc: 10 }), T, z0: z1, x1, z1, t: T - K.wait - i * K.gap - rr(0, .12), mark, call: i < (K.rocket ? 12 : 4) ? 1 : 0, lock: K.guided ? 1 : 0, fx: { ...K, up: 0 }, c: 'barrage', s: -1, big: K.big, k: 1 + K.big * .7, sk: K.id }); }
     return true;
   },
   // 子弹药：一发炸开撒一片

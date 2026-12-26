@@ -14,7 +14,7 @@ const DAZE = 2.4; export const GRAV_R = 520;
 
 // ---------- 数值 ----------
 // 难度：HH 是第几小时，H 是那时候一夜尸潮多少只（tools/tune.mjs 拿“那时候该有的家当”打出来的，尸墙堆多高照设计稿的曲线），中间按对数插。run 尸潮跑多快、dur 多少秒涌完、tough 从走到哪一步起难死多少、往前挤得多使劲、sm 前些夜尸潮之前那几拨 [至少多少只, 走得快多少, 远处那段再快多少, 头一拨天黑前几秒上路, 一拨跟一拨少隔几秒]
-export const TU = Object.assign({ HH: [0, .1, .25, .5, .75, 1.2, 2, 3, 4.5, 6.5, 9, 13, 18, 25, 34, 45, 60, 78, 98, 130], H: [8, 14, 26, 90, 250, 310, 340, 430, 600, 780, 1080, 1900, 4900, 11200, 15200, 18400, 21400, 24400, 27800, 34000], Hk: 1, run: 1.9, rung: .3, far: 1.2, late: .9, nearN: 2500, hold: 8, holdX: 520, sm: [6, .5, 1, 4.5, 2], dur: 9, br: [.005, .06], rn: [.06, .7], tough: [8, .1, .15] }, globalThis.TUNE || {});
+export const TU = Object.assign({ HH: [0, .1, .25, .5, .75, 1.2, 2, 3, 4.5, 6.5, 9, 13, 18, 25, 34, 45, 60, 78, 98, 130], H: [8, 14, 26, 84, 190, 240, 300, 350, 370, 540, 880, 1250, 3000, 4600, 9000, 12000, 15000, 17500, 24500, 31000], Hk: 1, run: 1.9, rung: .3, far: 1.2, late: .9, nearN: 2500, hold: 8, holdX: 520, sm: [6, .5, 1, 4.5, 2], dur: 9, br: [.005, .06], rn: [.06, .7], tough: [8, .1, .15] }, globalThis.TUNE || {});
 // 空着、还没架过武器的位置在哪一排
 const ROWX = { front: -40, mid: -158, back: -250, tower: -50 };
 export const WALLMAX = 12;
@@ -28,9 +28,9 @@ export const partNight = h => 110 * (1 + h) ** .82 * nightLen(h) / 3600 + 3;
 // 同屏最多多少只：前 30 夜跟原来一样，往后每夜多 550 只，50 夜 1.9 万、90 夜放到头 4.1 万（12-26 她要“同屏显示巨量的丧尸”）。k 是电脑跟不跟得上（main.js 看着帧数调），1 全放开
 const CAP0 = 8200; export const capOf = (N, k = 1) => Math.round(CAP0 + (Math.min(MAX, CAP0 + 550 * Math.max(0, (pace(N) - 4.6) * 180)) - CAP0) * k);
 const young = p => clamp(1 - (p - 1) / 3);
-export const nightPlan = N => {
-  const h = hourOf(N), n = pace(N), T0 = 50 + Math.min(n, 10) * 5, T = T0 + 8, tH = T0 * .45, H = Math.max(6, Math.round(TU.Hk * hordeOf(h) * (N % 4 === 2 ? .9 : N % 4 === 0 ? 1.07 : 1))), sm = [], on = k => N >= FN[k];
-  const fl = Math.max(0, n - pace(FN.crow)), vu = on('vult') ? 1 + ((n - pace(FN.vult)) * 1.2 | 0) : 0, cr = k => Math.min(18, Math.round(k * (1.6 + 1.7 * fl))), birds = !on('crow') ? [] : [{ t: tH * .3, c: cr(1), v: 0 }, { t: tH + 1, c: cr(1.4), v: vu }, { t: tH + (T - tH) * .5, c: cr(1), v: vu }];
+export const nightPlan = (N, k = 1) => {
+  const h = hourOf(N), n = pace(N), T0 = 50 + Math.min(n, 10) * 5, T = T0 + 8, tH = T0 * .45, H = Math.max(6, Math.round(TU.Hk * k * hordeOf(h) * (N % 4 === 2 ? .9 : N % 4 === 0 ? 1.07 : 1))), sm = [], on = k => N >= FN[k];
+  const fl = Math.max(0, n - pace(FN.crow)), vu = on('vult') ? 1 + ((n - pace(FN.vult)) * 1.2 | 0) : 0, cr = k => Math.min(18, Math.round(k * (1.6 + 1.7 * fl))), birds = !on('crow') ? [] : [{ t: tH * .3, c: cr(1), v: 0 }, { t: tH + 1, c: cr(1.4), v: vu }, { t: tH + (T - tH) * .5, c: cr(1), v: vu }]; if (on('float')) { const g = Math.min(9, 2 + ((n - pace(FN.float)) * 2 | 0)); birds[0].g = Math.ceil(g / 2); birds[1].g = g; }
   for (let t = 1.5, i = 0; t < tH - 7; t += 7.5 - TU.sm[4] * young(n) + rr(-1, 1), i++) sm.push({ t, n: Math.round(Math.max(Math.min(TU.sm[0] * n / 2, H * .12), H * .05) * (.7 + .3 * young(n) + (.4 - .05 * young(n)) * i)) });
   const E = elitePlan(N, tH, T);
   return { n: N, T, late: TU.late2 ?? 150, tH, H, birds, el: E.list, elT: E.types, small: sm, small0: sm.map(q => q.t), all: H + sm.reduce((a, q) => a + q.n, 0), dur: TU.dur + Math.min(n, 12) * .8,
@@ -116,13 +116,15 @@ export class Sim {
   // 今晚还剩多少只：场上的加上还没来的
   get foesLeft() { let n = this.alive; for (const q of this.queue) n += Math.max(0, q.n); return this.phase === 'night' && !this.horde ? n + this.plan.H : n; }
   setCap(k = this.capK) { this.capK = k; this.cap = this.capFix || Math.min(this.capM, capOf(this.night, k)); }
-  replan() { this.plan = nightPlan(this.night); }
-  startNight() { this.eat(); this.pt = 0; this.phase = 'night'; this.setCap(); this.plan = nightPlan(this.night); this.partK = partNight(this.hourN) * (this.adv ? 1 : .8) / this.plan.all; if (this.dusk) this.plan.small.shift(); this.dusk = 0; this.bell = this.horde = false; this.clr = this.over = 0; this.overMax = this.topFx('林地', 'wallhp') ? 4 : 3; this.pileMax = 0; this.sunX = 9999; this.nk = this.kills; this.ratNight(); this.bossNight(); this.wxNight(); this.emit('night', { n: this.night }); }
+  // 驻守来得少些；连着丢城再少，好让伤的养回来（12-27 试玩：伤员多的时候会一夜接一夜地丢）
+  get holdK() { return this.adv ? 1 : Math.max(.45, .88 - .14 * (this.lostN || 0)); }
+  replan() { this.plan = nightPlan(this.night, this.holdK); }
+  startNight() { this.eat(); this.pt = 0; this.phase = 'night'; this.setCap(); this.plan = nightPlan(this.night, this.holdK); this.partK = partNight(this.hourN) * (this.adv ? 1 : .8) / this.plan.all; if (this.dusk) this.plan.small.shift(); this.dusk = 0; this.bell = this.horde = false; this.clr = this.over = 0; this.overMax = this.topFx('林地', 'wallhp') ? 4 : 3; this.pileMax = 0; this.sunX = 9999; this.nk = this.kills; this.ratNight(); this.bossNight(); this.wxNight(); this.emit('night', { n: this.night }); }
   // 天亮。推进就往下一夜走，驻守就再守一夜一样的；丢了城退回上一夜，自动改成驻守。Boss 没打死不往下走
   toDay(won) {
     this.phase = 'day'; this.pt = 0; this.over = this.dusk = 0; this.sunX = 9999; this.won = won; for (let i = this.n - 1; i >= 0; i--) if (!won || !this.st[i]) this.del(i); this.gridN = 0; this.lumT = 0; this.queue.length = this.gasQ.length = this.pools.length = this.shells.length = this.birds.length = this.acid.length = this.hurl.length = this.subs.length = this.lures.length = this.planes.length = this.marks.length = this.doz.length = 0; this.rally = this.rapid = this.hoseT = 0;
-    this.cycH = (this.playT - (this.cyc0 || 0)) / 3600; this.cyc0 = this.playT; if (won) { this.best = Math.max(this.best, this.night); if (this.night > (this.lostAt || 0) - 1) this.lose2 = 0; if (this.adv && !this.bossQ.length) this.night++; } else { this.lose2 = this.lostAt === this.night ? this.lose2 + 1 : 1; this.lostAt = this.night; if (!this.bossQ.length) this.night = Math.max(1, this.night - 1); this.adv = 0; for (const s of this.fslots) if (s.type === 'mine') s.armed = 1; }
-    this.cycEnd(won); for (const s of this.slots) { if (s.main) this.mainBack(s); this.idle(s); } this.plan = nightPlan(this.night); this.dayLen = this.dayOf(); this.emit('day', { won, n: this.night });
+    this.cycH = (this.playT - (this.cyc0 || 0)) / 3600; this.cyc0 = this.playT; this.lostN = won ? 0 : (this.lostN || 0) + 1; if (won) { this.best = Math.max(this.best, this.night); if (this.night > (this.lostAt || 0) - 1) this.lose2 = 0; if (this.adv && !this.bossQ.length) this.night++; } else { this.lose2 = this.lostAt === this.night ? this.lose2 + 1 : 1; this.lostAt = this.night; if (!this.bossQ.length) this.night = Math.max(1, this.night - 1); this.adv = 0; for (const s of this.fslots) if (s.type === 'mine') s.armed = 1; }
+    this.cycEnd(won); for (const s of this.slots) { if (s.main) this.mainBack(s); this.idle(s); } this.plan = nightPlan(this.night, this.holdK); this.dayLen = this.dayOf(); this.emit('day', { won, n: this.night });
   }
   // 过了一昼夜，后勤这边要结的账（离线也用）
   cycEnd(won) { const was = this.siN; this.setNight(); this.wxDay(); this.scoutDay(); this.ratDay(won); this.siteDay(); if (this.siN > was) { this.subUp = this.siN; this.emit('sub', { i: this.siN }); } }
@@ -161,18 +163,20 @@ export class Sim {
     let sx = 0, sy = 0, sw = 0; const R2 = (L.r * 1.25) ** 2; for (let i = i0; i < this.n; i += q0) { if (this.st[i]) continue; const X = this.sx(i), Y = this.sy(i), d = (X - x) ** 2 + (Y - y) ** 2; if (d > R2 || X < a - 30 || X > b + 30) continue; const w = wt(i) * (1.1 - d / R2); sx += X * w; sy += (Y + 10) * w; sw += w; } L.tx = Math.min(sw ? sx / sw : x, this.spawnX - 40 - L.r * .8); L.ty = sw ? sy / sw : y;        // 别照到画面外头去
   }
   // ---------- 天上飞的 ----------
-  flock({ c, v }) { if (this.wk.nofly) return; // 一群从天边过来
+  flock({ c, v, g = 0 }) { if (this.wk.nofly) return; // 一群从天边过来
     const h = this.wallH + 120, B = (o) => this.birds.push({ x: this.spawnX + rr(0, 200), y: h + rr(0, 130), z: rr(.1, .9), vx: -200, vy: 0, st: 0, t: rr(0, 9), cd: rr(.4, 3.4), a: rr(0, 6.28), dir: -1, hit: 0, ...o });
-    for (let k = 0; k < c; k++) B({ v: 0, hp: 60, sp: rr(185, 235), R: rr(70, 150) }); for (let k = 0; k < v; k++) B({ v: 1, hp: 460, sp: rr(66, 80), y: h + rr(30, 90), x: this.spawnX + 60 + k * rr(90, 200), load: (rand() * 8) | 0, dx: rr(-46, -20) }); if (c) this.foeSee('crow'); if (v) this.foeSee('vult'); this.emit('birds', { c, v });
+    for (let k = 0; k < c; k++) B({ v: 0, hp: 60, sp: rr(185, 235), R: rr(70, 150) }); for (let k = 0; k < v; k++) B({ v: 1, hp: 460, sp: rr(66, 80), y: h + rr(30, 90), x: this.spawnX + 60 + k * rr(90, 200), load: (rand() * 8) | 0, dx: rr(-46, -20) }); for (let k = 0; k < g; k++) B({ v: 1, gas: 1, load: -1, hp: 300, sp: rr(38, 52), y: this.wallH + rr(30, 90), x: this.spawnX + 40 + k * rr(60, 130), dx: rr(-60, 10) }); if (g) this.foeSee('float'); if (c) this.foeSee('crow'); if (v) this.foeSee('vult'); this.emit('birds', { c, v });
   }
   birdStep(dt) {
     const cap = this.nfT > 0 ? 0 : Math.min(8, 1 + (this.lv - 3)); let busy = 0; for (const s of this.slots) s.eye = 0; for (const b of this.birds) if (b.st === 2 || b.st === 3) { busy++; b.tgt.eye = 1; }
     for (let k = this.birds.length - 1; k >= 0; k--) {
       const b = this.birds[k]; b.t += dt; if (b.hit > 0) b.hit -= dt * 5; let tx, ty, sp = b.sp, turn = 2.6;
-      if (b.st === 8) { b.vy -= 760 * dt; b.vx *= .995; b.x += b.vx * dt; b.y += b.vy * dt; const f = b.x < 0 && b.x > -WD ? this.wallH : 0; if (b.y <= f + 3) { this.emit('splat', { x: b.x, y: f, z: b.z, v: b.v }); this.birds.splice(k, 1); } continue; }        // 打下来了，往下掉
+      if (b.st === 8) { b.vy -= 760 * dt; b.vx *= .995; b.x += b.vx * dt; b.y += b.vy * dt; const f = b.x < 0 && b.x > -WD ? this.wallH : 0; if (b.y <= f + 3) { this.birds.splice(k, 1); if (b.gas) this.bang(b.x, f + 8, b.z, f ? .02 : .9, f ? 0 : 520, 'gas'); else this.emit('splat', { x: b.x, y: f, z: b.z, v: b.v }); } continue; }        // 打下来了，往下掉
       for (const L of this.lights) if (L.hot > 0 && !b.v && b.st < 5) { const dx = b.x + b.z * SHX - L.x, dy = b.y + b.z * SHY - L.y; if (dx * dx + dy * dy < L.r * L.r * 3) { b.st = 1; b.cd = rr(4, 7); } }     // 强光晃着的不敢下来
       if (b.king) { if (!this.kingStep(b, dt)) this.birds.splice(k, 1); continue; }
-      if (b.v) { // 秃鹫：慢慢飞到墙头上空，撒手，飞走
+      if (b.gas) { // 飘尸：慢慢飘到鼠鼠头顶，自己胀破
+        tx = b.dx - 40; ty = this.wallH + 66 + 9 * Math.sin(b.t * 1.1 + b.a) + Math.max(0, b.x) * .05; turn = .9; if (b.x < b.dx) { this.birds.splice(k, 1); this.emit('pop', { x: b.x, y: b.y, z: b.z }); for (const s of this.slots) if (s.r && Math.hypot(s.x - b.x, (s.z - b.z) * 150) < 74) this.wound(s, rr(12, 22), rr(1.5, 2.6)); continue; }
+      } else if (b.v) { // 秃鹫：慢慢飞到墙头上空，撒手，飞走
         if (b.st === 0) { tx = b.dx; ty = this.wallH + 96 + 10 * Math.sin(b.t * 1.3) + Math.max(0, b.x) * .12; if (b.x < b.dx + 5) { this.dropOne(b, 1); b.st = 5; b.sp = 150; } } else { tx = 900; ty = this.wallH + 700; turn = 1.4; if (b.y > this.wallH + 420) { this.birds.splice(k, 1); continue; } }
       } else if (b.st === 5) { tx = b.x + 300; ty = b.y + 260; if (b.y > this.wallH + 420 || b.x > this.spawnX + 80) { this.birds.splice(k, 1); continue; } }
       else if (b.st <= 1) { // 在墙头上空打转，等空子
@@ -194,7 +198,7 @@ export class Sim {
     if (!s.r) { this.tp[i] = 1; return 0; } const dx = s.x + 15 - this.x[i]; if (Math.abs(dx) < 9) { s.pin = .35; this.wound(s, (this.type[i] === 6 ? 16 : 7) * dt, .35); this.hp[i] -= this.mhp[i] * dt / 7; if (this.hp[i] <= 0) this.kill(i, 'melee'); return 0; } return Math.sign(dx) * this.sp[i] * .8;
   }
   flak(X, Y, R, d) { this.emit('flak', { x: X, y: Y, R }); for (const b of this.air()) { if (b.st >= 8) continue; const e = Math.hypot(b.x + b.z * SHX - X, b.y + b.z * SHY - Y) - (b.king ? 60 : b.v || b.hz ? 16 : 6); if (e < R) this.birdHurt(b, d * (1 - .5 * Math.max(0, e) / R)); } }
-  birdHurt(b, d, c = 'aa') { if (b.hz) return this.hurlHurt(b, d, c); if (b.st >= 8) return; b.hp -= d; b.hit = 1; if (b.hp > 0) return; if (b.king) this.bossDown(b.x, b.y, b.z); else if (b.v && b.load >= 0) this.dropOne(b, 0); this.foeDie(b.king ? 'king' : b.v ? 'vult' : 'crow'); b.st = 8; b.vx *= .5; b.vy = 60; b.a = rr(-9, 9); this.add1('part', (b.v ? 9 : 2.5) * this.partK); this.kills++; if (c === 'aa' && this.crashK) this.bang(b.x, Math.max(10, b.y - 60), b.z, .3, 300, 'aa'); this.emit('bdie', { x: b.x, y: b.y, z: b.z, v: b.v }); }
+  birdHurt(b, d, c = 'aa') { if (b.hz) return this.hurlHurt(b, d, c); if (b.st >= 8) return; b.hp -= d; b.hit = 1; if (b.hp > 0) return; if (b.king) this.bossDown(b.x, b.y, b.z); else if (b.v && b.load >= 0) this.dropOne(b, 0); this.foeDie(b.king ? 'king' : b.gas ? 'float' : b.v ? 'vult' : 'crow'); b.st = 8; b.vx *= .5; b.vy = 60; b.a = rr(-9, 9); this.add1('part', (b.v ? 9 : 2.5) * this.partK); this.kills++; if (c === 'aa' && this.crashK) this.bang(b.x, Math.max(10, b.y - 60), b.z, .3, 300, 'aa'); this.emit('bdie', { x: b.x, y: b.y, z: b.z, v: b.v }); }
   // 场上有诱饵：近的往那儿挤，挤到跟前就围着打转
   lureV(i, m) { const v = this.sp[i] * this.slow[i] * m; for (const L of this.lures) { const d = L.x - this.x[i]; if (Math.abs(d) < 330 && Math.abs(this.z[i] - L.z) < .75) { if (rand() < .02) { const t = clamp((L.z * LANES) | 0, 0, LANES - 1); this.lane[i] += Math.sign(t - this.lane[i]); } return Math.abs(d) < 14 ? 0 : Math.sign(d) * v; } } return -v; }
   avTop(x) { let a = 0; for (let l = 0; l < LANES; l++) a += this.topAt(l, x); return a / LANES; }

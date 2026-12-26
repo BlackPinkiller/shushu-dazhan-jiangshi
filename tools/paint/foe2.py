@@ -177,11 +177,18 @@ def mound():  # 掘地者在底下拱：一溜鼓起来的土
         for i in range(34): x = r.normal(1, 10); k = r.uniform(.4, 1.25) * (1 if i > 6 else 1.6); q = A([x, -pr(x) * r.uniform(.2, 1.02) + .6]); cloth(cv, [spline([q + A([a, b]) * k * (1 + .22 * r.normal()) for a, b in ((-1, -.1), (-.4, -.8), (.6, -.75), (1.1, .1), (.4, .7), (-.7, .6))], 4, True)], A([.20, .158, .12]) * r.uniform(.75, 1.15), 1., 300 + f * 40 + i, .3)
         im.append(down(cv, round(60 * KN), round(20 * KN)))
     return im
+def floaty(q=0):   # 飘尸：肚子胀得像气球，手脚往外支着、往下耷拉。原点在肚子中间
+    cv = Canvas((-22, -26, 22, 30), round(44 * KN) * UP / 44, 3); w = .12 * (1 if q else -1); p = dict(lean=.1, hy=-7., hx=-.6, hd=-.28 + w * .6, jaw=1., lg=[(.42 + w, -.1 - w), (-.12 - w, -.55 + w)], ar=[(1.75 + w, 1.15 - w), (-1.25 - w, -.7 + w)]); v = dict(Z.GV, top='#5f5d49', bot='#34373d', hair='#2a2420'); B = dict(Z.GB, tor=(3.4, 5., 5.2, 3.4), arm=(1.9, 1.7, 1.35), leg=(2.5, 2., 1.5))
+    draw(cv, v, p, B, 33, gas=True); P = [(9.6 * math.cos(t) * (1 + .04 * math.sin(3 * t + 1)) + .4, 8.6 * math.sin(t) * (1 + .05 * math.sin(2 * t)) + 1.6) for t in np.linspace(0, 2 * math.pi, 26)[:-1]]; sk = Z.SK[4] * A([.80, .84, .66]); cloth(cv, [spline(P, 3, True)], sk, 1., 471, .22, skin=True, blood=.12, under=.9)
+    cloth(cv, [spline([(-8.4, -2.6), (-5.6, -6.6), (0, -8.4), (5.4, -6.9), (8.6, -3.), (6.4, -3.6), (4.6, -1.7), (2., -3.4), (-.4, -1.4), (-3., -3.6), (-5.6, -1.6)], 3, True)], hx('#5f5d49'), 1., 482, .55, under=.6); cloth(cv, [spline([(-7.8, 6.4), (-3.6, 7.6), (.6, 6.6), (5., 7.8), (8., 6.), (5.6, 9.4), (.4, 10.8), (-5., 9.6)], 3, True)], hx('#34373d'), 1., 483, .5, under=.5)
+    r = np.random.default_rng(8)
+    for _ in range(9): a = r.uniform(-.6, 3.6); x, y = .4 + 3 * math.cos(a), 2.4 + 2.4 * math.sin(a); L = [(x, y)]; [L.append((L[-1][0] + 1.5 * math.cos(a + r.normal(0, .5)), L[-1][1] + 1.3 * math.sin(a + r.normal(0, .5)))) for _ in range(3)]; cv.strands([L], (.25, .23, .30), .42, .1, .5)
+    draw(cv, v, dict(p, hy=p['hy'] + 16.5), B, 33, gas=True, only='head'); return down(cv, round(44 * KN), round(56 * KN))
 def tight(a):
     ys, xs = np.nonzero(a[..., 3] > 3)
     if not len(ys): return None
     y0, y1, x0, x1 = max(0, ys.min() - 1), min(a.shape[0], ys.max() + 2), max(0, xs.min() - 1), min(a.shape[1], xs.max() + 2); return a[y0:y1, x0:x1], int(x0), int(y0)
-def job(q): return q, (one if q[0] == 'f' else onep)(q[1:]) if q[0] != 'x' else (helm() if q[1] == 'helm' else mound())
+def job(q): return q, (one if q[0] == 'f' else onep)(q[1:]) if q[0] != 'x' else dict(helm=helm, mound=mound, float=lambda: [floaty(i) for i in (0, 1)])[q[1]]()
 if __name__ == '__main__':
     sys.stdout.reconfigure(encoding='utf8'); t = time.time(); look = sys.argv[1] if len(sys.argv) > 1 else None; N = sys.argv[2].split(',') if len(sys.argv) > 2 else list(L_)
     if look:
@@ -192,9 +199,9 @@ if __name__ == '__main__':
             for x, k in enumerate(KS): a = Image.fromarray(R[('f', n, k)], 'RGBA'); a = a.resize((170, 170), 1); W.paste(a, (x * 170, y * 170), a)
             for j in range(11): a = Image.fromarray(R[('p', n, j)], 'RGBA').resize((62, 62), 1); W.paste(a, (1700 + j % 4 * 64, y * 170 + j // 4 * 56), a)
         a = Image.fromarray(R[('x', 'helm', 0)], 'RGBA'); W.paste(a, (10, len(N) * 170 + 10), a); [W.paste(Image.fromarray(a, 'RGBA'), (100 + i * 160, len(N) * 170 + 6), Image.fromarray(a, 'RGBA')) for i, a in enumerate(R[('x', 'mound', 0)])]; W.save(look, quality=93); print(round(time.time() - t, 1), '秒'); sys.exit()
-    J = [('f', n, k) for n in L_ for k in range(36)] + [('p', n, j) for n in L_ for j in range(11)] + [('x', 'helm', 0), ('x', 'mound', 0)]
+    J = [('f', n, k) for n in L_ for k in range(36)] + [('p', n, j) for n in L_ for j in range(11)] + [('x', 'helm', 0), ('x', 'mound', 0), ('x', 'float', 0)]
     with Pool(12) as P: R = dict(P.imap_unordered(job, J, 2))
-    it = [(q, a) for q, a in R.items() if q[0] != 'x'] + [(('x', 'helm', 0), R[('x', 'helm', 0)])] + [(('x', 'mound', i), a) for i, a in enumerate(R[('x', 'mound', 0)])]; it = [(q, a.shape, tight(a)) for q, a in it]; it.sort(key=lambda q: -(q[2][0].shape[0] if q[2] else 0)); W = 2560; x = y = row = 0; pos = []; O = {}
+    it = [(q, a) for q, a in R.items() if q[0] != 'x'] + [(('x', 'helm', 0), R[('x', 'helm', 0)])] + [(('x', 'mound', i), a) for i, a in enumerate(R[('x', 'mound', 0)])] + [(('x', 'float', i), a) for i, a in enumerate(R[('x', 'float', 0)])]; it = [(q, a.shape, tight(a)) for q, a in it]; it.sort(key=lambda q: -(q[2][0].shape[0] if q[2] else 0)); W = 2560; x = y = row = 0; pos = []; O = {}
     for q, sh, z in it:
         if z is None: O[q] = 0; continue
         a, x0, y0 = z; h, w = a.shape[:2]
@@ -203,4 +210,4 @@ if __name__ == '__main__':
     M = np.zeros((y + row, W, 4), np.uint8)
     for a, x, y in pos: M[y:y + a.shape[0], x:x + a.shape[1]] = a
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'art', 'foe2'); Image.fromarray(M, 'RGBA').save(out + '.webp', quality=86, alpha_quality=92, method=5); print(M.shape, os.path.getsize(out + '.webp') // 1024, 'KB', round(time.time() - t, 1), '秒')
-    json.dump(dict(k={n: dict(i=q[0], n=round(60 * (KB if q[11] else KN)), c=round(Z.PC * (KB if q[11] else KN)), f=[O[('f', n, k)] for k in range(36)], p=[O[('p', n, j)] for j in range(11)], pose=[Z.joints(q[5](k), bool(q[11])) for k in range(36)], cx=[.0, 3.6] if n == 'dog' else [-.4, 7.4] if q[11] else [-.65, 4.4]) for n, q in L_.items()}, helm=dict(n=round(14 * KN), r=O[('x', 'helm', 0)]), mound=[O[('x', 'mound', i)] for i in range(4)], mn=[round(60 * KN), round(20 * KN)]), open(out + '.json', 'w'), separators=(',', ':'))
+    json.dump(dict(k={n: dict(i=q[0], n=round(60 * (KB if q[11] else KN)), c=round(Z.PC * (KB if q[11] else KN)), f=[O[('f', n, k)] for k in range(36)], p=[O[('p', n, j)] for j in range(11)], pose=[Z.joints(q[5](k), bool(q[11])) for k in range(36)], cx=[.0, 3.6] if n == 'dog' else [-.4, 7.4] if q[11] else [-.65, 4.4]) for n, q in L_.items()}, helm=dict(n=round(14 * KN), r=O[('x', 'helm', 0)]), mound=[O[('x', 'mound', i)] for i in range(4)], mn=[round(60 * KN), round(20 * KN)], float=[O[('x', 'float', i)] for i in (0, 1)], fn=[round(44 * KN), round(56 * KN)]), open(out + '.json', 'w'), separators=(',', ':'))

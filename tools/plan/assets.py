@@ -51,8 +51,7 @@ for n in 'beds bench ammo depot board radio fire table smoke comp saw'.split(): 
 MJ = json.load(open('art/med.json')); mi = Image.open('art/med.webp').convert('RGBA')
 for n, (x, y0, w, h, ox, oy) in MJ['f'].items(): im, o = trim(fit(mi.crop((x, y0, x + w, y0 + h)), k), (ox * k, oy * k)); save(im, 's_' + n, 82, o=o)
 # 丧尸头像、支援图
-B = json.load(open('art/book.json')); im = Image.open('art/book.webp').convert('RGBA')
-for n, (x, y0) in B['f'].items(): c, _ = trim(im.crop((x * 300, y0 * 330, x * 300 + 300, y0 * 330 + 330))); save(fit(c, .5), 'z_' + n, 80)
+for f in glob.glob('art/ui/z_*.webp'): save(Image.open(f).convert('RGBA'), os.path.basename(f)[:-5], 80)  # 图鉴立绘归 tools/paint/book.py
 I = json.load(open('art/icons.json')); im = Image.open('art/icons.webp').convert('RGBA')
 for n in ('gun75', 's1917', 'm240fr', 'nbw41', 'il2', 'katyusha', 'gun152', 'ac47'):
     if n in I['f']: x, y0 = I['f'][n]; c, _ = trim(im.crop((x * I['w'], y0 * I['h'], (x + 1) * I['w'], (y0 + 1) * I['h']))); save(fit(c, .5), 'u_' + n, 82)

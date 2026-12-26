@@ -1,4 +1,4 @@
-// 怪物图鉴的数据（12-26 她要的：“加入怪物图鉴”）：每种怪一条，遇见过没有、打死几只记在 sim.foe 里。页面在 book.js，立绘在 tools/paint/book.py
+// 怪物图鉴的数据（12-26 她要的：“加入怪物图鉴”）：每种怪一条，遇见过没有、打死几只记在 sim.foe 里。页面在 uimenu.js，立绘在 tools/paint/book.py
 // 加一种怪：FOE 里插一行（ty 是 base.js 里 TYPES 的下标；天上飞的没有 ty），立绘那边也加一行。存档记的是 k
 import { TYPES } from './base.js'; import { Foe2, KD, KDK, KDN } from './foe2.js'; import { SUB } from './stage.js';
 import { EL, tough, FN } from './elite.js'; import { BOSS, bossAt } from './boss.js';
@@ -17,6 +17,7 @@ export const FOE = [
   f('ball', 'e', 9, '尸球', '几十具尸体缠在一起，顺着路滚过来。', ['撞上城墙后散开，变成一堆活的丧尸'], ['步兵炮', '迫击炮', '支援火力'], '', EL[9].tip),
   f('crow', 'a', 0, '尸鸦', '吃过尸体的乌鸦，成群飞在城墙上空。', ['俯冲啄咬鼠鼠，使其无法射击', '害怕强光'], ['防空机枪', '防空炮'], '', '开启探照灯强光可以驱散。'),
   f('vult', 'a', 0, '秃鹫', '翅膀展开有四米，爪子里抓着一只丧尸。', ['飞到城墙上空空投丧尸'], ['防空炮', '防空机枪'], '', '在它撒手之前击落。已经扔下来的丧尸，防空单位也能在空中拦截。'),
+  f('float', 'a', 0, '飘尸', '胀得离了地，风往哪吹就往哪飘。', ['飘到城墙上空炸开，毒伤附近的鼠鼠', '被击落会掉进尸群里爆炸'], ['防空机枪', '防空炮'], '', '趁它还在尸群上空的时候击落。'),
   f('helm', 'n', 0, '钢盔丧尸', '头上还扣着守军的钢盔。', ['钢盔挡住一部分子弹'], ['重机枪', '穿甲弹', '手榴弹'], '子弹伤害 −40%', '穿甲弹和爆炸不受影响。'),
   f('dog', 'n', 1, '尸犬', '村口那几条看门狗，跑得比谁都快。', ['速度极快，从尸群缝隙里穿过'], ['冲锋枪', '铁丝网', '轻机枪'], '', '生命值很低，铁丝网能拖住它们。'),
   f('fireman', 'n', 2, '消防丧尸', '防火服还很新。', ['火焰伤害无效'], ['重机枪', '火炮'], '免疫火焰', '不要用喷火器和燃烧弹对付。'),
@@ -49,6 +50,6 @@ export const Foes = {
   foeSee(k) { if (this.foe[k]) return; this.foe[k] = [this.night, 0]; if (k !== 'walk') { this.foeNew = 1; this.emit('foe', { k }); } },
   foeDie(k) { this.foeSee(k); this.foe[k][1]++; },
   // 今晚这种怪有多少生命值；移动速度分几档
-foeHP(q) { const T = TYPES[q.ty], b = BOSS.findIndex(b => b.k === q.k), D = KD[KDN[q.k]]; return b >= 0 ? this.bossHP({ k: b, t: 0 }) : q.k === 'crow' ? 60 : q.k === 'vult' ? 460 : Math.round(T.hp * (D?.hp || 1) * (q.ty > 3 ? tough(this.lv) : this.toughN)); },
-  foeSp(q) { const v = q.k === 'crow' ? 200 : q.k === 'vult' ? 73 : q.k === 'king' ? 170 : TYPES[q.ty].sp * (KD[KDN[q.k]]?.sp || 1); return v < 45 ? '极慢' : v < 70 ? '慢' : v < 100 ? '中等' : v < 140 ? '快' : '极快'; },
+foeHP(q) { const T = TYPES[q.ty], b = BOSS.findIndex(b => b.k === q.k), D = KD[KDN[q.k]]; return b >= 0 ? this.bossHP({ k: b, t: 0 }) : q.k === 'crow' ? 60 : q.k === 'vult' ? 460 : q.k === 'float' ? 300 : Math.round(T.hp * (D?.hp || 1) * (q.ty > 3 ? tough(this.lv) : this.toughN)); },
+  foeSp(q) { const v = q.k === 'crow' ? 200 : q.k === 'vult' ? 73 : q.k === 'float' ? 45 : q.k === 'king' ? 170 : TYPES[q.ty].sp * (KD[KDN[q.k]]?.sp || 1); return v < 45 ? '极慢' : v < 70 ? '慢' : v < 100 ? '中等' : v < 140 ? '快' : '极快'; },
 };
