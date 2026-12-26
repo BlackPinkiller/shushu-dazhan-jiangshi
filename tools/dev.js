@@ -28,3 +28,9 @@ export const CAMP = async (n = 26) => { const { sim } = __sd; SET(n, E2, 6, 1); 
 // 六条支援、三个技能、大招全开，看按钮排不排得下
 export const FULL = () => { const { sim } = __sd; const { SUP } = SUPS; for (const id of ['gun75', 's1917', 'm240fr', 'nbw41', 'il2', 'bertha']) { sim.done.add(id); sim.bpS[id] = 9; sim.sown[id] = 1; sim.sup[SUP[id].line] = id; } for (const k of ['drum', 'flare']) sim.done.add(k); sim.deck = ['log', 'drum', 'flare']; };
 import * as SUPS from '../src/support.js';
+// 换成哪一夜（管季节）、什么天气、雪多厚：await WX('snow', 11, .6)
+export const WX = async (k, night, snow) => { const { Sky } = await import('../src/sky.js'); if (night) { sim.night = night; sim.wx.L[night] = k; sim.toDay(false); sim.wx.L[night] = k; } else sim.wx.L[sim.night] = k; sim.wxSet(); sim.wx.snow = snow ?? (k === 'snow' ? .6 : 0); Sky.set(sim); };
+// 摆几种样子各拍一张拼在一起：await GRID('名字', [() => WX('rain', 20), …], 缩到几成, 一排几张, 每张之前走几秒)
+export const GRID = async (n, L, k = .5, cols = 2, t = .4) => { const c = document.querySelector('#c'), w = c.width * k | 0, h = c.height * k | 0, o = document.createElement('canvas'); o.width = w * cols; o.height = h * Math.ceil(L.length / cols); const g = o.getContext('2d'); for (let i = 0; i < L.length; i++) { await L[i](); await WAIT(t); g.drawImage(c, i % cols * w, (i / cols | 0) * h, w, h); } return post(n, o, .92); };
+// 换个窗口大小看界面的时候，截图只拍得到左上一块：把界面缩到真实像素，await 之后再截
+export const FIT = s => { const k = 1 / devicePixelRatio; for (const e of document.querySelectorAll(s)) { e.style.transformOrigin = '0 0'; e.style.transform = `scale(${k})`; } };

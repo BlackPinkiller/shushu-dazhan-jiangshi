@@ -1,6 +1,6 @@
 // 布娃娃：打死的、炸飞的、挨了重的一下没死的，拆成 12 个关节点拿绳子连着自己往下瘫，所以每只倒得都不一样。没死的瘫一会儿再爬起来。
 // 只管画面，尸群的物理照旧是一个个球（sim.js）：瘫多久看 S.tum，剩 GU 秒的时候开始爬起来。断了的胳膊腿画的时候不画（body.js）。
-import { HEAD, LEG, LEGF, WD, GU } from './base.js'; import { GRAV_R, topSlope } from './sim.js';
+import { HEAD, LEG, LEGF, WD, GU, MAX } from './base.js'; import { GRAV_R, topSlope } from './sim.js';
 export const RN = 2200, NP = 12, BLEND = .34;                              // 头 颈 腰 胯 | 近肘 近手 远肘 远手 | 近膝 近脚 远膝 远脚
 const ST = [[0, 1, 3.7], [1, 2, 5.75], [2, 3, 5.75], [1, 4, 6.9], [4, 5, 6.4], [1, 6, 6.9], [6, 7, 6.4], [3, 8, 8.7], [8, 9, 8.2], [3, 10, 8.7], [10, 11, 8.2]];   // 两点之间多长
 const FAR = [[1, 3, 8.6], [0, 2, 8.2], [8, 1, 8.5], [10, 1, 8.5], [3, 9, 6.5], [3, 11, 6.5], [1, 5, 4], [1, 7, 4]];                                                      // 至少离多远（不会对折穿过去）
@@ -12,15 +12,15 @@ const flat = (A, idx) => Float64Array.from(A.flatMap(q => q.map((v, k) => k < id
 const rr = (a, b) => a + (b - a) * Math.random(), H = 1 / 60;
 export class Rags {
   constructor(B) {      // B：body.js 的 Bodies，要它每一格的关节
-    this.B = B; this.get = new Uint8Array(RN); this.p = new Float32Array(RN * NP * 2); this.q = new Float32Array(RN * NP * 2); this.body = new Int32Array(RN).fill(-1); this.sc = new Float32Array(RN); this.age = new Float32Array(RN); this.still = new Uint8Array(RN); this.miss = new Uint8Array(RN); this.up = new Float32Array(RN); this.flp = new Float32Array(RN); this.soft = new Uint8Array(RN); this.bx = new Float32Array(RN); this.by = new Float32Array(RN); this.ga = new Float32Array(RN); this.air = new Uint8Array(RN); this.fs = new Float32Array(RN); this.ss = new Float32Array(RN); this.pre = new Float32Array(NP * 2); this.free = [];        // ga 落地多久了，air 离地几帧了，fs、ss 平滑过的地面高低和坡度
-    for (let i = RN - 1; i >= 0; i--) this.free.push(i); this.active = this.cur = 0;
+    this.B = B; this.get = new Uint8Array(RN); this.p = new Float32Array(RN * NP * 2); this.q = new Float32Array(RN * NP * 2); this.body = new Int32Array(RN).fill(-1); this.sc = new Float32Array(RN); this.age = new Float32Array(RN); this.still = new Uint8Array(RN); this.miss = new Uint8Array(RN); this.up = new Float32Array(RN); this.flp = new Float32Array(RN); this.soft = new Uint8Array(RN); this.bx = new Float32Array(RN); this.by = new Float32Array(RN); this.ga = new Float32Array(RN); this.air = new Uint8Array(RN); this.fs = new Float32Array(RN); this.ss = new Float32Array(RN); this.pre = new Float32Array(NP * 2); this.free = []; this.tv = new Int16Array(RN).fill(-1);        // tv：存着的样子还作不作数（horde.js），-1 是又动过了；ga 落地多久了，air 离地几帧了，fs、ss 平滑过的地面高低和坡度
+    for (let i = RN - 1; i >= 0; i--) this.free.push(i); this.active = this.cur = this.ln = 0; this.list = new Int32Array(MAX);
   }
   reset(S) { for (let r = 0; r < RN; r++) if (this.body[r] >= 0) { this.body[r] = -1; this.free.push(r); } S.rg.fill(0); }
   drop(S, r, i) { if (this.body[r] < 0) return; this.body[r] = -1; this.free.push(r); if (i !== undefined) S.rg[i] = 0; }
   // 从它现在这一格的姿势开始软
   make(S, i, sc, kind) {
     if (S.rg[i]) return S.rg[i] - 1; if (!this.free.length) return -1; const r = this.free.pop(), f = S.fr[i], brute = S.type[i] === 2, J = this.B.joints(f, S.type[i]) || this.B.joints(0, S.type[i]), pv = f < 1000 ? 18 : 3, o = r * NP * 2, p = this.p, q = this.q, x = S.ax[i], y0 = S.ay[i] - (S.st[i] ? S.r[i] : S.r0[i]), cy = y0 + pv * sc, rot = S.dro[i], c = Math.cos(rot), s = Math.sin(rot); let vx = S.vx[i], vy = S.vy[i]; const m = Math.hypot(vx, vy), cap = 520; if (m > cap) { vx *= cap / m; vy *= cap / m; }
-    S.rg[i] = r + 1; this.body[r] = i; this.soft[r] = kind === 'fall' && S.y[i] < S.r0[i] + 8 ? 1 : 0; this.sc[r] = sc; this.age[r] = 0; this.still[r] = 0; this.miss[r] = 0; this.up[r] = 0; this.ga[r] = 0; this.air[r] = 255; this.fs[r] = -1; this.ss[r] = 0; this.bx[r] = x; this.by[r] = S.ay[i];
+    S.rg[i] = r + 1; this.tv[r] = -1; this.body[r] = i; this.soft[r] = kind === 'fall' && S.y[i] < S.r0[i] + 8 ? 1 : 0; this.sc[r] = sc; this.age[r] = 0; this.still[r] = 0; this.miss[r] = 0; this.up[r] = 0; this.ga[r] = 0; this.air[r] = 255; this.fs[r] = -1; this.ss[r] = 0; this.bx[r] = x; this.by[r] = S.ay[i];
     const L = J, big = brute ? .55 : 1, V = new Float32Array(NP * 2), add = (k, a, b) => { V[k * 2] += a * big; V[k * 2 + 1] += b * big; }; for (let k = 0; k < NP; k++) add(k, vx / big * .8, vy / big * .8);
     if (kind === 'blast' || kind === 'log') { const w = rr(3, 8.5) * (Math.random() < .5 ? 1 : -1) * (kind === 'log' ? .8 : 1); for (let k = 0; k < NP; k++) { add(k, -w * (L[k * 2 + 1] - (f < 1000 ? 17 : 4)) * sc, w * L[k * 2] * sc); add(k, rr(-70, 70), rr(-50, 90)); } }
     else if (kind === 'tumble') { const w = rr(1.5, 4) * (vx > 0 ? -1 : 1); for (let k = 0; k < NP; k++) add(k, -w * (L[k * 2 + 1] - (f < 1000 ? 17 : 4)) * sc, w * L[k * 2] * sc); add(0, rr(-40, 40), 0); add(5, rr(-60, 60), rr(0, 80)); add(9, rr(-60, 60), rr(0, 50)); }
@@ -35,11 +35,13 @@ export class Rags {
   // 谁该软下去、谁该爬起来
   sync(S, scOf) {
     // 名额不够的时候，埋住看不见的先让出来，留给正在飞、正在倒的。满屏都是的时候名额收紧，免得拖慢画面（反正也看不清哪一只）
-    const keep = Math.max(0, Math.min(1000, (S.n - 3500) * .28)), bur = keep > 300 ? 17 : 30;
-    if (this.free.length < 500 + keep) { let m = 160; for (let k = 0; k < S.n && m; k++) { const i = (this.cur = (this.cur + 1) % S.n); if (S.rg[i] && S.hs[i] > bur) { this.drop(S, S.rg[i] - 1, i); m--; } } }
-    for (let i = 0, n = S.n; i < n; i++) {
-      if (S.type[i] > 8) continue; let r = S.rg[i] - 1; const dead = S.st[i], limp = !dead && (S.fl[i] > 0 || S.tum[i] > GU);
-      if (r < 0) { if (!dead && !limp || S.mi[i] === 255) continue; if (this.free.length < (dead ? 1 + keep : 60 + keep * .6) || S.hs[i] > bur) continue; if (dead && S.topAt(S.lane[i], S.x[i]) - S.y[i] - S.r[i] > 24) continue; const w = S.why[i]; r = this.make(S, i, scOf(i), dead ? (w === 2 ? 'blast' : w === 3 ? 'log' : 'fall') : S.fl[i] > .2 ? 'blast' : 'tumble'); if (r >= 0) this.flp[r] = S.fl[i]; continue; }
+    const keep = Math.max(0, Math.min(S.n > 12000 ? Math.min(1550, 1000 + (S.n - 12000) * .05) : 1000, (S.n - 3500) * .28)), bur = keep > 300 ? 17 : 30;
+    const N = this.ln = S.B.limp(S.n, GU), L = this.list; L.set(S.odd.subarray(0, N));        // 只看用得着的那些，不用每帧把几万只都过一遍
+    if (N && this.free.length < 500 + keep) { let m = 160; for (let k = 0; k < N && m; k++) { const i = L[this.cur = (this.cur + 1) % N]; if (S.rg[i] && S.hs[i] > bur) { this.drop(S, S.rg[i] - 1, i); m--; } } }
+    const { rg, st, fl, tum, type, mi, hs } = S, room = this.free, a1 = 1 + keep, a2 = 60 + keep * .6;
+    for (let k = 0; k < N; k++) {
+      const i = L[k]; let r = rg[i] - 1; const dead = st[i], limp = !dead && (fl[i] > 0 || tum[i] > GU); if (r < 0 && !dead && !limp || type[i] > 8) continue;
+      if (r < 0) { if (mi[i] === 255 || room.length < (dead ? a1 : a2) || hs[i] > bur) continue; if (dead && S.topAt(S.lane[i], S.x[i]) - S.y[i] - S.r[i] > 24) continue; const w = S.why[i]; r = this.make(S, i, scOf(i), dead ? (w === 2 ? 'blast' : w === 3 ? 'log' : 'fall') : S.fl[i] > .2 ? 'blast' : 'tumble'); if (r >= 0) this.flp[r] = S.fl[i]; continue; }
       if (S.fl[i] > this.flp[r] + .06) { this.up[r] = 0; this.kick(S, i, r); } this.flp[r] = S.fl[i];
       if (dead || limp) { this.up[r] = 0; continue; }
       // 爬起来：仰着的往后撑、趴着的往前撑；两条腿都没了的直接接着爬
@@ -56,10 +58,11 @@ export class Rags {
   step(S) {
     const LIFT = 10, pre = this.pre, p = this.p, q = this.q, HH = H * H, busy = this.active > 600; let act = 0;
     while (S.freed.length) this.drop(S, S.freed.pop());
-    for (let i = 0, n = S.n; i < n; i++) {
-      const r = S.rg[i] - 1; if (r < 0 || this.up[r] > 0) continue; this.body[r] = i; const o = r * NP * 2, sc = this.sc[r], x = S.ax[i], y = S.ay[i], rad = S.r[i], dead = S.st[i] > 0, raw = S.con[i] > 0 || y < rad + 2.5; if (raw) this.air[r] = 0; else if (this.air[r] < 255) this.air[r]++; const touch = raw || this.air[r] < LIFT && S.fl[i] <= 0; this.age[r] += H; if (touch) this.ga[r] += H; else if (this.ga[r] > 0) { this.ga[r] = 0; this.still[r] = 0; this.fs[r] = -1; }
+    const rg = S.rg, L = this.list; for (let k = 0; k < this.ln; k++) {
+      const i = L[k];
+      const r = rg[i] - 1; if (r < 0 || this.up[r] > 0) continue; this.body[r] = i; const o = r * NP * 2, sc = this.sc[r], x = S.ax[i], y = S.ay[i], rad = S.r[i], dead = S.st[i] > 0, raw = S.con[i] > 0 || y < rad + 2.5; if (raw) this.air[r] = 0; else if (this.air[r] < 255) this.air[r]++; const touch = raw || this.air[r] < LIFT && S.fl[i] <= 0; this.age[r] += H; if (touch) this.ga[r] += H; else if (this.ga[r] > 0) { this.ga[r] = 0; this.still[r] = 0; this.fs[r] = -1; }
       const hid = S.hs[i] > 34; if (this.still[r] > 14 || hid) { const ex = x - this.bx[r], ey = y - this.by[r], fk = !dead ? 1 : Math.abs(ex) + Math.abs(ey) > 14 ? .22 : .09, mx = ex * fk, my = ey * fk; this.bx[r] += mx; this.by[r] += my; if (!hid && !dead && Math.abs(mx) + Math.abs(my) > 3.2) { this.still[r] = 0; } else { for (let k = 0; k < NP; k++) { p[o + k * 2] += mx; p[o + k * 2 + 1] += my; q[o + k * 2] += mx; q[o + k * 2 + 1] += my; } continue; } }
-      const ga = this.ga[r], set = dead && touch && S.fl[i] <= 0 ? Math.max(0, Math.min(1, busy ? (ga - .5) / .6 : (ga - .75) / .75)) : 0, fk = 1 - .91 * set, mvx = (x - this.bx[r]) * fk, mvy = (y - this.by[r]) * fk; this.bx[r] += mvx; this.by[r] += mvy; act++; if (set > 0) for (let k = 0; k < NP * 2; k++) pre[k] = p[o + k];
+      this.tv[r] = -1; const ga = this.ga[r], set = dead && touch && S.fl[i] <= 0 ? Math.max(0, Math.min(1, busy ? (ga - .5) / .6 : (ga - .75) / .75)) : 0, fk = 1 - .91 * set, mvx = (x - this.bx[r]) * fk, mvy = (y - this.by[r]) * fk; this.bx[r] += mvx; this.by[r] += mvy; act++; if (set > 0) for (let k = 0; k < NP * 2; k++) pre[k] = p[o + k];
       const l = S.lane[i], pile = S.topAt(l, x), sl = touch ? (this.ss[r] += ((pile > 26 ? topSlope(S, l, x) : 0) - this.ss[r]) * (ga < .1 ? 1 : .08)) : 0, fl = touch ? (this.fs[r] = this.fs[r] < 0 || ga < .1 ? y - rad : this.fs[r] + (y - rad - this.fs[r]) * (ga < .5 ? .4 : .14)) : 0, g = GRAV_R * HH * (this.soft[r] ? Math.min(1, .3 + this.age[r] * 1.9) : 1), damp = touch ? .982 - .14 * Math.max(0, Math.min(1, (ga - .4) / .8)) : .994; const heavy = touch && this.age[r] > .5 ? 1.6 : 1; let mv = 0;
       for (let k = 0; k < NP; k++) { const j = o + k * 2, dm = !touch && (k === 0 || k > 4 && k & 1) ? .968 : damp, vx = (p[j] - q[j]) * dm, vy = (p[j + 1] - q[j + 1]) * dm; q[j] = p[j]; q[j + 1] = p[j + 1]; p[j] += vx; p[j + 1] += vy - (k === 2 || k === 3 ? g * heavy : g); }
       // 整个人跟着尸群里的那个球走

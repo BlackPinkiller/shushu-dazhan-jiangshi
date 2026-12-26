@@ -1,0 +1,9 @@
+// 开发页用：尸潮挤满的时候一帧花在哪。await (await import('/tools/perf.js')).default([第几夜, 同屏上限, 跑到尸潮后几秒])
+const tm = (o, k, D, name = k) => { const f = o[k]; o[k] = function (...a) { const t = performance.now(), r = f.apply(this, a); D[name] = (D[name] || 0) + performance.now() - t; return r; }; return () => { o[k] = f; }; };
+export default async (night = 60, cap = 0, sec = 25, k = 60) => {
+  const { sim: S, R, rags, bodies } = __sd; if (night) { D.SET(night, D.E5, 12, 1); S.god = 1; if (cap) S.capFix = cap; S.startNight(); S.pt = S.plan.tH - .5; for (let i = 0; i < sec * 2; i++) { __sd.adv(.5, 1); await new Promise(r => setTimeout(r, 0)); } }
+  const T = {}, un = []; for (const q of ['physics', 'statStep', 'weaponStep', 'step']) un.push(tm(S, q, T)); un.push(tm(rags, 'sync', T, '布娃娃认领'), tm(rags, 'step', T, '布娃娃'), tm(R, 'flush', T, '交给显卡'), tm(R, 'cast', T, '影子'), tm(R, 'finish', T, '合成')); const b = await __sd.bench(k); for (const u of un) u(); const o = {}; for (const q in T) o[q] = +(T[q] / k).toFixed(2);
+  return { 总: +(b.sim + b.draw).toFixed(1), 算: +b.sim.toFixed(1), 画: +b.draw.toFixed(1), 同屏: b.n, 活: S.alive, 贴图: b.spr, 细: o };
+};
+// 照真的节奏一帧一帧推 k 帧（上面那个是一口气连着算的，第二线程帮不上忙）：主线程每帧忙多久、第二线程赶上了几成。页面在后台也能量
+export const real = async (k = 100) => { const S = __sd.sim, M = S.twin, B = [], s0 = M?.sent, k0 = M?.kept; let next = performance.now(); for (let i = 0; i < k; i++) { next = Math.max(next + 1000 / 60, performance.now()); await new Promise(r => setTimeout(r, Math.max(0, next - performance.now() - 1))); while (performance.now() < next); const t = performance.now(); __sd.one(1 / 60); B.push(performance.now() - t); } const b = B.sort((a, b) => a - b), q = u => +b[Math.min(k - 1, k * u | 0)].toFixed(1); return { 主线程中位: q(.5), 慢一成: q(.9), 最慢: q(1), 同屏: S.n, 交出去: M ? M.sent - s0 : 0, 赶上: M ? M.kept - k0 : 0 }; };

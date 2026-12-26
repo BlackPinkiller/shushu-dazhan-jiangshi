@@ -1,7 +1,9 @@
 // 枪炮打出来什么样：弹道、枪口火、爆炸、火箭尾巴、照明弹、烧着的地。画面上的东西都在这儿，伤害在 fire.js
 import { clamp, lerp, sstep, TAU } from './core.js';
 import { SHX, SHY, LANES, GUN, SUP } from './sim.js';
-const rr = (a, b) => a + (b - a) * Math.random(), sxy = (x, y, z) => [x + z * SHX, y + z * SHY];
+const rr = (a, b) => a + (b - a) * Math.random(), sxy = (x, y, z) => { dep.z = z; return [x + z * SHX, y + z * SHY]; };
+// 正在冒的特效在路的第几排（0 近 1 远）：sxy 换算过谁的位置，接着冒出来的就跟谁一排，画的时候跟丧尸一起从远往近排，前头的丧尸挡得住它。空的就画在最前面
+export const dep = { z: null };
 const RED = [1, .60, .34], GRN = [.66, 1, .46], YEL = [1, .84, .5], EAST = new Set(['akm', 'pkm', 'kpv', 'svd', 'ptrd', 'zu23', 'qbz95', 'an94', 'dp27', 'qjy88', 'dshk', 'qjz89', 'ags17', 'qlz87', 's60', 'pj11', 'zis3', 'ppsh', 'mosin', 'maxim10', 'max4m', 'qjg02', 'zpu2', 'vz53', 'zpu4']), WEST = new Set(['m2', 'm249', 'gau19', 'm134', 'm82', 'cram', 'bofors', 'gdf', 'mk19', 'fal', 'hk416', 'm60', 'm45', 'awm', 'p90', 'm40rr', 'ontos']);
 // 每种枪：弹道多粗、多长，枪口火多大、照多亮，弹道什么颜色，抛不抛壳
 const STY = {}; export const style = id => STY[id] || (STY[id] = (() => { const G = GUN[id], k = G.k || 1, fast = G.rpm > 1100 ? .6 : 1, c = EAST.has(id) ? GRN : WEST.has(id) ? RED : YEL; if (G.line === 'aamg') return [2.2 + .9 * k, 160, .4 + .16 * k, (.42 + .12 * k) * fast, c, .5];
@@ -17,8 +19,8 @@ export function makeShots({ part, flash, decal, cam, sim, snd, chutes }) {
   // 5.56 到人腰，7.92 步枪弹一人高，12.7 将近两人高，20、23 毫米三人高
   const DK = {}, dustK = g => DK[g] ??= (([c, l]) => clamp((c * c * l / 3575) ** .4, .78, 3))((GUN[g] ? GUN[g].cal : g || '7.92×57').split('×').map(parseFloat));
   // th：穿出去没有。没穿的就地溅开一小团，比头小；穿了的，中弹的地方只冒一点，血从身后喷出去
-  function impact(x, y, a, h, p, g, th) {
-    if (h < 0 || bud > 26) return; bud++; const k = clamp((p / 1700) ** .38, .8, 2.3), full = bud < 12, dk = sim.beam(x, y) ? .25 : sim.lumT > 0 ? .5 : 1, c = Math.cos(a), q = Math.sin(a), f = (Math.random() * 4) | 0;
+  function impact(x, y, a, h, p, g, th, z) {
+    if (h < 0 || bud > 26) return; dep.z = z ?? (h === 0 ? clamp(y / SHY, 0, 1) : null); bud++; const k = clamp((p / 1700) ** .38, .8, 2.3), full = bud < 12, dk = sim.beam(x, y) ? .25 : sim.lumT > 0 ? .5 : 1, c = Math.cos(a), q = Math.sin(a), f = (Math.random() * 4) | 0;
     if (h === 0) { const m = dustK(g), t = Math.sqrt(m), v = rr(.84, 1.18);
       part({ k: 'du', x, y: y - 1, dk, life: rr(.38, .5) * t, s: 39 * m ** .62 * rr(.85, 1.15), h: 74 * m * v, q: rr(.75, 1.2), fl: Math.random() < .5 ? -1 : 1, r: rr(-.24, .16), f });
       if (full) { for (let i = 0; i < 2 + (m > 1.5) + (m > 2.4); i++) part({ k: 'sm', x: x + rr(-3, 3) * m, y: y + (3 + 9 * i) * m, vx: rr(-16, 24), vy: rr(12, 34) * t, life: rr(.5, .95) * t, s: rr(9, 14) * t, gr: 24 * t, a: .32, f: (f + i) & 3, dirt: 1, lt: 1.5 }); for (let i = 0; i < 2 + 2 * m; i++) part({ k: 'cl', x, y: y + 2, vx: rr(-50, 60) * t, vy: rr(80, 210) * t, g: 800, life: rr(.3, .55) * t, s: rr(1.4, 2.8) * t, r: 0, vr: rr(-12, 12), fy: y - 3 }); } return; }
@@ -30,6 +32,7 @@ export function makeShots({ part, flash, decal, cam, sim, snd, chutes }) {
   }
   const late = [];        // 子弹飞到了才炸开，跟弹道对得上
   function shot(e) {
+    dep.z = null;
     const s = sim.slots[e.i] || sim.my, G = GUN[e.g], a = Math.atan2(e.y1 - e.y0, e.x1 - e.x0), [w, len, mz, li, c, cs] = style(e.g), big = G.L.id === 'aa', fly = G.kind === 'snipe' ? .12 : big ? .1 : .08;
     if (e.sh) for (let i = 0, m = e.q ? 22 : 9; i < m; i++) { const b = a + rr(-.09, .09) * (e.q ? 1.5 : 1), d = Math.hypot(e.x1 - e.x0, e.y1 - e.y0) * rr(.85, 1.15); part({ k: 'tr', x: e.x0, y: e.y0, x1: e.x0 + Math.cos(b) * d, y1: e.y0 + Math.sin(b) * d, a: b, life: .07, w: w * rr(.8, 1.3), len: len * rr(.7, 1.3), c, b: rr(.6, 1) }); }
     else { // 写实一点（12-26 她说：“现实里子弹看不到, 除非是曳光弹”“写实一点, 但是让子弹变得可见”）：普通弹只有一道很淡的灰影，不发光。真的曳光弹才有颜色：机枪弹链里隔几发一发，防空炮密一些，装了曳光弹的发发都是
@@ -71,11 +74,11 @@ export function makeShots({ part, flash, decal, cam, sim, snd, chutes }) {
   const GUTS = [.62, .42, .38], BILE = [.86, .92, .42];        // 尸堆里翻起来的；胀气的肚子里那股浊气
   // 一团火带着烟：火先灭、烟后散
   const ball = (x, y, s, life, fire, a) => part({ k: 'bf', n: 'smoke' + (Math.random() * 2 | 0), x, y, vx: rr(-4, 9), vy: rr(5, 14), life, s, a, fire, r: rr(-.3, .3), fl: Math.random() < .5 });
-  const burst = (x, y, R) => { ball(x, y, R * rr(1.25, 1.6), rr(.7, 1.1), 1.1, .85); flash(x, y, R * 3, [1, .7, .36], .8, .16); snd.flak(x); };
+  const burst = (x, y, R) => { dep.z = null; ball(x, y, R * rr(1.25, 1.6), rr(.7, 1.1), 1.1, .85); flash(x, y, R * 3, [1, .7, .36], .8, .16); snd.flak(x); };
   const pool = e => { const [x, y] = sxy(e.x, e.y, e.z); part({ k: 'fb', x, y: y + 16, life: .4, s: e.r * 1.7, a: rr(0, TAU) }); flash(x, y + 20, e.r * 4, [1, .55, .2], 1.6, .35); for (let i = 0; i < 14; i++) { const a = rr(.2, 2.95), v = rr(80, 260); part({ k: 'em', x, y: y + 8, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .8, g: 420, life: rr(.4, .9), s: rr(2.4, 5) }); } snd.whoosh(); };
   const flares = e => { snd.toss(1); for (let i = 0; i < e.n; i++) chutes.push({ x: e.x + (i - (e.n - 1) / 2) * 330 + rr(-30, 30), z: .5, y0: 470 + rr(-30, 40), t: -.25 * i, T: e.T, p: rr(0, 6) }); };
   // 每一帧：火箭拖的烟
-  const trail = dt => { bud = 0; for (let i = late.length - 1; i >= 0; i--) { const L = late[i]; if ((L[0] -= dt) > 0) continue; late[i] = late[late.length - 1]; late.pop(); const [, e, a] = L; impact(e.hx, e.hy, a, e.h, e.p, e.g, e.th & 1); if (e.h > 0 && Math.abs(e.x1 - e.hx) > 14) impact(e.x1, e.y1, a, 1, e.p * .7, e.g, e.th & 2); } for (const s of sim.shells) { if (s.t < 0 || !s.rocket && !(s.big > 2)) continue; const u = s.t / s.T, [x, y] = sxy(lerp(s.x0, s.x1, u), sim.shellY(s, u), lerp(s.z0, s.z1, u)); if (Math.random() < dt * (s.rocket === 2 ? 46 : 60)) part({ k: 'sm', x: x + rr(-3, 3), y: y + rr(-3, 3), vx: rr(-8, 8), vy: rr(-4, 14), life: rr(.6, 1.3), s: s.rocket === 2 ? 10 : 6, gr: 18, a: .32, f: (Math.random() * 4) | 0 }); } };
+  const trail = dt => { bud = 0; for (let i = late.length - 1; i >= 0; i--) { const L = late[i]; if ((L[0] -= dt) > 0) continue; late[i] = late[late.length - 1]; late.pop(); const [, e, a] = L; impact(e.hx, e.hy, a, e.h, e.p, e.g, e.th & 1, e.hz); if (e.h > 0 && Math.abs(e.x1 - e.hx) > 14) impact(e.x1, e.y1, a, 1, e.p * .7, e.g, e.th & 2, e.hz); } for (const s of sim.shells) { if (s.t < 0 || !s.rocket && !(s.big > 2)) continue; const u = s.t / s.T, [x, y] = sxy(lerp(s.x0, s.x1, u), sim.shellY(s, u), lerp(s.z0, s.z1, u)); if (Math.random() < dt * (s.rocket === 2 ? 46 : 60)) part({ k: 'sm', x: x + rr(-3, 3), y: y + rr(-3, 3), vx: rr(-8, 8), vy: rr(-4, 14), life: rr(.6, 1.3), s: s.rocket === 2 ? 10 : 6, gr: 18, a: .32, f: (Math.random() * 4) | 0 }); } };
   return { shot, burst, impact, toss, launch, boom, pool, flares, trail };
 }
 // 飞着的炮弹长什么样：[图, 长, 高]

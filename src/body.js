@@ -59,8 +59,6 @@ export class Bodies {
       if (g.y < fy) { g.y = fy; if (g.vy < -150) { g.vy *= -.24; g.vx *= .5; g.va *= -.45; g.vz *= .4; drip(g); } else { g.rest = 1; let d = -(g.a + g.ax) % Math.PI; if (d > Math.PI / 2) d -= Math.PI; if (d < -Math.PI / 2) d += Math.PI; g.da = d + rr(-.12, .12); } }
     }
   }
-  // 碎块这会儿的关节在哪（世界坐标，没加深度）
-  gibAt(g) { const o = this.out, C = Math.cos(g.a), Q = Math.sin(g.a), J = g.J; for (let k = 0; k < NP; k++) { const x = (J[k * 2] - g.cx) * g.sc, y = (J[k * 2 + 1] - g.cy) * g.sc; o[k * 2] = g.x + C * x - Q * y; o[k * 2 + 1] = g.y + Q * x + C * y; } return o; }
   // 身子这一格的关节在哪
   at(f, ty, x, y, ro, sc, piv) { const J = this.joints(f, ty), o = this.out, C = Math.cos(ro), Q = Math.sin(ro); for (let k = 0; k < NP; k++) { const a = J[k * 2] * sc, b = (J[k * 2 + 1] - piv) * sc; o[k * 2] = x + C * a - Q * b; o[k * 2 + 1] = y + piv * sc + Q * a + C * b; } return o; }
 }

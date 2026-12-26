@@ -18,6 +18,6 @@ def lv3(G):
 M = setup()
 ALL = []
 for i in LV:
-    seed(900 + i); G = {k: Geo() for k in KEY2}; globals()[f'lv{i}'](G); obs = [g.obj(f'{k}{i}', M[k], smooth=k != 'win') for k, g in G.items() if g.n]; shoot(f'med{i}', BOX, K, 24 if TEST else 96); [setattr(o, 'hide_render', True) for o in obs]; ALL.append(obs)
+    seed(900 + i); G = {k: Geo() for k in KEY2}; globals()[f'lv{i}'](G); obs = [g.obj(f'{k}{i}', M[k], smooth=k != 'win') for k, g in G.items() if g.n]; shoot(f'med{i}', BOX, K, 24 if TEST else 96); TEST or season(f'med{i}_m', BOX, K / 2); [setattr(o, 'hide_render', True) for o in obs]; ALL.append(obs)
 TH.lightsoff(M)       # 夜里自己亮的那层：灯泡、窗户
 for i, obs in zip(LV, ALL): [setattr(o, 'hide_render', False) for o in obs]; shoot(f'med{i}_e', BOX, K / 2, 24 if TEST else 64); [setattr(o, 'hide_render', True) for o in obs]

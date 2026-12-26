@@ -3,14 +3,14 @@
 import { LINES, GUN } from './arms.js';
 import { SUP } from './support.js';
 import { CROP } from './camp.js';
-import { rand, rr, clamp } from './base.js'; import { KP, ROOM } from './rats.js';
+import { rand, rr, clamp } from './base.js'; import { KP, ROOM } from './rats.js'; import { AUT } from './weather.js';
 export const SQUAD_N = 8, FULL_N = 25;        // 第几夜起有小分队、第几夜满编
 // 步兵班九只：班长带两个火力组（组长、机枪手、榴弹手、步枪手），照美军步兵班；班长和组长拿冲锋枪（12-26 她要的，二战德军班长配 MP 40、英军配汤姆逊和司登）。没满编的时候先出一个火力组四只
 export const ROLE = [['班长', 's'], ['组长', 's'], ['机枪手', 'a'], ['榴弹手', 'g'], ['步枪手', 'r'], ['组长', 's'], ['机枪手', 'a'], ['榴弹手', 'g'], ['步枪手', 'r']], TEAM4 = [1, 2, 3, 4], FILL = [...TEAM4, 0, 5, 6, 7, 8];       // 人不满 9 只的时候按这个先后补位置
 export const RL = { s: 'smg', r: 'rifle', a: 'lmg', g: 'gren' }, RN = { s: '冲锋枪', r: '步枪', a: '轻机枪', g: '榴弹' }, HAND = new Set(['stick', 'mills', 'rg', 'pzf100', 'm79', 'rpg7', 'm32', 'carlg']), SHOTG = new Set(['w1897', 'm1014', 'aa12', 'ks23']);        // 架着打的自动榴弹发射器背不走；突击兵那条线里的霰弹枪不算冲锋枪
 // d 多危险（一到五颗星），t 去几夜，n 第几夜起能去。part、rp：等于最近一夜收入的几倍；food 带回多少份食材；bp 几片图纸；luck 遇上幸存者的机会
 export const PLACE = {
-  farm: { n: '河边农庄', d: 1, t: 2, at: 1, get: '食材、种子、活鸡', part: .12, food: 8, of: ['rice', 'wheat', 'pumpkin', 'pea', 'potato', 'berry'], seed: 1, hen: 1, luck: .12 },
+  farm: { n: '河边农庄', d: 1, t: 2, at: 1, get: '食材、种子、活鸡', part: .12, food: 8, of: ['rice', 'wheat', 'pumpkin', 'pea', 'potato', 'berry', 'corn', 'tomato', 'cabbage'], seed: 1, hen: 1, luck: .12 },
   town: { n: '对岸村子', d: 2, t: 2, at: 1, get: '零件、罐头、幸存者', part: .4, food: 4, of: ['can', 'can', 'rice', 'egg'], luck: .45, fall: 1 },
   clinic: { n: '镇卫生院', d: 2, t: 3, at: 1, get: '药品、医生', part: .25, food: 3, of: ['can', 'shroom', 'egg'], med: 3, luck: .45, pro: 'doc' },
   rail: { n: '铁路货场', d: 3, t: 3, at: 14, get: '大量零件、成箱罐头', part: 1.1, food: 7, of: ['can', 'can', 'wheat', 'rice'], luck: .12 },
@@ -57,11 +57,11 @@ export const Squad = {
   sqWhere() { let a = 0, o = 0, k = 0, h = 0; for (const r of this.rats) { if (r.core || this.postOf(r)) continue; if (r.out) o++; else if (r.hurt) h++; else if (KP[r.job]) k++; else a++; } return [a, o, k, h]; },
   sqPickMem(skip = []) { const roles = FILL.slice(0, this.sqWant(this.sqFree().length - skip.length)).sort((a, b) => a - b), L = this.sqFree().filter(r => !skip.includes(r)), out = []; for (const i of roles) { const c = RL[ROLE[i][1]]; let b = -1, bs = -1; L.forEach((r, j) => { const v = (r.cls === c ? 30 : r.cls === 'loader' ? -20 : 0) + r.lv - 15 * this.tired(r) + (i === 0 || i === 1 || i === 5 ? .4 * r.st[2] : 0); if (v > bs || b < 0) { bs = v; b = j; } }); if (b < 0) return null; out.push([i, L.splice(b, 1)[0].id]); } return out; },
   sqFree() { return this.bench().filter(r => !r.core && !KP[r.job]); },
-  sqPow(mem) { let g = 0, l = 0; for (const [i, id] of mem) { const k = ROLE[i][1], r = this.ratOf(id); if (!r) continue; g += GP[this.sqGunOf(k).rank]; l += .035 * r.lv + (r.cls === RL[k] ? .25 : 0) + .02 * (r.st[1] + r.st[2] - 11); } const n = mem.length || 1; return g / n + l / n + (-.15 + .08 * (n - 4)) + ((this.camp.food.wheat || 0) >= 2 ? .25 : 0); },
-  sqP(k, mem) { return clamp(1 / (1 + Math.exp(-.9 * (this.sqPow(mem) + .35 * this.sqLuck - this.stars(k) + 1))) + .03 * this.ck('guide'), .05, .97); },
+  sqPow(mem) { let g = 0, l = 0; for (const [i, id] of mem) { const k = ROLE[i][1], r = this.ratOf(id); if (!r) continue; g += GP[this.sqGunOf(k).rank]; l += .035 * r.lv + (r.cls === RL[k] ? .25 : 0) + .02 * (r.st[1] + r.st[2] - 11); } const n = mem.length || 1; return g / n + l / n + (-.15 + .08 * (n - 4)) + ((this.camp.food.ration || 0) >= 2 ? .5 : (this.camp.food.wheat || 0) >= 2 ? .25 : 0); },
+  sqP(k, mem) { return clamp(1 / (1 + Math.exp(-.9 * (this.sqPow(mem) + .35 * this.sqLuck - this.stars(k) + 1))) + .03 * this.ck('guide') + (this.postE('radio') > 3 ? .04 : 0), .05, .97); },
   sqGo(k, mem) {
     if (!this.squadOn || this.phase !== 'day' || !this.spot0(k) || this.sqs.length >= this.sqMax || this.sqs.some(s => s.pl === k)) return false; mem = mem || this.sqPickMem(); if (!mem || mem.length < 4 || mem.some(([, id]) => { const r = this.ratOf(id); return !r || r.out || r.hurt || this.postOf(r); })) return false;
-    const P = PLACE[k], p = this.sqP(k, mem), t = P.t, ev = [], pool = (AT[k] || EVK).slice(); for (let i = 0; i < (t > 3 ? 2 : 1); i++) ev.push([this.night + Math.min(t - 1, 1 + i * 2), pool.splice((rand() * pool.length) | 0, 1)[0]]); if ((this.camp.food.wheat || 0) >= 2) this.camp.food.wheat -= 2; this.sqLuck = 0;
+    const P = PLACE[k], p = this.sqP(k, mem), t = P.t, ev = [], pool = (AT[k] || EVK).slice(); for (let i = 0; i < (t > 3 ? 2 : 1); i++) ev.push([this.night + Math.min(t - 1, 1 + i * 2), pool.splice((rand() * pool.length) | 0, 1)[0]]); { const F = this.camp.food; if ((F.ration || 0) >= 2) F.ration -= 2; else if ((F.wheat || 0) >= 2) F.wheat -= 2; } this.sqLuck = 0;
     const s = { id: ++this.sqK, pl: k, mem, p, go: this.night, back: this.night + t, ev, bag: { part: 0, rp: 0, food: {}, hens: 0, seed: [], sv: 0, bp: 0 }, k: 1, hurt: 0, chase: 0, log: [], era: this.sqGunOf('r').rank < 2 ? 1 : this.sqGunOf('r').rank < 4 ? 2 : 3, guns: Object.keys(RL).map(r => this.sqGunOf(r).id) };
     for (const [, id] of mem) this.ratOf(id).out = s.id; this.sqs.push(s); this.tune(); this.emit('sqgo', { s }); return true;
   },
@@ -86,7 +86,7 @@ export const Squad = {
   // 回来了：算这一趟成没成，东西入库，伤的去歇着，捡回来的入队
   sqHome(s) {
     const P = PLACE[s.pl], B = s.bag, ok = rand() < s.p, big = .5 + s.mem.length * .056, k = big * s.k * (ok ? 1 : .5) * (1 + .4 * this.fell(s.pl)), g = { part: Math.round((P.part || 0) * this.baseP() * k * rr(.85, 1.15)) + B.part, rp: Math.round((P.rp || 0) * this.baseR() * k * rr(.85, 1.15)) + B.rp, food: { ...B.food }, hens: B.hens, seed: [...B.seed], bp: {}, sv: [], hurt: [], ok, pl: s.pl, log: s.log, n: this.night - s.go };
-    for (let i = 0, n = Math.round((P.food || 0) * k); i < n; i++) { const f = P.of[(rand() * P.of.length) | 0]; g.food[f] = (g.food[f] || 0) + 1; } if (P.med) g.food.med = (g.food.med || 0) + Math.max(1, Math.round(P.med * k)); if (P.hen) g.hens += ok ? 1 + (rand() < .5) : rand() < .3 ? 1 : 0;
+    for (let i = 0, n = Math.round((P.food || 0) * k * (this.season === AUT ? 1.2 : 1) * (1 + this.postV('depot'))); i < n; i++) { const f = P.of[(rand() * P.of.length) | 0]; g.food[f] = (g.food[f] || 0) + 1; } if (P.med) g.food.med = (g.food.med || 0) + Math.max(1, Math.round(P.med * k)); if (P.hen) g.hens += ok ? 1 + (rand() < .5) : rand() < .3 ? 1 : 0;
     if (P.seed && (ok || rand() < .4)) { const L = Object.keys(CROP).filter(c => !this.camp.seed.includes(c) && !g.seed.includes(c)); if (L.length) g.seed.push(L[(rand() * L.length) | 0]); } const nb = (P.bp ? P.bp * s.k * big * (ok ? 1 : .5) : ok && rand() < .12 ? 1 : 0) + B.bp; g.bp = this.shardIn(P.kind || 'gun', Math.floor(nb) + (rand() < nb % 1 ? 1 : 0));
     if (P.find && ok) { const L = Object.keys(PLACE).filter(q => !this.spot0(q)); if (L.length) { this.found.push(L[0]); g.found = L[0]; } }
     const nd = P.pro === 'doc' && !this.rats.some(r => r.pro === 'doc') ? 1 : 0; let sv = B.sv + (rand() < (P.luck + nd * .15 * (this.camp.dk || 0)) * (ok ? 1 : .4) ? 1 : 0); if (nd) this.camp.dk = (this.camp.dk || 0) + 1; while (sv-- > 0) { const r = this.svNew(P); if (r) g.sv.push(r.id); }

@@ -54,7 +54,7 @@ export const Boss = {
   },
   // 巢母：站在远处一窝一窝地下，隔一阵下几只会爬墙的
   broodStep(i, dt) {
-    this.et[i] -= dt; const x = this.x[i], z = this.z[i]; if (this.es[i] === 1) { if (this.et[i] < .7 && !this.dn[i]) { this.dn[i] = 1; const kin = ++this.eN % 4 === 0, n = kin ? 4 : 7 + Math.min(9, this.lv | 0); for (let q = 0; q < n && this.n < 7900; q++) { const j = this.add(kin ? 6 : rand() < .3 ? 1 : 0, x - rr(20, 70), clamp((z * LANES + rr(-2.4, 2.4)) | 0, 0, LANES - 1)); if (j < 0) break; this.y[j] = this.ay[j] = rr(30, 70); this.vx[j] = -rr(120, 330); this.vy[j] = rr(20, 190); this.fl[j] = .35; if (kin) { this.et[j] = 0; this.fl[j] = 0; } else this.tum[j] = GU + rr(0, .5); } this.emit('birth', { x: x - 44, y: 60 * this.gk(), z }); } if (this.et[i] <= 0) { this.es[i] = 0; this.et[i] = rr(2.6, 3.8); } }
+    this.et[i] -= dt; const x = this.x[i], z = this.z[i]; if (this.es[i] === 1) { if (this.et[i] < .7 && !this.dn[i]) { this.dn[i] = 1; const kin = ++this.eN % 4 === 0, n = kin ? 4 : 7 + Math.min(9, this.lv | 0); for (let q = 0; q < n && this.n < this.cap - 300; q++) { const j = this.add(kin ? 6 : rand() < .3 ? 1 : 0, x - rr(20, 70), clamp((z * LANES + rr(-2.4, 2.4)) | 0, 0, LANES - 1)); if (j < 0) break; this.y[j] = this.ay[j] = rr(30, 70); this.vx[j] = -rr(120, 330); this.vy[j] = rr(20, 190); this.fl[j] = .35; if (kin) { this.et[j] = 0; this.fl[j] = 0; } else this.tum[j] = GU + rr(0, .5); } this.emit('birth', { x: x - 44, y: 60 * this.gk(), z }); } if (this.et[i] <= 0) { this.es[i] = 0; this.et[i] = rr(2.6, 3.8); } }
     else if (this.et[i] <= 0) { if (x < 800) { this.es[i] = 1; this.dn[i] = 0; this.et[i] = 1.4; } else this.et[i] = .4; }
   },
   bossHold() { return HOLD13; },
