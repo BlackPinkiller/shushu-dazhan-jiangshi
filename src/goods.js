@@ -1,0 +1,39 @@
+// 材料、武器分哪一类、要几级、造一件多少零件。只有数据，库存和换枪在 stock.js
+import { GUN, LINES } from './arms.js'; import { SUP } from './support.js'; import { AT } from './stage.js';
+export const RES = { wood: '木料', food: '口粮', part: '零件', ammo: '枪弹', shell: '炮弹', med: '药品', seed: '种子', fuel: '汽油', book: '资料', build: '建材' };
+export const RKEY = Object.keys(RES), CAP0 = { wood: 150, food: 200, part: 120, ammo: 1000, shell: 60, med: 20, seed: 30, fuel: 20, book: 10, build: 40 };
+// 类：谁拿、在哪个岗位、一批弹药 [零件, 多少发]
+const C = (n, job, seat, bat, hv = 0) => ({ n, job, seat, bat, hv });
+export const CL = {
+  pistol: C('手枪', '步兵', '前排', null), rifle: C('步枪', '步兵', '前排', [4, 200]), smg: C('冲锋枪', '步兵', '前排', [3, 200]), shot: C('霰弹枪', '步兵', '前排', [4, 100]), lmg: C('轻机枪', '步兵', '前排', [5, 300]), snip: C('狙击枪', '狙击', '前排', [4, 60]), gren: C('投掷', '爆破', '前排', [6, 20]), fire: C('喷火器', '喷火', '前排', [5, 10]),
+  hmg: C('重机枪', '重机枪', '机枪位', [8, 400], 1), aa: C('防空', '防空', '防空位', [12, 60], 1), mort: C('火炮', '火炮', '后排', [14, 20], 1), sup: C('支援', '', '', null, 1),
+};
+const SHOT = new Set(['w1897', 'm1014', 'aa12', 'ks23']), BYL = { rifle: 'rifle', smg: 'smg', lmg: 'lmg', hmg: 'hmg', gren: 'gren', fire: 'fire', snipe: 'snip', aa: 'aa', aamg: 'aa', ig: 'mort', mortar: 'mort', pistol: 'pistol' };
+for (const id in GUN) { const g = GUN[id]; g.cl = SHOT.has(id) ? 'shot' : g.L.row === 'front' && g.kind === 'hmg' ? 'hmg' : BYL[g.line]; }
+export const clsOf = id => GUN[id]?.cl || (SUP[id] ? 'sup' : 'pistol'), heavy = id => !!CL[clsOf(id)].hv, nameOf = id => (GUN[id] || SUP[id] || GUN.c96).name, jobOf = id => CL[clsOf(id)].job, shellGun = id => ['aa', 'mort', 'sup'].includes(clsOf(id));
+// 第几小时前后到手。图纸独有的那几件排在同类里靠后
+const LATE = { fg42: 48, an94: 82, aa12: 86, ks23: 62, bar: 55, m45: 44, carlg: 72, livens: 58, lahti: 60, pj11: 94, nap12: 30, ontos: 78, amos: 95, bertha: 60, karl: 80, gustav: 92 };
+export const atOf = id => AT[id] ?? LATE[id] ?? 0;
+// 要几级才用得顺：到手得越晚要得越高
+const LV = { c96: 0, vickers: 1, stokes: 1, pdr2: 2, lewis2: 2, stick: 1, rg: 2, grof: 2, m1916: 2, maxim10: 2, mp18: 2 };
+export const needLv = id => LV[id] ?? Math.min(10, Math.floor(1.3 + 1.2 * Math.log(1 + atOf(id) / .9) + Math.max(0, atOf(id) - 45) / 26));
+// 造一件：零件、木料、多少活。一只没练过的工匠一秒干一份活
+export const costOf = id => { const h = atOf(id), P = heavy(id) ? 34 * (1 + h) ** .78 : 8 * (1 + h) ** .8, p = Math.max(6, Math.round(P * (clsOf(id) === 'sup' ? 1.3 : 1))); return { part: p, wood: h < 5 ? Math.round(p * .35) : 0, build: heavy(id) && h > 14 ? Math.round(p / 22) : 0 }; };
+export const workOf = id => costOf(id).part * 9 * (1 + atOf(id) / 60);
+// 连着打几秒过热、停火几秒凉下来、怎么散热
+const HT = { hmg: [35, 12, '气冷'], aa: [50, 14, '气冷'], mort: [120, 22, '气冷'] };
+const HEATS = { vickers: [90, 14, '水冷'], maxim10: [90, 14, '水冷'], mk19: [40, 12, '气冷'], ags17: [44, 12, '气冷'], qlz87: [46, 12, '气冷'], m134: [50, 16, '六管轮换'], gau19: [46, 15, '三管轮换'], pdr2: [70, 14, '水冷'], bofors: [45, 14, '气冷'], flak36: [60, 18, '气冷'], cram: [40, 14, '六管轮换'], pj11: [40, 14, '多管轮换'], t92: [130, 22, '气冷'], pm38: [110, 24, '气冷'], vasilek: [70, 18, '气冷'] };
+export const heatOf = id => heavy(id) && clsOf(id) !== 'sup' ? HEATS[id] || HT[clsOf(id)] : null;
+// 品质：准头、卡壳、掉耐久
+export const QN = ['粗糙', '普通', '精良', '优秀', '杰作'], QACC = [-.08, 0, .05, .1, .16], QJAM = [.05, .025, .012, .006, .002], QWEAR = [1.5, 1, .8, .65, .5];
+// 塔顶能架什么：几级塔
+export const TOWER = [{ n: '瞭望台', d: '轻武器' }, { n: '木枪架', d: '重机枪', c: { wood: 60, part: 20 } }, { n: '沙袋亭', d: '自动榴弹发射器，受到伤害 −30%', c: { wood: 120, part: 70 } }, { n: '炮台', d: '高射炮', c: { part: 160, build: 40 } }];
+export const twNeed = id => { const c = clsOf(id); return c === 'hmg' ? GUN[id].line === 'gren' ? 3 : 2 : c === 'aa' ? 4 : c === 'mort' || c === 'sup' ? 9 : 1; };
+// 研究的七条线。图纸只能从外面带回来的三条写 out：在哪儿找得到
+const by = f => Object.values(GUN).filter(f).sort((a, b) => atOf(a.id) - atOf(b.id)).map(g => g.id);
+export const RL = [
+  { n: '步兵枪', key: '步兵', G: by(g => ['rifle', 'smg', 'shot', 'lmg'].includes(g.cl) && !g.bp) }, { n: '狙击枪', key: '狙击', G: by(g => g.cl === 'snip' && !g.bp) }, { n: '投掷', key: '爆破', G: by(g => g.cl === 'gren' && !g.bp) }, { n: '喷火器', key: '喷火', G: by(g => g.cl === 'fire' && !g.bp) },
+  { n: '重机枪', key: '重机枪', G: by(g => g.cl === 'hmg' && !g.bp), out: ['depot', 'rail'] }, { n: '防空', key: '防空', G: by(g => g.cl === 'aa' && !g.bp), out: ['dock', 'depot'] }, { n: '火炮', key: '火炮', G: by(g => g.cl === 'mort' && !g.bp), out: ['quarry', 'range'] }];
+export const lineOf = id => RL.findIndex(l => l.G.includes(id));
+// 只有小队翻得到图纸的：跟着时间，差不多到点才翻得到
+export const RARE = Object.values(GUN).filter(g => g.bp).map(g => g.id), SUPS = Object.values(SUP).map(q => q.id).sort((a, b) => atOf(a) - atOf(b));
