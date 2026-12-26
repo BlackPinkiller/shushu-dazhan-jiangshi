@@ -1,0 +1,57 @@
+// 库存：材料、武器（一件一件有品质和耐久）、装备和换枪、弹药。挂在 Sim 上用
+import { GUN, SLOTS } from './arms.js'; import { SUP } from './support.js'; import { POWER } from './power.js'; import { rand, clamp } from './base.js';
+import { RKEY, CAP0, CL, clsOf, heavy, needLv, atOf, jobOf, shellGun, nameOf, QWEAR, QACC, twNeed } from './goods.js'; import { SEAT } from './rats.js'; import { LAB } from './lab.js';
+const DEP = [1, 2.5, 7, 18, 45];        // 仓库几级，材料能放几倍
+// 一把枪打满一夜用掉几份弹药（弹药箱里数的份，不是颗）：打得快的一颗算得少，越新的枪越费
+const USE = { pistol: 0, rifle: 9, smg: 9, shot: 9, lmg: 14, snip: 5, gren: 14, fire: 12, hmg: 26, aa: 4, mort: 4 };
+export const nightAmmo = id => USE[clsOf(id)] * (1 + atOf(id)) ** .42;
+// 装满一次算几份：一夜大约真打 50 秒
+const perMag = id => { const G = GUN[id], m = Math.max(1, G.mag || 1), t = m * 60 / Math.max(1, G.rpm || 60) * (G.bst > 1 ? 1.6 : 1) + (G.rl || 0); return nightAmmo(id) * Math.min(1, t / 50); }, PM = {};
+export const Stock = {
+  stockInit() { this.res = Object.fromEntries(RKEY.map(k => [k, 0])); this.res.wood = 12; this.res.food = 24; this.inv = []; this.iuid = 0; this.done = new Set(['c96']); this.amk = {}; this.amo = {}; this.frag = {}; this.auto = { learn: 0, rot: 1, ammo: 1, fix: 1, plant: 1, gear: 1 }; this.made = {}; this.madeN = 0; this.got = {}; },
+  capR(k) { return Math.round(CAP0[k] * DEP[this.bLv('depot')]); },
+  // 进账：放不下的就丢了，返回真放进去多少
+  add1(k, n) { if (!(n > 0)) return 0; const c = this.capR(k), v = Math.min(n, Math.max(0, c - this.res[k])); this.res[k] += v; this.got[k] = (this.got[k] || 0) + v; return v; },
+  can(c) { for (const k in c) if (this.res[k] < c[k]) return false; return true; }, lackOf(c) { return Object.keys(c).find(k => this.res[k] < c[k]) || ''; },
+  pay(c, n = 1) { for (const k in c) this.res[k] = Math.max(0, this.res[k] - c[k] * n); },
+  know(id) { return this.done.has(id); }, unlock(id) { if (this.done.has(id)) return false; this.done.add(id); delete this.frag[id]; this.emit('done', { id }); return true; },
+  // 图纸拼起来：坏的拆一件算四成，好的七成，一张图纸正好
+  fragAdd(id, v) { if (this.know(id)) return 0; this.frag[id] = Math.min(1, (this.frag[id] || 0) + v); if (this.frag[id] > .995) this.unlock(id); return v; },
+  // ---- 一件件的武器 ----
+  itm(u) { return u ? this.inv.find(q => q.u === u) || null : null; },
+  itNew(g, q = 1, o = {}) { const it = { u: ++this.iuid, g, q, hp: 100, ...o }; this.inv.push(it); return it; },
+  gid(r) { return this.itm(r.gun)?.g || 'c96'; }, sid(r) { return this.itm(r.side)?.g || 'c96'; },
+  holder(u) { return this.rats.find(r => r.gun === u || r.side === u) || (this.me.gun === u || this.me.side === u ? this.me : null); },
+  sqHas(u) { return this.sqs?.some(q => q.st === 'out' && q.items?.includes(u)); },
+  freeIt(f) { const use = new Set(); for (const r of [...this.rats, this.me]) { use.add(r.gun); use.add(r.side); } return this.inv.filter(q => q.hp > 0 && !use.has(q.u) && !q.fx && (typeof f === 'function' ? f(q) : q.g === f)); },
+  ownN(id) { return this.inv.filter(q => q.g === id && q.hp > 0).length; }, brokeN(id) { return this.inv.filter(q => q.g === id && q.hp <= 0).length; },
+  // 这件枪在这只手里值多少：威力、练没练过、品质
+  pw1(id, k = 0) { const P = POWER[id]; return P ? (P[k]?.[1] ?? P[0]?.[1] ?? 1) : clsOf(id) === 'pistol' ? 1 : 2; },
+  worthIt(r, it) { return this.pw1(it.g) * Math.max(.2, 1 - .11 * Math.max(0, needLv(it.g) - this.lvOf(r, jobOf(it.g)))) * (1 + QACC[it.q]) * (.6 + .4 * Math.min(1, it.hp / 50)); },
+  seatFits(k, id) { const c = clsOf(id); return k === '机枪位' ? c === 'hmg' : k === '防空位' ? c === 'aa' : k === '后排' ? c === 'mort' : !heavy(id); },
+  bestFor(r, k) { let b = null, bs = 0; for (const it of this.freeIt(q => this.seatFits(k, q.g) && clsOf(q.g) !== 'pistol')) { const c = clsOf(it.g); let v = this.worthIt(r, it); if (!heavy(it.g)) { if (r.job && jobOf(it.g) === r.job) v *= 1.5; if (c === 'fire' || c === 'gren') v *= .55 + .45 * (this.lvOf(r, jobOf(it.g)) > 1); } if (it.u === r.fav) v *= 3; if (v > bs) { bs = v; b = it; } } return b; },
+  // 换了岗位，手里的家伙跟着换：重武器留在墙上，轻武器自己带着；没枪的自动去库里挑一把
+  stow(r, k) { const h = this.itm(r.gun), hv = h && heavy(h.g); if (hv && !this.seatFits(k, h.g)) { r.gun = r.side; r.side = 0; } const w = ['机枪位', '防空位', '后排'].includes(k); if (w) { const it = this.itm(r.gun); if (!it || !this.seatFits(k, it.g)) { const b = this.bestFor(r, k); if (b) { if (it) r.side = r.gun; r.gun = b.u; } } if (!r.side && r.gun && heavy(this.gid(r))) { const b = this.auto.gear && this.bestFor(r, '前排'); if (b && this.rats.length > 8) r.side = b.u; } } else if (k === '前排' || k === '探索队') { if (!r.gun && this.auto.gear) { const b = this.bestFor(r, k); if (b) r.gun = b.u; } } else if (k !== '休息' && r.gun && this.auto.gear && !r.keep) { r.fav = r.gun; r.gun = 0; } r.am = this.bestAm(r); },
+  // 给这只换上这一件；别人拿着的就对换
+  equip(r, u, side = 0) { const it = this.itm(u); if (!it || it.hp <= 0 || r.out) return false; const id = it.g, o = this.holder(u), hv = heavy(id); if (side && hv || r.me && this.twr < twNeed(id)) return false; if (o === r && (side ? r.side : r.gun) === u) return false; if (o?.out) return false;
+    if (o && o !== r) { const mine = side ? r.side : r.gun, back = this.itm(mine); if (o.gun === u) o.gun = back && (!heavy(back.g) || this.seatFits(o.at, back.g)) ? mine : 0; else o.side = back && !heavy(back.g) ? mine : 0; if ((side ? r.side : r.gun) === (o.gun || o.side)) { if (side) r.side = 0; else r.gun = 0; } } else if (o === r) { if (r.gun === u) r.gun = 0; else r.side = 0; }
+    if (side) r.side = u; else if (hv) { const k = clsOf(id) === 'hmg' ? '机枪位' : clsOf(id) === 'aa' ? '防空位' : '后排'; if (!r.me) { if (r.at !== k) { const L = this.seated(k); if (!this.seatCap(k) || r.hurt) return false; if (L.length >= this.seatCap(k)) { const q = o && o !== r && o.at === k ? o : L.sort((a, b) => this.lvOf(a, jobOf(id)) - this.lvOf(b, jobOf(id)))[0]; q.at = '休息'; if (heavy(this.gid(q))) { q.gun = q.side; q.side = 0; } } r.bk = ''; r.at = k; } } const was = this.itm(r.gun); if (was && !heavy(was.g)) r.side = r.gun; r.gun = u; } else { if (r.gun && heavy(this.gid(r)) && !r.me) r.at = '前排'; r.gun = u; if (!r.me && SEAT[r.at][0] === '后勤' && r.at !== '休息') r.keep = 1; }
+    r.fav = u; r.am = this.bestAm(r); this.sync(); this.emit('gear', { id: r.id, g: id }); return true; },
+  unequip(r, side = 0) { if (r.out) return; if (side) r.side = 0; else { r.gun = heavy(this.gid(r)) ? r.side : 0; if (r.gun === r.side) r.side = 0; } r.am = 0; this.sync(); },
+  swapGun(a, b) { const g = a.gun; if (g && !heavy(this.gid(a)) && !b.gun) { b.gun = g; a.gun = 0; b.am = this.bestAm(b); } else if (g && heavy(this.gid(a))) { a.gun = a.side; a.side = 0; if (b.gun) b.side = b.gun; b.gun = g; b.am = this.bestAm(b); } },
+  // 天亮：空着手的去库里拿，好的换差的
+  gearDay() { if (!this.auto.gear) return; for (const r of this.rats) if (!r.hurt && !r.out && !r.lock && (this.onWall(r) || r.at === '探索队') && r.at !== '装填手') { const b = this.bestFor(r, r.at); if (!b) continue; const it = this.itm(r.gun); if (!it || !this.seatFits(r.at, it.g) || this.worthIt(r, b) > this.worthIt(r, it) * 1.25) { if (it && !heavy(it.g) && heavy(b.g)) r.side = r.gun; r.gun = b.u; r.am = this.bestAm(r); } } this.sync(); },
+  // ---- 弹药 ----
+  amHas(id, k) { return !k || (this.amk[id] || []).includes(k); }, amKey: (id, k) => id + ':' + k, amN(id, k) { return k ? this.amo[id + ':' + k] || 0 : shellGun(id) ? this.res.shell : this.res.ammo; },
+  bestAm(r) { const id = this.gid(r); return r.am && this.amHas(id, r.am) && r.amg === id ? r.am : 0; },
+  setAm(r, k) { const id = this.gid(r); if (!GUN[id].ammo[k] || !this.amHas(id, k)) return false; r.am = k; r.amg = id; this.sync(); return true; },
+  // 装一次弹：扣库存，磨枪。没弹返回 false；特殊弹没了先用普通的
+  feed(s) {
+    const id = s.g, it = s.it, r = s.r, K = s.K; if (clsOf(id) === 'pistol') return true; let v = (PM[id] ??= perMag(id)) * (1 - (K.save || 0) * .5) * (this.meK?.amall ? .9 : 1), key = s.am ? id + ':' + s.am : ''; if (key && !(this.amo[key] >= v)) { s.am = 0; s.short = 1; key = ''; } if (key) this.amo[key] -= v; else { const k = shellGun(id) ? 'shell' : 'ammo', w = k === 'shell' && this.shellSave ? .9 : 1; if (this.res[k] < v * w) { s.dry = 1; return false; } this.res[k] -= v * w; if (s.short && r && this.amo[id + ':' + r.am] > v * 3) { s.am = r.am; s.short = 0; } } s.dry = 0; this.usedA = (this.usedA || 0) + v;
+    if (it) { const rust = 1 - (K.fx?.rust || 0) - (it.sp === 'rust' ? .3 : 0); it.hp = Math.max(1, it.hp - 1.15 * v / nightAmmo(id) * QWEAR[it.q] * Math.max(.3, rust)); if (rand() < (it.hp < 30 ? .12 : [.05, .025, .012, .006, .002][it.q]) * K.jam * (it.hp < 60 ? 1.6 : 1)) { s.jam = 2.2; this.emit('jam', { i: s.i }); } } return true;
+  },
+  // 几夜的弹药够不够（自动补用）
+  needAmmo() { let a = 0, s = 0; const sp = {}; for (const r of [...this.rats, this.me]) { if (!this.onWall(r) && !r.me || r.at === '装填手') continue; const id = this.gid(r), v = nightAmmo(id); if (r.am && this.amHas(id, r.am)) sp[id + ':' + r.am] = (sp[id + ':' + r.am] || 0) + v; else if (shellGun(id)) s += v; else a += v; } return { ammo: a, shell: s, sp }; },
+  // 能做能用的特殊弹：研究过的
+  ammoOf(id) { return GUN[id].ammo.map((q, k) => ({ q, k, ok: this.amHas(id, k), n: this.amN(id, k) })); },
+};

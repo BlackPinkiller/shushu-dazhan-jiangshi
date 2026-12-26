@@ -1,0 +1,29 @@
+// 研究所：武器一把把画，枪有了才研究它的特殊弹药。研究出来的是图纸，东西还得工坊造。挂在 Sim 上用
+import { GUN } from './arms.js'; import { rand, clamp } from './base.js'; import { RL, atOf, lineOf, clsOf, jobOf, nameOf, heavy } from './goods.js';
+// 一份研究要多少活：那时候的研究所大约正好在 AT 那个钟点画完。SPD 是第几小时研究所大概多快（1 = 一只没练过的）
+export const LAB = {}, SPD = h => 1.6 + 1.2 * Math.min(1, h / 4) + 12 * (1 - Math.exp(-Math.max(0, h - 2) / 34));
+{ const L = RL.filter(l => !l.out).flatMap(l => l.G).sort((a, b) => atOf(a) - atOf(b)); let t = .5; for (const id of L) { const d = Math.max(.12, Math.min(2.6, atOf(id) - t)); LAB[id] = Math.round(d * 3600 * SPD(atOf(id)) * .6); t = Math.max(t, atOf(id)); } for (const l of RL) for (const id of l.G) { const h = atOf(id), b = Math.min(1.5, .09 + h * .028) * 3600 * SPD(h); GUN[id].ammo.forEach((q, k) => { if (k) LAB[id + ':' + k] = Math.round(b * (.5 + .14 * k)); }); } for (const id in GUN) if (GUN[id].bp) GUN[id].ammo.forEach((q, k) => { if (k) LAB[id + ':' + k] = Math.round((.09 + atOf(id) * .028) * 1800 * SPD(atOf(id))); }); }
+export const HIGH = 21;        // 第几小时往后的算高级项目，要科学家
+const split = key => { const [id, k] = key.split(':'); return [id, +k || 0]; };
+export const Lab = {
+  labInit() { this.cur = null; this.pts = {}; this.cur2 = null; this.labQ = []; },
+  labName(key) { const [id, k] = split(key); return nameOf(id) + (k ? ' ' + GUN[id].ammo[k].n : ''); }, labOf: split,
+  labDone(key) { const [id, k] = split(key); return k ? this.amHas(id, k) : this.know(id); },
+  // 能不能研究，不能就说缺什么
+  labWhy(key) { const [id, k] = split(key), i = lineOf(id), l = RL[i]; if (this.labDone(key)) return '已解锁'; if (k) return this.know(id) || this.ownN(id) ? '' : '先解锁武器'; if (GUN[id].bp || l?.out) return '需要图纸'; const p = l.G[l.G.indexOf(id) - 1]; return p && !this.know(p) ? '先解锁 ' + nameOf(p) : ''; },
+  labOn() { return this.bLv('lab') > 0; }, bookOf(key) { const [id, k] = split(key), h = atOf(id); return h < 8 ? 0 : Math.round((1 + h / 14) * (k ? .5 : 1) * (1 - this.topFx('研究所', 'book'))); },
+  // 一只研究员加多少，一样一样列出来
+  labParts(r) { const a = [], l = this.lvOf(r, '研究'), g = this.lvOf(r, '工匠'), key = this.cur, f = this.fx(r); a.push(['研究 ' + l + ' 级', l * 22]); if (g) a.push(['工匠 ' + g + ' 级', g * 5]); if (key) { const [id] = split(key), j = jobOf(id), v = this.lvOf(r, j); if (v) a.push([j + ' ' + v + ' 级', v * 6]); if (f.match && r.job2 === j) a.push(['对口', 25]); } if (f.night && this.phase === 'night') a.push(['夜读', 15]); if (r.sci) a.push(['科学家', 150 * (this.topFx('研究所', 'chief') ? 2 : 1)]); if (this.tired(r)) a.push(['疲劳', -25]); return a; },
+  labOne(r) { return Math.max(.2, 1 + this.labParts(r).reduce((a, q) => a + q[1], 0) / 100); },
+  get labSpd() { const L = this.seated('研究所'); let v = 0; for (const r of L) v += this.labOne(r); return v * (1 + this.topFx('研究所', 'team')) * (L.some(r => r.sci) ? 1.3 : 1) * (1 + .1 * Math.max(0, this.bLv('lab') - 1)) * (this.lagK > 1 ? 1.25 : 1); },
+  // 这一项的倍率：超前太多慢、没科学家的高级项目慢、资料不够慢
+  labK(key) { const [id] = split(key), h = atOf(id), lead = Math.max(0, h - this.hourN * 1.06 - .35) / (.7 + .14 * this.hourN); let v = 1 / (1 + (this.topFx('研究所', 'ahead') ? .35 : 1) * lead); if (h >= HIGH && !this.seated('研究所').some(r => r.sci)) v *= .25; if (this.lackB?.[key]) v *= .5; if (this.topFx('研究所', 'insp') && (this.pts[key] || 0) < LAB[key] * .3) v *= 2; return v; },
+  labT(key) { const v = this.labSpd * this.labK(key); return v > 0 ? (LAB[key] - (this.pts[key] || 0)) / v : Infinity; },
+  study(key) { if (!this.labOn() || this.labWhy(key) || this.cur === key) return false; const b = this.bookOf(key); this.lackB ||= {}; if (!(this.pts[key] > 0) && b) { if (this.res.book >= b) this.res.book -= b; else this.lackB[key] = 1; } if (this.cur && !this.topFx('研究所', 'keep') && this.pts[this.cur] > 0) this.pts[this.cur] *= .85; this.cur = key; return true; },
+  // 自己接着挑：手里正用的枪先研究弹药，再照到手时间往后排
+  labNext() { let b = null, bs = 1e9; const use = {}; for (const s of this.slots) if (s.r && s.g) use[s.g] = (use[s.g] || 0) + 1; for (const key in LAB) { if (this.labWhy(key)) continue; const [id, k] = split(key), h = atOf(id); let v = h + (k ? 1.2 + k * 1.6 - (use[id] ? 2 + use[id] * .4 : -4) : 0); if (['gren', 'fire', 'snip'].includes(clsOf(id))) v += 1.5; if (v < bs) { bs = v; b = key; } } if (b) { this.cur = null; this.study(b); } return b; },
+  labStep(dt) { if (!this.labOn()) return; if (!this.cur) { if (!this.labNext()) return; } const sp = this.labSpd; if (!(sp > 0)) return; const go = (key, m) => { this.pts[key] = (this.pts[key] || 0) + sp * this.labK(key) * m * dt * (this.topFx('研究所', 'luck') && rand() < .05 ? 2 : 1); if (this.pts[key] >= LAB[key]) { this.labFin(key); return 1; } }; const two = this.topFx('研究所', 'dual'); if (two && (!this.cur2 || this.labWhy(this.cur2) || this.cur2 === this.cur)) { const c = this.cur, p = { ...this.pts }; this.labNext(); this.cur2 = this.cur !== c ? this.cur : null; this.cur = c; this.pts = p; } if (two && this.cur2 && go(this.cur2, .6)) this.cur2 = null; if (go(this.cur, two && this.cur2 ? .6 : 1)) { this.cur = null; this.labNext(); } },
+  labFin(key) { const [id, k] = split(key); delete this.pts[key]; if (this.lackB) delete this.lackB[key]; if (k) { (this.amk[id] ||= []).push(k); this.emit('done', { id, k }); } else this.unlock(id); },
+  // 小队带回来的资料、样品直接顶一截进度
+  labGift(v) { if (!this.cur) this.labNext(); if (!this.cur) return 0; const c = this.cur, n = LAB[c], a = Math.min(n * .5, v * SPD(this.hourN) * 60 * (1 + this.topFx('研究所', 'samp'))); this.pts[c] = Math.min(n - 1, (this.pts[c] || 0) + a); return a / n; },
+};
