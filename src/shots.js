@@ -2,9 +2,9 @@
 import { clamp, lerp, sstep, TAU } from './core.js';
 import { SHX, SHY, LANES, GUN, SUP } from './sim.js';
 const rr = (a, b) => a + (b - a) * Math.random(), sxy = (x, y, z) => [x + z * SHX, y + z * SHY];
-const RED = [1, .60, .34], GRN = [.66, 1, .46], YEL = [1, .84, .5], EAST = new Set(['akm', 'pkm', 'kpv', 'svd', 'ptrd', 'zu23', 'qbz95', 'an94', 'dp27', 'qjy88', 'dshk', 'qjz89', 'ags17', 'qlz87', 's60', 'pj11', 'zis3', 'ppsh', 'mosin', 'maxim10']), WEST = new Set(['m2', 'm249', 'gau19', 'm134', 'm82', 'cram', 'bofors', 'gdf', 'mk19', 'fal', 'hk416', 'm60', 'm45', 'awm', 'p90', 'm40rr', 'ontos']);
+const RED = [1, .60, .34], GRN = [.66, 1, .46], YEL = [1, .84, .5], EAST = new Set(['akm', 'pkm', 'kpv', 'svd', 'ptrd', 'zu23', 'qbz95', 'an94', 'dp27', 'qjy88', 'dshk', 'qjz89', 'ags17', 'qlz87', 's60', 'pj11', 'zis3', 'ppsh', 'mosin', 'maxim10', 'max4m', 'qjg02', 'zpu2', 'vz53', 'zpu4']), WEST = new Set(['m2', 'm249', 'gau19', 'm134', 'm82', 'cram', 'bofors', 'gdf', 'mk19', 'fal', 'hk416', 'm60', 'm45', 'awm', 'p90', 'm40rr', 'ontos']);
 // 每种枪：弹道多粗、多长，枪口火多大、照多亮，弹道什么颜色，抛不抛壳
-const STY = {}; export const style = id => STY[id] || (STY[id] = (() => { const G = GUN[id], k = G.k || 1, fast = G.rpm > 1100 ? .6 : 1, c = EAST.has(id) ? GRN : WEST.has(id) ? RED : YEL;
+const STY = {}; export const style = id => STY[id] || (STY[id] = (() => { const G = GUN[id], k = G.k || 1, fast = G.rpm > 1100 ? .6 : 1, c = EAST.has(id) ? GRN : WEST.has(id) ? RED : YEL; if (G.line === 'aamg') return [2.2 + .9 * k, 160, .4 + .16 * k, (.42 + .12 * k) * fast, c, .5];
   switch (G.kind) { case 'rifle': return G.line === 'smg' ? G.ammo[0].shot ? [2.2, 70, .5, .7, YEL, 1] : [1.8, 90, .3, .4 * fast, c, .6] : G.rpm < 100 ? [2.6, 170, .42, .7, YEL, 1] : [2.1, 120, .36, .45, c, .6]; case 'lmg': return [2.2, 130, .4 * (fast < 1 ? 1.1 : 1), .45 * fast, c, .5]; case 'snipe': return [3 + k, 440, .55 + .25 * k, 1.1, c, 1];
     case 'hmg': return G.line === 'gren' ? [3.4, 30, .5, .5, YEL, .3] : [2.2 + .9 * k, 160, .4 + .14 * k, (.42 + .12 * k) * fast, c, .5]; case 'lob': return [1.6, 60, .5, .7, YEL, 0]; default: return [2.6 + 1.2 * k, 140, .5 + .26 * k, .72 * fast, c, .25]; } })());
 export function makeShots({ part, flash, decal, cam, sim, snd, chutes }) {

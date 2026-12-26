@@ -3,23 +3,23 @@
 import { LINES, GUN } from './arms.js';
 import { SUP } from './support.js';
 import { CROP } from './camp.js';
-import { rand, rr, clamp } from './base.js';
+import { rand, rr, clamp } from './base.js'; import { KP, ROOM } from './rats.js';
 export const SQUAD_N = 8, FULL_N = 25;        // 第几夜起有小分队、第几夜满编
-// 步兵班九只：班长带两个火力组（组长步枪、机枪手轻机枪、榴弹手、步枪手），照美军步兵班。没满编的时候先出一个火力组四只
-export const ROLE = [['班长', 'r'], ['组长', 'r'], ['机枪手', 'a'], ['榴弹手', 'g'], ['步枪手', 'r'], ['组长', 'r'], ['机枪手', 'a'], ['榴弹手', 'g'], ['步枪手', 'r']], TEAM4 = [1, 2, 3, 4];
-export const RL = { r: 'rifle', a: 'lmg', g: 'gren' }, RN = { r: '步枪', a: '轻机枪', g: '榴弹' }, HAND = new Set(['stick', 'mills', 'rg', 'pzf100', 'm79', 'rpg7', 'm32', 'carlg']);        // 架着打的自动榴弹发射器背不走
+// 步兵班九只：班长带两个火力组（组长、机枪手、榴弹手、步枪手），照美军步兵班；班长和组长拿冲锋枪（12-26 她要的，二战德军班长配 MP 40、英军配汤姆逊和司登）。没满编的时候先出一个火力组四只
+export const ROLE = [['班长', 's'], ['组长', 's'], ['机枪手', 'a'], ['榴弹手', 'g'], ['步枪手', 'r'], ['组长', 's'], ['机枪手', 'a'], ['榴弹手', 'g'], ['步枪手', 'r']], TEAM4 = [1, 2, 3, 4], FILL = [...TEAM4, 0, 5, 6, 7, 8];       // 人不满 9 只的时候按这个先后补位置
+export const RL = { s: 'smg', r: 'rifle', a: 'lmg', g: 'gren' }, RN = { s: '冲锋枪', r: '步枪', a: '轻机枪', g: '榴弹' }, HAND = new Set(['stick', 'mills', 'rg', 'pzf100', 'm79', 'rpg7', 'm32', 'carlg']), SHOTG = new Set(['w1897', 'm1014', 'aa12', 'ks23']);        // 架着打的自动榴弹发射器背不走；突击兵那条线里的霰弹枪不算冲锋枪
 // d 多危险（一到五颗星），t 去几夜，n 第几夜起能去。part、rp：等于最近一夜收入的几倍；food 带回多少份食材；bp 几片图纸；luck 遇上幸存者的机会
 export const PLACE = {
   farm: { n: '河边农庄', d: 1, t: 2, at: 1, get: '食材、种子、活鸡', part: .12, food: 8, of: ['rice', 'wheat', 'pumpkin', 'pea', 'potato', 'berry'], seed: 1, hen: 1, luck: .12 },
   town: { n: '对岸村子', d: 2, t: 2, at: 1, get: '零件、罐头、幸存者', part: .4, food: 4, of: ['can', 'can', 'rice', 'egg'], luck: .45, fall: 1 },
-  clinic: { n: '镇卫生院', d: 2, t: 3, at: 1, get: '药品、医生', part: .25, food: 3, of: ['can', 'shroom', 'egg'], med: 3, luck: .35, pro: 'doc' },
+  clinic: { n: '镇卫生院', d: 2, t: 3, at: 1, get: '药品、医生', part: .25, food: 3, of: ['can', 'shroom', 'egg'], med: 3, luck: .45, pro: 'doc' },
   rail: { n: '铁路货场', d: 3, t: 3, at: 14, get: '大量零件、成箱罐头', part: 1.1, food: 7, of: ['can', 'can', 'wheat', 'rice'], luck: .12 },
   radio: { n: '电台山', d: 3, t: 4, at: 18, get: '研发点，发现新地点', part: .15, rp: 1.6, food: 4, of: ['shroom', 'shroom', 'can'], find: 1, luck: .15 },
   depot: { n: '陆军仓库', d: 4, t: 4, at: 26, get: '枪械图纸、研发点', part: .5, rp: .7, food: 3, of: ['can'], bp: 2, kind: 'gun', luck: .15, pro: 'vet' },
   yard: { n: '造船厂', d: 4, t: 5, at: 34, get: '火炮图纸、大量零件', part: 1.5, rp: .2, food: 3, of: ['can'], bp: 2, kind: 'art', luck: .1 },
   lab: { n: '军工研究所', d: 5, t: 6, at: 46, get: '最稀有的图纸、研发点', part: .6, rp: 2, food: 2, of: ['can', 'shroom'], bp: 4, kind: 'top', luck: .1, pro: 'vet' },
 };
-export const PRO = { farm: ['农夫', '菜园产量 +10%'], doc: ['医生', '受伤的鼠鼠少休息一夜'], vet: ['老兵', '入队时 8 级以上'] };
+export const PRO = { farm: ['农夫', '照看菜园时收获额外 +10%'], cook: ['厨师', '在炊事班时做饭效率额外 +8%'], doc: ['医生', '可派往医务室，做手术和查房'], vet: ['老兵', '入队时 8 级以上'] };
 // 路上的事。c：三个选项，n 按钮，d 会怎样，risk 受伤的机会，g 得到什么（part/rp 是最近一夜收入的几倍），k 收获乘几倍，late 晚几夜，t 结果。bold 班长勇气高的时候多半挑第几个
 export const EVENT = {
   barn: { n: '粮仓里有动静', x: '门虚掩着，里面有东西在蹭墙。', c: [{ n: '进去查看', d: '大米 +6，可能有鼠受伤', risk: .3, g: { food: { rice: 6 } }, t: '清掉三只丧尸，扛出六袋大米。' }, { n: '从窗口打一发榴弹', d: '没有危险，粮食只剩一半', g: { food: { rice: 3 } }, t: '屋顶掀了一块，捡回三袋能吃的。' }, { n: '绕开', d: '搜附近的院子，少量零件', g: { part: .08 }, t: '搜了两户院子，找到一些零件。' }] },
@@ -36,7 +36,7 @@ export const EVENT = {
   orchard: { n: '果园没人收', x: '草莓烂了一半，另一半正好。', c: [{ n: '采满背包', d: '草莓 +4', g: { food: { berry: 4 } }, t: '吃的比装的多。' }, { n: '挖几株带走', d: '获得草莓种子', g: { seed: 'berry' }, t: '连土一起挖，用雨衣包着。' }, { n: '在这儿过夜', d: '小分队全体恢复体力，晚一夜返回', late: 1, k: 1.2, t: '第二天走得很快。' }] },
 };
 const EVK = Object.keys(EVENT), AT = { farm: ['barn', 'coop', 'orchard', 'bridge', 'fog', 'stove'], town: ['bridge', 'truck', 'cellar', 'post', 'horde', 'stove'], clinic: ['cellar', 'fog', 'stove', 'post', 'bridge'], rail: ['truck', 'tank', 'horde', 'fog', 'boat'], radio: ['fog', 'horde', 'stove', 'orchard', 'tank'] };
-const ART = new Set(['aa', 'ig', 'mortar', 'siege']);
+const ART = new Set(['aa', 'aamg', 'ig', 'mortar', 'siege']);
 // 拼一张图纸要几片：看它是第几级
 export const shNeed = id => { const r = (GUN[id] || SUP[id]).rank; return r <= 3 ? 3 : r <= 5 ? 4 : r <= 7 ? 5 : 6; };
 export const BPS = [...LINES.flatMap(l => l.guns).filter(g => g.bp).map(g => g.id), ...Object.keys(SUP).filter(k => SUP[k].bp)];
@@ -48,17 +48,21 @@ export const Squad = {
   // 对岸村子沦陷以后更危险，能找到的也更多
   fell(k) { return PLACE[k].fall && (this.prog || 0) > 3.3 ? 1 : 0; }, stars(k) { return PLACE[k].d + this.fell(k); },
   // ---- 配枪：只用步枪、轻机枪、单兵榴弹。研发好的随便拿，图纸造的要仓库里有 ----
-  sqGuns(r) { return LINES.find(l => l.id === RL[r]).guns.filter(g => this.has(g.id) && (r !== 'g' || HAND.has(g.id)) && (!g.bp || this.rack[g.id] > 0)); },
-  sqGunOf(r) { const L = this.sqGuns(r); return L.find(g => g.id === this.sqGun[r]) || L.reduce((a, g) => !a || g.rank >= a.rank && !g.bp ? g : a, null) || GUN[{ r: 'gew98', a: 'lewis', g: 'stick' }[r]]; },
+  sqGuns(r) { return LINES.find(l => l.id === RL[r]).guns.filter(g => this.has(g.id) && (r !== 'g' || HAND.has(g.id)) && (r !== 's' || !SHOTG.has(g.id)) && (!g.bp || this.rack[g.id] > 0)); },
+  sqGunOf(r) { const L = this.sqGuns(r); return L.find(g => g.id === this.sqGun[r]) || L.reduce((a, g) => !a || g.rank >= a.rank && !g.bp ? g : a, null) || GUN[{ s: 'mp18', r: 'gew98', a: 'lewis', g: 'stick' }[r]]; },
   // 默认派谁：后勤里会这样枪的、等级高的先上
-  sqPickMem(skip = []) { const roles = this.sqSize === 9 && this.sqFree().length - skip.length >= 9 ? ROLE.map((_, i) => i) : TEAM4, L = this.sqFree().filter(r => !skip.includes(r)), out = []; for (const i of roles) { const c = RL[ROLE[i][1]]; let b = -1, bs = -1; L.forEach((r, j) => { const v = (r.cls === c ? 30 : r.cls === 'loader' ? -20 : 0) + r.lv + (i === 0 || i === 1 || i === 5 ? .4 * r.st[2] : 0); if (v > bs || b < 0) { bs = v; b = j; } }); if (b < 0) return null; out.push([i, L.splice(b, 1)[0].id]); } return out; },
-  sqFree() { return this.bench().filter(r => !r.core); },
-  sqPow(mem) { let g = 0, l = 0; for (const [i, id] of mem) { const k = ROLE[i][1], r = this.ratOf(id); if (!r) continue; g += GP[this.sqGunOf(k).rank]; l += .035 * r.lv + (r.cls === RL[k] ? .25 : 0) + .02 * (r.st[1] + r.st[2] - 11); } const n = mem.length || 1; return g / n + l / n + (n >= 9 ? .25 : -.15) + ((this.camp.food.wheat || 0) >= 2 ? .25 : 0); },
+  // 空闲几只就派几只，4 到 9 只都能出门（她 12-26 说第二支“无论后勤鼠有多少,依旧显示后勤鼠不够”：原来差一只满 9 就只肯派 4 只）
+  sqWant(free = this.sqFree().length) { return Math.max(4, Math.min(this.sqSize, free)); },
+  // 后勤的都在哪：[能出发的, 外出的, 派了活的, 受伤的]
+  sqWhere() { let a = 0, o = 0, k = 0, h = 0; for (const r of this.rats) { if (r.core || this.postOf(r)) continue; if (r.out) o++; else if (r.hurt) h++; else if (KP[r.job]) k++; else a++; } return [a, o, k, h]; },
+  sqPickMem(skip = []) { const roles = FILL.slice(0, this.sqWant(this.sqFree().length - skip.length)).sort((a, b) => a - b), L = this.sqFree().filter(r => !skip.includes(r)), out = []; for (const i of roles) { const c = RL[ROLE[i][1]]; let b = -1, bs = -1; L.forEach((r, j) => { const v = (r.cls === c ? 30 : r.cls === 'loader' ? -20 : 0) + r.lv - 15 * this.tired(r) + (i === 0 || i === 1 || i === 5 ? .4 * r.st[2] : 0); if (v > bs || b < 0) { bs = v; b = j; } }); if (b < 0) return null; out.push([i, L.splice(b, 1)[0].id]); } return out; },
+  sqFree() { return this.bench().filter(r => !r.core && !KP[r.job]); },
+  sqPow(mem) { let g = 0, l = 0; for (const [i, id] of mem) { const k = ROLE[i][1], r = this.ratOf(id); if (!r) continue; g += GP[this.sqGunOf(k).rank]; l += .035 * r.lv + (r.cls === RL[k] ? .25 : 0) + .02 * (r.st[1] + r.st[2] - 11); } const n = mem.length || 1; return g / n + l / n + (-.15 + .08 * (n - 4)) + ((this.camp.food.wheat || 0) >= 2 ? .25 : 0); },
   sqP(k, mem) { return clamp(1 / (1 + Math.exp(-.9 * (this.sqPow(mem) + .35 * this.sqLuck - this.stars(k) + 1))) + .03 * this.ck('guide'), .05, .97); },
   sqGo(k, mem) {
     if (!this.squadOn || this.phase !== 'day' || !this.spot0(k) || this.sqs.length >= this.sqMax || this.sqs.some(s => s.pl === k)) return false; mem = mem || this.sqPickMem(); if (!mem || mem.length < 4 || mem.some(([, id]) => { const r = this.ratOf(id); return !r || r.out || r.hurt || this.postOf(r); })) return false;
     const P = PLACE[k], p = this.sqP(k, mem), t = P.t, ev = [], pool = (AT[k] || EVK).slice(); for (let i = 0; i < (t > 3 ? 2 : 1); i++) ev.push([this.night + Math.min(t - 1, 1 + i * 2), pool.splice((rand() * pool.length) | 0, 1)[0]]); if ((this.camp.food.wheat || 0) >= 2) this.camp.food.wheat -= 2; this.sqLuck = 0;
-    const s = { id: ++this.sqK, pl: k, mem, p, go: this.night, back: this.night + t, ev, bag: { part: 0, rp: 0, food: {}, hens: 0, seed: [], sv: 0, bp: 0 }, k: 1, hurt: 0, chase: 0, log: [], era: this.sqGunOf('r').rank < 2 ? 1 : this.sqGunOf('r').rank < 4 ? 2 : 3, guns: ['r', 'a', 'g'].map(r => this.sqGunOf(r).id) };
+    const s = { id: ++this.sqK, pl: k, mem, p, go: this.night, back: this.night + t, ev, bag: { part: 0, rp: 0, food: {}, hens: 0, seed: [], sv: 0, bp: 0 }, k: 1, hurt: 0, chase: 0, log: [], era: this.sqGunOf('r').rank < 2 ? 1 : this.sqGunOf('r').rank < 4 ? 2 : 3, guns: Object.keys(RL).map(r => this.sqGunOf(r).id) };
     for (const [, id] of mem) this.ratOf(id).out = s.id; this.sqs.push(s); this.tune(); this.emit('sqgo', { s }); return true;
   },
   // ---- 路上的事 ----
@@ -85,13 +89,13 @@ export const Squad = {
     for (let i = 0, n = Math.round((P.food || 0) * k); i < n; i++) { const f = P.of[(rand() * P.of.length) | 0]; g.food[f] = (g.food[f] || 0) + 1; } if (P.med) g.food.med = (g.food.med || 0) + Math.max(1, Math.round(P.med * k)); if (P.hen) g.hens += ok ? 1 + (rand() < .5) : rand() < .3 ? 1 : 0;
     if (P.seed && (ok || rand() < .4)) { const L = Object.keys(CROP).filter(c => !this.camp.seed.includes(c) && !g.seed.includes(c)); if (L.length) g.seed.push(L[(rand() * L.length) | 0]); } const nb = (P.bp ? P.bp * s.k * big * (ok ? 1 : .5) : ok && rand() < .12 ? 1 : 0) + B.bp; g.bp = this.shardIn(P.kind || 'gun', Math.floor(nb) + (rand() < nb % 1 ? 1 : 0));
     if (P.find && ok) { const L = Object.keys(PLACE).filter(q => !this.spot0(q)); if (L.length) { this.found.push(L[0]); g.found = L[0]; } }
-    let sv = B.sv + (rand() < P.luck * (ok ? 1 : .4) ? 1 : 0); while (sv-- > 0) { const r = this.svNew(P); if (r) g.sv.push(r.id); }
-    const n = s.hurt + (ok ? 0 : 1 + ((rand() * 2.4) | 0)), M = s.mem.map(q => this.ratOf(q[1])).filter(Boolean); for (const r of M) { delete r.out; r.trips = (r.trips || 0) + 1; r.hp = Math.min(this.hpOf(r), 80); this.gain(r, (26 + 9 * this.lv) * 1.15 * Math.max(1, g.n)); } for (const r of [...M].sort(() => rand() - .5).slice(0, n)) { r.hurt = this.hurtN(1 + ((rand() * 3) | 0)); r.home = -1; r.hp = 40; g.hurt.push(r.id); }
+    const nd = P.pro === 'doc' && !this.rats.some(r => r.pro === 'doc') ? 1 : 0; let sv = B.sv + (rand() < (P.luck + nd * .15 * (this.camp.dk || 0)) * (ok ? 1 : .4) ? 1 : 0); if (nd) this.camp.dk = (this.camp.dk || 0) + 1; while (sv-- > 0) { const r = this.svNew(P); if (r) g.sv.push(r.id); }
+    const n = s.hurt + (ok ? 0 : 1 + ((rand() * 2.4) | 0)), M = s.mem.map(q => this.ratOf(q[1])).filter(Boolean); for (const r of M) { delete r.out; r.trips = (r.trips || 0) + 1; r.hp = Math.min(this.hpOf(r), 80); this.gain(r, (26 + 9 * this.lv) * 1.15 * Math.max(1, g.n)); } for (const r of [...M].sort(() => rand() - .5).slice(0, n)) { this.injure(r, .4, 1 + ((rand() * 2) | 0), 40); r.home = -1; g.hurt.push(r.id); }
     this.sqs.splice(this.sqs.indexOf(s), 1); this.gainAll(g); this.fillLd(); this.sqLog.unshift(g); this.sqLog.length = Math.min(6, this.sqLog.length); this.emit('sqhome', { s, g });
   },
   // 幸存者：直接入队。农夫、医生、老兵只有这样来
-  svNew(P) { if (this.rats.length >= 80) return null; let pro = rand() < .5 ? P.pro || (P.seed ? 'farm' : null) : null; if (!pro && rand() < .18) pro = ['farm', 'doc', 'vet'][(rand() * 3) | 0]; const cls = this.ldLack() > 0 && rand() < .5 ? 'loader' : LINES[(rand() * LINES.length) | 0].id, r = this.cand(cls, .35 + .6 * rand(), pro === 'vet' ? 8 + ((rand() * 6) | 0) : 1 + ((rand() * 4) | 0)); delete r.cost; r.pro = pro || undefined; r.sv = 1; r.day = this.night; this.rats.push(r); return r; },
-  get medN() { return (this.ck('medic') ? 1 : 0) + (this.rats.some(r => r.pro === 'doc' && !r.out) ? 1 : 0); }, hurtN(n) { return Math.max(1, Math.ceil(n) - this.medN); },
+  svNew(P) { if (this.rats.length >= ROOM) return null; let pro = rand() < (P.pro === 'doc' && !this.rats.some(r => r.pro === 'doc') ? .8 : .5) ? P.pro || (P.seed ? 'farm' : null) : null; if (!pro && rand() < .18) pro = ['farm', 'cook', 'doc', 'vet'][(rand() * 4) | 0]; const cls = this.ldLack() > 0 && rand() < .5 ? 'loader' : LINES[(rand() * LINES.length) | 0].id, r = this.cand(cls, .35 + .6 * rand(), pro === 'vet' ? 8 + ((rand() * 6) | 0) : pro === 'doc' ? 6 + ((rand() * 5) | 0) : 1 + ((rand() * 4) | 0)); delete r.cost; r.pro = pro || undefined; r.sv = 1; r.day = this.night; this.rats.push(r); if (pro === 'doc') this.docNew(r); return r; },
+  hurtN(n) { return Math.max(1, Math.ceil(n) - (this.ck('medic') ? 1 : 0)); },
   gainAll(g) { if (g.part) { this.money += g.part; this.earned += g.part; } if (g.rp) this.addRP(g.rp); for (const f in g.food || {}) this.camp.food[f] = (this.camp.food[f] || 0) + g.food[f]; if (g.hens) this.camp.hens = Math.min(12, this.camp.hens + g.hens); for (const c of g.seed || []) if (!this.camp.seed.includes(c)) this.camp.seed.push(c); },
   // ---- 图纸 ----
   // 找到 n 片：先补正在拼的那张，再开新的。kind：gun 枪械，art 火炮，top 最稀有的，null 都行

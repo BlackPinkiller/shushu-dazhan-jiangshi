@@ -4,7 +4,7 @@ jobs() 给 bake.py 用；muzzles() 算每把枪枪口在哪，写进 src/muzzle.
 import math, numpy as np
 import arms, units
 from arms3 import *
-import arms2, arms3
+import arms2, arms3, arms4; from arms4 import *
 from units import rot, draw, aimed, aimed_up, bags, FK, HK, A, D
 from poses import duck, idle, MORTAR, tail
 s, c, pi = math.sin, math.cos, math.pi
@@ -20,7 +20,7 @@ P3 = dict(q=1.26, sup=15.4, sy=1.4, grip=(.2, 5.4)); T = dict(
     gew98s=('snipe1', 'snipe', 1, dict(at=(25., -19.), grip=(-3.4, 3.2))), ptrd=('snipe2', 'snipe', 2, dict(at=(23., -17.), grip=(0, 5))), svd=('svd', 'snipe', 2, dict(at=(24., -18.), grip=(0, 5), bag=1)), m82=('snipe3', 'snipe', 3, dict(at=(23., -17.), grip=(0, 5))), ntw=('ntw', 'snipe', 3, dict(at=(22., -17.), grip=(0, 5))),
     pdr2=('aa1', 'aa1', 1, {}), flak38=('aa2', 'crew', 2, dict(at=80, up=12, k=FK)), bofors=('bofors', 'crew', 2, dict(at=78, up=0, k=1.45)), zu23=('zu23', 'crew', 2, dict(at=80, up=0, k=1.45)), gdf=('gdf', 'crew', 2, dict(at=80, up=0, k=1.4)), cram=('aa3', 'cram', 3, dict(at=88, up=0, k=FK * 1.28)),
     stokes=('mort1', 'mortar', 1, {}), grw34=('grw34', 'mortar', 2, {}), pm38=('mort2', 'mortar', 2, dict(k=1.08)), vasilek=('vasilek', 'clip', 2, {}), m252=('mort3', 'mortar', 3, {}), m120=('m120', 'mortar', 3, {}))
-part = lambda n: GUNS.get(n) or getattr(arms2, n, None) or getattr(arms3, n)
+part = lambda n: GUNS.get(n) or getattr(arms2, n, None) or getattr(arms3, n, None) or getattr(arms4, n)
 # 12-26 加的，一个兵种一张小图（art/u_*.webp），游戏里有了哪把才装哪张；老的都在 units 那张里
 NEW = dict(
     rifle=dict(leef=('leef', 'rifle', 2, dict(q=HK, sup=14, sy=2.6, grip=(-5, 3.6))), fal=('fal', 'rifle', 2, dict(P3, q=1.2, sup=20, sy=2.6)), qbz95=('qbz95', 'rifle', 3, dict(P3, sup=18.6, sy=2.6)), hk416=('hk416', 'rifle', 3, dict(P3, sup=20, sy=2.6)), fg42=('fg42', 'rifle', 2, dict(P3, q=1.2, sup=20.6, sy=2.6, grip=(-2.6, 5))), an94=('an94', 'rifle', 3, dict(P3, q=1.2, sup=19, sy=3))),
@@ -30,13 +30,15 @@ NEW = dict(
     gren=dict(mills=('mills', 'stick', 1, {}), pzf100=('pzf100', 'tube', 2, dict(q=1.14, sup=11, sy=0, box='pzfs', dy=13)), ags17=('ags17', 'hmg', 2, dict(h=-29.6, pod=pod_ags)), qlz87=('qlz87', 'hmg', 3, dict(h=-30.4, pod=pod_qlz)), carlg=('carlg', 'tube', 3, dict(q=1.1, sup=19, sy=4, box='rounds84'))),
     fire=dict(type41=('type41', 'fire', 2, {}), m202=('m202', 'tube', 2, dict(q=1.02, sup=15, sy=7, box='rockets66')), livens=('livens', 'fire', 1, {}), mosin=('mosin', 'snipe', 2, dict(at=(25., -19.), grip=(-3.4, 3.2))), awm=('awm', 'snipe', 3, dict(at=(24., -17.4), grip=(0, 5))), lahti=('lahti', 'snipe', 2, dict(at=(24., -17.4), grip=(0, 6)))),
     aa=dict(flak36=('flak36', 'crew', 2, dict(at=80, up=0, k=1.35)), s60=('s60', 'crew', 2, dict(at=80, up=0, k=1.35)), pj11=('pj11', 'cram', 3, dict(at=98, up=0, k=1.5))),
+    # 防空机枪：站着握把手的走 aa1（gx 是把手离转轴多远），坐着摇的走 crew
+    aamg=dict(lewis2=('lewis2', 'aa1', 1, dict(at=62., k=1.3, gx=-28)), max4m=('max4m', 'aa1', 2, dict(at=66., k=1.3, gx=-32)), qjg02=('qjg02', 'aa1', 3, dict(at=66., k=1.3, gx=-36)), t93=('t93', 'crew', 2, dict(at=80, up=0, k=1.4)), zpu2=('zpu2', 'crew', 2, dict(at=80, up=0, k=1.4)), vz53=('vz53', 'crew', 2, dict(at=80, up=0, k=1.4)), zpu4=('zpu4', 'crew', 2, dict(at=82, up=0, k=1.4))),
     ig=dict(m1916=('m1916', 'gun', 1, dict(at=66, up=0, k=1.3)), t92=('t92', 'gun', 2, dict(at=72, up=0, k=1.3)), leig18=('leig18', 'gun', 2, dict(at=76, up=0, k=1.3)), zis3=('zis3', 'gun', 2, dict(at=78, up=0, k=1.2)), m40rr=('m40rr', 'gun', 2, dict(at=104, up=0, k=1.12)), nap12=('nap12', 'gun', 1, dict(at=96, up=0, k=1.25)), ontos=('ontos', 'gun', 2, dict(at=94, up=0, k=1.15))),
     mort=dict(m2_107=('m2_107', 'mortar', 2, {}), amos=('amos', 'clip', 3, {})))
 GROUP = {i: k for k, d in NEW.items() for i in d}; [T.update(d) for d in NEW.values()]
-def base_of(n): return next(getattr(m, n + '_b') for m in (arms, arms2, arms3) if hasattr(m, n + '_b'))
+def base_of(n): return next(getattr(m, n + '_b') for m in (arms, arms2, arms3, arms4) if hasattr(m, n + '_b'))
 HP = A([62., -59.4])                                # 重机枪的转轴
 def pivot(id): # 防空炮的转轴
-    n, kind, _, o = T[id]; return A([66., arms.AAY['aa1'] * FK]) if kind == 'aa1' else A([o['at'], arms.AAY[n] * o['k'] - o['up']])
+    n, kind, _, o = T[id]; return A([o.get('at', 66.), arms.AAY[n] * o.get('k', FK)]) if kind == 'aa1' else A([o['at'], arms.AAY[n] * o['k'] - o['up']])
 MX = 26                                             # 迫击炮座板在脚前头多远
 # ---------- 端着打的 ----------
 def rifle(id, a, rec=0): n, _, _, o = T[id]; return aimed_up(aimed(n, a, o['sup'], rec, q=o['q'], sup_y=o['sy'], grip=o['grip']), -1, -2)
@@ -92,10 +94,10 @@ def lob(id, k): # 0 抬着瞄 1 打出去了 2 放低装弹
     if k == 2: p['hr'] = 24
     return p
 # ---------- 炮 ----------
-def aa1(a, rec=0):
-    P = pivot('pdr2'); H = P + rot(((-42 - 2 * rec) * FK, -1 * FK), a); q = max(0, H[1] + 60) / 40; hx, hy = H[0] - 24 + 3 * q, -21.5 + 7 * q - 5 * max(0, a)
+def aa1(a, rec=0, id='pdr2'):
+    o = T[id][3]; k = o.get('k', FK); P = pivot(id); H = P + rot(((o.get('gx', -42) - 2 * rec) * k, -1 * k), a); q = max(0, H[1] + 60) / 40; hx, hy = H[0] - 24 + 3 * q, -21.5 + 7 * q - 5 * max(0, a)
     return dict(hx=hx, hy=hy, lean=.10 + .34 * q, bend=.04 + .1 * q, fn=(hx - 7, 0), ff=(hx + 21, -3.4), an=tuple(H + (1, 3)), af=tuple(H + (4, -2)), han=4 + 20 * q, haf=-10 + 20 * q, grip=1., hr=8 + 34 * a, hdx=0, hdy=0, eye=.95 - .3 * rec, ear=6 + 10 * rec, tail=tail(hx, hy, .15, .5))
-SEAT = dict(flak38=(9, -32, (36, -47), (47, -54), (38, -7), (46, -9)), bofors=(8, -41, (31, -56), (39, -61), (35, -14), (43, -17)), zu23=(7, -34, (33, -50), (42, -55), (37, -9), (45, -11)), gdf=(3, -36, (27, -51), (36, -57), (32, -10), (40, -13)), flak36=(5, -40, (33, -49), (42, -55), (30, -13), (38, -16)), s60=(5, -43, (32, -53), (40, -59), (30, -15), (38, -18)))
+SEAT = dict(flak38=(9, -32, (36, -47), (47, -54), (38, -7), (46, -9)), bofors=(8, -41, (31, -56), (39, -61), (35, -14), (43, -17)), zu23=(7, -34, (33, -50), (42, -55), (37, -9), (45, -11)), gdf=(3, -36, (27, -51), (36, -57), (32, -10), (40, -13)), flak36=(5, -40, (33, -49), (42, -55), (30, -13), (38, -16)), s60=(5, -43, (32, -53), (40, -59), (30, -15), (38, -18)), t93=(6, -34, (39, -50), (47, -54), (37, -9), (45, -11)), zpu2=(8, -35, (37, -47), (45, -51), (37, -9), (45, -11)), vz53=(7, -36, (36, -50), (44, -54), (37, -9), (45, -11)), zpu4=(8, -39, (39, -49), (47, -54), (37, -13), (45, -15)))
 def crew(id, k): # 坐着摇手轮
     hx, hy, an, af, fn, ff = SEAT[id]; t = k / 3 * 2 * pi; u = (-22 - hy) / 10
     return dict(hx=hx, hy=hy, lean=-.06, bend=.08, fn=fn, rn=-6, ff=ff, rf=-6, an=(an[0] + 6 * c(t), an[1] + 6 * s(t)), af=(af[0] + 5 * c(t + 2.6), af[1] + 5 * s(t + 2.6)), han=24, haf=10, grip=1., hr=-6, hdx=0, hdy=.8 * s(t), eye=.95, ear=5, tail=[(hx - 13, hy + 4, 5.2), (hx - 24, hy + 12, 4.8), (hx - 35, max(hy + 22, -12), 4.2), (hx - 49, -5, 3.5), (hx - 65, -4, 2.7), (hx - 77, -9, 1.8), (hx - 84, -18, 1.1), (hx - 84, -26, .7)])
@@ -179,7 +181,7 @@ def pose(q):
     if k in AIM: return AIM[k](id, a, r)
     if k == 'low': return low({'rifle': lambda: rifle(id, .44), 'lmg': lambda: lmg(id, .12), 'hmg': lambda: hmg(id, .12), 'snipe': lambda: snipe(id, .05)}[T[id][1]](), r)
     if k == 'ldr': return feed(a, r) if id == 'belt' else ldr(id, a, r)
-    return dict(stick=lambda: stick(a, id), gun=lambda: gun(id, a), rg=lambda: rg(a), lob=lambda: lob(id, a), load=lambda: reload(id, a), mort=lambda: mort(a), aa1=lambda: aa1(a, r), crew=lambda: crew(id, a), cram=lambda: cram(a), clip=lambda: clip(a), duck=lambda: duck(1, (1, -1)[a]), stand=lambda: idle(a * 2 + 1, 4))[k]()
+    return dict(stick=lambda: stick(a, id), gun=lambda: gun(id, a), rg=lambda: rg(a), lob=lambda: lob(id, a), load=lambda: reload(id, a), mort=lambda: mort(a), aa1=lambda: aa1(a, r, id), crew=lambda: crew(id, a), cram=lambda: cram(a), clip=lambda: clip(a), duck=lambda: duck(1, (1, -1)[a]), stand=lambda: idle(a * 2 + 1, 4))[k]()
 def jobs(): # [(名字, 谁, 朝左, 框, 姿势|道具, 盔)]。x 是帮手，毛色在游戏里上；点点只架重机枪，奶油只装迫击炮，各画各的
     J = []; add = lambda n, who, q, box, hat, left=False: J.append((n, who, left, box, q, hat))
     for id, (n, kind, hat, o) in T.items():

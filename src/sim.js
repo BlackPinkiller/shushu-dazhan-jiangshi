@@ -9,7 +9,7 @@ import { Fire } from './fire.js';
 import { Boss, BOSS, bossAt, bossName } from './boss.js';
 import { Tech } from './tech.js';
 import { MyGun } from './mygun.js';
-import { Cmd, cmdNew } from './cmd.js'; import { Camp, campNew } from './camp.js'; import { Squad } from './squad.js';
+import { Cmd, cmdNew } from './cmd.js'; import { Camp, campNew } from './camp.js'; import { Squad } from './squad.js'; import { Shift } from './shift.js'; import { Med } from './med.js'; import { Foes, TYK } from './foe.js';
 export * from './base.js'; export { FIELD, WIREW } from './fire.js'; export { LINES, LINE, GUN, SLOTS } from './arms.js'; export { SKILLS, SUP, SK_MAX } from './support.js'; export { EL } from './elite.js'; export { BOSS, LOOT, bossAt, bossName } from './boss.js';
 const DAZE = 2.4, ITER = 4; export const GRAV_R = 520;
 
@@ -53,7 +53,7 @@ export class Sim {
     this.slots = SLOTS.map((q, i) => ({ y: 0, ...q, i, x: ROWX[q.row], g: null, G: null, type: null, am: 0, kills: 0, r: null, lds: [null, null], K: null })); for (const s of this.slots) this.idle(s); for (const k in START) this.arm(this.slots[k], START[k]);
     this.fslots = FSLOTS.map((s, i) => ({ ...s, i, type: null, lv: 0, cd: 0, armed: 1, on: 0 }));
     this.over = 0; this.pile = 0; this.pileMax = 0; this.surge = 0; this.surgeT = 3; this.sunX = 9999; this.losses = 0; this.alive = 0; this.inc = 0; this.incR = 0;
-    this.wallH = wallHOf(0); this.plan = nightPlan(1); this.dayLen = 30; this.cmd = cmdNew(); this.camp = campNew(); this.mfx = {}; this.fed = 0; this.vol = this.rain = this.trT = 0; this.sqInit(); this.ratStart(); this.nextStudy(); this.duty();
+    this.wallH = wallHOf(0); this.plan = nightPlan(1); this.dayLen = 30; this.cmd = cmdNew(); this.camp = campNew(); this.mfx = {}; this.fed = 0; this.vol = this.rain = this.trT = 0; this.autoSh = 1; this.myAuto = 0; this.foe = {}; this.foeNew = 0; this.autoSk = 0; this.shL = []; this.sqInit(); this.ratStart(); this.nextStudy();
   }
   emit(t, o) { if (this.ev.length < 900) this.ev.push(Object.assign({ t }, o)); }
   wallCost() { return this.wall >= WALLMAX ? 1e99 : Math.round(TU.wall * Math.pow(TU.wallg, this.wall) * (this.ratWall || 1) / 10) * 10; }
@@ -66,10 +66,11 @@ export class Sim {
   buyWall() { const c = this.wallCost(); if (this.money < c) return false; this.money -= c; this.wall++; this.emit('wall', { lv: this.wall }); return true; }
 
   // ---------- 丧尸 ----------
+  get toughN() { return 1 + TU.tough[1] * Math.max(0, this.lv - TU.tough[0]); }
   add(type, x, lane) {
     if (this.n >= MAX) return -1; const i = this.n++, T = TYPES[type];
     this.x[i] = x; this.r0[i] = this.r[i] = T.r * (type === 0 ? rr(.94, 1.1) : 1); this.y[i] = this.r[i]; this.vx[i] = -T.sp; this.vy[i] = 0;
-    this.hp[i] = this.mhp[i] = T.hp * rr(.8, 1.2) * (1 + TU.tough[1] * Math.max(0, this.lv - TU.tough[0])); this.lane[i] = lane; this.zo[i] = rr(-.42, .42) / LANES; this.z[i] = (lane + .5) / LANES + this.zo[i];
+    this.hp[i] = this.mhp[i] = T.hp * rr(.8, 1.2) * this.toughN; { const k = TYK[type]; if (!this.foe[k]) this.foeSee(k); } this.lane[i] = lane; this.zo[i] = rr(-.42, .42) / LANES; this.z[i] = (lane + .5) / LANES + this.zo[i];
     this.ct[i] = this.life[i] = this.fl[i] = this.tum[i] = this.burn[i] = this.bd[i] = this.hit[i] = this.rot[i] = 0; this.ph[i] = rand(); this.drv[i] = rr(.72, 1.22); this.sp[i] = T.sp * rr(.8, 1.25); this.im[i] = 1 / T.m; this.ax[i] = this.x[i]; this.ay[i] = this.y[i]; this.avx[i] = this.avy[i] = this.hs[i] = this.ant[i] = 0; this.an[i] = 255; this.tp[i] = 0;
     this.slT[i] = this.slK[i] = this.et[i] = this.mad[i] = this.es[i] = this.dn[i] = 0; this.eye[i] = 0; this.dz[i] = this.by[i] = this.why[i] = this.rg[i] = this.mi[i] = this.fr[i] = this.dro[i] = 0; this.type[i] = type; this.st[i] = 0; this.vr[i] = (rand() * 8) | 0; this.con[i] = 0; this.slow[i] = 1; this.id[i] = ++this.uid; return i;
   }
@@ -82,18 +83,18 @@ export class Sim {
   kill(i, c, burnt) {
     if (this.st[i]) return; const ty = this.type[i], T = TYPES[ty], sun = c === 'sun';
     this.st[i] = 1; this.ct[i] = 0; this.why[i] = WHY[c] || 1; this.life[i] = this.mi[i] === 255 ? .01 : sun ? rr(.5, 1.3) : this.burn[i] > 0 ? rr(2, 3.4) : rr(6, 10); if (ty === 2) this.life[i] *= 1.2; if (ty === 9 && !sun) { this.st[i] = 0; this.burstBall(i, 0); } if (ty > 9) { this.life[i] = 1.8; this.im[i] = 1 / 400; this.emit(sun ? 'gflee' : 'gdie', { x: this.x[i], y: this.y[i], z: this.z[i], ty }); if (sun) { this.life[i] = 1.8; if (this.boss && this.id[i] === this.boss.id) this.bossGone('sun'); } else if (this.boss && this.id[i] === this.boss.id) this.bossDown(this.x[i], this.y[i], this.z[i]); if (ty === 13 && !sun) for (let q = 0; q < 46 && this.n < 7900; q++) { const a = rr(0, 6.28), d = Math.sqrt(rand()) * 60, j = this.add(0, this.x[i] + Math.cos(a) * d, clamp((this.z[i] * LANES + rr(-2.6, 2.6)) | 0, 0, LANES - 1)); if (j < 0) break; this.y[j] = this.ay[j] = 60 + Math.sin(a) * d * .8; this.vx[j] = rr(-260, 160); this.vy[j] = rr(0, 220); this.fl[j] = .3; this.tum[j] = GU + rr(.2, 1); } } this.im[i] *= 1.6;
-    const k = sun ? .4 : 1, p = T.pay * TU.pay * k * this.scrapK * this.ratPart; this.money += p; this.earned += p; this.incA = (this.incA || 0) + p; this.kills++; const f = burnt && this.by[i] ? this.slots[this.by[i] - 1] : null; if (f && f.G) { f.kills++; c = f.type; } this.addRP((T.rp || (ty === 2 ? 5 : 1)) * TU.rp * k * this.ratRP, c); if (f) c = 'fire'; this.incB = (this.incB || 0) + TU.rp * k;
+    if (!sun) this.foeDie(TYK[ty]); const k = sun ? .4 : 1, p = T.pay * TU.pay * k * this.scrapK * this.ratPart; this.money += p; this.earned += p; this.incA = (this.incA || 0) + p; this.kills++; const f = burnt && this.by[i] ? this.slots[this.by[i] - 1] : null; if (f && f.G) { f.kills++; c = f.type; } this.addRP((T.rp || (ty === 2 ? 5 : 1)) * TU.rp * k * this.ratRP, c); if (f) c = 'fire'; this.incB = (this.incB || 0) + TU.rp * k;
     this.emit('die', { x: this.x[i], y: this.y[i], z: this.z[i], c, ty }); if (ty === 3 && !sun) { this.life[i] = .01; this.shed(i, 0, 1, 210); if (this.gasQ.length < 60) this.gasQ.push([this.x[i], this.y[i], this.z[i]]); }       // 胀气的一死就炸，下一步再炸，免得一串套一串
   }
   // ---------- 一步 ----------
   step() {
     const dt = DT; this.t += dt; this.wallH += (wallHOf(this.wall) - this.wallH) * .06;
-    this.phaseStep(dt); this.spawnStep(dt); this.lightStep(dt); this.eliteStep(dt); this.bossStep(dt); this.weaponStep(dt); this.cmdStep(dt); this.myStep(dt); this.supStep(dt); this.ratStep(dt); this.campStep(); this.sqStep(dt); this.birdStep(dt); this.fieldStep(dt); if (this.gasQ.length) for (const q of this.gasQ.splice(0, 6)) this.bang(...q, .03, 0, 'gas'); this.physics(dt); this.statStep(dt);
+    this.phaseStep(dt); this.spawnStep(dt); this.lightStep(dt); this.eliteStep(dt); this.bossStep(dt); this.weaponStep(dt); this.cmdStep(dt); this.myStep(dt); this.supStep(dt); this.ratStep(dt); this.dozeStep(dt); this.aidStep(dt); this.campStep(); this.sqStep(dt); this.birdStep(dt); this.fieldStep(dt); if (this.gasQ.length) for (const q of this.gasQ.splice(0, 6)) this.bang(...q, .03, 0, 'gas'); this.physics(dt); this.statStep(dt);
   }
   smallWave(w) { this.queue.push({ n: w.n, rate: w.n / (3.2 - 1.4 * young(this.lv)), small: 1 }); }
   phaseStep(dt) {
     this.pt += dt; const P = this.plan; for (const k in this.cd) if (this.cd[k] > 0) this.cd[k] = Math.max(0, this.cd[k] - dt); if (this.lumT > 0) this.lumT -= dt;
-    if (this.phase === 'day') { this.strayStep(dt); if (!this.dusk && P.small.length && young(this.lv) && this.pt > this.dayLen - TU.sm[3]) { this.dusk = 1; this.smallWave(P.small[0]); } if (this.pt >= this.dayLen) this.startNight(); }
+    if (this.phase === 'day') { if (!this.dusk && P.small.length && young(this.lv) && this.pt > this.dayLen - TU.sm[3]) { this.dusk = 1; this.smallWave(P.small[0]); } if (this.pt >= this.dayLen) this.startNight(); }
     else if (this.phase === 'night') {
       while (P.small.length && P.small[0].t <= this.pt) this.smallWave(P.small.shift());
       while (P.birds.length && P.birds[0].t <= this.pt) this.flock(P.birds.shift());
@@ -105,16 +106,9 @@ export class Sim {
     } else if (this.phase === 'dawn') { if (this.pt > 1.1) this.sunX -= this.sunV * dt; if (this.pt > 6.5) { this.best = Math.max(this.best, this.night); this.night++; this.toDay(true); } }
     else if (this.phase === 'lost') { if (this.pt > 6.5) this.toDay(false); }
   }
-  // 白天零星走来几只（12-26 她要的：“让丧尸在白天也来一些零星的, 增加一些氛围感”）。走得慢，让太阳晒得冒烟，从画面外头进来；几只值班的鼠会打。不算进尸潮，也不影响输赢
-  strayStep(dt) {
-    if ((this.sg -= dt) > 0) return; this.sg = rr(2.2, 4.6); if (this.pt > this.dayLen - 5 || this.alive > 3) return;
-    const z = rand(), v = this.seeR ? Math.max(430, this.seeR + 40) - z * SHX : 1e9, i = this.add(0, Math.min(this.spawnX + 40, v) + rr(0, 90), Math.min(LANES - 1, (z * LANES) | 0)); if (i < 0) return; this.sp[i] *= rr(.55, .85); this.hp[i] *= .7;
-  }
-  // 白天谁值班：先是狙击手、步枪，不够了再叫机枪；点点和奶油歇着
-  duty() { const N = this.slots.filter(s => s.r).length, m = N < 7 ? 1 : N < 16 ? 2 : 3, o = { snipe: 0, rifle: 1, lmg: 2, hmg: 3 }; for (const s of this.slots) s.duty = 0; this.slots.filter(s => s.r && s.g && s.G && o[s.G.line] !== undefined).map(s => [s, o[s.G.line] + (s.r.core ? 9 : 0) + rand() * 1.4]).sort((a, b) => a[1] - b[1]).slice(0, m).forEach(q => { q[0].duty = 1; }); this.sg = rr(.2, 1.2); }
   replan() { this.plan = nightPlan(this.night); }
   startNight() { if (this.campOn && !this.fed) this.eat(); this.sqNight(); this.cmdNight(); for (const k in this.cd) if (this.cd[k] > 900) this.cd[k] = 0; this.phase = 'night'; this.pt = 0; this.plan = nightPlan(this.night); if (this.dusk) this.plan.small.shift(); this.dusk = 0; this.bell = this.horde = false; this.over = 0; this.pileMax = 0; this.sunX = 9999; this.nk = this.kills; this.ratNight(); this.bossNight(); this.emit('night', { n: this.night }); }
-  toDay(won) { this.phase = 'day'; this.pt = 0; this.over = this.dusk = 0; this.sunX = 9999; this.won = won; for (let i = this.n - 1; i >= 0; i--) if (!won || !this.st[i]) this.del(i); this.gridN = 0; this.lumT = 0; this.queue.length = this.gasQ.length = this.pools.length = this.shells.length = this.birds.length = this.acid.length = this.hurl.length = this.subs.length = this.lures.length = this.planes.length = this.marks.length = this.doz.length = 0; this.rally = this.rapid = this.hoseT = 0; this.cmdDay(won); this.sqDay(won); this.campDay(won); this.ratDay(won); for (const s of this.slots) this.idle(s); this.duty(); this.plan = nightPlan(this.night); this.emit('day', { won, n: this.night }); }
+  toDay(won) { this.phase = 'day'; this.pt = 0; this.over = this.dusk = 0; this.sunX = 9999; this.won = won; for (let i = this.n - 1; i >= 0; i--) if (!won || !this.st[i]) this.del(i); this.gridN = 0; this.lumT = 0; this.queue.length = this.gasQ.length = this.pools.length = this.shells.length = this.birds.length = this.acid.length = this.hurl.length = this.subs.length = this.lures.length = this.planes.length = this.marks.length = this.doz.length = 0; this.rally = this.rapid = this.hoseT = 0; this.cmdDay(won); this.sqDay(won); this.campDay(won); this.ratDay(won); for (const s of this.slots) this.idle(s); this.plan = nightPlan(this.night); this.emit('day', { won, n: this.night }); }
   lose() { this.bossGone('lost'); this.phase = 'lost'; this.left = this.plan.T - this.pt; this.pt = 0; this.losses++; this.queue.length = 0; this.emit('lost', { left: this.left }); }
   spawnStep(dt) {
     const P = this.plan;
@@ -151,7 +145,7 @@ export class Sim {
   // ---------- 天上飞的 ----------
   flock({ c, v }) { // 一群从天边过来
     const h = this.wallH + 120, B = (o) => this.birds.push({ x: this.spawnX + rr(0, 200), y: h + rr(0, 130), z: rr(.1, .9), vx: -200, vy: 0, st: 0, t: rr(0, 9), cd: rr(.4, 3.4), a: rr(0, 6.28), dir: -1, hit: 0, ...o });
-    for (let k = 0; k < c; k++) B({ v: 0, hp: 60, sp: rr(185, 235), R: rr(70, 150) }); for (let k = 0; k < v; k++) B({ v: 1, hp: 460, sp: rr(66, 80), y: h + rr(30, 90), x: this.spawnX + 60 + k * rr(90, 200), load: (rand() * 8) | 0, dx: rr(-46, -20) }); this.emit('birds', { c, v });
+    for (let k = 0; k < c; k++) B({ v: 0, hp: 60, sp: rr(185, 235), R: rr(70, 150) }); for (let k = 0; k < v; k++) B({ v: 1, hp: 460, sp: rr(66, 80), y: h + rr(30, 90), x: this.spawnX + 60 + k * rr(90, 200), load: (rand() * 8) | 0, dx: rr(-46, -20) }); if (c) this.foeSee('crow'); if (v) this.foeSee('vult'); this.emit('birds', { c, v });
   }
   birdStep(dt) {
     const cap = Math.min(8, 1 + (this.lv - 3)); let busy = 0; for (const s of this.slots) s.eye = 0; for (const b of this.birds) if (b.st === 2 || b.st === 3) { busy++; b.tgt.eye = 1; }
@@ -168,20 +162,21 @@ export class Sim {
         b.cd -= dt; if (b.st === 1 && b.cd <= 0 && busy < cap && this.phase === 'night') { const L = this.slots.filter(s => s.r && s.type && !s.eye && s.pin <= 0); b.cd = .5; if (L.length) { b.tgt = L[(rand() * L.length) | 0]; b.tgt.eye = 1; b.st = 2; busy++; } }
       } else { const s = b.tgt; tx = s.x + 18; ty = this.wallH + s.y + 35; b.z += (s.z - b.z) * .05; sp = 270; turn = 5.4;
         if (b.st === 2 && Math.hypot(b.x - tx, b.y - ty) < 13) { b.st = 3; b.pt = rr(2.4, 3.6); this.emit('caw', {}); }
-        if (b.st === 3) { b.pt -= dt; s.pin = .35; b.x += (tx + 5 * Math.sin(b.t * 9) - b.x) * .2; b.y += (ty + 5 * Math.abs(Math.sin(b.t * 7)) - b.y) * .2; b.vx = -40; b.vy = 0; b.dir = -1; if (rand() < dt * 5) this.emit('peck', { x: b.x - 8, y: b.y - 6, z: s.z }); if (b.pt <= 0) { b.st = 1; b.cd = rr(4, 8); b.vx = 120; b.vy = 160; } continue; } }
+        if (b.st === 3) { b.pt -= dt; s.pin = .35; this.wound(s, 6 * dt, .35); b.x += (tx + 5 * Math.sin(b.t * 9) - b.x) * .2; b.y += (ty + 5 * Math.abs(Math.sin(b.t * 7)) - b.y) * .2; b.vx = -40; b.vy = 0; b.dir = -1; if (rand() < dt * 5) this.emit('peck', { x: b.x - 8, y: b.y - 6, z: s.z }); if (b.pt <= 0) { b.st = 1; b.cd = rr(4, 8); b.vx = 120; b.vy = 160; } continue; } }
       const ax = tx - b.x, ay = ty - b.y, d = Math.hypot(ax, ay) || 1, q = Math.min(1, turn * dt); b.vx += (ax / d * sp - b.vx) * q; b.vy += (ay / d * sp - b.vy) * q; b.x += b.vx * dt; b.y += b.vy * dt; if (Math.abs(b.vx) > 24) b.dir = b.vx < 0 ? -1 : 1;
     }
   }
   dropOne(b, live) { // 抓着的那只掉下来：活着扔上墙头，或者连鸟一起打下来
+    if (live) { this.hurlNew({ T: .8, x0: b.x, y0: b.y - 34, z: b.z, x1: b.x - 10, v: b.load }); b.load = -1; this.emit('drop', { x: b.x, y: b.y, z: b.z }); return; }
     const l = clamp((b.z * LANES) | 0, 0, LANES - 1), i = this.add(0, b.x, l); if (i < 0) return; this.vr[i] = b.load; this.z[i] = b.z; this.y[i] = this.ay[i] = b.y - 34; this.ax[i] = b.x; this.vx[i] = b.vx * .6; this.vy[i] = 0; this.fl[i] = live ? .25 : .9; b.load = -1; if (live) this.tp[i] = 1; else this.kill(i, 'fall'); this.emit(live ? 'drop' : 'lose1', { x: b.x, y: b.y, z: b.z });
   }
   // 墙头上的那只往最近的鼠那儿去，够着了就扑住，鼠打不了枪；扑上几秒自己也让鼠推下去了
   topGo(i, dt) {
     let s = this.slots[this.tp[i] - 2]; if (!s) { let d = 1e9, k = 0; const any = this.slots.some(q => q.r && q.row === 'front'); for (const q of this.slots) { if (!q.r || any && q.row !== 'front' || q.row === 'tower') continue; const e = Math.hypot(q.x + 12 - this.x[i], (q.z - this.z[i]) * SHY) + (q.x > this.x[i] ? 40 : 0); if (e < d) { d = e; k = q.i; s = q; } } if (!s) return -this.sp[i] * .5; this.tp[i] = k + 2; this.lane[i] = clamp((s.z * LANES) | 0, 0, LANES - 1); }
-    if (!s.r) { this.tp[i] = 1; return 0; } const dx = s.x + 15 - this.x[i]; if (Math.abs(dx) < 9) { s.pin = .35; if (this.type[i] === 6) this.wound(s, 16 * dt, .35); this.hp[i] -= this.mhp[i] * dt / 7; if (this.hp[i] <= 0) this.kill(i, 'melee'); return 0; } return Math.sign(dx) * this.sp[i] * .8;
+    if (!s.r) { this.tp[i] = 1; return 0; } const dx = s.x + 15 - this.x[i]; if (Math.abs(dx) < 9) { s.pin = .35; this.wound(s, (this.type[i] === 6 ? 16 : 7) * dt, .35); this.hp[i] -= this.mhp[i] * dt / 7; if (this.hp[i] <= 0) this.kill(i, 'melee'); return 0; } return Math.sign(dx) * this.sp[i] * .8;
   }
-  flak(X, Y, R, d) { this.emit('flak', { x: X, y: Y, R }); for (const b of this.birds) { if (b.st >= 8) continue; const e = Math.hypot(b.x + b.z * SHX - X, b.y + b.z * SHY - Y) - (b.king ? 60 : b.v ? 16 : 6); if (e < R) this.birdHurt(b, d * (1 - .5 * Math.max(0, e) / R)); } }
-  birdHurt(b, d) { if (b.st >= 8) return; b.hp -= d; b.hit = 1; if (b.hp > 0) return; if (b.king) this.bossDown(b.x, b.y, b.z); else if (b.v && b.load >= 0) this.dropOne(b, 0); b.st = 8; b.vx *= .5; b.vy = 60; b.a = rr(-9, 9); const p = (b.v ? 24 : 4) * TU.pay * this.scrapK; this.addRP(b.v ? 20 : 4, 'aa'); this.money += p; this.earned += p; this.incA = (this.incA || 0) + p; this.kills++; this.emit('bdie', { x: b.x, y: b.y, z: b.z, v: b.v }); }
+  flak(X, Y, R, d) { this.emit('flak', { x: X, y: Y, R }); for (const b of this.air()) { if (b.st >= 8) continue; const e = Math.hypot(b.x + b.z * SHX - X, b.y + b.z * SHY - Y) - (b.king ? 60 : b.v || b.hz ? 16 : 6); if (e < R) this.birdHurt(b, d * (1 - .5 * Math.max(0, e) / R)); } }
+  birdHurt(b, d, c = 'aa') { if (b.hz) return this.hurlHurt(b, d, c); if (b.st >= 8) return; b.hp -= d; b.hit = 1; if (b.hp > 0) return; if (b.king) this.bossDown(b.x, b.y, b.z); else if (b.v && b.load >= 0) this.dropOne(b, 0); this.foeDie(b.king ? 'king' : b.v ? 'vult' : 'crow'); b.st = 8; b.vx *= .5; b.vy = 60; b.a = rr(-9, 9); const p = (b.v ? 24 : 4) * TU.pay * this.scrapK; this.addRP(b.v ? 20 : 4, c); this.money += p; this.earned += p; this.incA = (this.incA || 0) + p; this.kills++; this.emit('bdie', { x: b.x, y: b.y, z: b.z, v: b.v }); }
   // 场上有诱饵：近的往那儿挤，挤到跟前就围着打转
   lureV(i, m) { const v = this.sp[i] * this.slow[i] * m; for (const L of this.lures) { const d = L.x - this.x[i]; if (Math.abs(d) < 330 && Math.abs(this.z[i] - L.z) < .75) { if (rand() < .02) { const t = clamp((L.z * LANES) | 0, 0, LANES - 1); this.lane[i] += Math.sign(t - this.lane[i]); } return Math.abs(d) < 14 ? 0 : Math.sign(d) * v; } } return -v; }
   avTop(x) { let a = 0; for (let l = 0; l < LANES; l++) a += this.topAt(l, x); return a / LANES; }
@@ -256,4 +251,4 @@ export class Sim {
     this.incT = (this.incT || 0) + dt; if (this.incT > 5) { this.inc += ((this.incA || 0) / this.incT - this.inc) * .35; this.incA = 0; this.incT = 0; }
   }
 }
-for (const M of [Fire, Support, Rats, Elite, Boss, MyGun, Tech, Cmd, Camp, Squad]) for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(M))) { if (k in Sim.prototype) throw Error('重名：' + k); Object.defineProperty(Sim.prototype, k, d); }
+for (const M of [Fire, Support, Rats, Elite, Boss, MyGun, Tech, Cmd, Camp, Squad, Shift, Med, Foes]) for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(M))) { if (k in Sim.prototype) throw Error('重名：' + k); Object.defineProperty(Sim.prototype, k, d); }

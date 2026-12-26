@@ -19,7 +19,7 @@ export const elitePlan = (N, tH, T) => {
   return { list: L.sort((a, b) => a.t - b.t), types: o };
 };
 // 高级丧尸越往后越结实（普通的一直是 100 血）
-const tough = p => { const u = Math.max(0, p - 1.6); return 1.25 + .95 * u + .25 * u * u; };
+export const tough = p => { const u = Math.max(0, p - 1.6); return 1.25 + .95 * u + .25 * u * u; };
 const HOLD = { 5: 330, 7: 390, 8: 350 };       // 站在多远的地方不往前走
 export const Elite = {
   isKin(i) { return this.type[i] === 6 && !this.st[i] && !this.tp[i] && this.fl[i] <= 0 && this.tum[i] <= 0; },

@@ -95,9 +95,21 @@ def puts(name, d): im = (np.clip(np.dstack([d, np.zeros(d.shape[:2])]), 0, 1) * 
 def shade(which): puts({'town': 'town_s', 'yard': 'yard_s', 'top': 'wall_top_s', 'face': 'wall_face_s'}[which], dark({'town': 'town', 'yard': 'yard', 'top': 'wall_top', 'face': 'wall_face'}[which]))        # 城外的在 land() 里
 def town(w='town'): T = ld(w); Y = rs(ld(w + '_y')[..., 0], T.shape[1], T.shape[0], Image.BILINEAR) * 1600; put(w, bleed(haze(sharp(grade(T[..., :3], .78, 1.1, 1.0), T[..., 3]), Y), T[..., 3]), T[..., 3], 84); normal(w + '_n', w + '_n'); e = ld(w + '_e'); put(w + '_e', e[..., :3] * e[..., 3:], None, 84)
 def walltop(): T = ld('wall_top'); put('wall_top', bleed(sharp(grade(T[..., :3], .86, 1.12, .98), T[..., 3], .7), T[..., 3]), T[..., 3], 88); normal('wall_top_n', 'wall_top_n'); e = ld('wall_top_e'); put('wall_top_e', e[..., :3] * e[..., 3:], None, 84)
+def small(out, NS, B, K=2.4): # 后院的小件：各裁掉空的，拼成一张；记着原点在哪。NS 是 {文件名: 图里叫什么}
+    ims = []; M = {}; W = 0; y = 0; F_ = {b: a for a, b in NS.items()}
+    for fn, i in NS.items(): T = ld(fn); c = bleed(sharp(grade(T[..., :3], .80, 1.1, 1.0), T[..., 3], .7), T[..., 3]); a = T[..., 3]; ys, xs = np.nonzero(a > .02); x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1; ims.append(np.dstack([c, a])[y0:y1, x0:x1]); M[i] = [0, y, int(x1 - x0), int(y1 - y0), round(float(-B[0] * K - x0), 1), round(float(B[3] * K - y0), 1)]; y += y1 - y0 + 2; W = max(W, x1 - x0)
+    o = np.zeros((y, W, 4), np.float32)
+    for (n, r), q in zip(M.items(), ims): o[r[1]:r[1] + r[3], :r[2]] = q
+    M = {n: [float(v) if i > 3 else int(v) for i, v in enumerate(r)] for n, r in M.items()}; im = (np.clip(o, 0, 1) * 255 + .5).astype(np.uint8); p = os.path.join(os.path.dirname(OUT.rstrip('/\\')), out); Image.fromarray(im).save(p + '.webp', quality=88, alpha_quality=95, method=5, exact=True); json.dump(dict(w=int(W), h=int(y), q=K, f=M), open(p + '.json', 'w'), separators=(',', ':')); print(out, im.shape, os.path.getsize(p + '.webp') // 1024, 'KB')
+    q = np.zeros((y // 2 + 1, W // 2 + 1, 3), np.float32)
+    for n, r in M.items(): # 亮灯那层，一半大小
+        e = ld(F_[n] + '_e'); e = np.clip(e[..., :3] * e[..., 3:], 0, 1); x0, y0 = round((-B[0] * K - r[4]) / 2), round((B[3] * K - r[5]) / 2); h, w = r[3] // 2, r[2] // 2; q[r[1] // 2:r[1] // 2 + h, :w] = e[y0:y0 + h, x0:x0 + w]
+    Image.fromarray((np.clip(q, 0, 1) * 255 + .5).astype(np.uint8)).save(p + '_e.webp', quality=86, method=5); print('亮灯', q.shape, os.path.getsize(p + '_e.webp') // 1024, 'KB')
 import sys
 if sys.argv[1:] == ['top']: walltop()  # 只切墙头
-elif sys.argv[1:] in (['town'], ['yard']): town(sys.argv[1])  # 只切村子、后院
+elif sys.argv[1:] in (['town'], ['yard']): town(sys.argv[1]); J = json.load(open(f'{OUT}/scene.json')); J['box'][sys.argv[1]] = list(BOX[sys.argv[1]]); json.dump(J, open(f'{OUT}/scene.json', 'w'), separators=(',', ':'))  # 只切村子、后院
+elif sys.argv[1:] == ['med']: small('med', {f'med{i}': f'med{i}' for i in range(4)}, (-216, -72, 268, 200))  # 医务室四级
+elif sys.argv[1:] == ['life']: small('life', {'life_' + n: n for n in 'table board bench fire cards beds saw stump'.split()}, (-120, -50, 150, 130))  # 后院日常的家什
 elif sys.argv[1:2] == ['shade']: [shade(w) for w in sys.argv[2:] or ['town', 'yard', 'top', 'face']]  # 只切光影层
 elif sys.argv[1:] == ['land']: J = json.load(open(f'{OUT}/scene.json')); [J.pop(k, 0) for k in ('front', 'shade')]; t = J['box']['trench']; land(J); J['box']['trench'] = t; json.dump(J, open(f'{OUT}/scene.json', 'w'), separators=(',', ':'))  # 只切城外
 elif sys.argv[1:] == ['trench']: J = json.load(open(f'{OUT}/scene.json')); trench(J); json.dump(J, open(f'{OUT}/scene.json', 'w'), separators=(',', ':'))  # 只切火沟
