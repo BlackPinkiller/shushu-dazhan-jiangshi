@@ -3,3 +3,7 @@ tools/.bake/
 tools/.shots/
 art/raw/
 __pycache__/
+tools/plan/as/
+tools/plan/s/
+tools/plan/guns/
+tools/plan/mice/

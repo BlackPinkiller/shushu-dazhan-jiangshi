@@ -1,0 +1,7 @@
+"""无头 Edge 截图：python shots.py 网页 出到哪 [宽x高] 名字=js …，一次开四个"""
+import sys, os, subprocess, tempfile, shutil, pathlib; from concurrent.futures import ThreadPoolExecutor
+src, out, size, *L = sys.argv[1:]; W, H = size.split('x'); out = pathlib.Path(out); out.mkdir(exist_ok=True); html = open(src, encoding='utf8').read(); E = next(p for p in (r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe', r'C:\Program Files\Microsoft\Edge\Application\msedge.exe') if os.path.exists(p))
+def go(q):
+    n, js = q.split('=', 1); f = out / f'_{n}.html'; f.write_text(html.replace('</body>', f"<script>window.onerror=(m,u,l,c)=>document.title='ERR '+m+' '+l+':'+c;setTimeout(()=>{{{js}}},400)</script></body>"), encoding='utf8'); prof = tempfile.mkdtemp(prefix='edgeshot'); wait = int(os.environ.get('WAIT', 9000))
+    r = subprocess.run([E, '--headless=new', '--mute-audio', '--enable-logging=stderr', '--hide-scrollbars', '--no-first-run', '--force-device-scale-factor=1', f'--user-data-dir={prof}', f'--window-size={W},{H}', *([f'--timeout={wait}'] if os.environ.get('REAL') else [f'--virtual-time-budget={wait}']), f'--screenshot={out / (n + ".png")}', f.as_uri()], capture_output=True, text=True, encoding='utf8', errors='ignore', timeout=100); shutil.rmtree(prof, ignore_errors=True); f.unlink(); return n, [l for l in r.stderr.splitlines() if ('CONSOLE' in l or 'Uncaught' in l) and 'chrome-extension' not in l][:int(os.environ.get('LINES', 3))]
+with ThreadPoolExecutor(4) as p: [print(*r) for r in p.map(go, L)]

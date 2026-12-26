@@ -1,0 +1,57 @@
+// 小队出去一趟：自己挑地点、挑人、装东西；一夜一夜走，一处一处搜。会失败。页面和 node 共用
+const R_ = Math.random, cl = (v, a, b) => Math.max(a, Math.min(b, v)), pickW = o => { let t = 0; for (const k in o) t += o[k]; let r = R_() * t; for (const k in o) if ((r -= o[k]) <= 0) return k; return Object.keys(o)[0]; };
+// d 单程几夜，risk 险度（四只熟手拿当时的枪正好是 1），at 第几小时露出来，w 翻出来各样东西的份量，hv 翻到装备的机会，of 是哪类装备，lock 有锁
+const PLACE = {
+  village: { n: '对岸村子', d: 1, risk: .40, at: 1.9, w: { wood: 5, food: 3, part: 2, seed: 1 }, hv: .3, of: 'light', who: .10 },
+  farm: { n: '河边农庄', d: 1, risk: .45, at: 1.9, w: { food: 6, seed: 3, wood: 1 }, hv: .1, of: 'light', who: .05 },
+  gas: { n: '公路加油站', d: 1, risk: .55, at: 2.4, w: { part: 5, fuel: 4, food: 1 }, hv: .3, of: 'light', who: .04 },
+  post: { n: '河防哨所', d: 2, risk: .85, at: 2.4, w: { ammo: 5, shell: 3, part: 2 }, hv: 1.7, of: 'any', lock: 1, who: .02 },
+  market: { n: '惠民超市', d: 2, risk: .80, at: 2.9, w: { food: 9, med: 1, part: 1 }, hv: .1, of: 'light', who: .06 },
+  police: { n: '警察局', d: 2, risk: .95, at: 4, w: { ammo: 6, med: 1, part: 2 }, hv: 1.1, of: 'light', lock: 1, who: .03 },
+  clinic: { n: '镇卫生院', d: 2, risk: .90, at: 7.9, w: { med: 7, food: 1 }, hv: .1, of: 'light', who: .10 },
+  store: { n: '五金建材行', d: 2, risk: .75, at: 5.6, w: { part: 5, wood: 4, build: 2 }, hv: .2, of: 'light', who: .03 },
+  school: { n: '镇中学', d: 3, risk: .95, at: 9.3, w: { book: 6, food: 1, wood: 2 }, hv: .3, of: 'light', who: .12 },
+  rail: { n: '铁路货场', d: 3, risk: 1.35, at: 10, w: { part: 9, ammo: 2, build: 2 }, hv: 1.0, of: 'hmg', lock: 1, who: .03 },
+  quarry: { n: '采石场', d: 3, risk: 1.30, at: 12, w: { shell: 6, part: 3 }, hv: 1.0, of: 'art', who: .02 },
+  depot: { n: '陆军仓库', d: 4, risk: 1.95, at: 14, w: { ammo: 5, shell: 3, med: 1, part: 2 }, hv: 2.2, of: 'hmg', lock: 1, who: .04 },
+  dock: { n: '造船厂', d: 4, risk: 2.15, at: 19, w: { part: 7, build: 3, shell: 1 }, hv: 2.2, of: 'aa', lock: 1, who: .02 },
+  range: { n: '炮兵学校', d: 4, risk: 2.25, at: 23, w: { shell: 7, book: 2 }, hv: 2.2, of: 'art', lock: 1, who: .03 },
+  field: { n: '河西机场', d: 5, risk: 2.75, at: 29, w: { fuel: 4, part: 4, ammo: 2 }, hv: 2.6, of: 'sup', lock: 1, who: .03 },
+  lab: { n: '军工研究所', d: 5, risk: 3.10, at: 33, w: { book: 6, part: 2 }, hv: 2.8, of: 'any', lock: 1, who: .08 },
+};
+const GN = { wood: '木料', food: '口粮', part: '零件', ammo: '枪弹', shell: '炮弹', med: '药', seed: '种子', fuel: '汽油', book: '书和图纸', build: '建材' };
+// 拿什么枪：pw 火力，in 屋里，kg 多重，am 打一仗耗几份弹，noi 多响
+const GUN = { pistol: { n: '手枪', pw: .45, in: .5, kg: 1, am: 0, noi: 1 }, rifle: { n: '步枪', pw: 1, in: .8, kg: 4, am: .5, noi: 1.2 }, smg: { n: '冲锋枪', pw: .95, in: 1.45, kg: 4, am: .9, noi: 1 }, shot: { n: '霰弹枪', pw: .8, in: 1.6, kg: 4, am: .6, noi: 1.3 }, lmg: { n: '轻机枪', pw: 1.9, in: 1.1, kg: 10, am: 1.7, noi: 1.7 }, gren: { n: '枪榴弹', pw: 1.35, in: .9, kg: 6, am: 1, noi: 1.8 }, snip: { n: '狙击枪', pw: 1.15, in: .4, kg: 5, am: .3, noi: .5 } };
+// 带什么：kg 多重
+const KIT = { food: { n: '口粮', kg: 1 }, ammo: { n: '弹药箱', kg: 3 }, med: { n: '急救包', kg: 1.5 }, tent: { n: '帐篷', kg: 6 }, pick: { n: '撬棍', kg: 3 }, rope: { n: '绳子', kg: 3 }, flare: { n: '照明弹', kg: 2 }, boom: { n: '炸药', kg: 5 } };
+const CARRY = 22, CART = { none: { n: '背着走', kg: 0, slow: 0, noi: 0 }, hand: { n: '手推车', kg: 60, slow: .15, noi: .25 }, mule: { n: '骡子', kg: 110, slow: 0, noi: .2 }, truck: { n: '卡车', kg: 420, slow: -.4, noi: .9 } };
+const BOND = ['头一回搭伙', '认得脚步声', '不用喊话', '互相盯着背后', '老搭档'], KNOW = ['没去过', '去过', '摸熟了', '有地图'];
+const SPIRIT = { safe: { n: '伤一只就回', hurt: 1, ammo: .35 }, plan: { n: '照计划', hurt: 2, ammo: .15 }, push: { n: '搜完再走', hurt: 9, ammo: -1 } };
+const load = (Q, P) => { let k = 0; for (const m of Q) k += GUN[m.gun].kg; for (const i in P.kit) k += KIT[i].kg * P.kit[i]; return k; }, room = (Q, P) => Q.length * CARRY + CART[P.cart || 'none'].kg;
+const lvK = l => .62 + .076 * l;
+// 单程走几夜：推车回来重一点慢一点，卡车快；摸得有地图的抄近道
+const legs = (L, cart, know, back) => { const s = CART[cart || 'none'].slow; return Math.max(1, Math.round(L.d * (1 + (s < 0 ? s : back ? s : 0)) - (know >= 3 && L.d > 2 ? 1 : 0))); };
+// Q：小队 [{n, gun, lv（那样武器的专精）, sc（侦察专精）, job}]；P：{pl, stay 待几夜, kit, cart, spirit, bond, know, era 这时候外头有多凶（1 是跟得上）}
+function trip(Q, P) {
+  const L = PLACE[P.pl], S = SPIRIT[P.spirit || 'plan'], C = CART[P.cart || 'none'], q = Q.map(m => ({ ...m, hp: 1, hurt: 0 })), n = q.length, g = { items: [], got: {}, hv: [], hurt: 0, kill: 0, nights: 0, spots: 0, log: [], end: 'ok', who: 0 }; let food = P.kit.food || 0, ammo = (P.kit.ammo || 0) * 5, med = P.kit.med || 0, cargo = 0, hunger = 0, boom = P.kit.boom || 0, flare = P.kit.flare || 0;
+  const am0 = Math.max(1, ammo), bond = P.bond || 0, know = P.know || 0, up = () => q.filter(m => !m.lost), sc = () => up().reduce((a, m) => Math.max(a, m.sc || 0), 0), pw = inn => up().reduce((a, m) => { const G = GUN[ammo > 0 ? m.gun : 'pistol']; return a + (inn ? G.pw * .4 + G.in * .6 : G.pw) * lvK(m.lv) * (m.hurt ? .45 : 1); }, 0) / 4 * (1 + .07 * bond) * (1 - .16 * hunger);
+  const quiet = () => cl(.42 + .045 * sc() + .05 * know + .03 * bond - .035 * (n - 4) - C.noi * .28 - (up().some(m => m.gun === 'lmg') ? .04 : 0), .06, .9), bag = () => room(q, P) - q.reduce((a, m) => a + GUN[m.gun].kg, 0) - food * KIT.food.kg - ammo / 5 * KIT.ammo.kg - med * KIT.med.kg - ['tent', 'pick', 'rope', 'flare', 'boom'].reduce((a, k) => a + KIT[k].kg * (P.kit[k] || 0), 0) - cargo, say = (k, o) => g.log.push({ k, night: g.nights, ...o });
+  // 打一仗：e 对面多厉害
+  const fight = (e, inn, ctx) => { let r = pw(inn) * .70 / e; if (r < 1 && flare && !inn) { flare--; r *= 1.35; ctx.flare = 1; } if (r < .9 && boom && inn) { boom--; r *= 1.5; ctx.boom = 1; } const use = up().reduce((a, m) => a + GUN[m.gun].am, 0) * (.45 + .75 * e / Math.max(.5, pw(inn))); const dry = ammo < use && ammo > 0; ammo = Math.max(0, ammo - use); if (dry) r *= .75; const kill = Math.round(e * (9 + R_() * 11) * (r < .6 ? .5 : 1)); g.kill += kill; let h = 0; const md = up().some(m => m.job === 'med'); for (const m of up()) if (R_() < cl(.075 / Math.pow(r, 1.9), .01, .6)) { if (med && (m.hurt || R_() < (md ? .75 : .45))) { med--; ctx.band = m.n; } else { m.hurt++; h++; ctx.hurt = m.n; } } g.hurt += h; ctx.kill = kill; ctx.r = r; ctx.dry = dry; return r; };
+  const flee = r => { // 突围：丢东西；再糟有鼠走散
+    const drop = cl(.65 - .08 * bond - r * .3, .1, .8); g.items = g.items.filter(() => R_() > drop); const lost = r < .42 && R_() < .5 - .07 * bond; if (lost) { const u = up().filter(m => m.job !== 'lead'); const m = u[(R_() * u.length) | 0]; if (m) { m.lost = 1; g.lost = m.n; } } g.end = lost ? 'lost' : 'break'; return { drop, lost: g.lost }; };
+  const night = (k, x = 1) => { g.nights++; const u = up().length; if (food >= u) food -= u; else { food = 0; hunger++; say('hungry', { h: hunger }); } if (P.kit.tent && k === 'camp') for (const m of up()) if (m.hurt && R_() < .4) { m.hurt = 0; say('rest', { who: m.n }); } };
+  const walk = (back, D) => { let left = legs(L, P.cart, know, back); while (left > .05) { left--; night('road'); if (R_() < .17 + .16 * L.risk * (1 + (back ? .25 : 0))) { const e = L.risk * P.era * (.35 + R_() * .75), c = { back }; if (R_() < quiet() + .08) { say('sneak', c); continue; } const r = fight(e, 0, c); if (r < .62) { Object.assign(c, flee(r)); say('rout', c); if (!back) return false; } else say('road', c); } if (!back && (hunger || up().filter(m => m.hurt).length >= S.hurt)) { say('turn', { why: hunger ? 'food' : 'hurt' }); return false; } } return true; };
+  const stop = back => { const u = up(), h = u.filter(m => m.hurt).length; if (h >= S.hurt || h >= u.length * .75) return 'hurt'; if (ammo / am0 < S.ammo && P.kit.ammo) return 'ammo'; if (food < u.length * legs(L, P.cart, know, 1) && (P.spirit || 'plan') !== 'push') return 'food'; if (bag() < 2) return 'full'; return ''; };
+  if (walk(0, L.d)) { say('arrive', {}); let noise = 0; out: for (let s = 0; s < P.stay; s++) { for (let k = 0; k < 3; k++) {
+    const c = { spot: g.spots, d: 0 }; noise += .1 + .02 * n + C.noi * .12; const e = L.risk * P.era * (.45 + .5 * R_() + .32 * noise); if (R_() > quiet() - noise * .22) { const r = fight(e, 1, c); if (r < .55) { Object.assign(c, flee(r)); say('rout', c); break out; } c.fight = 1; if (r < .85) { say('push', c); const w = stop(); if (w) { g.end = 'early'; g.why = w; say('leave', { why: w }); break out; } continue; } noise += .18; } else c.quiet = 1;
+    g.spots++; const eng = up().some(m => m.job === 'eng'), lk = L.lock ? (P.kit.pick || eng ? 1 : .35) : 1, times = 1 + (R_() < .55 + .05 * sc()) + (eng ? 1 : 0) * (R_() < .5), loot = []; for (let i = 0; i < times; i++) { const t = pickW(L.w), kg = 3 + R_() * 4; if (bag() < kg) break; cargo += kg; loot.push(t); g.items.push(t); } const hp = .06 * L.hv * lk * (1 + .35 * k * .5) * (P.m || 1); if (R_() < hp) { const t = pickW({ broke: 62, whole: 20, bp: 18 }), up1 = P.jump && L.risk > 1.5 && R_() < P.jump, it = { t, of: L.of === 'any' ? ['hmg', 'aa', 'art', 'sup'][(R_() * 4) | 0] : L.of, up: up1 ? 1 : 0 }, kg = t === 'bp' ? .5 : it.of === 'light' ? 5 : 28; if (bag() >= kg) { cargo += kg; g.items.push(it); c.hv = it; } else { c.miss = it; } } if (R_() < L.who * .33) { g.who++; c.who = 1; } c.loot = loot; if (c.quiet && !loot.length && !c.hv) c.none = 1; say('search', c); const w = stop(); if (w) { if (w === 'full') { g.why = w; say('leave', { why: w }); break out; } g.end = 'early'; g.why = w; say('leave', { why: w }); break out; } }
+    if (s < P.stay - 1) { night('camp'); if (R_() < .16 * L.risk) { const c = {}; const r = fight(L.risk * P.era * (.4 + .5 * R_()), 0, c); say('raid', c); if (r < .5) { Object.assign(c, flee(r)); break out; } } } } }
+  else g.end = g.end === 'ok' ? 'early' : g.end;
+  walk(1, L.d); for (const i of g.items) if (typeof i === 'string') g.got[i] = (g.got[i] || 0) + 1; else g.hv.push(i); if (hunger > 2 && g.end === 'ok') g.end = 'early'; if (g.end === 'ok' && g.spots < P.stay * 1.5 && g.why !== 'full') g.end = 'early'; else if (g.end === 'early' && g.spots >= P.stay * 1.5) g.end = 'ok'; g.left = { food, ammo: Math.round(ammo / 5 * 10) / 10, med }; g.bad = q.filter(m => m.hurt).map(m => [m.n, m.hurt]); g.team = q; return g;
+}
+// 自动装包：口粮按来回加待的夜数，弹药按大概要打几仗，装不下就少待一夜
+const autoPack = (Q, pl, stay, cart = 'none', have = {}) => { const L = PLACE[pl], n = Q.length, am = Q.reduce((a, m) => a + GUN[m.gun].am, 0); for (let st = stay; ; st--) { const k = { food: Math.ceil(n * (legs(L, cart, 0, 0) + legs(L, cart, 0, 1) + st - 1 + .4)), ammo: Math.max(1, Math.ceil(am * .95 * (.7 + L.d * .4 + st * .95) * Math.min(1.5, .6 + L.risk * .3) / 5)), med: 1 + (n >> 2) }; if (L.lock && !Q.some(m => m.job === 'eng')) k.pick = 1; if (have.flare && L.d > 3) k.flare = 1; if (have.boom && L.risk > 1.5) k.boom = 1; const P = { pl, stay: st, cart, kit: k }; if (st <= 1 || room(Q, P) - load(Q, P) > n * 3) return P; } };
+// 出发前的估计：跑几百遍
+const guess = (Q, P, N = 300) => { const o = { ok: 0, early: 0, break: 0, lost: 0, hurt: 0, nights: 0, spots: 0, hv: 0, got: {} }; for (let i = 0; i < N; i++) { const g = trip(Q, P); o[g.end]++; o.hurt += g.bad.length; o.nights += g.nights; o.spots += g.spots; o.hv += g.hv.length; for (const k in g.got) o.got[k] = (o.got[k] || 0) + g.got[k]; } for (const k of ['ok', 'early', 'break', 'lost', 'hurt', 'nights', 'spots', 'hv']) o[k] /= N; for (const k in o.got) o.got[k] /= N; return o; };
+if (typeof module !== 'undefined') module.exports = { PLACE, GUN, KIT, CART, SPIRIT, BOND, KNOW, GN, CARRY, trip, guess, autoPack, legs, load, room, lvK };
