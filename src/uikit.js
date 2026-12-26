@@ -10,9 +10,9 @@ export let S = null, G = null, K = 1, OX = 0, OY = 0, st = null;
 export const SZ = {}; const URLS = {}, PX = {}, SKIN = {}, HEADS = {};
 export const AS = new Proxy({}, { get: (_, n) => URLS[n] || '' }), im = (n, c = '', s = '') => `<img class="${c}" src="${AS[n]}" alt="" draggable="false" decoding="sync" style="${s}">`;
 const loadI = u => new Promise((r, no) => { const q = new Image(); q.onload = () => r(q); q.onerror = no; q.src = u; }), KEPT = [];
-export async function loadKit(src) {
-  const J = await (await fetch(src('art/ui.json'))).json(); Object.assign(SZ, J.S); const pose = Object.keys(SZ).filter(n => n.startsWith('k_') && n !== 'k_dd' && n !== 'k_ny'), L = [...Object.keys(SZ), ...pose.flatMap(n => [n + '_w', n + '_t'])];
-  await Promise.all(L.map(async n => { const u = src(`art/ui/${n}.webp`); URLS[n] = u.startsWith('data:') ? URL.createObjectURL(await (await fetch(u)).blob()) : new URL(u, document.baseURI).href; }));
+export async function loadKit(url, json) {
+  const J = await json('art/ui.json'); Object.assign(SZ, J.S); const pose = Object.keys(SZ).filter(n => n.startsWith('k_') && n !== 'k_dd' && n !== 'k_ny'), L = [...Object.keys(SZ), ...pose.flatMap(n => [n + '_w', n + '_t'])];
+  await Promise.all(L.map(async n => { URLS[n] = await url(`art/ui/${n}.webp`); }));
   const px = async n => { const q = await loadI(URLS[n]), c = el('canvas'); c.width = q.width; c.height = q.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(q, 0, 0); return x.getImageData(0, 0, c.width, c.height); };
   await Promise.all(pose.map(async n => { const [a, w, t] = await Promise.all([px(n), px(n + '_w'), px(n + '_t')]); PX[n.slice(2)] = { a, w: w.data, t: t.data }; }));
   for (const n in SZ) { const q = new Image(); q.src = URLS[n]; KEPT.push(q); }        // 先都读好，换图不会空一下

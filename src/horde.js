@@ -31,7 +31,7 @@ export class Horde {
     const x = s.x[i], l = s.lane[i], id = s.id[i], P = s.ph[i];
     if ((s.mi[i] & 24) === 24) { s.an[i] = 6; const c = this.bodies.C.crawl, sl = (s.topAt(l, x - 22) - s.topAt(l, x + 22)) / 44; this.ro = s.dro[i] + (-Math.atan(clamp(sl, -.5, 1.7)) - s.dro[i]) * this.kr; this.f = 1000 + c[0] + ((fr1(P * 1.5) * 8) | 0); return; }
     // 0 走 1 跑 2 抓墙 3 抬手挡眼 4 埋在里头挣 5 往上爬。换了一个动作至少做满半秒，免得来回闪
-    const sp = -s.avx[i], onG = s.ay[i] < s.r0[i] + 5; let w; if (onG && dep < 16) w = s.dz[i] && ty !== 2 ? 3 : sp < 16 && x < 60 ? 2 : sp > 88 ? 1 : 0; else if (dep > 22) w = 4; else w = x < 30 && dep < 14 ? 2 : 5;
+    const sp = this.run ? s.avx[i] : -s.avx[i], onG = s.ay[i] < s.r0[i] + 5; let w; if (onG && dep < 16) w = s.dz[i] && ty !== 2 ? 3 : sp < 16 && x < 60 ? 2 : sp > 88 ? 1 : 0; else if (dep > 22) w = 4; else w = x < 30 && dep < 14 ? 2 : 5;
     const a0 = s.an[i]; if (w !== a0 && (a0 === 255 || s.t - s.ant[i] > .5)) { s.an[i] = w; s.ant[i] = s.t; } else w = a0; const tilt = (id * 7919 % 100) / 100 - .5; let a, n;
     if (w === 0) { a = A.walk; n = fr1(P * .8) * 8; } else if (w === 1) { a = A.run; n = fr1(P) * 8; } else if (w === 2) { a = A.claw; n = fr1(P * 1.6) * 4; if (!onG) ro = tilt * .5; } else if (w === 3) { a = A.daze; n = fr1(P * .9) * 4; }
     else if (w === 4) { a = (id & 3) ? A.climb : A.tumble; n = fr1(P * .7 + id * .37) * a[1]; ro = tilt * 1.7; }
@@ -46,7 +46,7 @@ export class Horde {
     const x = s.x[i], y = s.y[i], l = s.lane[i], dep = Math.max(0, s.topAt(l, x) - y - s.r[i]);
     // 埋得深不深，从上往下和从正面往里各算一遍，取浅的：前面三排都把它挡严了才不画，露在正面的不管上头压多高都画
     let hid = 0; if (dep > 0) { for (let n = 1; n <= 3 && n <= l; n++) hid += clamp(s.topAt(l - n, x + 9 * n) - y + 4 - 19 * n, 0, 18); if (hid > dep) hid = dep; } hid = s.hs[i] += (hid - s.hs[i]) * (s.hs[i] > 54 ? this.kb : this.ka); if (hid > 46) return;
-    const st = s.st[i], burn = s.burn[i], hit = s.hit[i]; let L = (1 - .5 * clamp(hid / 58)) * (.84 + .3 * (id * 61 % 17) / 17) * (1 + nl * (.12 + .62 * this.dim(x + ox, y + oy + 14))), cr = L * .97, cg = L, cb = L * 1.03, al = 1; s.lu[i] = L; if (hit > 0) { cr += hit * .5; cg += hit * .4; cb += hit * .3; }
+    const st = s.st[i], burn = s.burn[i], hit = s.hit[i]; let L = (1 - .5 * clamp(hid / 58)) * (.84 + .3 * (id * 61 % 17) / 17) * (1 + nl * (.12 + .62 * this.dim(x + ox, y + oy + 14))), cr = L * .97, cg = L, cb = L * 1.03, al = this.al; s.lu[i] = L; if (hit > 0) { cr += hit * .5; cg += hit * .4; cb += hit * .3; }
     if (st) { const u = s.ct[i] / s.life[i], w = s.why[i]; al = clamp((1 - u) * 4.5); cr *= .8; cg *= .75; cb *= .75; if (s.life[i] < 1.4 || burn > 0 || w >= 4) { const q = s.life[i] < 1.4 ? clamp(u * 3) : .75; cr *= 1 - .8 * q; cg *= 1 - .84 * q; cb *= 1 - .84 * q; } } else if (burn > 0) { cr *= .46; cg *= .37; cb *= .34; } else if (s.mad[i] > 0) { cr *= 1.1; cg *= .97; cb *= .95; }
     const fog = .04 + .16 * zz, mi = s.mi[i], g = s.rg[i] - 1, P = EZ ? EZ.p : ty === 2 ? Z.pb : ty === 3 ? Z.pg : Z.pn[s.vr[i]]; let sx, sy;
     if (g >= 0) { // 布娃娃；爬起来的头三分之一秒从瘫着的样子慢慢对上画好的动作
@@ -65,7 +65,7 @@ export class Horde {
         const piv = f < 1000 ? 18 : 3, q = this.made(f, keepOf(m0 & 63, id), kd > 1 ? 32 + kd : EZ ? 12 + ty : ty === 2 ? 9 : ty === 3 ? 8 : s.vr[i], P, ty, piv, kd);
         R.many(q, q.length / ST, sx, y1 + piv * sc, Math.cos(ro), Math.sin(ro), sc, cr, cg, cb, al, fog, ro); sy = y1 + (air ? 0 : f < 1000 ? 18 : 6) * sc;
       } else if (f >= 1000) { const fr = (EZ ? EZ.d : ty === 2 ? Z.db : Z.dn[ty === 3 ? 8 : s.vr[i]])[f - 1000], o = fr.o, C = Math.cos(ro), Q = Math.sin(ro), a = o[0] * sc, b = o[1] * sc - 3 * sc; S(fr, sx + C * a - Q * b, y1 + 3 * sc + Q * a + C * b, o[2] * sc, o[3] * sc, ro, cr, cg, cb, al, fog); sx += a; sy = y1 + o[1] * sc; }
-      else { sy = by + 18 * sc; const F = (EZ ? EZ.f : ty === 2 ? Z.brute : ty === 3 ? Z.gas : Z.n[s.vr[i]])[f], t = F.t || FULL, w = Art.ZS * sc, C = Math.cos(ro), Q = Math.sin(ro), u = t[4] * w, v = t[5] * w; S(F.t || F, sx + C * u - Q * v, sy + Q * u + C * v, w * t[6], w * t[7], ro, cr, cg, cb, al, fog); }
+      else { sy = by + 18 * sc; const F = (EZ ? EZ.f : ty === 2 ? Z.brute : ty === 3 ? Z.gas : Z.n[s.vr[i]])[f], t = F.t || FULL, w = Art.ZS * sc, C = Math.cos(ro), Q = Math.sin(ro), u = t[4] * w, v = t[5] * w; S(F.t || F, sx + (this.run ? -C * u : C * u) - Q * v, sy + Q * u + C * v, w * t[6], w * t[7], ro, cr, cg, cb, al, fog, this.run); }
       if (kd === 1 && !(mi & HEAD)) this.hatAt(f, ty, sx, y1, ro, sc, cr, cg, cb, al, fog);
     }
     if (burn > 0 && hid < 30) { this.flames.push(sx, sy, sc * (st ? .85 : 1), id, -s.avx[i] / 600, st); this.bin[clamp(sy / 50 | 0, 0, 19) * 48 + clamp((sx + 40) / 60 | 0, 0, 47)]++; }
@@ -74,7 +74,7 @@ export class Horde {
   made(f, m, kind, P, ty, piv, kd = 0) { const key = ((f < 1000 ? f : f - 936) * 2048 + m) * 64 + kind; let q = this.box.get(key); if (!q) { if (this.box.size > 9000) this.box.clear(); this.box.set(key, q = frozen(P, this.X.stump, this.bodies.joints(f, ty, kd), 0, piv, m)); } return q; }
   // 钢盔：头在哪、脖子在哪
   hat(hx, hy, nx, ny, sc, cr, cg, cb, al, fog) { const t = this.KZ.helm.t, w = 14 * sc, a = Math.atan2(nx - hx, hy - ny), c = Math.cos(a), q = Math.sin(a), u = t[4] * w, v = t[5] * w; this.R.spr(t, hx + c * u - q * v, hy + q * u + c * v, w * t[6], w * t[7], a, cr, cg, cb, al, fog); }
-  hatAt(f, ty, x, y, ro, sc, ...col) { const J = this.bodies.at(f, ty, x, y, ro, sc, f < 1000 ? 18 : 3); this.hat(J[0], J[1], J[2], J[3], sc, ...col); }
+  hatAt(f, ty, x, y, ro, sc, ...col) { const J = this.bodies.at(f, ty, x, y, ro, sc, f < 1000 ? 18 : 3); const m = this.run ? 2 * x : 0, d = this.run ? -1 : 1; this.hat(m + d * J[0], J[1], m + d * J[2], J[3], sc, ...col); }
   // 照上一帧的样子画
   old(i, ty, sc, zz, sx, oy, id) {
     const s = this.sim, Z = this.Z, L = s.lu[i], f = s.fr[i], ro = s.dro[i], fog = .04 + .16 * zz, mi = s.mi[i], m0 = f >= 1000 && (mi & 24) === 24 ? mi & ~24 : mi, by = s.ay[i] - s.r0[i] + oy, C = Math.cos(ro), Q = Math.sin(ro);

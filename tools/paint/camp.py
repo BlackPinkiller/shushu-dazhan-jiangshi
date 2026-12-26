@@ -205,7 +205,7 @@ def jobs():
     J += [(f'x.nurw{k}', 'x', medic(k), 'nurse', pinny) for k in range(8)] + [(f'x.nurb{k}', 'x', wrap(k), 'nurse', pinny) for k in range(3)] + [(f'x.docc{k}', 'x', chart(k), 'doc', labcoat) for k in range(4)] + [(f'x.docw{k}', 'x', pace_(k), 'doc', labcoat) for k in range(8)] + [(f'x.pat{k}', 'x', patient(k), 'band', sling) for k in range(2)] + [(f'x.{n}{k}', 'x', f(k), 0, None) for n, (f, m) in DAILY.items() for k in range(m)]
     for e in (1, 2, 3):
         for r, f in (('r', RIFLE), ('m', LMG), ('g', GREN), ('s', SMG)): J += [(f'x.sq{e}{r}{k}', 'x', f[e](k, 1 + 'rmgs'.index(r)), e, webbing) for k in range(8)]
-    for look, (hat, wear) in enumerate(((2, webbing), ('officer', greatcoat))):
+    for look, hat, wear in ((1, 'officer', greatcoat),):        # 塔顶的指挥官架重机枪
         N = NP['hmg']; J += [(f'x.bos{look}a{k}', 'x', post_(look, float(a), 0), hat, wear) for k, a in enumerate(N)] + [(f'x.bos{look}r{k}', 'x', post_(look, float(a), 1), hat, wear) for k, a in enumerate(N)] + [(f'x.bos{look}i{k}', 'x', post_(look, .1, 0, (1, -1)[k]), hat, wear) for k in (0, 1)] + [(f'x.bos{look}s{k}', 'x', peer(look, (1, -1)[k]), hat, wear) for k in (0, 1)]
     return [(n, w, False, (-112, -152, 104, 14), None, 0, p, h, q) for n, w, p, h, q in J]
 def frame(i):

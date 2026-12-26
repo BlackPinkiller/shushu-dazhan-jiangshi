@@ -1,6 +1,23 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>鼠鼠大战僵尸</title>
-<link rel="stylesheet" href="src/ui.css"></head><body>
+<link rel="stylesheet" href="src/ui.css"><style>#load{background:#2a1d12 url(art/ui/draftb.webp) center/cover}#load .kp{background:url(art/ui/kraft.webp) center/100% 100%}#load em{background:url(art/ui/tape.webp) center/100% 100%}#load .tc{background:url(art/ui/c_tapec.webp) center/100% 100%}#load .tk i{background:url(art/ui/tapes.webp) 100% 0/auto 100%}</style></head><body>
 <canvas id="c"></canvas><div id="st"></div><div id="road" title="A / D、方向键、滚轮或拖动地面"><canvas></canvas></div>
-<div id="title"><h1>鼠鼠大战僵尸</h1><p>天亮之前，别让它们爬上来。</p><button id="go">开始游戏</button><button id="again" hidden>重新开始</button></div><div id="load">加载中……</div>
+<div id="title"><h1>鼠鼠大战僵尸</h1><p>天亮之前，别让它们爬上来。</p><button id="go">开始游戏</button><button id="again" hidden>重新开始</button></div>
+<div id="load"><div class="ldk"><span class="kp"></span><em></em><em></em><h2>鼠鼠大战僵尸</h2><div class="tw"><div class="tk"><i></i></div><span class="tc"></span></div><p><span>读取文件</span><b>0%</b></p></div></div>
+<script>
+{ const q = s => document.querySelector('#load ' + s), bar = q('.tk i'), say = q('p span'), num = q('b'); let P = 0, at = 0;
+  window.LD = { set(p, t) { if (p > P) { P = p; bar.style.transform = `translateX(${p * 100 - 100}%)`; num.textContent = Math.round(p * 100) + '%'; } if (t) say.textContent = t; },
+    read(f) { LD.set(.2 * f); }, err(m) { say.textContent = m; },
+    // 等这一步真画到屏幕上再接着干；切到后台时不画，所以给个上限。五分之一秒最多等一回：每等一回显卡都得先把手上的贴图装完，等多了加载慢半秒多
+    step(p, t) { LD.set(p, t); if (performance.now() - at < 200) return; return new Promise(r => { const k = setTimeout(r, 34); requestAnimationFrame(() => setTimeout(() => { clearTimeout(k); r(); })); }).then(() => { at = performance.now(); }); } };
+  addEventListener('error', e => { if (e.message && !document.body.classList.contains('ready')) LD.err('加载失败：' + e.message); });
+  // 打包以后用：图按字节塞在页里（tools/pack.py），用到哪张拆哪张
+  window.UNPACK = async () => { try {
+    const M = new Uint8Array(65536), L = new TextDecoder('windows-1252').decode(Uint8Array.from({ length: 256 }, (_, i) => i)), E = {}; for (let i = 0; i < 256; i++) M[L.charCodeAt(i)] = i; for (const e of document.querySelectorAll('script[data-u]')) E[e.dataset.u] = e;
+    const get = u => { const e = E[u], s = e.textContent, n = s.length, o = new Uint8Array(n); let k = 0; for (let i = 0; i < n; i++) { let c = M[s.charCodeAt(i)]; if (c === 61) c = M[s.charCodeAt(++i)] - 64 & 255; o[k++] = c; } delete E[u]; e.remove(); return o.subarray(0, k); }, B = {};
+    const { mods, json } = await new Response(new Blob([get('code')]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+    window.PK = { json: u => JSON.parse(json[u]), blob: u => B[u] ||= new Blob([get(u)], { type: 'image/webp' }) };
+    const add = (type, t) => { const s = document.createElement('script'); s.type = type; s.textContent = t; document.head.append(s); }; add('importmap', JSON.stringify({ imports: Object.fromEntries(Object.entries(mods).map(([k, v]) => ['sd/' + k, 'data:text/javascript;charset=utf-8,' + encodeURIComponent(v)])) })); add('module', 'import "sd/main"');
+  } catch (e) { LD.err('加载失败：' + e.message); } }; }
+</script>
 <script type="module" src="src/main.js"></script></body></html>

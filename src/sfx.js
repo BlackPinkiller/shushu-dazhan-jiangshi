@@ -77,3 +77,20 @@ export function yard(sr, c) {
 }
 /** 打得太快、听不出一发一发的：一圈连着的枪声，首尾接得上 */
 export function burst(sr, k, hz, m = 18) { const P = sr / hz, n = m * P | 0, d = new Float32Array(n), S = [0, 1, 2, 3, 4].map(() => shot(sr, k, 1)); for (let i = 0; i < m; i++) { const s = S[i % 5], o = (i + rr(-.035, .035)) * P, v = rr(.82, 1); for (let j = 0; j < s.length; j++) d[((o + j | 0) % n + n) % n] += s[j] * v; } for (let i = 0; i < n; i++) d[i] = Math.tanh(d[i] * .8); return level(d); }
+// 首尾接得上的一段：尾巴化到开头去
+function seam(d, k) { const n = d.length - k, o = new Float32Array(n); for (let i = 0; i < n; i++) o[i] = d[i]; for (let i = 0; i < k; i++) { const u = i / k; o[i] = d[i] * Math.sqrt(u) + d[n + i] * Math.sqrt(1 - u); } return o; }
+const even = d => { let q = 0; for (const x of d) q += x * x; q = .16 / Math.sqrt(q / d.length); return d.map(x => x * q); };
+export function downpour() { const sr = 24000, n = sr * 5, d = new Float32Array(n); let a = 0, b = 0; for (let i = 0; i < n; i++) { const w = R() * 2 - 1; a += (w - a) * .42; b += (a - b) * .06; d[i] = (a - b) * .5 + b * .55; } for (let k = 0; k < 900; k++) { const s = (R() * (n - 900)) | 0, f = 700 + R() * 2600, g = .12 + .5 * R() ** 5, l = 90 + R() * 260; for (let i = 0; i < l * 3; i++) d[s + i] += g * Math.exp(-i / l) * Math.sin(6.283 * f * i / sr * (1 + i / l * .05)); } return even(seam(d, sr * .8 | 0)); }
+export function gust() { const sr = 24000, n = sr * 9, d = new Float32Array(n); let a = 0, b = 0, c = 0; for (let i = 0; i < n; i++) { const t = i / sr, w = R() * 2 - 1, e = .5 + .3 * Math.sin(t * .9) + .2 * Math.sin(t * 2.3 + 1), f = .03 + .035 * e; a += (w - a) * f; b += (a - b) * f; c += (b - c) * .004; d[i] = (b - c) * (.35 + e); } return even(seam(d, sr * 1.4 | 0)); }
+// 一段火声。底子是压得很低的呼呼声，一阵大一阵小；中间是火苗扑动；再稀稀拉拉几下闷的噼啪（一阵一阵来，大多很轻）。两千赫兹往上比底子低二十几分贝，再多就是刺耳的沙沙声
+export function blaze(sr, jet) {
+  const n = (jet ? 4 : 9) * sr | 0, x = sr * .6 | 0, m = n + x, d = new Float32Array(m), pole = f => 1 - Math.exp(-2 * Math.PI * f / sr), slow = f => { const M = (m >> 6) + 2, e = new Float32Array(M), k = 1 - Math.exp(-2 * Math.PI * f * 64 / sr); let a = 0, b = 0, q = 0; for (let i = 0; i < M; i++) { a += (R() * 2 - 1 - a) * k; b += (a - b) * k; e[i] = b; q += b * b; } q = Math.sqrt(q / M); for (let i = 0; i < M; i++) e[i] /= q; return i => { const p = i >> 6, u = (i & 63) / 64; return e[p] + (e[p + 1] - e[p]) * u; }; };
+  const e1 = slow(.7), e2 = slow(jet ? 11 : 6.5), kb = pole(70), k1 = pole(jet ? 340 : 230), k2 = pole(jet ? 1300 : 950), k3 = pole(jet ? 240 : 200), k0 = pole(95); let b = 0, b0 = 0, a1 = 0, a2 = 0, c1 = 0, c2 = 0, h = 0;
+  for (let i = 0; i < m; i++) { b += (R() * 2 - 1 - b) * kb; b0 += (b - b0) * k0; const w = (b - b0) * 14; a1 += (w - a1) * k1; a2 += (a1 - a2) * k1; c1 += (w - c1) * k2; c2 += (c1 - c2) * k2; h += (c2 - h) * k3; const u = Math.max(0, Math.min(2.4, .8 + .55 * e2(i))), v = Math.max(.25, 1 + .3 * e1(i)); d[i] = v * (a2 * (jet ? 1 : 1.15) + (c2 - h) * u * (jet ? 1.5 : 1.5)); }
+  if (!jet) for (let t = .1; t < m / sr - .1;) { const N = 1 + (R() * R() * 5 | 0); for (let q = 0; q < N; q++) { const o = (t + q * rr(.02, .09)) * sr | 0, f = rr(420, 1700), dc = rr(.0025, .008) * sr, g = (.12 + .88 * R() ** 3) * 1.5, L = Math.min(dc * 7 | 0, m - o - 1); let z = 0; for (let i = 0; i < L; i++) { z += (R() * 2 - 1 - z) * .16; d[o + i] += g * Math.min(1, i / (sr * .0009)) * Math.exp(-i / dc) * (Math.sin(2 * Math.PI * f * i / sr) + z * .8); } } t += rr(.12, 1.1); }
+  const o = new Float32Array(n); let q = 0; for (let i = 0; i < n; i++) { const u = i < x ? i / x : 1; o[i] = i < x ? d[i] * Math.sqrt(u) + d[n + i] * Math.sqrt(1 - u) : d[i]; q += o[i] * o[i]; } q = .16 / Math.sqrt(q / n); for (let i = 0; i < n; i++) o[i] *= q; return o;
+}
+// 尸群的低吼：几十声叠在一起，压到一样响
+export function herd() { const c = crowd(24000, 9, 46); c.add(46); let q = 0; for (const x of c.d) q += x * x; q = .115 / Math.sqrt(q / c.d.length); return c.d.map(x => x * q); }
+// 开机时那一批放到另一个线程算（audio.js），这里是它要的单子和它从哪儿读这个文件
+export const JOB = { blast, flesh, dirt, groan, yard, blaze, downpour, gust, herd }, HERE = import.meta.url;
