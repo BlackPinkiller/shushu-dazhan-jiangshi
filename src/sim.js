@@ -13,8 +13,8 @@ export * from './base.js'; export { FIELD, WIREW } from './fire.js'; export { LI
 const DAZE = 2.4, ITER = 4; export const GRAV_R = 520;
 
 // ---------- 数值 ----------
-// 难度的总旋钮（tools/bot.mjs 可以换着试）：H 每夜尸潮多少只、run 尸潮跑多快、dur 多少秒涌完、tough 从第几夜起，一夜比一夜难死多少、往前挤得多使劲多少、wall 城墙价、scrap 收零件的升级（头一级多少钱、每级贵几倍、每级多拿几成）、pay 一只给多少零件、rp 一只给多少研发点
-export const TU = Object.assign({ H: [400, 900, 2800, 7000, 12500, 18000, 24000, 30000, 36000, 43000, 50000, 58000], Hg: 1.13, Hk: 1, run: 1.9, rung: .3, far: 1.2, late: .9, scrap: [240, 1.62, .15], dur: 9, wall: 260, wallg: 2, pay: 1, rp: 1, br: [.005, .06], rn: [.06, .7], tough: [8, .1, .15] }, globalThis.TUNE || {});
+// 难度的总旋钮（tools/bot.mjs 可以换着试）：H 每夜尸潮多少只、run 尸潮跑多快、dur 多少秒涌完、tough 从第几夜起，一夜比一夜难死多少、往前挤得多使劲多少、wall 城墙价、sm 前些夜尸潮之前那几拨 [至少多少只, 走得快多少, 远处那段再快多少, 头一拨天黑前几秒上路, 一拨跟一拨少隔几秒]、scrap 收零件的升级（头一级多少钱、每级贵几倍、每级多拿几成）、pay 一只给多少零件、rp 一只给多少研发点
+export const TU = Object.assign({ H: [520, 1000, 2800, 7000, 12500, 18000, 24000, 30000, 36000, 43000, 50000, 58000], Hg: 1.13, Hk: 1, run: 1.9, rung: .3, far: 1.2, late: .9, sm: [90, .5, 1, 4.5, 2], scrap: [240, 1.62, .15], dur: 9, wall: 260, wallg: 2, pay: 1, rp: 1, br: [.005, .06], rn: [.06, .7], tough: [8, .1, .15] }, globalThis.TUNE || {});
 // 空着、还没架过武器的位置在哪一排
 const ROWX = { front: -40, mid: -158, back: -250, tower: -50 };
 export const WALLMAX = 12, SCRAPMAX = 30;
@@ -23,10 +23,12 @@ export const FSLOTS = [{ x: 250, night: 1 }, { x: 430, night: 6 }, { x: 640, nig
 const BIRDS = 4, VULT = 7;       // 走到哪一步起有尸鸦、有秃鹫（pace，见 base.js）
 export const FIRST = { run: nightAt(2), brute: nightAt(3), bird: nightAt(BIRDS), vult: nightAt(VULT) };      // 各是第几夜头一回来
 const HP = p => { const A = TU.H, i = Math.min(A.length - 2, p - 1 | 0), u = p - 1 - i; return i + 1 + u >= A.length ? A[A.length - 1] * Math.pow(TU.Hg, p - A.length) : A[i] * Math.pow(A[i + 1] / A[i], u); };
+// 前些夜尸潮之前那几拨要多来点、走快点、一拨挤紧点，头一拨傍晚就从路尽头上路，不然还没进画面就让枪打光了（12-26 她说的）。1 是第 1 夜，往后越来越淡，到第 21 夜就没了
+const young = p => clamp(1 - (p - 1) / 3);
 export const nightPlan = N => {
-  const n = pace(N), T0 = 56 + Math.min(n, 10) * 4.5, T = T0 + 8, tH = T0 * .45, H = Math.round(TU.Hk * HP(n) * (1 + TU.late * clamp((n - 3) / 2)) / 10) * 10, sm = [];
+  const n = pace(N), T0 = 56 + Math.min(n, 10) * 4.5, T = T0 + 8, tH = T0 * .45, H = Math.round(TU.Hk * HP(n) * (1 + TU.late * Math.max(0, n - 3) / 2) / 10) * 10, sm = [];
   const fl = Math.max(0, n - BIRDS), vu = n >= VULT ? 1 + (n - VULT >> 1) : 0, cr = k => Math.min(18, Math.round(k * (2.4 + 1.5 * fl))), birds = n < BIRDS ? [] : [{ t: tH * .3, c: cr(1), v: 0 }, { t: tH + 1, c: cr(1.4), v: vu }, { t: tH + (T - tH) * .5, c: cr(1), v: vu }];
-  for (let t = 1.5, i = 0; t < tH - 7; t += 7.5 + rr(-1, 1), i++) sm.push({ t, n: Math.round(Math.max(9, H * .04) * (.7 + .4 * i)) });
+  for (let t = 1.5, i = 0; t < tH - 7; t += 7.5 - TU.sm[4] * young(n) + rr(-1, 1), i++) sm.push({ t, n: Math.round(Math.max(TU.sm[0] * (n + 3) / 4, H * .04) * (.7 + .3 * young(n) + (.4 - .05 * young(n)) * i)) });
   const E = elitePlan(N, tH, T);
   return { n: N, T, tH, H, birds, el: E.list, elT: E.types, small: sm, small0: sm.map(q => q.t), dur: TU.dur + Math.min(n, 12) * .8,
     run: n >= 2 ? Math.min(.05 + TU.rn[0] * n, TU.rn[1]) : 0, brute: n >= 3 ? Math.min(.004 + TU.br[0] * n, TU.br[1]) : 0, gas: n >= 3 ? Math.min(.012 + .0018 * n, .03) : 0 };
@@ -87,11 +89,12 @@ export class Sim {
     const dt = DT; this.t += dt; this.wallH += (wallHOf(this.wall) - this.wallH) * .06;
     this.phaseStep(dt); this.spawnStep(dt); this.lightStep(dt); this.eliteStep(dt); this.bossStep(dt); this.weaponStep(dt); this.myStep(dt); this.supStep(dt); this.ratStep(dt); this.birdStep(dt); this.fieldStep(dt); if (this.gasQ.length) for (const q of this.gasQ.splice(0, 6)) this.bang(...q, .03, 0, 'gas'); this.physics(dt); this.statStep(dt);
   }
+  smallWave(w) { this.queue.push({ n: w.n, rate: w.n / (3.2 - 1.4 * young(this.lv)), small: 1 }); }
   phaseStep(dt) {
     this.pt += dt; const P = this.plan; for (const k in this.cd) if (this.cd[k] > 0) this.cd[k] = Math.max(0, this.cd[k] - dt); if (this.lumT > 0) this.lumT -= dt;
-    if (this.phase === 'day') { this.strayStep(dt); if (this.pt >= this.dayLen) this.startNight(); }
+    if (this.phase === 'day') { this.strayStep(dt); if (!this.dusk && P.small.length && young(this.lv) && this.pt > this.dayLen - TU.sm[3]) { this.dusk = 1; this.smallWave(P.small[0]); } if (this.pt >= this.dayLen) this.startNight(); }
     else if (this.phase === 'night') {
-      while (P.small.length && P.small[0].t <= this.pt) { const w = P.small.shift(); this.queue.push({ n: w.n, rate: w.n / 3.2, small: 1 }); }
+      while (P.small.length && P.small[0].t <= this.pt) this.smallWave(P.small.shift());
       while (P.birds.length && P.birds[0].t <= this.pt) this.flock(P.birds.shift());
       while (P.el.length && P.el[0].t <= this.pt) this.spawnElite(P.el.shift().ty);
       if (!this.bell && this.pt > P.tH - 6) { this.bell = true; this.emit('bell', {}); }
@@ -109,8 +112,8 @@ export class Sim {
   // 白天谁值班：先是狙击手、步枪，不够了再叫机枪；点点和奶油歇着
   duty() { const N = this.slots.filter(s => s.r).length, m = N < 7 ? 1 : N < 16 ? 2 : 3, o = { snipe: 0, rifle: 1, lmg: 2, hmg: 3 }; for (const s of this.slots) s.duty = 0; this.slots.filter(s => s.r && s.g && s.G && o[s.G.line] !== undefined).map(s => [s, o[s.G.line] + (s.r.core ? 9 : 0) + rand() * 1.4]).sort((a, b) => a[1] - b[1]).slice(0, m).forEach(q => { q[0].duty = 1; }); this.sg = rr(.2, 1.2); }
   replan() { this.plan = nightPlan(this.night); }
-  startNight() { this.phase = 'night'; this.pt = 0; this.plan = nightPlan(this.night); this.bell = this.horde = false; this.over = 0; this.pileMax = 0; this.sunX = 9999; this.nk = this.kills; this.ratNight(); this.bossNight(); this.emit('night', { n: this.night }); }
-  toDay(won) { this.phase = 'day'; this.pt = 0; this.over = 0; this.sunX = 9999; this.won = won; for (let i = this.n - 1; i >= 0; i--) if (!won || !this.st[i]) this.del(i); this.gridN = 0; this.lumT = 0; this.queue.length = this.gasQ.length = this.pools.length = this.shells.length = this.birds.length = this.acid.length = this.hurl.length = this.subs.length = this.lures.length = this.planes.length = this.marks.length = this.doz.length = 0; this.rally = this.rapid = this.hoseT = 0; this.ratDay(won); for (const s of this.slots) this.idle(s); this.duty(); this.plan = nightPlan(this.night); this.emit('day', { won, n: this.night }); }
+  startNight() { this.phase = 'night'; this.pt = 0; this.plan = nightPlan(this.night); if (this.dusk) this.plan.small.shift(); this.dusk = 0; this.bell = this.horde = false; this.over = 0; this.pileMax = 0; this.sunX = 9999; this.nk = this.kills; this.ratNight(); this.bossNight(); this.emit('night', { n: this.night }); }
+  toDay(won) { this.phase = 'day'; this.pt = 0; this.over = this.dusk = 0; this.sunX = 9999; this.won = won; for (let i = this.n - 1; i >= 0; i--) if (!won || !this.st[i]) this.del(i); this.gridN = 0; this.lumT = 0; this.queue.length = this.gasQ.length = this.pools.length = this.shells.length = this.birds.length = this.acid.length = this.hurl.length = this.subs.length = this.lures.length = this.planes.length = this.marks.length = this.doz.length = 0; this.rally = this.rapid = this.hoseT = 0; this.ratDay(won); for (const s of this.slots) this.idle(s); this.duty(); this.plan = nightPlan(this.night); this.emit('day', { won, n: this.night }); }
   lose() { this.bossGone('lost'); this.phase = 'lost'; this.left = this.plan.T - this.pt; this.pt = 0; this.losses++; this.queue.length = 0; this.emit('lost', { left: this.left }); }
   spawnStep(dt) {
     const P = this.plan;
@@ -119,7 +122,7 @@ export class Sim {
       while (Q.a >= 1 && Q.n > 0) {
         if (this.n > this.cap - 60) { Q.a = 0; break; } Q.a--; Q.n--; const u = rand(); let ty = 0;
         if (u < P.brute && !Q.small) ty = 2; else if (u < P.brute + P.gas) ty = 3; else if (u < P.brute + P.gas + P.run) ty = 1;
-        const i = this.add(ty, this.spawnX + rr(0, 90), (rand() * LANES) | 0); if (i >= 0 && !Q.small) this.sp[i] *= Math.min(3, TU.run + TU.rung * Math.max(0, this.lv - 5));
+        const i = this.add(ty, this.spawnX + rr(0, 90), (rand() * LANES) | 0); if (i >= 0) this.sp[i] *= Q.small ? 1 + TU.sm[1] * rr(.6, 1.4) * young(this.lv) : Math.min(3, TU.run + TU.rung * Math.max(0, this.lv - 5));
       }
       if (Q.n <= 0) this.queue.splice(q, 1);
     }
@@ -187,7 +190,7 @@ export class Sim {
     // 一阵一阵地往上涌
     const mad = Math.min(3, 1 + TU.tough[2] * Math.max(0, this.lv - TU.tough[0]));      // 越往后挤得越疯，尸堆越陡
     this.surgeT -= dt; if (this.surgeT <= 0) { this.surgeT = rr(2.2, 5); this.surgeL = (rand() * LANES) | 0; this.surge = 1; } this.surge *= .985;
-    const sun = this.sunX, LU = this.lures.length > 0, FAR = siege ? TU.far * clamp((this.lv - 2.5) / 2) : 0;      // 路加长以后尸潮在远处那段走快些，不然没到墙根就死光了
+    const sun = this.sunX, LU = this.lures.length > 0, FAR = (siege ? TU.far * Math.max(0, this.lv - 2.5) / 2 : 0) + (this.dusk || this.phase === 'night' && !siege ? TU.sm[2] * young(this.lv) : 0);      // 路加长以后尸潮在远处那段走快些，不然没到墙根就死光了
     for (let i = this.n - 1; i >= 0; i--) {
       if (this.hit[i] > 0) this.hit[i] -= dt * 5; if (fl[i] > 0) { fl[i] -= dt; if (!st[i]) tum[i] = Math.max(tum[i], GU + .45 + this.id[i] % 8 * .1); }
       if (tum[i] > 0 && (fl[i] <= 0 && (con[i] || y[i] < r[i] + 6) || st[i])) tum[i] -= dt;      // 没落地之前不算时间：飞着、瘫着、正在爬起来的都不使劲

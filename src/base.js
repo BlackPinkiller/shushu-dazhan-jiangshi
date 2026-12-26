@@ -3,7 +3,7 @@ export const LANES = 10, SHX = 90, SHY = 190, DT = 1 / 60, MAX = 8200, M = 22;
 export const CELL = 18, X0 = -620, NX = 190, NY = 46, NC = NX * NY, COLW = 16, NCOL = 190, GRAV = 1500, GU = .9;        // GU：从地上爬起来要几秒
 export const WD = 300;       // 墙头多宽
 export const RK = .33;       // 画鼠的单位到世界单位。鼠跟丧尸一样高
-export const rand = Math.random, rr = (a, b) => a + (b - a) * rand(), clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+export const rand = Math.random, rr = (a, b) => a + (b - a) * rand(), clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
 export const wallHOf = l => 112 + 27 * l;
 export const fmt = v => v >= 1e8 ? (v / 1e8).toFixed(2) + '亿' : v >= 1e4 ? (v / 1e4).toFixed(v >= 1e5 ? 0 : 1) + '万' : v >= 10 ? String(Math.round(v)) : v.toFixed(v < 9.95 && v % 1 ? 1 : 0);
 // 丧尸是血肉做的：血不随夜数涨，只涨数量
