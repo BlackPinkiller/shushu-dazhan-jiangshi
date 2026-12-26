@@ -10,11 +10,12 @@ const JOF = [[1, 0], [1, 2], [1, 4], [4, 5], [3, 8], [8, 9], [1, 6], [6, 7], [3,
 const CUT = [[0, 1, 1.9, 1, 0], [2, 1, 1.7, 1, 4], [3, 4, 1.45, 2, 5], [6, 1, 1.5, 1, 6], [7, 6, 1.3, 6, 7], [4, 3, 2.4, 10, 8], [5, 8, 1.9, 4, 9], [8, 3, 2.2, 10, 10], [9, 10, 1.7, 8, 11], [10, 2, 3.3, 1, 3]];      // 零件、断在哪个关节、断口多大、接在哪块上、往哪个关节去
 const rr = (a, b) => a + (b - a) * Math.random(), ss = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 export class Bodies {
-  constructor(J, E) {      // J 是 zomb.json，E 是 elite.json
+  constructor(J, E, F) {      // J 是 zomb.json，E 是 elite.json，F 是 foe2.json
     const conv = P => P.map(q => { const [h, n, p, ...r] = q; return Float32Array.from([h, n, [(n[0] + p[0]) / 2, (n[1] + p[1]) / 2], p, ...r].flat()); });
-    this.pose = conv(J.pose); this.poseB = conv(J.poseB); this.dp = conv(J.dpose); this.dpB = conv(J.dposeB); this.eP = E ? E.pose.map(conv) : []; this.eD = E ? E.dpose.map(conv) : []; this.C = J.clips; this.N = Object.keys(J.clips); this.id = Object.fromEntries(this.N.map((k, i) => [k, i])); this.fps = J.fps; this.f = 0; this.ro = 0; this.air = false; this.gibs = []; this.out = new Float32Array(NP * 2);
+    this.pose = conv(J.pose); this.poseB = conv(J.poseB); this.dp = conv(J.dpose); this.dpB = conv(J.dposeB); this.eP = E ? E.pose.map(conv) : []; this.eD = E ? E.dpose.map(conv) : []; this.kP = []; if (F) for (const n in F.k) this.kP[F.k[n].i] = conv(F.k[n].pose); this.C = J.clips; this.N = Object.keys(J.clips); this.id = Object.fromEntries(this.N.map((k, i) => [k, i])); this.fps = J.fps; this.f = 0; this.ro = 0; this.air = false; this.gibs = []; this.out = new Float32Array(NP * 2);
   }
-  joints(f, ty) { const e = ty - 4; return f >= 1000 ? (ty === 2 ? this.dpB : this.eD[e] || this.dp)[f - 1000] : (ty === 2 ? this.poseB : this.eP[e] || this.pose)[f]; }
+  // kd 是哪一种变种（foe2.js）。尸犬没有倒地的动作，趴着的顶上；披甲冲撞者是大块头的骨架
+  joints(f, ty, kd = 0) { const e = ty - 4, K = kd > 1 && this.kP[kd]; if (K) { if (kd === 2) return K[f >= 1000 ? 32 : f]; if (f < 1000) return K[f]; if (kd === 11) return this.dpB[f - 1000]; } return f >= 1000 ? (ty === 2 ? this.dpB : this.eD[e] || this.dp)[f - 1000] : (ty === 2 ? this.poseB : this.eP[e] || this.pose)[f]; }
   // 躺在坡上就顺着坡
   lean(S, i, dep, k = 1) { const x = S.x[i], l = S.lane[i], til = (S.id[i] * 7919 % 100) / 100 - .5, sl = k && S.topAt(l, x) > 26 ? (S.topAt(l, x - 22) - S.topAt(l, x + 22)) / 44 : 0; return k * (-Math.atan(clamp(sl, -.7, 1.7)) + til * (dep > 6 || S.ay[i] > 24 ? .55 : .12)); }
   // 一死，看它当时在干什么、让什么打的，挑一种倒法
@@ -42,10 +43,10 @@ export class Bodies {
   // ---------- 碎块 ----------
   // e：在哪、哪种丧尸、断的时候是哪一格、断了哪几样（all 整个打碎）、多大劲
   gib(e, sc) {
-    const J = e.J || this.joints(e.f, e.ty) || this.pose[0], add = (m, k) => {
+    const J = e.J || this.joints(e.f, e.ty, e.kd) || this.pose[0], add = (m, k) => {
       let cx = 0, cy = 0, c = 0; for (let q = 0; q < 11; q++) if (m >> q & 1) for (const j of JOF[q]) { cx += J[j * 2]; cy += J[j * 2 + 1]; c++; } cx /= c; cy /= c; let q0 = 0; while (!(m >> q0 & 1)) q0++; const [a, b] = JOF[q0 === 10 ? 4 : q0];
       const C = Math.cos(e.ro), Q = Math.sin(e.ro), w = e.p * rr(.45, 1.15) * k, d = rr(.25, 2.5), dx = Math.cos(d) * .8 + (e.vx > 0 ? .35 : e.vx < 0 ? -.35 : 0); if (this.gibs.length > 760) this.gibs.shift();
-      this.gibs.push({ m, J, cx, cy, v: e.v, ty: e.ty, id: e.id, sc, x: e.x + (C * cx - Q * cy) * sc, y: e.y + (Q * cx + C * cy) * sc, z: clamp(e.z + rr(-.02, .02), .01, 1), vz: rr(-.05, .05), vx: e.vx * .5 + dx * w, vy: Math.max(0, e.vy) * .4 + Math.sin(d) * w * .85, a: e.ro, va: rr(-1, 1) * Math.min(13, 3 + w / 26), ax: Math.atan2(J[b * 2 + 1] - J[a * 2 + 1], J[b * 2] - J[a * 2]), t: 0, rest: 0, life: rr(7, 13), burn: e.burn });
+      this.gibs.push({ m, J, cx, cy, v: e.v, ty: e.ty, kd: e.kd, id: e.id, sc, x: e.x + (C * cx - Q * cy) * sc, y: e.y + (Q * cx + C * cy) * sc, z: clamp(e.z + rr(-.02, .02), .01, 1), vz: rr(-.05, .05), vx: e.vx * .5 + dx * w, vy: Math.max(0, e.vy) * .4 + Math.sin(d) * w * .85, a: e.ro, va: rr(-1, 1) * Math.min(13, 3 + w / 26), ax: Math.atan2(J[b * 2 + 1] - J[a * 2 + 1], J[b * 2] - J[a * 2]), t: 0, rest: 0, life: rr(7, 13), burn: e.burn });
     }, K = keep(e.had, e.id);
     if (e.all) { for (const m of [bit(0), bit(1, 2, 3), bit(6, 7), bit(10, 4, 5), bit(8, 9)]) if ((m & K) && Math.random() < .92) add(m & K, 1); return; }
     const L = K & ~keep(e.had | e.m, e.id); if (L & bit(0)) add(bit(0), .9); if (L & bit(3)) add(L & bit(2, 3), .9); if (L & bit(7)) add(L & bit(6, 7), .9); if (e.m & HALF) add(L & bit(10, 4, 5, 8, 9), .35); else { if (L & bit(5)) add(bit(5), .7); if (L & bit(9)) add(bit(9), .7); }
@@ -60,7 +61,7 @@ export class Bodies {
     }
   }
   // 身子这一格的关节在哪
-  at(f, ty, x, y, ro, sc, piv) { const J = this.joints(f, ty), o = this.out, C = Math.cos(ro), Q = Math.sin(ro); for (let k = 0; k < NP; k++) { const a = J[k * 2] * sc, b = (J[k * 2 + 1] - piv) * sc; o[k * 2] = x + C * a - Q * b; o[k * 2 + 1] = y + piv * sc + Q * a + C * b; } return o; }
+  at(f, ty, x, y, ro, sc, piv, kd = 0) { const J = this.joints(f, ty, kd), o = this.out, C = Math.cos(ro), Q = Math.sin(ro); for (let k = 0; k < NP; k++) { const a = J[k * 2] * sc, b = (J[k * 2 + 1] - piv) * sc; o[k * 2] = x + C * a - Q * b; o[k * 2 + 1] = y + piv * sc + Q * a + C * b; } return o; }
 }
 // 断口：m 里有的零件，它本来接着的那块没了，就在接的地方露一截
 export const cuts = (m, fn) => { for (const [p, j, r, q, to] of CUT) { const a = m >> p & 1, b = m >> q & 1; if (a !== b) fn(j, r, to, a); } };

@@ -39,10 +39,18 @@ export function bakeElite(im, J) {
   O.stump = strip(() => { g.translate(pc / 2, pc / 2); g.scale(1.9, 1.9); for (const [r, k, s] of [[14, '#1d0a08', 3], [10, '#38110d', 31], [6, '#4a1a14', 57], [2.8, '#857560', 77]]) { g.fillStyle = k; g.beginPath(); for (let i = 0; i <= 14; i++) { const a = i / 14 * TAU, q = r * (1 + .3 * (rnd(i % 14 + s) - .5)); g.lineTo(Math.cos(a) * q, Math.sin(a) * q); } g.fill(); } }); for (const q of O.e) q.p.stump = O.stump;
   for (const k in J.big) { const b = J.big[k], r = R(b.x, b.y, b.pw, b.ph); O.big[k] = { ...b, r }; } return O;
 }
-// boss：art/boss.webp 自己一张图（tools/paint/boss.py）。屠夫、铁甲巨尸、巢母各十块骨头，秃鹫王六格
+// 变种：art/foe2.webp（tools/paint/foe2.py）。数量多的三种（尸犬、消防、分裂者）跟普通丧尸装在一张图里，免得来回换图；其余的自己一张。钢盔戴在普通丧尸头上；mound 是掘地者拱起来的土
+export function bakeFoe2(A, im, J) {
+  const w = im.width, h = im.height, EX = 96, c = mk(w, h + EX), g = c.getContext('2d'), O = { c, k: [], mound: [] }; g.drawImage(im, 0, 0); let X = 2;
+  const cell = (q, n, own, m = n) => { if (!q) { const r = [0, 0, 0, 0]; r.t = [0, 0, 0, 0, 0, 0, 0, 0]; return r; } const [x, y, a, b, x0, y0] = q, r = own ? [x / w, y / (h + EX), (x + a) / w, (y + b) / (h + EX)] : A.add(a, b, k => k.drawImage(im, x, y, a, b, 0, 0, a, b)); r.t = [r[0], r[1], r[2], r[3], (x0 + a / 2) / n - .5, .5 - (y0 + b / 2) / m, a / n, b / m]; return r; };
+  const half = (q, n, own, cx, rx, up) => { const u = n / 26, fn = k => { k.beginPath(); if (up) k.rect(0, 0, n, 13.25 * u); else k.rect(0, 13.25 * u, n, n); k.arc((13 + cx) * u, 13.25 * u, rx * u, 0, Math.PI * 2); k.clip(); k.drawImage(im, q[0], q[1], q[2], q[3], q[4], q[5], q[2], q[3]); }; if (!own) return A.add(n, n, fn); g.save(); g.beginPath(); g.rect(X, h + 4, n, n); g.clip(); g.translate(X, h + 4); fn(g); g.restore(); const r = [X / w, (h + 4) / (h + EX), (X + n) / w, (h + 4 + n) / (h + EX)]; X += n + 4; return r; };
+  for (const n in J.k) { const q = J.k[n], own = q.i > 4, p = q.p.map(v => cell(v, q.c, own)); if (q.p[10]) p.wear = p[10]; p.up = half(q.p[1], q.c, own, ...q.cx, true); p.lo = half(q.p[1], q.c, own, ...q.cx, false); O.k[q.i] = { f: q.f.map(v => cell(v, q.n, own)), p }; }
+  O.helm = cell(J.helm.r, J.helm.n, false); O.mound = J.mound.map(v => cell(v, J.mn[0], true, J.mn[1])); return O;
+}
+// boss：art/boss.webp、后来的五个 art/boss2.webp，各自一张图（tools/paint/boss.py、boss2.py）。屠夫、铁甲巨尸、巢母各十块骨头，秃鹫王六格
 export function bakeBoss(im, J) {
   const w = im.width, h = im.height, R = b => [b.x / w, b.y / h, (b.x + b.pw) / w, (b.y + b.ph) / h], O = { c: im, butch: {}, iron: {}, brood: {}, king: [] };
-  for (const k in J) { const b = J[k], [a, p] = k.split('.'); if (a === 'king') O.king[+p[1]] = { r: R(b), ...b }; else O[a][p] = { ...b, r: R(b) }; } return O;
+  for (const k in J) { const b = J[k], [a, p] = k.split('.'); if (a === 'king') O.king[+p[1]] = { r: R(b), ...b }; else (O[a] ||= {})[p] = { ...b, r: R(b) }; } return O;
 }
 // 滚木：两种，滚一圈 n 格（tools/scene/logs.py）
 export function bakeLogs(A, im, J) { const f = []; for (let v = 0; v < im.height / J.h; v++) { f[v] = []; for (let k = 0; k < J.n; k++) f[v].push(A.add(J.w, J.h, g => g.drawImage(im, k * J.w, v * J.h, J.w, J.h, 0, 0, J.w, J.h))); } return { f, n: J.n, r: J.r, box: J.box }; }

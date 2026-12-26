@@ -61,6 +61,7 @@ gunfar(K) { if (ac && !K.rocket && !K.drop && ok(.05, 'gf')) put(bake('b8', 2, r
   water(T) { if (!ac) return; const t = ac.currentTime; nb(t, T, 1900, .16, 'bandpass', .3, 1500); nb(t, T, 480, .16, 'lowpass', .3, 420); },
   engine() { if (!ac) return; const t = ac.currentTime; tone('sawtooth', 46, 62, t, 7.5, .12); tone('square', 31, 40, t, 7.5, .06); nb(t, 7, 260, .12, 'lowpass', .5, 200); },
   radio(T) { if (!ac) return; const t = ac.currentTime; for (let a = 0; a < T; a += 1.1) { tone('square', 740, 1080, t + a, .5, .012); tone('square', 1080, 740, t + a + .5, .5, .012); } },
+  far(bird = 0) { if (ac) put(bake('far' + bird, 3, r => F.howl(r, 1), 12000), bird ? .02 : .034, { wet: 3, rate: bird ? 1.5 : rr(.5, .62), lp: 520 }); },        // 远处的吼声：放慢、闷、拖着回音
   howl(big = 0) { if (ok(.2, 'hw')) put(bake('hw' + (big ? 1 : 0), 3, r => F.howl(r, big), 24000), big ? .04 : .036, { wet: 2, rate: rr(.93, 1.08) }); },
   raise() { if (ok(.4, 'ra')) put(bake('ra', 2, r => F.voice(r, 1.6, [84, 96, 80, 58], [[[420, 620, 380], 100, 1], [[900, 1150, 820], 150, .6], [[2200, 2300], 260, .2]], { br: .35, ro: .75, at: .12, rl: .5, jit: .07, drive: 2 }), 24000), .038, { wet: 2 }); },
   spit() { if (!ok(.1, 'sp')) return; const t = ac.currentTime; nb(t, .26, 900, .14, 'bandpass', .01, 380); tone('sine', 190, 90, t, .2, .07); },

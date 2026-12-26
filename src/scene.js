@@ -24,8 +24,8 @@ export class Scene {
     for (const q of this.parts) { const s = q.s = this.st(q); if (s.smoke < .02 || q.r[0] > right + 200 || !q.fire.length) continue; if (this.smoke.length < 420 && Math.random() < dt * (1 + 5 * s.smoke) * (q.n[0] === 't' ? .5 : 1)) { const f = q.fire[(Math.random() * q.fire.length) | 0], c = depS(q.r[1] + 10); this.smoke.push({ l: f[3], x: f[0] + rr(-6, 6), y: f[1] + rr(4, 12), s: rr(13, 24) * c + 6, g: rr(6, 11), vx: rr(-12, -4), vy: rr(11, 20), t: 0, life: rr(7, 12), a: .3 + .42 * s.smoke, f: (Math.random() * 4) | 0, b: s.burn }); } }
     for (let i = this.smoke.length - 1; i >= 0; i--) { const p = this.smoke[i]; p.t += dt; if (p.t > p.life) { this.smoke[i] = this.smoke[this.smoke.length - 1]; this.smoke.pop(); continue; } p.x += p.vx * dt * (1 + p.t * .12); p.y += p.vy * dt; p.s += p.g * dt; }
     if (!this.blown && this.p > (this.m.fall.bridge ?? 99)) { this.blown = true; fx.bridge(); }
-    // 逃过来的：赶在天黑前头一拨丧尸（sim.js 的 dusk）前面过来，不混在丧尸堆里
-    const F = this.m.flee; if (F && this.p < F.until && ph === 'day' && sim.dayLen - sim.pt < 14 && sim.dayLen - sim.pt > 5.5) { this.rt = (this.rt ?? .4) - dt; if (this.rt <= 0) { this.rt = rr(2.4, 4.6); const n = 1 + (Math.random() * 2.4 | 0); for (let i = 0; i < n; i++) this.ref.push({ s: 0, d: -i * rr(20, 34), k: rr(-5, 5), w: (Math.random() * 16) | 0, sp: rr(88, 112), ph: Math.random(), lan: i === 0, sc: Math.random() < .3 ? .72 : rr(.9, 1.02) }); } } else this.rt = .4;
+    // 正在往这边跑的（refIn 加进来的）
+    const F = this.m.flee;
     for (let i = this.ref.length - 1; i >= 0; i--) { const r = this.ref[i]; const y = r.y ?? F.path[0][1], c = depS(y); r.d += r.sp * dt * c * (ph === 'night' ? 1.2 : 1); let d = Math.max(0, r.d), k = 0; for (; k < F.path.length - 1; k++) { const [a, b] = [F.path[k], F.path[k + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d < l) { r.x = lerp(a[0], b[0], d / l) + r.k * c; r.y = lerp(a[1], b[1], d / l) + r.k * .6 * c; r.left = b[0] < a[0]; r.a = Math.min(1, r.d < 0 ? 0 : (r.d + 4) / 30) * (k === F.path.length - 2 ? clamp((l - d) / 14) : 1); break; } d -= l; } if (k === F.path.length - 1) this.ref.splice(i, 1); else r.ph += r.sp * dt / 28 / r.sc; }
   }
   // 小分队出门、回来：沿着逃过来的那条路反着走；桥炸了以后走河这边的大路
@@ -46,7 +46,7 @@ export class Scene {
   // 城外的地、对岸、河
   land(C, fogc, o) {
     const R = this.R, S = R.spr, T = this.T, U = [0, 0, 1, 1], k = 1 + .22 * o.nl, kk = [k, k, k], B = this.J.box, off = this.off = o.cx - LX;       // 画的时候算：暂停着也能拖
-    { const h = this.box('city'); h[0] += CITY * off; S(U, ...h, 0, k, k, k); R.flush(T.land_c, C, fogc); } { const h = this.box('hill'); h[0] += HILL * off; S(U, ...h, 0, k, k, k); R.flush(T.land_h, C, fogc); }
+    { const h = this.box('city'); h[0] += CITY * off; S(U, ...h, 0, k, k, k); R.flush(T.land_c, C, fogc); } if (o.omen) o.omen(this.box('hill'), HILL * off); { const h = this.box('hill'); h[0] += HILL * off; S(U, ...h, 0, k, k, k); R.flush(T.land_h, C, fogc); }
     this.slant(U, B.wat, 200, 0, L1, kk); R.flush(T.land_w, C, fogc); this.bands(B.bank, kk); R.flush(T.land_v, C, fogc); for (const w of this.far) this.piece(w, k, 1 + .5 * o.nl); R.flush(T.land_p, C, fogc);
     const { Z, X, tZ, time, farK, right } = o, p = this.p, fr = key(this.m.front, p), run = ANIM.run[0], wk = ANIM.walk[0];
     // 对岸：远的先画
@@ -64,6 +64,8 @@ export class Scene {
     for (const q of N) for (const [uv, r, v] of [[q.sa, q.sar, 1 - q.s.ruin], [q.sb, q.sbr, q.s.ruin]]) if (uv && v > .004) q.n === 'bridge' ? this.slant(uv, r, 200, 0, L1, [a, b, 0], v) : S(uv, ...this.rc(r), 0, a, b, 0, v); R.flush(T.land_ps, C, fogc); for (const q of N) for (const w of q.sp) this.piece(w, k, 1 + .3 * nl); R.flush(T.land_p, C, fogc);
   }
   // 逃过来的鼠：q 是画那张片子的参数，x、y 是脚踩着的地方。影子跟丧尸一起投（main.js 的 R.cast），人在影子之后画
+  // 有鼠来投奔的那天，从村子那边跑过来（w 他的毛色）；村子没了就不从那儿来
+  refIn(w) { const F = this.m.flee; if (F && this.p < F.until) this.ref.push({ s: 0, d: -rr(0, 60), k: rr(-5, 5), w, sp: rr(88, 112), ph: Math.random(), lan: true, sc: rr(.94, 1.02) }); }
   refs(rats) { const L = []; for (const r of this.ref) { if (!(r.a > 0)) continue; const f = rats.f[`x.run${((r.ph % 1) * 8) | 0}`]; if (!f) continue; const [ox, oy, w, h] = f.o, c = depS(r.y) * r.sc, fl = r.left, x = r.x + lag(r.y) * this.off; L.push({ x, y: r.y, c, a: r.a, q: [f, x + (w / 2 - ox) * c * (fl ? -1 : 1), r.y + (oy - h / 2) * c, w * c, h * c, 0, 1.1, 1.1, 1.1, r.a, .04, fl, 0, r.w] }); }
     for (const r of this.sq) { if (!(r.a > 0)) continue; const f = rats.f[r.f + (((r.ph % 1) * 8) | 0)]; if (!f) continue; const [ox, oy, w, h] = f.o, c = depS(r.y), fl = r.left, x = r.x + lag(r.y) * this.off; L.push({ x, y: r.y, c, a: r.a, q: [f, x + (w / 2 - ox) * c * (fl ? -1 : 1), r.y + (oy - h / 2) * c, w * c, h * c, 0, 1.12, 1.12, 1.12, r.a, .04, fl, 0, r.w] }); } return L; }
   // 墙后的废土营地，四步长大（12-26 她要的：“后面城镇换成废土风的营地”），用到哪一步装哪一步的图；镜头往左挪了才画后院（菜地、伙房、鸡舍）

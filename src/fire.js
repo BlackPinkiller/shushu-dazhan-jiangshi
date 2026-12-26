@@ -61,7 +61,7 @@ export const Fire = {
   push(i, dx, dy, v, d) { const on = Math.max(1, Math.hypot(dx, dy + 24)), k = Math.min(1, this.im[i]); this.vx[i] += dx / on * v * k; this.vy[i] += (dy + 24) / on * v * k; this.fl[i] = Math.max(this.fl[i], .3 + v / 1100); this.tum[i] = Math.max(this.tum[i], GU + rr(.5, 1.5)); },
   hurt(i, d, c, ix = 0, iy = 0) {
     if (this.kd[i] && !this.raw && !this.st[i]) d = this.kdHurt(i, d, c, BLAST.has(c)); if (this.st[i]) { this.vx[i] += ix * .5; this.vy[i] += iy * .5; return false; } if (this.lit(i)) d *= 1.25; const ty = this.type[i];
-    if (this.rally > 0 && c !== 'glare') d *= 1.3; if (this.good > 1) d *= this.good; if (ty > 3 && !this.raw) { if (ty === 4) { if ((GUNS.has(c) || c === 'aa' && d < 600) && !this.ap) { d *= .07; if (rand() < .35) this.emit('ping', { x: this.x[i], y: this.y[i] + 8, z: this.z[i] }); } else if (BLAST.has(c)) d *= .6; } else if (ty < 9) { if (BLAST.has(c)) d *= .5; if (ty === 6 && c !== 'fire' && c !== 'gren') d *= .45; } else if (ty > 9) { const pl = ty === 12 && !this.vr[i]; if (BLAST.has(c)) d *= pl ? 2 : 3; else if (pl && c !== 'at') { d *= this.ap ? .3 : .04; if (rand() < .3) this.emit('ping', { x: this.x[i], y: this.y[i] + rr(20, this.tall(i) * .8), z: this.z[i] }); } else if (!this.ap && ty !== 11) d *= .3; ix = iy = 0; } else if (ty === 9) { if (BLAST.has(c)) d *= 2; ix *= .1; iy = 0; } }
+    if (this.rally > 0 && c !== 'glare') d *= 1.3; if (this.good > 1) d *= this.good; if (ty > 3 && !this.raw) { if (ty === 4) { if ((GUNS.has(c) || c === 'aa' && d < 600) && !this.ap) { d *= .07; if (rand() < .35) this.emit('ping', { x: this.x[i], y: this.y[i] + 8, z: this.z[i] }); } else if (BLAST.has(c)) d *= .6; } else if (ty < 9) { if (BLAST.has(c)) d *= .5; if (ty === 6 && c !== 'fire' && c !== 'gren') d *= .45; } else if (ty > 9) { const pl = this.clad(i); if (BLAST.has(c)) d *= pl ? 2 : 3; else if (pl && c !== 'at') { d *= this.ap ? .3 : .04; if (rand() < .3) this.emit('ping', { x: this.x[i], y: this.y[i] + rr(20, this.tall(i) * .8), z: this.z[i] }); } else if (!this.ap && ty !== 11) d *= .3; ix = iy = 0; } else if (ty === 9) { if (BLAST.has(c)) d *= 2; ix *= .1; iy = 0; } }
     this.hp[i] -= Math.min(d, 1e6); this.hit[i] = 1; this.vx[i] += ix * this.im[i]; this.vy[i] += iy * this.im[i];
     if (ty !== 3 && ty < 9) this.sever(i, d, c); if (this.exK && ty > 3 && ty < 9 && this.hp[i] < this.mhp[i] * .2 && c === 'hmg') this.hp[i] = -1; if (this.hp[i] > 0) { if (d > 30 && this.im[i] > .5 && ty !== 6 && rand() < .5) this.tum[i] = Math.max(this.tum[i], GU + rr(.2, .7)); return false; }
     this.kill(i, c); return true;
@@ -74,7 +74,7 @@ export const Fire = {
     else { const h = d > (big ? 500 : 260); if (u > (h ? .68 : dead ? .13 : .035) * (big && !h ? .1 : 1)) return; m = h ? dead ? v < .3 ? HALF : v < .52 ? HEAD : v < .72 ? ARM : v < .84 ? ARMF : LEG | LEGF : v < .6 ? ARM : v < .8 ? ARMF : LEG | LEGF : dead ? v < .62 ? HEAD : v < .85 ? ARM : ARMF : v < .75 ? ARM : LEG | LEGF; }
     if (!(m & ~had)) return; this.shed(i, m, 0, B ? 210 : d > 260 ? 190 : 110); this.mi[i] |= m; if (!dead && m & LEG) { this.sp[i] *= .3; this.tum[i] = Math.max(this.tum[i], GU + .5); }
   },
-  shed(i, m, all, p) { this.emit('gib', { x: this.ax[i], y: this.ay[i], z: this.z[i], i, id: this.id[i], v: this.vr[i], ty: this.type[i], f: this.fr[i], ro: this.dro[i], had: this.mi[i], m, all, p, vx: this.vx[i], vy: this.vy[i], r0: this.r0[i], burn: this.burn[i] > 0 }); },
+  shed(i, m, all, p) { this.emit('gib', { x: this.ax[i], y: this.ay[i], z: this.z[i], i, id: this.id[i], v: this.vr[i], ty: this.type[i], f: this.fr[i], ro: this.dro[i], had: this.mi[i], m, all, p, kd: this.kd[i], vx: this.vx[i], vy: this.vy[i], r0: this.r0[i], burn: this.burn[i] > 0 }); },
   // by：谁点着的（岗位序号加一），烧死了算在它头上；烧到旁边的也算它的
   ignite(i, d, sp, by = 0) { if (by) this.by[i] = by; if (this.burn[i] <= 0) this.emit('ignite', { x: this.x[i], y: this.y[i], z: this.z[i] }); if (this.kd[i] === 3) return; this.burn[i] = 3.2 * this.wk.fire * (1 + (this.burnK || 0)); this.bd[i] = Math.max(this.bd[i] * .98, d); this.spr = sp; if (this.st[i] && this.life[i] - this.ct[i] > 2.6) this.life[i] = this.ct[i] + 2.6; },
   poolStep(dt) { // 地上烧着的一片
@@ -83,7 +83,7 @@ export const Fire = {
   },
   // 爆头。普通的一枪就倒，脑袋当场碎了；高级的按血量另算一大笔（重甲扣着铁锅，不是穿甲弹打不透多少）
   headshot(j, d, c, ix, iy) {
-    const ty = this.type[j]; if (ty === 9 || this.st[j] || this.mi[j] & HEAD) return false; const at = { x: this.ax[j], y: this.ay[j], z: this.z[j], i: j, id: this.id[j], ty, f: this.fr[j], ro: this.dro[j], r0: this.r0[j], v: this.vr[j], vx: ix, d: 0 };
+    const ty = this.type[j]; if (ty === 9 || this.st[j] || this.mi[j] & HEAD) return false; const at = { x: this.ax[j], y: this.ay[j], z: this.z[j], i: j, id: this.id[j], ty, kd: this.kd[j], f: this.fr[j], ro: this.dro[j], r0: this.r0[j], v: this.vr[j], vx: ix, d: 0 };
     if (ty < 4 && ty !== 2 && !(this.kd[j] === 1 && d * 13 < 3000) && this.kd[j] !== 6) { this.mi[j] |= HEAD; this.emit('head', at); this.hurt(j, this.hp[j] + this.mhp[j], c, ix, iy); return true; }
     const D = Math.round(d * 2.5 + this.mhp[j] * (HSX[ty] || .3) * (ty === 4 && !this.ap ? .3 : 1)); if (this.bhd && (ty === 5 || ty === 8)) this.hp[j] = 1; this.raw = 1; const k = this.hurt(j, D, c, ix, iy); this.raw = 0; if (k && ty < 9) this.mi[j] |= HEAD; at.d = D; at.dead = k; this.emit('head', at); return true;
   },
@@ -193,7 +193,7 @@ export const Fire = {
     this.pierce(s, G, A, i, fx);
   },
   // 打在它身上是什么：1 肉、2 铁打不穿、3 铁打穿了。打在身子多高（画面上）
-  mat(j, ap) { const ty = this.type[j]; return ty === 4 || ty === 12 && !this.vr[j] ? ap ? 3 : 2 : 1; },
+  mat(j, ap) { return this.type[j] === 4 || this.clad(j) ? ap ? 3 : 2 : 1; }, clad(j) { return this.type[j] === 12 && (!this.vr[j] || this.vr[j] > 99); },        // clad：一身甲还没碎
   up(j) { return this.type[j] > 9 ? this.tall(j) * rr(-.12, .12) : this.type[j] === 9 ? this.r[j] * rr(-.5, .7) : this.y[j] - this.r[j] > 6 ? rr(0, 10) : rr(5, 21) * this.r0[j] / 8; },
   // 画出来的身子有多高（从脚底量）；打它身子中间是多高
   bodyH(i) { const t = this.type[i]; return t > 9 ? this.tall(i) : t === 9 ? 2 * this.r[i] : 4.2 * this.r0[i]; },

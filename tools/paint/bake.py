@@ -41,7 +41,7 @@ def sheet(name, J):
         h, w = a.shape[:2]
         if x + w + 2 > W or (wt is None and hw == 0): x, y, row = 0, y + row + 2, 0; hw = y if wt is None and hw == 0 else hw
         pos.append((x, y, a, wt)); M[k] = [x, y, w, h, round(float(ox), 2), round(float(oy), 2)]; x += w + 2; row = max(row, h)
-    H = y + row; A = np.zeros((H, W, 4), np.uint8); B = np.zeros((hw, W, 4), np.uint8); B[..., 3] = 128; assert H <= 8192, H
+    H = y + row; hw = hw or (H if it[0][4] is not None else 0); A = np.zeros((H, W, 4), np.uint8); B = np.zeros((hw, W, 4), np.uint8); B[..., 3] = 128; assert H <= 8192, H
     for x, y, a, wt in pos:
         A[y:y + a.shape[0], x:x + a.shape[1]] = a
         if wt is not None: B[y:y + a.shape[0], x:x + a.shape[1]] = wt

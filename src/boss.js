@@ -32,7 +32,8 @@ export const Boss = {
   spawnBoss(q) {
     const B = BOSS[q.k], mhp = this.bossHP(q), hp = Math.max(1, Math.round(mhp * q.hp)), b = this.boss = { ...q, name: bossName(q), mhp, hp, id: 0, bird: null, hold: B.hold || 0, id2: q.k > 4 ? B.k : '' };
     if (!B.ty) { b.bird = { x: this.spawnX + 160, y: this.wallH + 230, z: .5, vx: -200, vy: 0, st: 0, t: 0, cd: 3, a: 0, dir: -1, hit: 0, v: 2, king: 1, hp, sp: 170, load: 0, n: 0 }; this.birds.push(b.bird); this.foeSee('king'); }
-    else { const l = 4 + ((rand() * 2) | 0), i = this.add(B.ty, this.spawnX + 80, l); if (i < 0) { this.bossUp = false; this.boss = null; return; } this.zo[i] = 0; this.z[i] = (l + .5) / LANES; this.hp[i] = hp; this.mhp[i] = mhp; this.et[i] = 5; this.vr[i] = q.hp < .6 ? 1 : 0; b.id = this.id[i]; this.foeSee(B.k); }
+    else { const l = 4 + ((rand() * 2) | 0), i = this.add(B.ty, this.spawnX + 80, l); if (i < 0) { this.bossUp = false; this.boss = null; return; } this.zo[i] = 0; this.z[i] = (l + .5) / LANES; this.hp[i] = hp; this.mhp[i] = mhp; this.et[i] = 5; this.vr[i] = q.k > 4 ? 100 + q.k : q.hp < .6 ? 1 : 0;        // 12 号（铁甲巨尸）的 1 是甲碎了；100 往上是后来的五个，照这个认样子
+      b.id = this.id[i]; this.foeSee(B.k); }
     this.emit('boss', { k: q.k, name: b.name, back: q.hp < 1 });
   },
   // 半空中的丧尸：arc 是抛上去多高，0 就是从天上往下掉。x、y、vx、vy 每步算好，防空炮、防空机枪、塔顶那挺照着打

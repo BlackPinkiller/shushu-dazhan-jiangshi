@@ -1,6 +1,8 @@
 // 界面底子（照 设计/界面.html 那套拟物的样子）：取图、鼠鼠上毛色、悬停信息、弹窗、飞过去的动画、左边那条、换页、挑鼠鼠、挑岗位、换枪。各页在 uihud uirats uishop uilab uimap uicamp uimenu
 import { GUN } from './arms.js'; import { SUP } from './support.js'; import { COATS } from './coats.js'; import { SEAT } from './rats.js'; import { JOBS, SKD, SLV, STN, WAR } from './jobs.js'; import { fmt } from './base.js';
 import { RES, CL, clsOf, jobOf, needLv, heavy, heatOf, nameOf, QN, TOWER, twNeed } from './goods.js'; import { WX, SEASON } from './weather.js'; import { snd } from './audio.js';
+// 一行放不下就把字缩小一点，最多缩到七成
+export const fitTx = e => { e.style.fontSize = ''; const w = e.clientWidth, n = e.scrollWidth; if (w && n > w + 1) e.style.fontSize = Math.max(.7, w / n) * parseFloat(getComputedStyle(e).fontSize) - .2 + 'px'; };
 export const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)], el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h !== undefined) e.innerHTML = h; return e; };
 export const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[(Math.random() * a.length) | 0], clamp = (v, a, b) => Math.max(a, Math.min(b, v)), CN = '零一二三四五六七八九十';
 export let S = null, G = null, K = 1, OX = 0, OY = 0, st = null;
