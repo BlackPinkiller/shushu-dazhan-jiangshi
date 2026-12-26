@@ -1,7 +1,7 @@
 // 背景：城外、对岸的村子、河、墙后的营地、城墙。图是 tools/scene 用 Blender 搭好渲出来的（art/scene/），这里管一户一户沦陷、漂在河里的、对岸的尸潮和逃过来的人。
 import { clamp, lerp, sstep, rnd, TAU } from './core.js';
 import { ANIM, HOR } from './art.js';
-import { pace } from './base.js'; import { clsOf } from './goods.js';
+import { pace, WK, SHX, SHY } from './base.js'; import { clsOf } from './goods.js';
 const rr = (a, b) => a + (b - a) * Math.random(), AX = 90 / 230, BY = 190 / 230;
 const depY = Y => Y <= 230 ? BY * Y : 190 + (HOR - 190) * (1 - Math.exp(-(Y - 230) * BY / (HOR - 190)));
 export const depS = y => y <= 190 ? 1 : Math.max(.03, 1 - (y - 190) / (HOR - 190));     // 画面上这么高的地方，东西缩成多大
@@ -66,7 +66,11 @@ export class Scene {
   // 逃过来的鼠：q 是画那张片子的参数，x、y 是脚踩着的地方。影子跟丧尸一起投（main.js 的 R.cast），人在影子之后画
   // 有鼠来投奔的那天，从村子那边跑过来（w 他的毛色）；村子没了就不从那儿来
   refIn(w) { const F = this.m.flee; if (F && this.p < F.until) this.ref.push({ s: 0, d: -rr(0, 60), k: rr(-5, 5), w, sp: rr(88, 112), ph: Math.random(), lan: true, sc: rr(.94, 1.02) }); }
-  refs(rats) { const L = []; for (const r of this.ref) { if (!(r.a > 0)) continue; const f = rats.f[`x.run${((r.ph % 1) * 8) | 0}`]; if (!f) continue; const [ox, oy, w, h] = f.o, c = depS(r.y) * r.sc, fl = r.left, x = r.x + lag(r.y) * this.off; L.push({ x, y: r.y, c, a: r.a, q: [f, x + (w / 2 - ox) * c * (fl ? -1 : 1), r.y + (oy - h / 2) * c, w * c, h * c, 0, 1.1, 1.1, 1.1, r.a, .04, fl, 0, r.w] }); }
+  // 去拆机枪的：从墙根跑过去，在车头那儿忙一阵，再跑回来
+  truckMen(L, rats, S) {
+    const t = WK.T - S.truckT, go = 4.4; S.truckL.forEach((id, j) => { const r = S.ratOf(id); if (!r) return; const u = clamp(Math.min(t - j * .4, WK.T - j * .4 - t) / go), w = r.core || 'x', y = 176 - j * 12, fl = u < 1 ? t > WK.T / 2 : j === 1, x = lerp(12, WK.x + (j ? 78 : -26), u) + y / SHY * SHX; let n = u < 1 ? `run${(S.t * 11 | 0) % 8}` : w === 'x' ? `look${(S.t * 3 | 0) % 4}` : `dig${(S.t * 9 | 0) % 6}`, f = fl && rats.f[`${w}.${n.replace(/(\d)$/, 'L$1')}`] || rats.f[`${w}.${n}`]; if (!f) return; const [ox, oy, W, h] = f.o, a = clamp(u * 9); L.push({ x, y, c: 1, a, q: [f, x + (W / 2 - ox) * (fl ? -1 : 1), y + oy - h / 2, W, h, 0, 1.1, 1.1, 1.1, a, .04, fl, 0, r.coat] }); });
+  }
+  refs(rats, S) { const L = []; if (S.truckT > 0) this.truckMen(L, rats, S); for (const r of this.ref) { if (!(r.a > 0)) continue; const f = rats.f[`x.run${((r.ph % 1) * 8) | 0}`]; if (!f) continue; const [ox, oy, w, h] = f.o, c = depS(r.y) * r.sc, fl = r.left, x = r.x + lag(r.y) * this.off; L.push({ x, y: r.y, c, a: r.a, q: [f, x + (w / 2 - ox) * c * (fl ? -1 : 1), r.y + (oy - h / 2) * c, w * c, h * c, 0, 1.1, 1.1, 1.1, r.a, .04, fl, 0, r.w] }); }
     for (const r of this.sq) { if (!(r.a > 0)) continue; const f = rats.f[r.f + (((r.ph % 1) * 8) | 0)]; if (!f) continue; const [ox, oy, w, h] = f.o, c = depS(r.y), fl = r.left, x = r.x + lag(r.y) * this.off; L.push({ x, y: r.y, c, a: r.a, q: [f, x + (w / 2 - ox) * c * (fl ? -1 : 1), r.y + (oy - h / 2) * c, w * c, h * c, 0, 1.12, 1.12, 1.12, r.a, .04, fl, 0, r.w] }); } return L; }
   // 墙后的废土营地，四步长大（12-26 她要的：“后面城镇换成废土风的营地”），用到哪一步装哪一步的图；镜头往左挪了才画后院（菜地、伙房、鸡舍）
   town(C, fogc, ground) { for (const n of this.yard ? ['yard', 'camp'] : ['camp']) { this.R.spr([0, 0, 1, 1], ...this.box(n), 0, .94, .94, .96); this.R.flush(this.T[n], C, fogc, this.T[n + '_n']); if (n === 'yard') ground(); this.R.spr([0, 0, 1, 1], ...this.box(n), 0, ...this.sw, 0); this.R.flush(this.T[n + '_s'], C, fogc); } }

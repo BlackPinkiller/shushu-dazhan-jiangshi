@@ -175,6 +175,9 @@ body{font-family:var(--zh);-webkit-tap-highlight-color:transparent}#c{position:f
 
 /* 武器库里一种枪的清单：一件一行，多了在里头滚 */
 .note:has(.its){width:408px}.note .its{max-height:452px;overflow:auto;margin:10px -8px 0 0;padding-right:8px;scrollbar-width:thin;scrollbar-color:#8b7b5c #0000}.it_{display:flex;align-items:center;gap:8px;height:44px;font-size:16px}.it_+.it_{border-top:1px dashed #2c251b33}.it_ .ql{width:40px;font-weight:700;flex:none}.note .it_ .dur{flex:1;margin:0;min-width:50px}.note .it_ .dur i{height:10px}.it_ .hd_{border:0;padding:0!important;margin:0;display:block}.it_ .hd_ .fc{width:36px;height:36px}.note .it_ .b2{height:30px;padding:0 10px!important;font-size:14.5px!important}.it_.brk{opacity:.6}
-.bp em,.bp .c em{white-space:nowrap}
+.bp em,.bp .c em{white-space:nowrap}.bp.fix_{background:var(--ting) center/420px!important;box-shadow:inset 0 0 0 2px #1a1c14,inset 0 0 34px #0009,0 10px 12px #0007}.bp.fix_ i{position:absolute;right:14px;top:14px;font-style:normal;font-weight:700;font-size:15px;line-height:24px;padding:0 9px;background:var(--tiny) center/140px;color:#22160a;border-radius:2px;box-shadow:0 2px 4px #0009}
 .xp span{width:62px}.hv small{display:block;font-size:14px;opacity:.8}.hv small:empty{display:none}
 .acts button>span{flex:1;min-width:0}.acts small{overflow:hidden}
+/* Boss 来了，天色表缩到左边：士气改成一行小字，不跟它挤 */
+.pg:has(.arc.up_) .mor{flex-direction:column;align-items:flex-start;gap:5px}.pg:has(.arc.up_) .mor i{display:none}.pg:has(.arc.up_) .mor>div{gap:7px;font-size:15px}
+body[data-pg=night] .toast{top:172px}

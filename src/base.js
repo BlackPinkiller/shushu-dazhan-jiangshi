@@ -1,5 +1,6 @@
 // 大家都用的几个量。世界坐标：x 往右，城墙外皮在 x = 0，丧尸从右边来；y 往上，地面 0；z 纵深 0（近）～1（远），分 LANES 条，每条自己碰撞。一米是 22。
 export const LANES = 10, SHX = 90, SHY = 190, DT = 1 / 60, MAX = 41000, M = 22;
+export const WK = { x: 300, z: 1.05, T: 26 };        // 抛锚在路边那辆卡车停在哪、拆机枪来回几秒
 export const CELL = 18, X0 = -620, NX = 190, NY = 46, NC = NX * NY, COLW = 16, NCOL = 190, GRAV = 1500, GU = .9;        // GU：从地上爬起来要几秒
 export const WD = 300;       // 墙头多宽
 export const RK = .33;       // 画鼠的单位到世界单位。鼠跟丧尸一样高
