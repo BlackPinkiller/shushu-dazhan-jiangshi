@@ -22,6 +22,7 @@ if do('post'): save(rs(raw('post'), 432, 900), 'post', 84)
 if do('drawer'): save(tone(raw('drawer'), .62, (1, .95, .88)), 'drawer', 78)
 if do('shelfw'): save(tone(raw('shelfw'), .74, (1, .95, .88)), 'shelfw', 78)
 if do('bez'): [save(rs(raw(n), 232, 232), n, 84) for n in ('bez', 'bezr')]
+if do('skyf'): save(rs(raw('skyf'), 1164, 176), 'skyf', 88)
 if do('sw'): [save(rs(raw(n), 72, 100), n, 86) for n in ('sw1', 'sw0')]
 if do('ic'):
     for n, h in (('ups', 92), ('zz', 92), ('hurt', 92), ('lock', 92), ('swap', 100), ('tapec', 96), ('clip', 76), ('pin', 44)): im = box(raw(n)); save(rs(im, round(im.width * h / im.height), h), 'c_' + n, 86)
