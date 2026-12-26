@@ -125,7 +125,7 @@ export const Rats = {
   gain(r, job, h) { if (!job || !(h > 0)) return false; r.px[job] = (r.px[job] || 0) + h; const up = this.regrade(r); if (up) { FX.delete(r); this.lvUp.push(r.id); this.emit('lvup', { id: r.id, lv: r.lv }); if (this.auto.learn && !r.me) this.autoPick(r); } return up; },
   // 跑过 h 小时：各岗位长各自的本事。墙上的夜里才长，算双倍；训练场有老手带着快
   ratXP(h) {
-    const T = this.seated('训练场'), tb = T.length ? 1 + sum(T, t => .03 * t.lv) * (this.bLv('board') ? 1.5 : 1) : 1, all = 1 + this.topFx('研究所', 'xpall') + (this.lagK > 1 ? .25 : 0), shop = 1 + this.topFx('工坊', 'teach');
+    const T = this.seated('训练场'), tb = T.length ? 1 + sum(T, t => .03 * t.lv) * (this.bLv('board') ? 1.5 : 1) : 1, all = 1 + this.topFx('研究所', 'xpall'), shop = 1 + this.topFx('工坊', 'teach');
     for (const r of this.rats) { if (r.hurt || r.at === '休息') continue; const w = this.onWall(r); if (w && this.phase !== 'night') continue; const job = w && r.at !== '装填手' ? jobOf(this.gid(r)) : r.at === '训练场' ? r.job : r.out || r.at !== '探索队' ? SEAT[r.at][1] : ''; this.gain(r, job, h * (w ? 1.8 : 1) * tb * all * (1 + this.has(r, 'xp')) * (T.some(t => t.job === job && t !== r) ? 1.35 : 1) * (r.at === '工坊' ? shop : 1)); }
     if (this.phase === 'night') this.gain(this.me, '指挥官', h * 1.6 * all);
   },

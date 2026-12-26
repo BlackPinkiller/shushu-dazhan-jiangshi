@@ -5,7 +5,7 @@ export const QMAX = 6;
 export const oddsOf = (l, fine = 0) => { const w = [0, 1, 2, 3, 4].map((q, i) => Math.exp(-((q - l) ** 2) / 1.5) * [1, 1, 1, .85, .5][i] * (i > 1 ? 1 + fine * 3 : 1)), s = w.reduce((a, b) => a + b); return w.map(v => v / s); };
 export const Shop = {
   shopInit() { this.jobs = []; this.jid = 0; },
-  get shopPw() { const L = this.seated('工坊'), night = this.phase === 'night'; let v = 0; for (const r of L) v += this.unit(r, '工坊') * (night && this.tired(r) && this.has(r, 'night') ? 1.15 : 1); return v * (1 + this.nearK('ammo', 'shop')) * (this.nearBeds('shop') ? .92 : 1) * (this.lagK > 1 ? 1.15 : 1); },
+  get shopPw() { const L = this.seated('工坊'), night = this.phase === 'night'; let v = 0; for (const r of L) v += this.unit(r, '工坊') * (night && this.tired(r) && this.has(r, 'night') ? 1.15 : 1); return v * (1 + this.nearK('ammo', 'shop')) * (this.nearBeds('shop') ? .92 : 1); },
   shopLv() { return this.seated('工坊').reduce((a, r) => Math.max(a, this.lvOf(r, '工匠')), 0); },
   get odds() { return oddsOf(this.shopLv() * .33 + Math.max(0, this.bLv('shop') - 1) * .25, this.topFx('工坊', 'fine')); },
   // 缺什么造不了；空就是能造

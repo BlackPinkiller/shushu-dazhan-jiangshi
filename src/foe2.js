@@ -17,13 +17,13 @@ export const Foe2 = {
   foeStep(dt) {
     if (this.fogT > 0) this.fogT -= dt; if (this.phase !== 'night') return; if ((this.kdT = (this.kdT || 0) - dt) > 0) return; const D = .1; this.kdT = D;
     for (let i = 0; i < this.n; i++) {
-      const k = this.kd[i]; if (!k || this.st[i]) continue; if (k === 6 && this.x[i] < 26) { this.bang(this.x[i], Math.max(10, this.y[i]), this.z[i], .8, 500, 'gas'); this.wallHit(this.z[i], rr(22, 40), 3); if (!this.st[i]) this.kill(i, 'gas'); }
-      else if ((k === 7 || k === 11) && this.x[i] < 34 && this.y[i] < 60) { this.wallHit(this.z[i], k === 11 ? rr(20, 34) : rr(12, 24), 3); this.emit('gslam', { x: 4, y: 50, z: this.z[i] }); this.vx[i] = 420; this.vy[i] = 90; this.fl[i] = .7; this.et[i] = 0; for (let q = 0; q < (k === 11 ? 5 : 3); q++) { const j = this.add(0, 20, clamp((this.z[i] * LANES + rr(-1.5, 1.5)) | 0, 0, LANES - 1)); if (j < 0) break; this.y[j] = this.ay[j] = this.wallH * .6; this.vy[j] = 380; this.fl[j] = .3; } }
+      const k = this.kd[i]; if (!k || this.st[i]) continue; if (k === 6 && this.x[i] < 26) { this.bang(this.x[i], Math.max(10, this.y[i]), this.z[i], .8, 500, 'gas'); this.wallHit(this.z[i], rr(22, 40), 3, .07); if (!this.st[i]) this.kill(i, 'gas'); }
+      else if ((k === 7 || k === 11) && this.x[i] < 34 && this.y[i] < 60) { this.wallHit(this.z[i], k === 11 ? rr(20, 34) : rr(12, 24), 3, k === 11 ? .09 : .05); this.emit('gslam', { x: 4, y: 50, z: this.z[i] }); this.vx[i] = 420; this.vy[i] = 90; this.fl[i] = .7; this.et[i] = 0; for (let q = 0; q < (k === 11 ? 5 : 3); q++) { const j = this.add(0, 20, clamp((this.z[i] * LANES + rr(-1.5, 1.5)) | 0, 0, LANES - 1)); if (j < 0) break; this.y[j] = this.ay[j] = this.wallH * .6; this.vy[j] = 380; this.fl[j] = .3; } }
       else if (k === 10 && this.x[i] < 190 && this.x[i] > 60 && this.es[i] === 0 && !this.tp[i]) { const z = this.z[i], x = this.x[i]; this.hurlNew({ T: .7, arc: this.wallH * .5, x0: x, y0: this.y[i], z, x1: rr(-40, -14), v: this.vr[i], jp: 1 }); this.del(i); i--; }
     }
   },
   // 撞在墙上：这一截城头的鼠鼠受伤、站不稳
-  wallHit(z, d, n) { const L = this.slots.filter(s => s.r && s.row === 'front').sort((a, b) => Math.abs(a.z - z) - Math.abs(b.z - z)).slice(0, n); for (const s of L) this.wound(s, d, rr(1, 1.8)); this.over = Math.min(this.overMax - .05, this.over + .12); },
+  wallHit(z, d, n, w = .05) { this.batter(w); const L = this.slots.filter(s => s.r && s.row === 'front').sort((a, b) => Math.abs(a.z - z) - Math.abs(b.z - z)).slice(0, n); for (const s of L) this.wound(s, d, rr(1, 1.8)); },
   // 精英小队：举盾的在前，吐酸的、尖啸的跟在后头，一条线上来
   packGo(n) { const z = 1 + ((rand() * (LANES - 3)) | 0); for (let q = 0; q < n; q++) { const l = clamp(z + (q % 3), 0, LANES - 1), a = this.spawnElite(4, l); if (a >= 0) this.kdSet(a, KDN.shield); } for (const [ty, dx] of [[7, 90], [5, 130]]) { const a = this.spawnElite(ty, clamp(z + 1, 0, LANES - 1)); if (a >= 0) this.x[a] = this.ax[a] = this.px[a] = this.x[a] + dx; } this.emit('pack', {}); },
   // ---- 后来的 Boss ----

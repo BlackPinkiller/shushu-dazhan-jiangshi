@@ -15,7 +15,7 @@ export const Lab = {
   // 一只研究员加多少，一样一样列出来
   labParts(r) { const a = [], l = this.lvOf(r, '研究'), g = this.lvOf(r, '工匠'), key = this.cur, f = this.fx(r); a.push(['研究 ' + l + ' 级', l * 22]); if (g) a.push(['工匠 ' + g + ' 级', g * 5]); if (key) { const [id] = split(key), j = jobOf(id), v = this.lvOf(r, j); if (v) a.push([j + ' ' + v + ' 级', v * 6]); if (f.match && r.job2 === j) a.push(['对口', 25]); } if (f.night && this.phase === 'night') a.push(['夜读', 15]); if (r.sci) a.push(['科学家', 150 * (this.topFx('研究所', 'chief') ? 2 : 1)]); if (this.tired(r)) a.push(['疲劳', -25]); return a; },
   labOne(r) { return Math.max(.2, 1 + this.labParts(r).reduce((a, q) => a + q[1], 0) / 100); },
-  get labSpd() { const L = this.seated('研究所'); let v = 0; for (const r of L) v += this.labOne(r); return v * (1 + this.topFx('研究所', 'team')) * (L.some(r => r.sci) ? 1.3 : 1) * (1 + .1 * Math.max(0, this.bLv('lab') - 1)) * (this.lagK > 1 ? 1.25 : 1); },
+  get labSpd() { const L = this.seated('研究所'); let v = 0; for (const r of L) v += this.labOne(r); return v * (1 + this.topFx('研究所', 'team')) * (L.some(r => r.sci) ? 1.3 : 1) * (1 + .1 * Math.max(0, this.bLv('lab') - 1)); },
   // 这一项的倍率：超前太多慢、没科学家的高级项目慢、资料不够慢
   labK(key) { const [id] = split(key), h = atOf(id), lead = Math.max(0, h - this.hourN * 1.06 - .35) / (.7 + .14 * this.hourN); let v = 1 / (1 + (this.topFx('研究所', 'ahead') ? .35 : 1) * lead); if (h >= HIGH && !this.seated('研究所').some(r => r.sci)) v *= .25; if (this.lackB?.[key]) v *= .5; if (this.topFx('研究所', 'insp') && (this.pts[key] || 0) < LAB[key] * .3) v *= 2; return v; },
   labT(key) { const v = this.labSpd * this.labK(key); return v > 0 ? (LAB[key] - (this.pts[key] || 0)) / v : Infinity; },

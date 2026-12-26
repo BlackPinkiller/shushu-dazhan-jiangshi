@@ -14,13 +14,16 @@ const DAZE = 2.4; export const GRAV_R = 520;
 
 // ---------- 数值 ----------
 // 难度：HH 是第几小时，H 是那时候一夜尸潮多少只（tools/tune.mjs 拿“那时候该有的家当”打出来的，尸墙堆多高照设计稿的曲线），中间按对数插。run 尸潮跑多快、dur 多少秒涌完、tough 从走到哪一步起难死多少、往前挤得多使劲、sm 前些夜尸潮之前那几拨 [至少多少只, 走得快多少, 远处那段再快多少, 头一拨天黑前几秒上路, 一拨跟一拨少隔几秒]
-export const TU = Object.assign({ HH: [0, .1, .25, .5, .75, 1.2, 2, 3, 4.5, 6.5, 9, 13, 18, 25, 34, 45, 60, 78, 98, 130], H: [8, 14, 26, 84, 190, 240, 300, 350, 370, 540, 880, 1250, 3000, 4600, 9000, 12000, 15000, 17500, 24500, 31000], Hk: 1, run: 1.9, rung: .3, far: 1.2, late: .9, nearN: 2500, hold: 8, holdX: 520, sm: [6, .5, 1, 4.5, 2], dur: 9, br: [.005, .06], rn: [.06, .7], tough: [8, .1, .15] }, globalThis.TUNE || {});
+export const TU = Object.assign({ HH: [0, .1, .25, .5, .75, 1.2, 2, 3, 4.5, 6.5, 9, 13, 18, 25, 34, 45, 60, 78, 98, 130], H: [8, 14, 26, 90, 330, 540, 640, 720, 800, 950, 1250, 1900, 3000, 4400, 9200, 13800, 16600, 19000, 27500, 34000], Hk: 1, E: [1, 1, 1, 1, 1, 1, 1.3, 1.6, 1, .85, 1, 1.4, 2, 1.15, 1.45, 2, 1.6, 1.8, 1.35, 1.5], EN: [1, 1, 1, 1, 1, 1, 1.3, 1.6, 1, .85, 1, 1.4, 2, 1.15, 1.45, 2, 1.6, 1.8, 1.35, 1.5], Ek: 1, En: 1, run: 1.9, rung: .3, far: 1.2, late: .9, nearN: 2500, hold: 8, holdX: 520, sm: [6, .5, 1, 4.5, 2], dur: 9, br: [.005, .06], rn: [.06, .7], tough: [8, .1, .15] }, globalThis.TUNE || {});
 // 空着、还没架过武器的位置在哪一排
 const ROWX = { front: -40, mid: -158, back: -250, tower: -50 };
 export const WALLMAX = 12;
 export const FSLOTS = [{ x: 250, si: 3 }, { x: 430, si: 6 }, { x: 640, si: 9 }, { x: 900, si: 13 }, { x: 1180, si: 17 }];
 
 export const FIRST = FN;      // 各是第几夜头一回来（elite.js 照 stage.js 排的）
+// 高级丧尸的血量（E）、只数（EN）再乘这么多，也按钟点排：难度主要在它们身上（她说普通的是氛围组）
+const byH = (h, B) => { const A = TU.HH; let i = 0; while (i < A.length - 2 && h >= A[i + 1]) i++; const u = clamp((h - A[i]) / (A[i + 1] - A[i])); return B[i] + (B[i + 1] - B[i]) * u; };
+export const eliteOf = h => byH(h, TU.E) * TU.Ek, eliteN = h => byH(h, TU.EN) * TU.En;
 export const hordeOf = h => { const A = TU.HH, B = TU.H; let i = 0; while (i < A.length - 2 && h >= A[i + 1]) i++; const u = (h - A[i]) / (A[i + 1] - A[i]); return B[i] * Math.pow(B[i + 1] / B[i], u); };
 // 打一夜大约挣多少零件
 export const partNight = h => 110 * (1 + h) ** .82 * nightLen(h) / 3600 + 3;
@@ -28,8 +31,8 @@ export const partNight = h => 110 * (1 + h) ** .82 * nightLen(h) / 3600 + 3;
 // 同屏最多多少只：前 30 夜跟原来一样，往后每夜多 550 只，50 夜 1.9 万、90 夜放到头 4.1 万（12-26 她要“同屏显示巨量的丧尸”）。k 是电脑跟不跟得上（main.js 看着帧数调），1 全放开
 const CAP0 = 8200; export const capOf = (N, k = 1) => Math.round(CAP0 + (Math.min(MAX, CAP0 + 550 * Math.max(0, (pace(N) - 4.6) * 180)) - CAP0) * k);
 const young = p => clamp(1 - (p - 1) / 3);
-export const nightPlan = (N, k = 1) => {
-  const h = hourOf(N), n = pace(N), T0 = 50 + Math.min(n, 10) * 5, T = T0 + 8, tH = T0 * .45, H = Math.max(6, Math.round(TU.Hk * k * hordeOf(h) * (N % 4 === 2 ? .9 : N % 4 === 0 ? 1.07 : 1))), sm = [], on = k => N >= FN[k];
+export const nightPlan = N => {
+  const h = hourOf(N), n = pace(N), T0 = 50 + Math.min(n, 10) * 5, T = T0 + 8, tH = T0 * .45, H = Math.max(6, Math.round(TU.Hk * hordeOf(h) * (N % 4 === 2 ? .9 : N % 4 === 0 ? 1.07 : 1))), sm = [], on = k => N >= FN[k];
   const fl = Math.max(0, n - pace(FN.crow)), vu = on('vult') ? 1 + ((n - pace(FN.vult)) * 1.2 | 0) : 0, cr = k => Math.min(18, Math.round(k * (1.6 + 1.7 * fl))), birds = !on('crow') ? [] : [{ t: tH * .3, c: cr(1), v: 0 }, { t: tH + 1, c: cr(1.4), v: vu }, { t: tH + (T - tH) * .5, c: cr(1), v: vu }]; if (on('float')) { const g = Math.min(9, 2 + ((n - pace(FN.float)) * 2 | 0)); birds[0].g = Math.ceil(g / 2); birds[1].g = g; }
   for (let t = 1.5, i = 0; t < tH - 7; t += 7.5 - TU.sm[4] * young(n) + rr(-1, 1), i++) sm.push({ t, n: Math.round(Math.max(Math.min(TU.sm[0] * n / 2, H * .12), H * .05) * (.7 + .3 * young(n) + (.4 - .05 * young(n)) * i)) });
   const E = elitePlan(N, tH, T);
@@ -64,7 +67,6 @@ export class Sim {
   get sub() { return SUB[this.siN]; }
   dayOf() { return Math.max(24, nightLen(this.hourN) - nightPlan(this.night).T - 7); }
   // 打得比计划慢就追一把：同一夜丢了两次，研究、练级快四分之一
-  get lagK() { return this.lose2 > 1 ? 1.25 : 1; }
   // 敲守夜钟：提前入夜
   ring() { if (this.phase !== 'day' || this.pt > this.dayLen - 6) return false; this.pt = this.dayLen - 5; this.emit('ring', {}); return true; }
 
@@ -107,7 +109,7 @@ export class Sim {
       // 尸潮清完就天亮（12-26 她说 50 夜往后每晚都清不完，“改成打完丧尸才天亮”）。清得慢的接着打，过了 P.T 再给 P.late 秒，还剩的才归太阳；到点以后只剩零星几只、半天没动静的也不等了
       if (this.horde && !this.queue.length && !P.el.length && !P.birds.length && this.alive < 6 && !this.boss?.hp) { if ((this.clr += dt) > (this.alive ? 12 : 1.6)) this.pt = P.T + P.late; } else this.clr = 0;
       if (this.pt >= P.T + P.late) { this.phase = 'dawn'; this.pt = 0; this.queue.length = 0; for (const b of this.birds) if (b.st < 8) b.st = 5; if (this.boss && this.boss.bird) this.bossGone('sun'); this.sunX = this.spawnX + 120; this.sunV = (this.spawnX + 200) / 3.6; this.emit('dawn', {}); }
-      else if (this.over >= this.overMax) { if (this.god) this.over = 0; else this.lose(); }
+      else if (this.over >= this.overMax || this.dent >= 1) { if (this.god) this.over = this.dent = 0; else this.lose(); }
     } else if (this.phase === 'dawn') { if (this.pt > 1.1) this.sunX -= this.sunV * dt; if (this.pt > 6.5) this.toDay(true); }
     else if (this.phase === 'lost') { if (this.pt > 6.5) this.toDay(false); }
   }
@@ -116,19 +118,20 @@ export class Sim {
   // 今晚还剩多少只：场上的加上还没来的
   get foesLeft() { let n = this.alive; for (const q of this.queue) n += Math.max(0, q.n); return this.phase === 'night' && !this.horde ? n + this.plan.H : n; }
   setCap(k = this.capK) { this.capK = k; this.cap = this.capFix || Math.min(this.capM, capOf(this.night, k)); }
-  // 驻守来得少些；连着丢城再少，好让伤的养回来（12-27 试玩：伤员多的时候会一夜接一夜地丢）
-  get holdK() { return this.adv ? 1 : Math.max(.45, .88 - .14 * (this.lostN || 0)); }
-  replan() { this.plan = nightPlan(this.night, this.holdK); }
-  startNight() { this.eat(); this.pt = 0; this.phase = 'night'; this.setCap(); this.plan = nightPlan(this.night, this.holdK); this.partK = partNight(this.hourN) * (this.adv ? 1 : .8) / this.plan.all; if (this.dusk) this.plan.small.shift(); this.dusk = 0; this.bell = this.horde = false; this.clr = this.over = 0; this.overMax = this.topFx('林地', 'wallhp') ? 4 : 3; this.pileMax = 0; this.sunX = 9999; this.nk = this.kills; this.ratNight(); this.bossNight(); this.wxNight(); this.emit('night', { n: this.night }); }
-  // 天亮。推进就往下一夜走，驻守就再守一夜一样的；丢了城退回上一夜，自动改成驻守。Boss 没打死不往下走
+  replan() { this.plan = nightPlan(this.night); }
+  startNight() { this.eat(); this.pt = 0; this.phase = 'night'; this.setCap(); this.plan = nightPlan(this.night); this.partK = partNight(this.hourN) * (this.adv ? 1 : .8) / this.plan.all; if (this.dusk) this.plan.small.shift(); this.dusk = 0; this.bell = this.horde = false; this.clr = this.over = this.dent = 0; this.overMax = this.topFx('林地', 'wallhp') ? 4 : 3; this.pileMax = 0; this.sunX = 9999; this.nk = this.kills; this.ratNight(); this.bossNight(); this.wxNight(); this.emit('night', { n: this.night }); }
+  // 天亮。推进就往下一夜走，驻守就再守一夜一样的；丢了城退回上一夜，自动改成驻守。Boss 没打死也退回上一夜，过一夜它再来
   toDay(won) {
     this.phase = 'day'; this.pt = 0; this.over = this.dusk = 0; this.sunX = 9999; this.won = won; for (let i = this.n - 1; i >= 0; i--) if (!won || !this.st[i]) this.del(i); this.gridN = 0; this.lumT = 0; this.queue.length = this.gasQ.length = this.pools.length = this.shells.length = this.birds.length = this.acid.length = this.hurl.length = this.subs.length = this.lures.length = this.planes.length = this.marks.length = this.doz.length = 0; this.rally = this.rapid = this.hoseT = 0;
-    this.cycH = (this.playT - (this.cyc0 || 0)) / 3600; this.cyc0 = this.playT; this.lostN = won ? 0 : (this.lostN || 0) + 1; if (won) { this.best = Math.max(this.best, this.night); if (this.night > (this.lostAt || 0) - 1) this.lose2 = 0; if (this.adv && !this.bossQ.length) this.night++; } else { this.lose2 = this.lostAt === this.night ? this.lose2 + 1 : 1; this.lostAt = this.night; if (!this.bossQ.length) this.night = Math.max(1, this.night - 1); this.adv = 0; for (const s of this.fslots) if (s.type === 'mine') s.armed = 1; }
-    this.cycEnd(won); for (const s of this.slots) { if (s.main) this.mainBack(s); this.idle(s); } this.plan = nightPlan(this.night, this.holdK); this.dayLen = this.dayOf(); this.emit('day', { won, n: this.night });
+    this.cycH = (this.playT - (this.cyc0 || 0)) / 3600; this.cyc0 = this.playT; if (won) { this.best = Math.max(this.best, this.night); if (this.night > (this.lostAt || 0) - 1) this.lose2 = 0; if (this.bossQ.length) this.night = Math.max(1, this.night - 1); else if (this.adv) this.night++; } else { this.lose2 = this.lostAt === this.night ? this.lose2 + 1 : 1; this.lostAt = this.night; this.night = Math.max(1, this.night - 1); this.adv = 0; for (const s of this.fslots) if (s.type === 'mine') s.armed = 1; }
+    if (this.bossQ.length) { this.bossQ.length = 0; this.bossK = 0; }        // 没打死的 Boss 回去养伤，再走到这一夜它满血再来
+    this.cycEnd(won); for (const s of this.slots) { if (s.main) this.mainBack(s); this.idle(s); } this.plan = nightPlan(this.night); this.dayLen = this.dayOf(); this.emit('day', { won, n: this.night });
   }
   // 过了一昼夜，后勤这边要结的账（离线也用）
   cycEnd(won) { const was = this.siN; this.setNight(); this.wxDay(); this.scoutDay(); this.ratDay(won); this.siteDay(); if (this.siN > was) { this.subUp = this.siN; this.emit('sub', { i: this.siN }); } }
-  lose() { if (this.phase === 'lost') return; this.bossGone('lost'); this.phase = 'lost'; this.left = this.foesLeft; this.pt = 0; this.losses++; this.queue.length = 0; this.emit('lost', { left: this.left }); }
+  // 城墙耐久：重甲、撞墙的、巨尸、Boss 到了墙根往下砸，砸穿就丢；墙越高越结实，天亮修好
+  batter(v) { if (this.lastT > 0) return; this.dent = Math.min(1, this.dent + v / (1 + .1 * this.wall) * (this.topFx('林地', 'wallhp') ? .83 : 1)); }
+  lose() { if (this.phase === 'lost') return; this.bossGone('lost'); this.phase = 'lost'; this.left = this.foesLeft; this.pt = 0; this.losses++; this.queue.length = 0; this.emit('lost', { left: this.left, dent: this.dent >= 1 }); }
   spawnStep(dt) {
     const P = this.plan;
     for (let q = this.queue.length - 1; q >= 0; q--) {

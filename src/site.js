@@ -22,7 +22,7 @@ export const BLD = {
 export const SITE = [[365, 330, 'L'], [330, 640, 'L'], [1360, 430, 'L'], [1300, 706, 'L'], [1510, 636, 'M'], [390, 830, 'M'], [690, 806, 'L'], [1000, 806, 'L'], [1465, 214, 'M'], [1290, 868, 'M'], [1130, 214, 'M'], [820, 214, 'M'], [560, 214, 'M']].map(([x, y, S]) => ({ x, y, S }));
 export const OPEN = [0, 2, 4, 8, 14], FORD = [0, 1, 2, 3, 4, 5, 8, 10, 12, 9, 11, 13, 6, 7];        // 菜地几级开几块、先开哪块
 // 城墙第几级：什么材料、多少活、从第几小段起
-const WC = l => { const w = Math.round(46 * 1.56 ** l), o = { wood: w }; if (l > 2) o.part = Math.round(20 * 1.62 ** (l - 2)); if (l > 5) o.build = Math.round(12 * 1.5 ** (l - 6)); return o; }, WT = [20, 90, 240, 480, 900, 1500, 2400, 3600, 4800, 6000, 7200, 9000], WSI = [1, 3, 5, 6, 8, 10, 12, 14, 17, 20, 22, 24];
+const WC = l => { const w = Math.round(46 * 1.56 ** l), o = { wood: w }; if (l > 2) o.part = Math.round(20 * 1.62 ** (l - 2)); if (l > 5) o.build = Math.round(12 * 1.5 ** (l - 6)); return o; }, WT = [20, 90, 240, 480, 900, 1500, 2400, 3600, 4800, 6000, 7200, 9000], WSI = [0, 3, 5, 6, 8, 10, 12, 14, 17, 20, 22, 24];
 // 菜：几夜熟、一块地收几份、春夏秋冬（0 不长、1 能种、2 丰收）、做成什么、吃了有什么用
 export const CROP = {
   potato: { n: '土豆', t: 2, y: 9, s: [1, 1, 2, 0], dish: '烤土豆', d: '生命恢复 +30%', k: { hp: .3 } }, carrot: { n: '胡萝卜', t: 1.6, y: 6, s: [2, 1, 2, 1], dish: '炖胡萝卜', d: '精准 +4%', k: { acc: .04 } }, wheat: { n: '小麦', t: 2, y: 9, s: [1, 2, 1, 0], dish: '面包', d: '士气 +5', k: { mor: 5 } }, pea: { n: '豌豆', t: 2, y: 8, s: [2, 1, 1, 0], dish: '豌豆炖肉', d: '换弹速度 +5%', k: { rl: .05 } },
@@ -47,7 +47,7 @@ export const Site = {
   // 盖得多快：手艺最好的打头，后来的一只比一只帮得少
   upSpd(u, plan) { const L = u.cr.map(id => this.ratOf(id)).filter(r => r && (plan || r.at === '工地')).map(r => (1 + .06 * Math.max(this.lvOf(r, '工匠'), this.lvOf(r, '伐木'))) * (1 + this.has(r, 'bld') + (this.has(r, 'spd') > 0 ? .1 : 0)) * (this.has(r, 'carp') && u.lv < 3 ? 2 : 1) * (this.tired(r) ? .85 : 1)).sort((a, b) => b - a); let v = L.reduce((a, q, i) => a + q * [1, .3, .2, .15][i], 0); if (this.si < 3) v += .6; return v * (this.wet > .3 ? .88 : 1); },
   upT(u) { const v = this.upSpd(u); return v > 0 ? u.left / v : Infinity; },
-  upStep(dt) { for (const u of [...this.ups]) { u.left -= this.upSpd(u) * dt; if (u.left > 0) continue; this.ups.splice(this.ups.indexOf(u), 1); if (u.k === 'wall') { this.wall = u.lv; this.emit('wall', { lv: u.lv }); } else if (u.k === 'tower') this.twr = u.lv; else this.b[u.k] = u.lv; const C = u.cr.map(id => this.ratOf(id)); u.cr = []; for (const r of C) this.offSite(r); this.emit('built', { k: u.k, lv: u.lv }); if (u.k === 'beds' && u.lv === 1) this.come(); this.sync(); } },
+  upStep(dt) { for (const u of [...this.ups]) { u.left -= this.upSpd(u) * dt; if (u.left > 0) continue; this.ups.splice(this.ups.indexOf(u), 1); if (u.k === 'wall') { this.wall = u.lv; this.emit('wall', { lv: u.lv }); } else if (u.k === 'tower') this.twr = u.lv; else this.b[u.k] = u.lv; const C = u.cr.map(id => this.ratOf(id)); u.cr = []; for (const r of C) this.offSite(r); this.emit('built', { k: u.k, lv: u.lv }); if (u.lv === 1 && (u.k === 'beds' || u.k === 'farm' && this.rats.length < 4)) this.come(); this.sync(); } },
   // 取消：还没盖好的退八成
   upDrop(k) { const i = this.ups.findIndex(u => u.k === k); if (i < 0) return; const u = this.ups.splice(i, 1)[0]; for (const q in u.c) this.add1(q, u.c[q] * .8 * (.2 + .8 * u.left / u.w)); for (const id of u.cr) this.offSite(this.ratOf(id)); if (BLD[k] && !this.bLv(k)) delete this.at_[k]; this.sync(); },
   // 挪地方：盖好的可以搬
