@@ -1,0 +1,79 @@
+// 营地：建筑（几级、摆哪块地、谁去盖）、城墙和塔、菜地、伙房、床位、士气相关的加成。挂在 Sim 上用
+// 盖房子要派鼠鼠去，多一只只快一点；盖到一半也能换人。位置：十块空地（SITE），菜地、城墙、塔不占地
+import { rand, clamp } from './base.js'; import { seasonOf, sdayOf, SPR, AUT, WIN } from './weather.js'; import { TOWER, clsOf, heavy, twNeed } from './goods.js'; import { SEAT } from './rats.js'; import { nightLen } from './stage.js';
+const B = (n, si, L, im, d, c, t, o = {}) => ({ n, si, L, im, d, c, t, S: 'L', ...o });
+// si 每一级从第几小段起能盖（SUB 的序号）；t 一只没练过的盖多少秒
+export const BLD = {
+  beds: B('鼠窝', [1, 4, 11, 16], ['两顶帐篷', '铁皮棚屋', '集装箱楼', '带水箱的大屋'], ['s_beds', 's_beds2', 's_beds3', 's_beds4'], ['床位 8', '床位 24', '床位 56，疲劳恢复 +50%', '床位 120，雨天不降士气'], [{ wood: 20 }, { wood: 60, part: 12 }, { wood: 260, part: 160, build: 12 }, { wood: 700, part: 520, build: 60 }], [10, 480, 3000, 10800], { soft: 1 }),
+  saw: B('伐木场', [1, 6, 15], ['伐木场', '带锯棚', '锯木厂'], ['s_saw', 's_saw', 's_saw'], ['可派鼠鼠伐木', '木料产量 +60%', '木料产量 +150%'], [{ wood: 15 }, { wood: 90, part: 40 }, { wood: 300, part: 260, build: 15 }], [15, 600, 3600], { S: 'M', flat: 1 }),
+  shop: B('工坊', [2, 7, 15, 21, 26], ['露天工作台', '铁皮工棚', '砖墙车间', '铸炮车间', '兵工厂'], ['s_bench', 's_shop2', 's_shop3', 's_shop3', 's_shop3'], ['制造人员 2，可造步枪、手榴弹', '制造人员 4，可造冲锋枪、维修重武器', '制造人员 6，可造现代武器', '制造人员 8，可造重型支援武器', '制造人员 10，制造速度 +25%'], [{ wood: 30 }, { wood: 120, part: 70 }, { wood: 300, part: 420, build: 20 }, { part: 1300, build: 90 }, { part: 3000, build: 220 }], [20, 900, 4800, 14400, 28800]),
+  fire: B('篝火', [1], ['篝火'], ['s_fire'], ['士气 +6，挨着鼠窝再 +4'], [{ wood: 8 }], [10], { S: 'M', flat: 1 }),
+  lab: B('研究所', [4, 16], ['研究棚', '研究所'], ['s_lab1', 's_lab2'], ['研究员 2', '研究员 4，可研究高级项目'], [{ wood: 40 }, { wood: 300, part: 420, build: 30 }], [60, 5400], { S: 'M' }),
+  table: B('饭棚', [3], ['饭棚'], ['s_table'], ['用餐士气 +6'], [{ wood: 35, part: 4 }], [60], { soft: 1 }),
+  ammo: B('弹药棚', [4], ['弹药棚'], ['s_ammo'], ['每批弹药 +30%，挨着工坊再 +10%'], [{ wood: 45, part: 14 }], [180], { soft: 1 }),
+  depot: B('仓库', [4, 8, 13, 20], ['木棚仓库', '木板仓库', '铁皮仓库', '集装箱仓库'], ['s_depot', 's_depot', 's_depot', 's_depot'], ['材料上限 ×2.5', '材料上限 ×7', '材料上限 ×18', '材料上限 ×45'], [{ wood: 50 }, { wood: 260, part: 90 }, { wood: 700, part: 600, build: 25 }, { wood: 1600, part: 2200, build: 120 }], [120, 900, 3600, 10800]),
+  radio: B('电台', [5], ['电台'], ['s_radio'], ['提前 2 夜显示来袭丧尸，支援到达时间 −10%'], [{ wood: 30, part: 38 }], [720], { S: 'M' }),
+  med: B('医务室', [8, 11, 15, 20], ['救护帐篷', '医务室', '战地医院', '野战医院'], ['s_med0', 's_med1', 's_med2', 's_med3'], ['病床 2，护士 2', '病床 4，护士 4', '病床 8，恢复速度 +100%', '病床 16，可治疗重伤'], [{ wood: 40, part: 10 }, { wood: 160, part: 90, med: 6 }, { wood: 260, part: 420, build: 40, med: 14 }, { part: 1500, build: 110, med: 40 }], [60, 1200, 3600, 10800], { soft: 3 }),
+  board: B('训练场', [11], ['训练场'], ['s_board'], ['可带徒弟，训练经验 +50%'], [{ wood: 140, book: 2 }], [240], { S: 'M', flat: 1 }),
+  smoke: B('熏房', [12], ['熏房'], ['s_smoke'], ['口粮消耗 −15%，探索口粮重量 −30%'], [{ wood: 160 }], [180], { S: 'M' }),
+  farm: B('菜地', [3, 5, 9, 15], ['2 块', '4 块', '8 块', '14 块'], [], ['2 块地', '4 块地', '8 块地', '14 块地'], [{ wood: 8 }, { wood: 24 }, { wood: 110, part: 20 }, { wood: 320, part: 120 }], [10, 180, 900, 2700], { fix: 1 }),
+};
+// 空地：营地页上的坐标（1600×900）。S 是放得下多大的
+export const SITE = [[365, 330, 'L'], [330, 640, 'L'], [1360, 430, 'L'], [1300, 706, 'L'], [1510, 636, 'M'], [390, 830, 'M'], [690, 806, 'L'], [1000, 806, 'L'], [1465, 214, 'M'], [1290, 868, 'M'], [1130, 214, 'M'], [820, 214, 'M'], [560, 214, 'M']].map(([x, y, S]) => ({ x, y, S }));
+export const OPEN = [0, 2, 4, 8, 14], FORD = [0, 1, 2, 3, 4, 5, 8, 10, 12, 9, 11, 13, 6, 7];        // 菜地几级开几块、先开哪块
+// 城墙第几级：什么材料、多少活、从第几小段起
+const WC = l => { const w = Math.round(46 * 1.56 ** l), o = { wood: w }; if (l > 2) o.part = Math.round(20 * 1.62 ** (l - 2)); if (l > 5) o.build = Math.round(12 * 1.5 ** (l - 6)); return o; }, WT = [20, 90, 240, 480, 900, 1500, 2400, 3600, 4800, 6000, 7200, 9000], WSI = [1, 3, 5, 6, 8, 10, 12, 14, 17, 20, 22, 24];
+// 菜：几夜熟、一块地收几份、春夏秋冬（0 不长、1 能种、2 丰收）、做成什么、吃了有什么用
+export const CROP = {
+  potato: { n: '土豆', t: 2, y: 9, s: [1, 1, 2, 0], dish: '烤土豆', d: '生命恢复 +30%', k: { hp: .3 } }, carrot: { n: '胡萝卜', t: 1.6, y: 6, s: [2, 1, 2, 1], dish: '炖胡萝卜', d: '精准 +4%', k: { acc: .04 } }, wheat: { n: '小麦', t: 2, y: 9, s: [1, 2, 1, 0], dish: '面包', d: '士气 +5', k: { mor: 5 } }, pea: { n: '豌豆', t: 2, y: 8, s: [2, 1, 1, 0], dish: '豌豆炖肉', d: '换弹速度 +5%', k: { rl: .05 } },
+  cabbage: { n: '白菜', t: 2, y: 8, s: [1, 0, 2, 1], dish: '白菜炖肉', d: '疲劳恢复 +20%', k: { en: .2 } }, tomato: { n: '番茄', t: 2.4, y: 9, s: [0, 2, 1, 0], dish: '番茄炒蛋', d: '精准 +3%，士气 +3', k: { acc: .03, mor: 3 } }, corn: { n: '玉米', t: 3, y: 14, s: [0, 2, 1, 0], dish: '煮玉米', d: '生命恢复 +20%，士气 +3', k: { hp: .2, mor: 3 } }, shroom: { n: '蘑菇', t: 2, y: 7, s: [1, 0, 1, 1], dish: '蘑菇鸡汤', d: '伤势恢复 +25%', k: { heal: .25 } }, berry: { n: '草莓', t: 3, y: 7, s: [2, 1, 0, 0], dish: '草莓', d: '士气 +8', k: { mor: 8 } }, pumpkin: { n: '南瓜', t: 4, y: 20, s: [0, 1, 2, 0], dish: '南瓜浓汤', d: '生命恢复 +50%', k: { hp: .5 } } };
+export const SEEDSI = { potato: 3, carrot: 3, wheat: 5, cabbage: 6, pea: 7, tomato: 9, corn: 11, shroom: 12, berry: 13, pumpkin: 15 };
+const near = (a, b) => a && b && Math.hypot(a.x - b.x, (a.y - b.y) * 1.6) < 460;
+export const Site = {
+  siteInit() { this.b = {}; this.at_ = {}; this.ups = []; this.plots = Array.from({ length: 14 }, () => ({ c: '', g: 0 })); this.twr = 1; this.hens = 0; this.larder = {}; this.dish = ''; this.dish2 = ''; this.hungry = 0; this.chopT = 0; this.forest = 1; this.mlog = {}; },
+  bLv(k) { return this.b?.[k] || 0; }, upOf(k) { return this.ups.find(u => u.k === k) || null; }, spotOf(k) { return SITE[this.at_[k]] || null; },
+  nearK(a, b) { return this.bLv(a) && this.bLv(b) && near(this.spotOf(a), this.spotOf(b)) ? .1 : 0; }, nearBeds(k) { return this.bLv('beds') && near(this.spotOf(k), this.spotOf('beds')); },
+  wallMax: 12,
+  // 下一级要什么：城墙 wall、塔 tower、建筑
+  nextOf(k) { if (k === 'wall') { const l = this.wall; return l >= 12 ? null : { lv: l + 1, c: WC(l), t: WT[l], si: WSI[l], d: '墙高 +1.2 米，墙上岗位增加' }; } if (k === 'tower') { const T = TOWER[this.twr]; return T ? { lv: this.twr + 1, c: T.c, t: [0, 40, 240, 1800][this.twr], si: [0, 2, 9, 17][this.twr], d: T.n + '：' + T.d } : null; } const D = BLD[k], l = this.bLv(k); return D.c[l] ? { lv: l + 1, c: this.woodK(D.c[l]), t: D.t[l], si: D.si[l], d: D.d[l] } : null; },
+  woodK(c) { const v = this.topFx('林地', 'wcost'); if (!v || !c.wood) return c; return { ...c, wood: Math.round(c.wood * (1 - v)) }; },
+  upWhy(k) { const n = this.nextOf(k); if (!n) return '已满级'; if (this.upOf(k)) return '建造中'; if (this.si < n.si) return '未解锁'; if (this.ups.length >= 3) return '最多同时建造 3 处'; return this.can(n.c) ? '' : '材料不足'; },
+  fitsAt(k, i) { const s = SITE[i], S = BLD[k].S; return s && (S === 'M' || s.S === 'L') && !Object.values(this.at_).includes(i); },
+  // 开工：第一级要说摆在哪；L 派谁去
+  build(k, i, L = []) { const w = this.upWhy(k); if (w) return w; const n = this.nextOf(k), D = BLD[k]; if (D && !D.fix && !this.bLv(k)) { if (!this.fitsAt(k, i)) return '无法放置'; this.at_[k] = i; } this.pay(n.c); const u = { k, lv: n.lv, w: n.t, left: n.t, c: n.c, cr: [] }; this.ups.push(u); this.crew(u, L); this.emit('site', { k }); return ''; },
+  // 换工人、加人、撤人：中途随时
+  crew(u, L) { L = L.slice(0, 4); for (const id of u.cr) if (!L.includes(id)) this.offSite(this.ratOf(id)); for (const id of L) { const r = this.ratOf(id); if (!r || r.hurt || r.out || r.rt) continue; for (const o of this.ups) if (o !== u) o.cr = o.cr.filter(q => q !== id); if (r.at !== '工地') { const was = r.at; r.at = '工地'; r.bk0 = was; r.bk = ''; if (SEAT[was][0] === '墙上' && heavy(this.gid(r))) { r.gun = r.side; r.side = 0; } } } u.cr = L.filter(id => this.ratOf(id)?.at === '工地'); this.sync(); },
+  offSite(r) { if (!r || r.at !== '工地') return; const k = r.bk0; r.bk0 = ''; if (k && k !== '工地' && this.seated(k).length < this.seatCap(k)) { r.at = k; this.stow(r, k); } else r.at = '休息'; },
+  // 盖得多快：手艺最好的打头，后来的一只比一只帮得少
+  upSpd(u) { const L = u.cr.map(id => this.ratOf(id)).filter(r => r && r.at === '工地').map(r => (1 + .06 * Math.max(this.lvOf(r, '工匠'), this.lvOf(r, '伐木'))) * (1 + this.has(r, 'bld') + (this.has(r, 'spd') > 0 ? .1 : 0)) * (this.has(r, 'carp') && u.lv < 3 ? 2 : 1) * (this.tired(r) ? .85 : 1)).sort((a, b) => b - a); let v = L.reduce((a, q, i) => a + q * [1, .3, .2, .15][i], 0); if (this.si < 3) v += .6; return v * (this.wet > .3 ? .88 : 1); },
+  upT(u) { const v = this.upSpd(u); return v > 0 ? u.left / v : Infinity; },
+  upStep(dt) { for (const u of [...this.ups]) { u.left -= this.upSpd(u) * dt; if (u.left > 0) continue; this.ups.splice(this.ups.indexOf(u), 1); if (u.k === 'wall') { this.wall = u.lv; this.emit('wall', { lv: u.lv }); } else if (u.k === 'tower') this.twr = u.lv; else this.b[u.k] = u.lv; const C = u.cr.map(id => this.ratOf(id)); u.cr = []; for (const r of C) this.offSite(r); this.emit('built', { k: u.k, lv: u.lv }); if (u.k === 'beds' && u.lv === 1) this.come(); this.sync(); } },
+  // 取消：还没盖好的退八成
+  upDrop(k) { const i = this.ups.findIndex(u => u.k === k); if (i < 0) return; const u = this.ups.splice(i, 1)[0]; for (const q in u.c) this.add1(q, u.c[q] * .8 * (.2 + .8 * u.left / u.w)); for (const id of u.cr) this.offSite(this.ratOf(id)); if (BLD[k] && !this.bLv(k)) delete this.at_[k]; this.sync(); },
+  // 挪地方：盖好的可以搬
+  move(k, i) { if (!this.bLv(k) || this.upOf(k) || !this.fitsAt(k, i)) return false; this.at_[k] = i; return true; },
+  // ---- 木料 ----
+  get woodSpd() { const L = this.seated('林地'); if (!L.length) return 0; let v = 0; for (const r of L) v += this.unit(r, '林地') * (1 + this.has(r, 'wood')); return v * .0125 * [1, 1, 1.6, 2.5][this.bLv('saw')] * (1 + this.topFx('林地', 'team')) * (1 + this.topFx('林地', 'over') * .5) * (this.season === WIN && !this.topFx('林地', 'cold') ? .8 : 1); },
+  // 自己点着砍：一下一根，点太快没用
+  chop() { if (this.t - this.chopT < .22) return 0; this.chopT = this.t; const v = this.si < 2 ? 1 : 1 + .25 * this.me.lv; this.add1('wood', v); this.handN = (this.handN || 0) + 1; return v; },
+  // ---- 菜地 ----
+  get openN() { return OPEN[this.bLv('farm')]; }, plotOn(i) { return FORD.indexOf(i) < this.openN; }, get seeds() { return Object.keys(CROP).filter(c => this.si >= SEEDSI[c]); },
+  fitOf(c, n = this.night) { const v = CROP[c].s[seasonOf(n)]; return v || (this.topFx('菜地', 'glass') ? 1 : 0); },
+  plant(i, c) { const p = this.plots[i]; if (!p || !this.plotOn(i) || c && (!this.seeds.includes(c) || !this.fitOf(c))) return false; if (p.c === c) return false; p.c = c; p.g = 0; p.w = c; return true; },
+  pickCrop() { let b = '', bs = -1e9; for (const c of this.seeds) { const f = this.fitOf(c); if (!f) continue; const v = f * 3 - (this.larder[c] || 0) * .5 - 2 * this.plots.filter(p => p.c === c).length + rand(); if (v > bs) { bs = v; b = c; } } return b; },
+  growSpd(c) { const L = this.seated('菜地'); return (.55 + Math.min(1.1, this.units('菜地') / Math.max(2, this.openN) * 1.6)) * (1 + this.topFx('菜地', 'grow')) * (this.season === SPR ? 1.25 : 1) * (this.wet > 0 ? this.topFx('菜地', 'rain') ? 1.3 : 1.1 : 1); },
+  yieldOf(c) { return CROP[c].y * (this.fitOf(c) > 1 ? 1.4 : 1) * (this.season === AUT ? 1.2 : 1) * (1 + .05 * this.seated('菜地').reduce((a, r) => Math.max(a, this.lvOf(r, '种植')), 0)) * (1 + this.topFx('菜地', 'yld') + this.topFx('菜地', 'rot') + this.topFx('菜地', 'mix') + this.topFx('菜地', 'hq') + this.topFx('菜地', 'extra') * .25); },
+  farmStep(dt) { if (!this.openN || this.season === undefined) return; const g = this.growSpd() * dt / this.cycL; for (let i = 0; i < 14; i++) { const p = this.plots[i]; if (!this.plotOn(i)) continue; if (!p.c) { if (this.auto.plant || this.topFx('菜地', 'auto')) p.c = p.w && this.fitOf(p.w) ? p.w : this.pickCrop(); if (p.c) p.g = 0; continue; } if (!this.fitOf(p.c)) { p.c = ''; continue; } p.g += g / CROP[p.c].t; if (p.g >= 1) this.reap1(i); } },
+  reap1(i) { const p = this.plots[i], c = p.c, v = this.yieldOf(c); this.add1('food', v); this.larder[c] = Math.min(30, (this.larder[c] || 0) + v / 3); this.cropN = (this.cropN || 0) + 1; if (this.topFx('菜地', 'seed')) this.add1('seed', .5); p.g = 0; if (!(this.auto.plant || this.topFx('菜地', 'auto'))) p.c = p.w || c; this.emit('crop', { i, c, n: Math.round(v) }); },
+  // ---- 伙房 ----
+  dishK(k) { let v = 0; const m = 1 + .06 * this.seated('伙房').reduce((a, r) => Math.max(a, this.lvOf(r, '烹饪')), 0) + this.topFx('伙房', 'sig'); for (const c of [this.dish, this.dish2]) if (c && CROP[c]) v += (CROP[c].k[k] || 0) * m; return v; }, dishFx(k) { return this.topFx('伙房', k); },
+  eatN() { return this.rats.reduce((a, r) => a + (r.out ? 0 : 1 + (this.fx(r).eat > .3 ? .5 : 0)), 0) * (this.bLv('smoke') ? .85 : 1) * (1 - this.topFx('伙房', 'meat') * .5); },
+  // 开饭：天黑前。有伙房的先做一道菜
+  eat() { const n = this.eatN(), have = this.res.food; this.res.food = Math.max(0, have - n); this.hungry = have < n && this.rats.length ? 1 : 0; const L = this.seated('伙房'); this.dish = this.dish2 = ''; if (L.length && !this.hungry) { const N = this.rats.length / 7, O = Object.keys(this.larder).filter(c => this.larder[c] >= Math.min(1.2, N * .5)).sort((a, b) => (b === this.dishW) - (a === this.dishW) || this.larder[b] - this.larder[a]); for (const [k, c] of O.slice(0, this.topFx('伙房', 'two') ? 2 : 1).entries()) { this.larder[c] = Math.max(0, this.larder[c] - N * .6 / (1 + .15 * L.length)); if (k) this.dish2 = c; else this.dish = c; } } this.emit('eat', { n: Math.round(n), hungry: this.hungry, dish: this.dish }); this.sync(); },
+  // 天亮前后的零碎：鸡、烧炭、草药……
+  siteDay() { const F = (s, k) => this.topFx(s, k); this.add1('food', this.hens * 1.5 + F('菜地', 'egg') * 3 + F('菜地', 'shroom') * 5 + F('菜地', 'pump') * 6 + F('伙房', 'pot')); if (F('菜地', 'herb')) this.add1('med', .4); if (F('林地', 'coal')) this.add1('fuel', .5); if (F('林地', 'over')) this.add1('wood', this.woodSpd * this.cycL * .3); this.comeDay(); this.gearDay(); },
+  // 一昼夜多长、白天多长。敲守夜钟提前入夜
+  get cycL() { return nightLen(this.hourN); },
+  // 离墙近的旧接口：天气、画面读的
+  get camp() { return this._c || (this._c = { b: this.b, plots: this.plots, S: this }); },
+};

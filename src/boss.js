@@ -1,37 +1,38 @@
-// 阶段 boss：每十夜一个，五种轮着来，一轮比一轮结实。没打死，天亮就撤，下一夜带着剩下的血再来。打死给一大笔零件、研发点、一只等级高的鼠鼠，再三选一拿一样一直有效的战利品
-import { LANES, SHX, SHY, GU, HEAD, ARM, LEG, LEGF, HALF, TYPES, rand, rr, clamp, pace } from './base.js';
-import { LINES } from './arms.js';
+// 阶段 Boss：每一大段收尾一个，难的几段中间也有（stage.js 里写着）。没打死，天亮就撤，下一夜带着剩下的血再来，打死了才往下一夜走。打死给零件、建材、资料，加一只老手
+import { subOf, SUB, HOURS } from './stage.js'; import { LANES, SHX, SHY, GU, HEAD, ARM, LEG, LEGF, HALF, TYPES, rand, rr, clamp } from './base.js';
 // ty 是地上走的那几个在 TYPES 里的号；秃鹫王在天上，算鸟。hp 是头一回来的血，lv0 是那一夜走到哪一步
 export const BOSS = [
-  { k: 'butch', ty: 11, name: '屠夫', hp: 40000, tip: '会把丧尸扔上城墙，靠近后劈砍城墙。使用火炮和重机枪集中攻击' },
-  { k: 'giant', ty: 10, name: '巨尸', hp: 130000, tip: '用手扒城墙，打断双腿后仍会爬行。使用重炮和反坦克武器' },
-  { k: 'iron', ty: 12, name: '铁甲巨尸', hp: 170000, tip: '装甲完好时子弹几乎无效，先用火炮和反坦克武器击碎装甲' },
-  { k: 'brood', ty: 13, name: '巢母', hp: 260000, tip: '停在远处不断产出丧尸，使用迫击炮、狙击手和支援火力' },
-  { k: 'king', ty: 0, name: '秃鹫王', hp: 220000, tip: '空中单位，俯冲攻击炮手并空投丧尸，依靠防空炮击落' },
+  { k: 'butch', ty: 11, name: '屠夫', m: 1, tip: '会把丧尸扔上城墙，靠近后劈砍城墙。使用火炮和重机枪集中攻击' },
+  { k: 'giant', ty: 10, name: '巨尸', m: 1, tip: '用手扒城墙，打断双腿后仍会爬行。使用重炮和反坦克武器' },
+  { k: 'iron', ty: 12, name: '铁甲巨尸', m: 1, tip: '装甲完好时子弹几乎无效，先用火炮和反坦克武器击碎装甲' },
+  { k: 'brood', ty: 13, name: '巢母', m: 1, tip: '停在远处不断产出丧尸，使用迫击炮、狙击手和支援火力' },
+  { k: 'king', ty: 0, name: '秃鹫王', m: 1, tip: '空中单位，俯冲攻击炮手并空投丧尸，依靠防空炮击落' },
+  { k: 'tower', ty: 13, name: '尸塔', m: 1.3, hold: 400, tip: '一层层丧尸搭成的塔，从高处把丧尸抛上城墙。先用重炮打断底座' },
+  { k: 'digm', ty: 13, name: '掘地母体', m: 1.1, hold: 200, tip: '钻入地下时无法命中，冒头的几秒内集中所有火力' },
+  { k: 'hurl', ty: 10, name: '投石巨尸', m: 1.2, hold: 880, tip: '站在最远处投掷汽车，优先砸中排和后排。使用射程最远的火炮和支援' },
+  { k: 'wail', ty: 11, name: '哭丧者', m: 1.2, hold: 420, tip: '哭声会熄灭探照灯，并唤醒周围的尸体。备好照明弹' },
+  { k: 'lord', ty: 12, name: '尸王', m: 2.2, hold: 520, tip: '指挥尸潮分批进攻：先是盾队，再是尸潮，最后全体狂暴' },
 ];
-BOSS.forEach((B, i) => B.lv0 = pace(10 * (i + 1)));
-export const bossAt = n => n % 10 ? null : { k: (n / 10 - 1) % BOSS.length, t: Math.floor((n / 10 - 1) / BOSS.length) };
-export const bossName = q => BOSS[q.k].name + (q.t ? ` ${['', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'][q.t] || q.t + 1}` : '');
-// 战利品：每样最多拿五次
-export const LOOT = {
-  part: ['拆解工具', '零件获取 +10%'], rp: ['技术图纸', '研发点获取 +10%'], wall: ['钢筋水泥', '城墙升级价格 −8%'], load: ['弹药传送带', '全体装填速度 +6%'], acc: ['校准靶', '全体精准度 +5%'],
-  med: ['防弹插板', '鼠鼠受到的伤害 −20%'], xp: ['训练手册', '鼠鼠获得的经验 +15%'], phone: ['野战电话', '支援装备冷却时间 −5%'], horn: ['军号', '技能冷却时间 −6%'],
-};
-const LMAX = 5, HAND = 1.5, HOLD13 = 470;
+const NB = n => { const s = subOf(n); return s.boss && n === s.n1 ? BOSS.findIndex(b => b.name === s.boss) : -1; };
+export const bossAt = n => { if (n > SUB.at(-1).n1) return n % 12 ? null : { k: (n / 12) % BOSS.length, t: 1 }; const k = NB(n); return k < 0 ? null : { k, t: 0 }; };
+export const bossName = q => BOSS[q.k].name;
+const HAND = 1.5, HOLD13 = 470;
 export const Boss = {
   bossNight() { const n = this.night, q = bossAt(n); if (q && this.bossK !== n) { this.bossK = n; this.bossQ.push({ ...q, n, hp: 1 }); } this.boss = null; this.bossUp = false; },
-  // 血跟着走到哪一步长，往后同一种再来更厚
-  bossHP(q) { const B = BOSS[q.k]; return Math.round(B.hp * Math.pow(Math.max(1, this.lv / B.lv0), 3)); },
+  // 血跟着这一夜的尸潮走：大约顶半潮普通丧尸，越往后占得越多
+  bossHP(q) { return Math.round(this.plan.H * 100 * this.toughN * (.5 + .05 * this.lv) * BOSS[q.k].m * (this.night < 70 ? .8 : 1)); },
+  // 再过几夜来 Boss（三夜以内才有动静）；0 是今晚，-1 没有
+  get omen() { for (let d = 0; d < 4; d++) if (bossAt(this.night + d)) return d; return -1; },
   bossStep(dt) {
     if (this.phase !== 'night') return; if (!this.bossUp && this.bossQ.length && this.pt >= this.plan.tH - 9) { this.bossUp = true; this.spawnBoss(this.bossQ[0]); }
     this.hurlStep(dt);
     const b = this.boss; if (!b) return; if (b.bird) { b.hp = Math.max(0, b.bird.hp); return; } const i = this.el.find(j => this.id[j] === b.id && !this.st[j]); if (i === undefined) return; b.hp = Math.max(0, this.hp[i]);
-    if (b.k === 0) this.butchStep(i, dt); else if (b.k === 3) this.broodStep(i, dt); else if (b.k === 2 && !this.vr[i] && this.hp[i] < this.mhp[i] * .6) { this.vr[i] = 1; this.emit('gbreak', { x: this.x[i], y: this.y[i], z: this.z[i] }); }
+    if (b.id2) this.boss2Step(i, b, dt); else if (b.k === 0) this.butchStep(i, dt); else if (b.k === 3) this.broodStep(i, dt); else if (b.k === 2 && !this.vr[i] && this.hp[i] < this.mhp[i] * .6) { this.vr[i] = 1; this.emit('gbreak', { x: this.x[i], y: this.y[i], z: this.z[i] }); }
   },
   spawnBoss(q) {
-    const B = BOSS[q.k], mhp = this.bossHP(q), hp = Math.max(1, Math.round(mhp * q.hp)), b = this.boss = { ...q, name: bossName(q), mhp, hp, id: 0, bird: null };
+    const B = BOSS[q.k], mhp = this.bossHP(q), hp = Math.max(1, Math.round(mhp * q.hp)), b = this.boss = { ...q, name: bossName(q), mhp, hp, id: 0, bird: null, hold: B.hold || 0, id2: q.k > 4 ? B.k : '' };
     if (!B.ty) { b.bird = { x: this.spawnX + 160, y: this.wallH + 230, z: .5, vx: -200, vy: 0, st: 0, t: 0, cd: 3, a: 0, dir: -1, hit: 0, v: 2, king: 1, hp, sp: 170, load: 0, n: 0 }; this.birds.push(b.bird); this.foeSee('king'); }
-    else { const l = 4 + ((rand() * 2) | 0), i = this.add(B.ty, this.spawnX + 80, l); if (i < 0) { this.bossUp = false; this.boss = null; return; } this.zo[i] = 0; this.z[i] = (l + .5) / LANES; this.hp[i] = hp; this.mhp[i] = mhp; this.et[i] = 5; this.vr[i] = q.hp < .6 ? 1 : 0; b.id = this.id[i]; }
+    else { const l = 4 + ((rand() * 2) | 0), i = this.add(B.ty, this.spawnX + 80, l); if (i < 0) { this.bossUp = false; this.boss = null; return; } this.zo[i] = 0; this.z[i] = (l + .5) / LANES; this.hp[i] = hp; this.mhp[i] = mhp; this.et[i] = 5; this.vr[i] = q.hp < .6 ? 1 : 0; b.id = this.id[i]; this.foeSee(B.k); }
     this.emit('boss', { k: q.k, name: b.name, back: q.hp < 1 });
   },
   // 半空中的丧尸：arc 是抛上去多高，0 就是从天上往下掉。x、y、vx、vy 每步算好，防空炮、防空机枪、塔顶那挺照着打
@@ -71,11 +72,7 @@ export const Boss = {
   bossGone(why) { const b = this.boss; this.boss = null; if (!b || !this.bossQ.length) return; const u = clamp(b.hp / b.mhp, .02, 1); this.bossQ[0].hp = u; this.emit('bossgone', { name: b.name, u, why }); },
   bossDown(x, y, z) {
     const b = this.boss; if (!b) return; this.boss = null; this.bossQ.shift(); this.bossN = (this.bossN || 0) + 1; const P = this.plan, B = BOSS[b.k];
-    // 零件大约是这一夜尸潮的两倍，研发点三条各给一夜的
-    const part = Math.round(P.H * 2.2 * this.scrapK * this.ratPart / 10) * 10, rp = Math.round(P.H * 1.1 * this.ratRP); this.money += part; this.earned += part; this.addRP(rp);
-    const L = LINES.filter(l => l.row !== 'tower' || this.night >= 8), cls = rand() < .3 ? 'loader' : L[(rand() * L.length) | 0].id, r = this.cand(cls, rr(.8, 1), Math.min(24, 4 + Math.round(this.lv * 2))); r.cost = 0; r.day = this.night; this.rats.push(r); this.fillLd();
-    const K = Object.keys(LOOT).filter(k => (this.loot[k] || 0) < LMAX), pick = []; while (pick.length < 3 && K.length) pick.push(K.splice((rand() * K.length) | 0, 1)[0]); if (pick.length) this.lootQ.push(pick);
-    this.emit('bossdown', { name: b.name, part, rp, rat: r.id, x, y, z, k: b.k });
+    const h = this.hourN, w = { part: Math.round(26 + 34 * h ** .85), wood: Math.round(40 + 22 * h ** .8), build: Math.round(h > 9 ? 6 + h * .9 : 0), book: 1 + (h / 14 | 0) }; for (const k in w) this.add1(k, w[k]); this.labGift(2); const r = this.come({}); if (r) { r.px[r.job] = Math.min(14, .6 + h * .22); this.regrade(r); if (this.auto.learn) this.autoPick(r); }
+    this.emit('bossdown', { name: b.name, got: w, rat: r?.id || 0, x, y, z, k: b.k });
   },
-  takeLoot(k) { const q = this.lootQ[0]; if (!q || !q.includes(k)) return false; this.lootQ.shift(); this.loot[k] = (this.loot[k] || 0) + 1; this.tune(); return true; },
 };

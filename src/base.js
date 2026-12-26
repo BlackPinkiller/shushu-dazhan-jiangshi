@@ -20,5 +20,7 @@ export const TYPES = [
 ];
 // 断了哪几样，一位一样：头、近的胳膊、远的胳膊、近的腿、远的腿、拦腰断
 export const HEAD = 1, ARM = 2, ARMF = 4, LEG = 8, LEGF = 16, HALF = 32;
-// 夜数拉得很长。所有跟着夜数变的（尸潮多大、背景沦陷到哪、什么丧尸什么时候来）都看“走到哪了”：第 1 夜是 1，第 5 夜 2，第 20 夜 4，第 53 夜 6，第 125 夜 8。改这一行就能整体放快放慢
-export const pace = n => 1 + 2.55 * Math.log(1 + Math.max(0, n - 1) / 8.5), nightAt = p => Math.ceil(1 + 8.5 * (Math.exp((p - 1) / 2.55) - 1) - 1e-6);
+// 所有跟着进度变的（天多黑、背景沦陷到哪、丧尸多结实）都看“走到哪了”：第 1 夜是 1，4 小时 3.1，17 小时 5，50 小时 7.6，100 小时 10。夜数对应第几小时在 stage.js
+import { hourOf, SUB } from './stage.js';
+export const paceH = h => 1 + 9 * Math.pow(Math.max(0, h) / 100, .45), pace = n => n <= 1 ? 1 : paceH(hourOf(n)), LASTN = SUB.at(-1).n1;
+export const nightAt = p => { let a = 1, b = LASTN * 3; while (a < b) { const m = (a + b) >> 1; if (pace(m) >= p - 1e-9) b = m; else a = m + 1; } return a; };

@@ -35,7 +35,7 @@ export const Shop = {
   // 自动补弹、自动保养：够几夜用的
   shopAuto() {
     if (!this.bLv('shop') || !this.seated('工坊').length) return; const N = this.needAmmo(), D = 5, has = (g, a) => this.jobs.some(j => j.k === 'ammo' && (a ? j.g === g && j.a === a : !j.a && shellGun(j.g) === shellGun(g)));
-    if (this.auto.ammo) { const S = this.slots.filter(s => s.r && s.g !== 'c96').map(s => s.g); for (const [k, v] of [['ammo', N.ammo], ['shell', N.shell]]) if (v > 0 && this.res[k] < Math.min(v * D, this.capR(k) * .8)) { const id = S.find(g => shellGun(g) === (k === 'shell') && CL[clsOf(g)].bat && nightAmmo(g)); if (id && !has(id)) this.order('ammo', { g: id, a: 0, n: 1 }, this.res[k] < v * 1.5); } for (const k in N.sp) { const [g, a] = k.split(':'); if ((this.amo[k] || 0) < N.sp[k] * D && !has(g, +a)) this.order('ammo', { g, a: +a, n: 1 }); } }
+    if (this.auto.ammo) { const S = this.slots.filter(s => s.r && s.g !== 'c96').map(s => s.g); for (const [k, v] of [['ammo', N.ammo], ['shell', N.shell]]) if (v > 0 && this.res[k] < Math.min(v * D, this.capR(k) * .8)) { const id = S.filter(g => shellGun(g) === (k === 'shell') && CL[clsOf(g)].bat && nightAmmo(g)).sort((a, b) => CL[clsOf(b)].bat[1] / CL[clsOf(b)].bat[0] - CL[clsOf(a)].bat[1] / CL[clsOf(a)].bat[0])[0]; if (id && !has(id)) this.order('ammo', { g: id, a: 0, n: 1 }, this.res[k] < v * 1.5); } for (const k in N.sp) { const [g, a] = k.split(':'); if ((this.amo[k] || 0) < N.sp[k] * D && !has(g, +a)) this.order('ammo', { g, a: +a, n: 1 }); } }
     if (this.auto.fix && this.jobs.length < 4) { const it = this.inv.filter(q => !q.fx && q.hp > 0 && q.hp < 52 && this.holder(q.u)).sort((a, b) => a.hp - b.hp)[0]; if (it) this.order('fix', { u: it.u }, it.hp < 25); }
   },
   // 拆掉：退一些零件；坏的重武器还能摸出一截图纸

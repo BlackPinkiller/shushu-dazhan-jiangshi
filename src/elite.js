@@ -1,22 +1,27 @@
 // 高级丧尸：重甲、尖啸者、攀爬者、喷酸者、唤尸者、尸球、巨尸。普通丧尸管数量，难在这几种。挂在 Sim 上用。
 // 什么时候来看 EL：first 第几夜头一回来，p0 从哪一步起越来越多，n 头一回几只，g 每走一步多几只，max 最多
-import { pace, LANES, SHX, SHY, WD, TYPES, GU, rand, rr, clamp } from './base.js';
+import { SUB } from './stage.js'; import { KDN } from './foe2.js'; import { pace, LANES, SHX, SHY, WD, TYPES, GU, rand, rr, clamp } from './base.js';
+// 每种丧尸第几夜头一回来：照 stage.js 里二十七小段排的
+export const FN = {}; for (const q of SUB) for (const [k] of q.foe) FN[k] = q.n0; FN.giant = SUB[10].n1; Object.assign(FN, { bird: FN.crow });
 export const EL = {
-  4: { id: 'armor', name: '重甲丧尸', first: 4, n: 2, g: 3.4, max: 34, tip: '普通弹无法击穿，使用穿甲弹、反器材步枪或火炮' },
-  5: { id: 'howl', name: '尖啸者', first: 7, n: 1, g: 1.3, max: 10, tip: '尖啸使附近丧尸加速，勇气低的鼠鼠会停止射击，狙击手会优先攻击' },
-  6: { id: 'climb', name: '攀爬者', first: 10, n: 4, g: 5, max: 40, tip: '不依靠尸墙，直接爬上城墙攻击鼠鼠，喷火器和手榴弹有效' },
-  7: { id: 'spit', name: '喷酸者', first: 13, n: 2, g: 1.8, max: 16, tip: '在远处向城墙喷射酸液，鼠鼠会受伤，使用狙击手或迫击炮' },
-  8: { id: 'raise', name: '唤尸者', first: 16, n: 1, g: 1.1, max: 9, tip: '唤醒附近完整的尸体，被炸碎或烧毁的尸体无法唤醒' },
-  9: { id: 'ball', name: '尸球', first: 24, n: 1, g: 1.1, max: 9, tip: '滚向城墙，撞散后形成一片尸墙，在途中用火炮击散' },
-  10: { id: 'giant', name: '巨尸', first: 27, n: 1, g: .5, max: 4, tip: '会用手扒城墙，打断双腿后仍会爬行，使用重炮和反坦克武器' },
+  4: { id: 'armor', name: '重甲丧尸', first: FN.armor, n: 2, g: 3.4, max: 34, tip: '普通弹无法击穿，使用穿甲弹、反器材步枪或火炮' },
+  5: { id: 'howl', name: '尖啸者', first: FN.howl, n: 1, g: 1.3, max: 10, tip: '尖啸使附近丧尸加速，勇气低的鼠鼠会停止射击，狙击手会优先攻击' },
+  6: { id: 'climb', name: '攀爬者', first: FN.climb, n: 4, g: 5, max: 40, tip: '不依靠尸墙，直接爬上城墙攻击鼠鼠，喷火器和手榴弹有效' },
+  7: { id: 'spit', name: '喷酸者', first: FN.spit, n: 2, g: 1.8, max: 16, tip: '在远处向城墙喷射酸液，鼠鼠会受伤，使用狙击手或迫击炮' },
+  8: { id: 'raise', name: '唤尸者', first: FN.raise, n: 1, g: 1.1, max: 9, tip: '唤醒附近完整的尸体，被炸碎或烧毁的尸体无法唤醒' },
+  9: { id: 'ball', name: '尸球', first: FN.ball, n: 1, g: 1.1, max: 9, tip: '滚向城墙，撞散后形成一片尸墙，在途中用火炮击散' },
+  10: { id: 'giant', name: '巨尸', first: SUB[13].n1 + 8, n: 1, g: .45, max: 4, tip: '会用手扒城墙，打断双腿后仍会爬行，使用重炮和反坦克武器' },
 };
 const hash = (n, k) => { const v = Math.sin(n * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
 // 这一夜来哪几种：头一回来的那种一定有；别的每夜挑两三种
+// 变种精英：几只起、每走一步多几只、最多几只
+const EV = { shield: [4, 2, 1.6, 14], bomb: [1, 2, 2, 12], ram: [2, 1, 1, 7], dig: [6, 3, 2.2, 16], fog: [7, 1, 1, 6], jump: [6, 3, 2.4, 18], armor2: [4, 1, .8, 5], queen: [5, 1, .7, 4], guard: [4, 4, 2, 14] };
 export const elitePlan = (N, tH, T) => {
-  const o = [], p = pace(N), pool = []; for (const k in EL) { const E = EL[k]; if (N < E.first) continue; if (N === E.first) o.push(+k); else pool.push([hash(N, +k) + (N === E.first + 1 ? 1 : 0), +k]); }
-  pool.sort((a, b) => b[0] - a[0]); const m = Math.min(pool.length, N < 8 ? 1 : p < 4.5 ? 2 : p < 7 ? 3 : 4) - (o.length ? 1 : 0); for (let i = 0; i < m; i++) o.push(pool[i][1]);
-  const L = []; for (const ty of o) { const E = EL[ty], n = Math.min(E.max, Math.round((E.n + E.g * (p - pace(E.first))) * (ty > 8 ? 1 : 1 + .4 * Math.min(1, Math.max(0, p - 2) / 2)))); for (let i = 0; i < n; i++) { const a = ty === 10 ? tH + 3 + i * 7 : ty === 9 ? tH - 4 + (T - tH) * .7 * (i + .5) / n : tH * .45 + (T * .84 - tH * .45) * (i + rr(.1, .9)) / n; L.push({ t: a, ty }); } }
-  return { list: L.sort((a, b) => a.t - b.t), types: o };
+  const o = [], p = pace(N), pool = [], add = (k, first) => { if (N < first) return; if (N === first) o.push(k); else pool.push([hash(N, k.length ? k.charCodeAt(0) + k.length * 7 : +k) + (N < first + 3 ? .5 : 0), k]); }; for (const k in EL) add(k, EL[k].first); for (const k in EV) add(k, FN[k]);
+  pool.sort((a, b) => b[0] - a[0]); const m = Math.min(pool.length, p < 2.6 ? 1 : p < 3.6 ? 2 : p < 5.4 ? 3 : p < 7.5 ? 4 : 5) - (o.length ? 1 : 0); for (let i = 0; i < m; i++) o.push(pool[i][1]);
+  const L = []; for (const k of o) { const E = EL[k] || EV[k], [ty, n0, g, max, first] = EL[k] ? [+k, E.n, E.g, E.max, E.first] : [...E, FN[k]], n = Math.max(1, Math.min(max, Math.round((n0 + g * (p - pace(first))) * (p < 3 ? .6 : 1)))); for (let i = 0; i < n; i++) { const a = ty === 10 ? tH + 3 + i * 7 : ty === 9 ? tH - 4 + (T - tH) * .7 * (i + .5) / n : tH * .45 + (T * .84 - tH * .45) * (i + rr(.1, .9)) / n; L.push({ t: a, ty, kd: EL[k] ? 0 : KDN[k] }); } }
+  for (const [k, q, w] of [['pack', 2, 1], ['pack2', 3, 2], ['pack3', 4, 3]]) if (N >= FN[k] && (N === FN[k] || hash(N, 77 + w) < .55)) for (let i = 0; i < w; i++) L.push({ t: tH * .7 + i * 14 + rr(0, 5), ty: 0, pk: q });
+  return { list: L.sort((a, b) => a.t - b.t), types: o.map(k => EL[k]?.id || k) };
 };
 // 高级丧尸越往后越结实（普通的一直是 100 血）
 export const tough = p => { const u = Math.max(0, p - 1.6); return 1.25 + .95 * u + .25 * u * u; };
@@ -26,22 +31,23 @@ export const Elite = {
   // 巨尸多高跟着城墙走，总要够得着墙头
   gk() { return clamp(this.wallH * .8 / 190, 1.1, 1.9); }, tall(i) { const t = this.type[i]; return t < 10 ? 0 : t === 11 ? 150 * this.gk() : (this.es[i] >= 4 ? 60 : 185) * this.gk(); },
   // 站着的时候想走多快（往左是负）
-  eliteV(i) { const ty = this.type[i], h = HOLD[ty]; const far = ty > 9 ? 1 + 1.5 * clamp((this.x[i] - 560) / 380, 0, 1) : 1; if (ty > 10 && ty !== 12) return ty === 13 ? (this.x[i] > this.bossHold() && !this.es[i] ? -this.sp[i] * far : 0) : this.x[i] > 92 && !this.es[i] ? -this.sp[i] * far : 0; if (ty > 9) return this.es[i] >= 4 ? (this.x[i] > 70 ? -13 : 0) : this.x[i] > 96 ? -this.sp[i] * far : 0; if (this.es[i] === 1) return 0; if (h) { const q = h + this.id[i] % 6 * 22; return this.x[i] < q - 30 ? this.sp[i] * .8 : this.x[i] < q ? 0 : -this.sp[i]; } return -this.sp[i] * this.slow[i]; },
-  spawnElite(ty) { const l = ty === 10 ? 3 + ((rand() * 4) | 0) : ty === 9 ? 2 + ((rand() * 6) | 0) : (rand() * LANES) | 0, i = this.add(ty, this.spawnX + rr(20, 80) + (ty > 8 ? 60 : 0), l); if (i < 0) return i; this.et[i] = rr(.6, 2); if (ty < 10) this.hp[i] = this.mhp[i] = this.mhp[i] * tough(this.lv); if (ty > 8) { this.zo[i] = 0; this.z[i] = (l + .5) / LANES; } if (ty === 10) { this.hp[i] = this.mhp[i] = this.mhp[i] * (1 + .45 * Math.max(0, this.lv - 3.9)); this.emit('giant', {}); } return i; },
+  eliteV(i) { const ty = this.type[i], h = HOLD[ty], bo = ty > 9 && this.boss?.id === this.id[i] ? this.boss : null; if (bo && (bo.hide || this.x[i] < (bo.hold || 0))) return 0; const far = ty > 9 ? 1 + 1.5 * clamp((this.x[i] - 560) / 380, 0, 1) : 1; if (ty > 10 && ty !== 12) return ty === 13 ? (this.x[i] > this.bossHold() && !this.es[i] ? -this.sp[i] * far : 0) : this.x[i] > 92 && !this.es[i] ? -this.sp[i] * far : 0; if (ty > 9) return this.es[i] >= 4 ? (this.x[i] > 70 ? -13 : 0) : this.x[i] > 96 ? -this.sp[i] * far : 0; if (this.es[i] === 1) return 0; if (h) { const q = h + this.id[i] % 6 * 22; return this.x[i] < q - 30 ? this.sp[i] * .8 : this.x[i] < q ? 0 : -this.sp[i]; } return -this.sp[i] * this.slow[i]; },
+  spawnElite(ty, l0) { const l = l0 ?? (ty === 10 ? 3 + ((rand() * 4) | 0) : ty === 9 ? 2 + ((rand() * 6) | 0) : (rand() * LANES) | 0), i = this.add(ty, this.spawnX + rr(20, 80) + (ty > 8 ? 60 : 0), l); if (i < 0) return i; this.et[i] = rr(.6, 2); if (ty < 10) this.hp[i] = this.mhp[i] = this.mhp[i] * tough(this.lv); if (ty > 8) { this.zo[i] = 0; this.z[i] = (l + .5) / LANES; } if (ty === 10) { this.hp[i] = this.mhp[i] = this.mhp[i] * (1 + .45 * Math.max(0, this.lv - 3.9)); this.emit('giant', {}); } return i; },
   // 一步里还没倒的高级丧尸各干各的
   eliteStep(dt) {
+    this.rockStep(dt);
     const el = this.el, m = this.B.scan(this.n, dt), od = this.odd; el.length = 0; for (let k = 0; k < m; k++) el.push(od[k]);
     if (this.phase !== 'night') return;
     for (const i of el) {
       if (this.st[i]) continue; const ty = this.type[i]; if (ty === 9) { this.rot[i] += this.vx[i] / 34 * dt; if (this.x[i] < 66) this.burstBall(i, 1); continue; }
-      if (ty === 10 || ty === 12) { this.giantStep(i, dt); continue; } if (ty > 9) continue; if (ty === 4 || ty === 6 || this.fl[i] > 0 || this.tum[i] > 0) { if (ty !== 6) this.es[i] = 0; continue; }
-      this.et[i] -= dt; if (this.es[i] === 1) { if (this.et[i] < 1 && !this.dn[i]) { this.dn[i] = 1; this['do' + ty](i); } if (this.et[i] <= 0) { this.es[i] = 0; this.et[i] = ty === 5 ? rr(6, 9) : ty === 7 ? rr(3.6, 5.6) : rr(6, 8.5); } }
+      if (ty === 10 || ty === 12) { if (!(this.boss?.hold && this.boss.id === this.id[i])) this.giantStep(i, dt); continue; } if (ty > 9) continue; if (ty === 4 || ty === 6 || this.fl[i] > 0 || this.tum[i] > 0) { if (ty !== 6) this.es[i] = 0; continue; }
+      this.et[i] -= dt; if (this.es[i] === 1) { if (this.et[i] < 1 && !this.dn[i]) { this.dn[i] = 1; if (this.kd[i] === 9) { this.fogT = 9; this.emit('fog', { x: this.x[i], z: this.z[i] }); } else this['do' + ty](i); if (this.kd[i] === 12) this.do8(i); } if (this.et[i] <= 0) { this.es[i] = 0; this.et[i] = ty === 5 ? rr(6, 9) : ty === 7 ? rr(3.6, 5.6) : rr(6, 8.5); } }
       else if (this.et[i] <= 0) { if (this.x[i] < (ty === 7 ? 760 : 880)) { this.es[i] = 1; this.dn[i] = 0; this.et[i] = 1.7; } else this.et[i] = 1; }
     }
     for (let k = this.acid.length - 1; k >= 0; k--) { const A = this.acid[k]; if ((A.t += dt) < A.T) continue; this.acid.splice(k, 1); const s = this.slots[A.i]; this.emit('acid', { x: s.x + 6, y: this.wallH + s.y + 12, z: s.z }); this.wound(s, rr(24, 44), rr(1, 1.8)); }
   },
   do5(i) { this.emit('howl', { x: this.x[i], y: this.y[i] + 24, z: this.z[i] }); const x = this.x[i], z = this.z[i]; for (let j = 0; j < this.n; j++) if (!this.st[j] && Math.abs(this.x[j] - x) < 270 && Math.abs(this.z[j] - z) < .6) this.mad[j] = 5.5; this.scare(); },
-  do7(i) { const L = this.slots.filter(s => s.r && s.row !== 'back'); if (!L.length) return; const s = L[(rand() * L.length) | 0]; this.acid.push({ i: s.i, x0: this.x[i] - 10, y0: this.y[i] + 22, z0: this.z[i], x1: s.x + 4, y1: this.wallH + s.y + 16, z1: s.z, t: 0, T: rr(.95, 1.2) }); this.emit('spit', { x: this.x[i], y: this.y[i], z: this.z[i] }); },
+  do7(i) { if (this.smokeK && rand() < .5) return; const L = this.slots.filter(s => s.r && s.row !== 'back' && !(s.K.fx?.hide && rand() < .8)); if (!L.length) return; const s = L[(rand() * L.length) | 0]; this.acid.push({ i: s.i, x0: this.x[i] - 10, y0: this.y[i] + 22, z0: this.z[i], x1: s.x + 4, y1: this.wallH + s.y + 16, z1: s.z, t: 0, T: rr(.95, 1.2) }); this.emit('spit', { x: this.x[i], y: this.y[i], z: this.z[i] }); },
   // 叫醒：没断胳膊断腿、没烧过的才起得来
   do8(i) { const x = this.x[i], z = this.z[i]; let c = 7; for (let j = 0; j < this.n && c > 0; j++) { if (!this.st[j] || this.type[j] > 1 || this.mi[j] || this.burn[j] > 0 || this.ct[j] < .8 || this.life[j] - this.ct[j] < .8 || this.x[j] < 14 || Math.abs(this.x[j] - x) > 190 || Math.abs(this.z[j] - z) > .55) continue; c--; this.st[j] = 0; this.ct[j] = this.life[j] = 0; this.r[j] = this.r0[j]; this.im[j] = 1 / TYPES[this.type[j]].m; this.hp[j] = this.mhp[j] * .6; this.why[j] = 0; this.tum[j] = GU + .05; this.emit('wake', { x: this.x[j], y: this.y[j], z: this.z[j] }); } this.emit('raise', { x, y: this.y[i], z }); },
   // 尸球散开：撞上墙散成活的一堆；半路让炮打散的，大半都碎了
@@ -53,5 +59,5 @@ export const Elite = {
     else if (this.et[i] <= 0) { if (this.x[i] < 130) { this.es[i] = 1; this.dn[i] = 0; this.et[i] = 1.9; } else this.et[i] = .6; }
   },
   // 攀爬者不跟着挤：从别人头上窜过去，到了墙根自己往上爬
-  kinStep(i, dt) { const l = this.lane[i], x = this.x[i], w = this.r0[i] + 3, tv = this.sp[i] * this.slow[i] * this.wk.v; if (x > w + 2) { const nx = Math.max(w, x - tv * dt), g = this.topAt(l, nx - 4), ty = (g > 14 ? g * .96 : 0) + this.r0[i], d = ty - this.y[i]; this.px[i] = nx; this.py[i] = this.y[i] + clamp(d, -260 * dt, 190 * dt); this.es[i] = 0; } else { this.px[i] = w; this.es[i] = 1; this.py[i] = this.y[i] + 46 * dt * this.slow[i] * (this.lv > 6 ? 1.25 : 1); if (this.py[i] > this.wallH + 2) { this.px[i] = -10; this.py[i] = this.wallH + this.r0[i]; this.tp[i] = 1; this.es[i] = 0; this.emit('mount', { x: -6, y: this.wallH, z: this.z[i] }); } } },
+  kinStep(i, dt) { const l = this.lane[i], x = this.x[i], w = this.r0[i] + 3, tv = this.sp[i] * this.slow[i] * this.wk.v, B0 = this.blockT > 0; if (B0 && x < 80) { this.px[i] = x + 90 * dt; this.py[i] = this.y[i]; return; } if (x > w + 2) { const nx = Math.max(w, x - tv * dt), g = this.topAt(l, nx - 4), ty = (g > 14 ? g * .96 : 0) + this.r0[i], d = ty - this.y[i]; this.px[i] = nx; this.py[i] = this.y[i] + clamp(d, -260 * dt, 190 * dt); this.es[i] = 0; } else { this.px[i] = w; this.es[i] = 1; this.py[i] = this.y[i] + 46 * dt * this.slow[i] * (this.lv > 6 ? 1.25 : 1) * (this.burn[i] > 0 && this.climbK ? 0 : 1); if (this.py[i] > this.wallH + 2) { this.px[i] = -10; this.py[i] = this.wallH + this.r0[i]; this.tp[i] = 1; this.es[i] = 0; this.emit('mount', { x: -6, y: this.wallH, z: this.z[i] }); } } },
 };

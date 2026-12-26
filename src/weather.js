@@ -6,17 +6,17 @@ export const SLEN = 8, SPR = 0, SUM = 1, AUT = 2, WIN = 3;
 export const seasonOf = n => [AUT, WIN, SPR, SUM][((n - 1) / SLEN | 0) % 4], sdayOf = n => (n - 1) % SLEN + 1;
 // w 各种天气来的机会；fx 给界面看的
 export const SEASON = [
-  { n: '春', d: '雨多，菜长得快', w: { sun: 36, rain: 44, bolt: 12, storm: 8 }, fx: [['菜园', '生长快 1 夜'], ['养伤', '恢复速度 +10%']] },
-  { n: '夏', d: '白天长，雷暴多', w: { sun: 44, rain: 10, bolt: 34, storm: 12 }, fx: [['白天', '准备时间 +10 秒'], ['菜园', '大米、小麦、玉米、番茄丰收'], ['火焰', '燃烧时间 +20%']] },
-  { n: '秋', d: '收成好，适合存粮', w: { sun: 52, rain: 34, bolt: 6, storm: 8 }, fx: [['菜园', '收获 +30%'], ['小分队', '带回的食材 +20%'], ['果树', '苹果和梨成熟']] },
-  { n: '冬', d: '地里长得少，靠存粮', w: { sun: 44, snow: 56 }, fx: [['菜园', '露天只能种胡萝卜、白菜、蘑菇，温室不受影响'], ['精力', '守夜多消耗 5，火炉和冬衣可以抵消'], ['丧尸', '移动速度 −10%，更容易被打碎']] },
+  { n: '春', d: '雨多，菜长得快', w: { sun: 36, rain: 44, bolt: 12, storm: 8 }, fx: [['菜地', '生长速度 +25%'], ['菜地', '胡萝卜、豌豆、草莓丰收']] },
+  { n: '夏', d: '白天长，雷暴多', w: { sun: 44, rain: 10, bolt: 34, storm: 12 }, fx: [['白天', '晴天多'], ['菜地', '小麦、玉米、番茄丰收'], ['火焰', '燃烧时间 +20%']] },
+  { n: '秋', d: '收成好，适合存粮', w: { sun: 52, rain: 34, bolt: 6, storm: 8 }, fx: [['菜地', '收成 +20%'], ['菜地', '土豆、白菜、南瓜丰收']] },
+  { n: '冬', d: '地里长得少，靠存粮', w: { sun: 44, snow: 56 }, fx: [['菜地', '只能种胡萝卜、白菜、蘑菇'], ['疲劳', '守夜的鼠鼠更容易疲劳'], ['丧尸', '移动速度 −10%，更容易被打碎']] },
 ];
 // v 丧尸走多快，see 没照到的地方看多远，fire 火烧多久，mor 迫击炮散布，frag 破片，nofly 天上飞不了
 export const WX = {
   sun: { n: '晴', d: '没有影响', fx: [['视野', '正常'], ['飞机', '可以支援']] },
-  rain: { n: '雨', d: '地面泥泞，火焰持续更短', v: .92, see: .85, fire: .7, wet: .75, fx: [['丧尸', '移动速度 −8%'], ['视野', '无照明处 −15%'], ['火焰', '燃烧时间 −30%'], ['菜园', '生长更快']] },
-  storm: { n: '暴风雨', d: '风大，看不远', v: .85, see: .8, fire: .4, mor: 1.25, nofly: 1, wet: 1, fx: [['丧尸', '移动速度 −15%'], ['空中', '尸鸦不会出现，飞机无法支援'], ['视野', '无照明处 −20%'], ['迫击炮', '散布 +25%'], ['火焰', '燃烧时间 −60%'], ['菜园', '可能损坏 1～2 块地，温室不受影响']] },
-  bolt: { n: '雷暴', d: '闪电照亮战场', v: .92, see: .85, fire: .7, wet: .9, fx: [['闪电', '亮起时能看到全场'], ['落雷', '一夜 2～3 次，击倒一片丧尸'], ['避雷针', '落雷固定劈向避雷针'], ['其他', '与雨天相同']] },
+  rain: { n: '雨', d: '地面泥泞，火焰持续更短', v: .92, see: .85, fire: .7, wet: .75, fx: [['丧尸', '移动速度 −8%'], ['视野', '无照明处 −15%'], ['火焰', '燃烧时间 −30%'], ['菜地', '生长更快']] },
+  storm: { n: '暴风雨', d: '风大，看不远', v: .85, see: .8, fire: .4, mor: 1.25, nofly: 1, wet: 1, fx: [['丧尸', '移动速度 −15%'], ['空中', '尸鸦不会出现，飞机无法支援'], ['视野', '无照明处 −20%'], ['迫击炮', '散布 +25%'], ['火焰', '燃烧时间 −60%'], ['菜地', '生长更快']] },
+  bolt: { n: '雷暴', d: '闪电照亮战场', v: .92, see: .85, fire: .7, wet: .9, fx: [['闪电', '亮起时能看到全场'], ['落雷', '一夜 2～3 次，击倒一片丧尸'], ['其他', '与雨天相同']] },
   snow: { n: '雪', d: '积雪拖慢脚步', fire: .8, frag: .9, fx: [['丧尸', '移动速度约 −18%，积雪越厚越慢'], ['炮弹', '破片伤害 −10%'], ['火焰', '燃烧时间 −20%'], ['脚印', '丧尸踩出的路走起来更快']] },
 };
 export const TW = 384, TH = 20, TX0 = -60, TSX = 6.8;        // 踩踏图：路面分成多少格，从哪儿起，一格多宽
@@ -33,13 +33,13 @@ export const Weather = {
   wxRoll() { const L = this.wx.L; for (const n in L) if (+n < this.night - 1) delete L[n]; for (let n = this.night; n <= this.night + 6; n++) if (!L[n]) L[n] = this.wxPick(n); },
   // 今天的天气、季节、装备合起来
   wxSet() {
-    const W = WX[this.wxId], s = this.season, B = this.camp ? this.camp.b : {}, c = !!B.canopy; this.dayLen = s === SUM ? 40 : 30;
+    const W = WX[this.wxId], s = this.season, c = 0;
     this.wk = { v: (W.v || 1) * (s === WIN ? .9 : 1), see: 1 - (1 - (W.see || 1)) * (c ? .35 : 1), fire: (W.fire || 1) * (s === SUM ? 1.2 : 1), mor: 1 + ((W.mor || 1) - 1) * (c ? .4 : 1), frag: W.frag || 1, frz: s === WIN ? 1.7 : 1, nofly: W.nofly || 0 };
   },
   wxDay() { this.wxRoll(); this.wxSet(); this.boltQ.length = 0; },
   wxNight() { const P = this.plan; this.boltQ = this.wxId === 'bolt' ? [P.tH * rr(.45, .75), P.tH + rr(3, 6), ...(rand() < .6 ? [P.tH + P.dur * rr(.7, 1.1)] : [])] : []; this.flT = rr(3, 7); },
   // 预报看得到几夜（今晚算第 0）
-  get foreN() { const e = this.postE('radio'); return e >= 3 ? 5 : e >= 1 ? 3 : 1; },
+  get foreN() { return this.bLv('radio') ? 3 : 2; },
   // 丧尸这儿走多快：雪越厚越慢，踩实了的路快一点
   wxV(i) { const s = this.wx.snow; if (s < .02) return this.wk.v; const t = this.trodV > 0 ? this.trodAt(this.x[i], this.z[i]) : 0; return this.wk.v * (1 - (.04 + .22 * s) * (1 - .65 * t)); },
   trodAt(x, z) { const a = ((x - TX0) / TSX) | 0, b = (z * TH) | 0; return a < 0 || a >= TW ? 0 : this.trod[(b < 0 ? 0 : b >= TH ? TH - 1 : b) * TW + a]; },
@@ -58,7 +58,7 @@ export const Weather = {
   },
   // 落雷：有避雷针就劈避雷针那儿，没有就劈丧尸最挤的地方。普通的倒一片，高级的掉一大截血
   strike() {
-    const rod = this.camp.b.rod; let X, Z = .5; if (rod) X = RODX[this.camp.rodX || 0][0]; else { const c = this.cluster(80); X = c ? c.x : rr(300, this.spawnX * .7); Z = c ? c.z : rand(); }
+    const rod = 0; let X, Z = .5; { const c = this.cluster(80); X = c ? c.x : rr(300, this.spawnX * .7); Z = c ? c.z : rand(); }
     const R = rod ? 130 : 100, R2 = R * R, by = []; for (let i = 0; i < this.n; i++) { const dx = this.x[i] - X, dz = (this.z[i] - Z) * 170, d = dx * dx + dz * dz; if (d < R2) by.push([i, d]); }
     this.flash = 1; this.emit('strike', { x: X, z: Z, y: this.topAt(clamp((Z * LANES) | 0, 0, LANES - 1), X), rod: rod ? 1 : 0 }); this.thaw(X, Z, R * .8);
     for (const [i, d] of by) { const k = 1 - d / R2 * .6, ty = this.type[i], im = Math.min(1, this.im[i]); this.vx[i] += (this.x[i] - X) / R * 260 * k * im + rr(-60, 60) * im; this.vy[i] += rr(120, 340) * k * im; this.fl[i] = .35; this.tum[i] = Math.max(this.tum[i], rr(.8, 2)); if (this.st[i]) continue; if (ty < 4) { if (rand() < .3) this.ignite(i, 20, .003); this.kill(i, 'bolt'); } else { this.hp[i] -= this.mhp[i] * (ty > 9 ? .05 : .4); this.hit[i] = 1; this.slT[i] = 2; this.slK[i] = .3; if (this.hp[i] <= 0) this.kill(i, 'bolt'); } }

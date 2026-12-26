@@ -3,10 +3,13 @@
 // my 跟墙头的岗位长得一样（i 是 -1），枪口、弹道、穿透、画法都直接用岗位那一套；sc 画大一点，不然在塔顶上看不清
 import { SHX, SHY, LANES, rand, rr, clamp } from './base.js';
 import { GUN } from './arms.js';
-import { K0 } from './rats.js';
+import { K0 } from './rats.js'; import { heatOf, heavy, clsOf } from './goods.js';
 const Z = 1.44, LO = -1.4, HI = .95;       // Z 塔顶后沿；LO、HI 枪口最低、最高能转到哪
 export const MyGun = {
-  myInit() { this.my = { i: -1, g: 'm2', G: GUN.m2, am: 0, type: 'hmg', row: 'tower', sc: 1.35, x: 1 - Z * SHX, y: 108, z: Z, dir: 1, aim: -.2, aimT: -.2, K: { ...K0 }, kills: 0, rec: 0, heat: 0, cd: 0, bn: 0, on: 0, tx: 0, ty: 0 }; },
+  myInit() { this.my = { i: -1, g: 'c96', G: GUN.c96, am: 0, type: 'pistol', hot: 0, mag: 10, rl: 0, row: 'tower', sc: 1.35, x: 1 - Z * SHX, y: 108, z: Z, dir: 1, aim: -.2, aimT: -.2, K: { ...K0 }, kills: 0, rec: 0, heat: 0, cd: 0, bn: 0, on: 0, tx: 0, ty: 0 }; },
+  // 塔顶拿的就是指挥官手里那件：换枪、过热、换弹都在这儿
+  mySync() { const s = this.my, r = this.me, main = this.gid(r), hot = s.off && heavy(main), g = hot ? this.sid(r) : main; if (s.g !== g) { s.g = g; s.G = GUN[g]; s.type = GUN[g].line; s.mag = GUN[g].mag || 1; s.rl = 0; s.bn = 0; s.fire = 0; } s.am = GUN[g].ammo[r.am] && !hot && r.amg === g ? r.am : 0; s.it = this.itm(hot ? r.side : r.gun); s.K = this.kOf(r, g); s.K.acc = Math.max(0, s.K.acc); },
+  myHeat(dt) { const s = this.my, H = heatOf(this.gid(this.me)); if (!H) { s.hot = 0; s.off = 0; return; } if (!s.off && s.fire && this.phase === 'night') s.hot = Math.min(1, s.hot + dt / H[0] * (1 - (this.meK?.heat || 0))); else s.hot = Math.max(0, s.hot - dt / H[1]); if (!s.off && s.hot >= 1) { s.off = 1; this.mySync(); this.emit('hot', { i: -1 }); } else if (s.off && s.hot < .22) { s.off = 0; this.mySync(); } },
   // 准星在 (tx, ty) 时枪口该朝哪；够不着（塔后面、城墙顶上）就是 null
   myAim(tx, ty) { const x = 36, y = this.wallH + this.my.y + Z * SHY + 26, a = Math.atan2(ty - y, tx - x), up = (ty - this.wallH) / SHY; return tx < x || a < LO || a > HI || up > 0 && tx < up * SHX + 10 ? null : a; },
   // 手动的时候能不能从这儿开始打：城墙上、塔后面留给点鼠鼠和拖画面，别处都行
@@ -20,14 +23,17 @@ export const MyGun = {
     const Y = clamp(ty, 3, hi), up = (Y - this.wallH) / SHY; return [Math.max(X, 36 + (gy - Y) / Math.tan(-LO), up > 0 ? up * SHX + 12 : 0), Y, 0];
   },
   myStep(dt) {
-    const s = this.my, G = s.G, rain = this.rain > 0; s.rec *= .82; s.cd -= dt; if (s.heat > 0) s.heat = Math.max(0, s.heat - dt * .16);
-    let x = s.tx, y = s.ty, go = s.on; if (this.myAuto) { const p = this.myFind(dt); go = 0; if (p) { [x, y] = p; s.bu = (s.bu ?? 1) - dt; if (s.bu < -s.gap || !(s.gap >= 0)) { s.bu = rr(.6, 1.2); s.gap = s.bu * (this.ck('mate') ? 1.15 : 2.2) * rr(.8, 1.2); } go = rain || s.bu > 0 ? 1 : 0; } else x = -1e4; }
+    const s = this.my; if (this.gid(this.me) !== (s.off ? s.mg0 : s.g) || (s.kT = (s.kT || 0) - dt) < 0) { s.kT = 1; if (!s.off) s.mg0 = this.gid(this.me); this.mySync(); } this.myHeat(dt); const G = s.G, rain = this.rain > 0; s.rec *= .82; s.cd -= dt; if (s.rl > 0) s.rl -= dt * this.rlK2(s); if (s.heat > 0) s.heat = Math.max(0, s.heat - dt * .16);
+    let x = s.tx, y = s.ty, go = s.on; if (this.myAuto) { const p = this.myFind(dt); go = 0; if (p) { [x, y] = p; s.bu = (s.bu ?? 1) - dt; if (s.bu < -s.gap || !(s.gap >= 0)) { s.bu = rr(.6, 1.2); s.gap = s.bu * 2.2 * rr(.8, 1.2); } go = rain || s.bu > 0 ? 1 : 0; } else x = -1e4; }
     let sky = 0, a = null; const hand = !this.myAuto; if (this.phase !== 'lost') { if (hand) { [x, y, sky] = this.mySpot(x, y); a = Math.atan2(y - this.wallH - s.y - Z * SHY - 26, x - 36); } else a = this.myAim(x, y); }
     // 点一下也要打出一发：枪口还没转到，记着，转到了再打
     if (hand) { if (s.on && !s.was) s.q = .4; s.was = s.on; if (s.q > 0) { s.q -= dt; go = 1; } } else s.q = 0;
     s.aimT = a ?? -.2; const d = s.aimT - s.aim; s.aim += hand ? clamp(d * .45, -dt * 14, dt * 14) : clamp(d * .3, -dt * 7, dt * 7); if (!go || a === null || Math.abs(d) > (hand ? .25 : .12)) { if (s.cd < 0) s.cd = 0; s.fire = 0; return; }
-    s.fire = 1; while (s.cd <= 0) { s.cd += 60 / G.rpm / (rain ? 2 : 1); s.bn++; s.rec = 1; s.q = 0; s.heat = Math.min(1, s.heat + .0035); this.myShot(s, G, G.ammo[s.am], x, y, hand, sky); }
+    if (s.rl > 0) { s.fire = 0; return; } s.fire = 1; const rof = G.mag < 2 && G.rpm < 60 ? 60 / G.rpm / this.rlK2(s) : 60 / G.rpm * (G.id === 'c96' && hand ? .34 : 1); if (G.kind === 'fire') { s.fire = 0; return; } let g = 0; while (s.cd <= 0 && g++ < 6) { if (s.mag <= 0) { if (!this.feed(s)) { s.cd = 1; s.fire = 0; return; } s.mag = G.mag || 1; if (G.mag > 1) { s.rl = G.rl; s.fire = 0; this.emit('reload', { i: -1 }); return; } } s.mag--; s.cd += rof / (rain ? 2 : 1); s.bn++; s.rec = 1; s.q = 0; s.heat = Math.min(1, s.heat + .0035); const A = G.ammo[s.am]; if (A.W && !A.dep || G.kind === 'lob' || A.fire) this.myLob(s, G, A, x, y); else this.myShot(s, G, A, x, y, hand, sky); }
   },
+  rlK2(s) { return Math.max(.3, 1 + s.K.rl + (this.vol > 0 ? .5 : 0)); },
+  // 榴弹、炮弹：从枪口飞过去，路上有挡着的就在它身上炸
+  myLob(s, G, A, tx, ty) { const P = this.muzzle(s), z = clamp(ty / SHY, .04, .96), X = Math.max(14, tx - z * SHX), D = Math.hypot(X - P.x, P.y), e = 10 * (1 - (this.meK?.spr || 0)); this.emit('toss', { i: -1, g: G.id, x: P.x, y: P.y, z: Math.min(1, P.z), a: s.aim }); this.shells.push({ x0: P.x, y0: P.y, z0: Math.min(.98, P.z), x1: Math.max(14, X + rr(-e, e)), z1: clamp(z + rr(-.03, .03), .02, .98), t: 0, T: .12 + D / 1700, fx: A, gd: 1, c: G.line, g: G.id, s: -1, arc: 26, k: G.k || 1, rocket: G.rocket ? 1 : 0 }); },
   // 自动的时候打哪：先天上的，再是离墙近的、大个的。盯住一个打，死了、够不着了、过一会儿再换
   myFind(dt) {
     const s = this.my, bad = b => b.st >= 8 || b.st === 5 || b.hz && b.t < b.T * .4, at = b => [b.x + b.z * SHX, b.y + b.z * SHY], low = i => [this.sx(i), this.sy(i) + (this.type[i] > 8 ? 0 : 12)]; if (this.phase === 'lost') return null;
@@ -41,7 +47,7 @@ export const MyGun = {
   // 准星正压着的先打；没压着，就找这条弹道快落地那一段挨得最近的：指在它身后、身前一点、高低差一排都算打中。自动的不给这份宽让，不然前几夜它一挺就打空了
   // 位置用画出来的（ax、ay），不用物理里的，不然看着压住了其实没压住
   myShot(s, G, A, tx, ty, hand, sky) {
-    const P = this.muzzle(s), x0 = P.x + P.z * SHX, y0 = P.y + P.z * SHY, e = (this.myAuto ? 2.5 : 1) * (2 + Math.hypot(tx - x0, ty - y0) * .006) * (1 - .1 * this.ck('stable')), X = tx + rr(-e, e), Y = ty + rr(-e, e), fx = (x1, y1, h = -1, hx = x1, hy = y1, th = 0, hz) => this.emit('shot', { i: -1, g: G.id, x0, y0, x1, y1, h, hx, hy, p: A.dep, m: 0, th, hz });
+    const P = this.muzzle(s), x0 = P.x + P.z * SHX, y0 = P.y + P.z * SHY, e = (this.myAuto ? 2.5 : 1) * (2 + Math.hypot(tx - x0, ty - y0) * .006) * (1 - .25 * Math.min(1, s.K.acc)) * (G.id === 'c96' ? 1.5 : 1), X = tx + rr(-e, e), Y = ty + rr(-e, e), fx = (x1, y1, h = -1, hx = x1, hy = y1, th = 0, hz) => this.emit('shot', { i: -1, g: G.id, x0, y0, x1, y1, h, hx, hy, p: A.dep, m: 0, th, hz });
     const L = Math.hypot(X - x0, Y - y0) || 1, ux = (X - x0) / L, uy = (Y - y0) / L; let B = null, bb = 1;
     for (const b of this.air()) { if (b.st >= 8) continue; const dx = b.x + b.z * SHX - x0, dy = b.y + b.z * SHY - y0, k = dx * ux + dy * uy, big = b.king ? 60 : b.v || b.hz ? 20 : 12, q = (sky ? Math.abs(dx * uy - dy * ux) / (big + 9) : Math.hypot(dx - ux * L, dy - uy * L) / big) + (k < 0 ? 9 : 0); if (q < bb) { bb = q; B = b; } }
     if (B) { const k = Math.hypot(B.x + B.z * SHX - x0, B.y + B.z * SHY - y0); fx(x0 + ux * k, y0 + uy * k, B.hz ? 1 : 4); this.birdHurt(B, A.dep / 13, 'hmg'); return; }

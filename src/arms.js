@@ -30,6 +30,8 @@ const g = (id, art, era, name, year, cal, rate, feed, note, kind, D, ammo) => ({
 const D = (rpm, mag, rl, bst = 1, gap = 0, acc = 1, o) => ({ rpm, mag, rl, bst, gap, acc, ...o });
 export const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'], ROWN = { front: '前排', mid: '中排', back: '后排', tower: '哨塔' };
 export const LINES = [
+  { id: 'pistol', name: '手枪', row: 'front', w: .1, turn: 1, x: -38, desc: '初始武器', guns: [
+    g('c96', 'c96', 1, '毛瑟 C96', 1896, '7.63×25', '半自动', '10 发弹仓', '初始武器，子弹无限', 'rifle', D(34, 10, 3.2, 1, 0, .72), [a('普通弹', '子弹无限', B(560, 1))])] },
   { id: 'rifle', name: '步枪兵', row: 'front', w: .4, turn: 1, x: -38, desc: '单体射击，清理零散目标，可对空', guns: [
     g('gew98', 'rifle1', 1, '毛瑟 Gew 98', 1898, '7.92×57', '15 发/分', '5 发桥夹', '栓动步枪，精度高，单发伤害高', 'rifle', D(20, 5, 4, 1, 0, .9), T.m792),
     g('m1', 'rifle2', 2, 'M1 加兰德', 1936, '7.62×63', '40 发/分', '8 发漏夹', '半自动步枪，射速是栓动步枪的两倍以上', 'rifle', D(48, 8, 3, 1, 0, .88), [a('M2 普通弹', '标准弹', B(1700, 2)), a('M2 穿甲弹', '穿透 +2，单体伤害较低', B(1250, 4)), a('M1 燃烧弹', '命中后有概率点燃目标', B(1300, 1, { inc: .5 }))]),
@@ -142,6 +144,7 @@ export const LINES = [
 ];
 // 科技树的先后和级别，跟战争雷霆一样不看年代，看打起来怎么样：从左到右越来越强，数字是第几级。照 node tools/power.mjs 量出来的排，排反了它会打 ✗；差不到一成的算打平，每分钟打得多的往后放
 const TREE = {
+  pistol: { c96: 1 },
   rifle: { gew98: 1, leef: 1, m1: 2, stg44: 3, qbz95: 4, m4a1: 4, akm: 5, fal: 6, hk416: 7 },
   smg: { mp18: 1, w1897: 1, mp40: 2, m1928: 2, mp5: 3, m1014: 4, ppsh: 5, p90: 6 },
   lmg: { zb26: 1, bren: 1, m249: 2, lewis: 2, m60: 3, qjy88: 4, dp27: 5, pkm: 6, mg42: 7 },
