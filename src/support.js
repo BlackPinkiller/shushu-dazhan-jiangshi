@@ -70,6 +70,8 @@ hasSk(k) { return SKILLS[k].items ? !!this.sup[k] : this.siN >= SKSI[k]; },
   // 叫一次用几份炮弹
   supShell(k) { const id = this.sup[k]; return id ? Math.round((3 + SUP[id].rank * 2.2) * (SKILLS[k].items && k === 'air' ? .6 : 1)) : 0; }, supFuel(k) { return k === 'air' ? 1 : 0; },
   sk(k) { const K = SKILLS[k], q = K.items ? SUP[this.sup[k]] || K.items[0] : null, o = { ...K, ...q, key: k }, a = this.mod(k, 0), u = o.up, rq = 1 - (this.meK?.supq || 0) - (this.bLv('radio') ? .1 : 0); o.cd = +(o.cd * TRAIN[this.mod(k, 1)] * (K.items ? 1.7 * (this.dual4 ? .8 : 1) : 1)).toFixed(1); if (u.n) o.n = u.n[a]; if (u.T) o.T = u.T[a]; o.tight = 1 - .1 * this.mod(k, 2); if (K.items) { o.sx = (o.sx || 0) * o.tight; o.wait = (o.wait || 0) * (1 - .05 * this.mod(k, 2)) * rq; for (let i = 0; i < a; i++) if (u.n && u.n[i + 1] === u.n[i]) o.wait *= .92; } return o; },
+  // 新一小段解锁的技能：有空位就装上
+  skNew(a, b) { for (const k in SKSI) if (SKSI[k] > a && SKSI[k] <= b) { this.deckIn(k); this.emit('sknew', { k, on: this.deck.includes(k) }); } },
   deckIn(k) { if (!SKILLS[k].items && !this.deck.includes(k) && this.deck.length < SK_MAX) this.deck.push(k); },
   deckTog(k) { const i = this.deck.indexOf(k); if (i >= 0) { this.deck.splice(i, 1); return true; } if (this.deck.length >= SK_MAX || SKILLS[k].items || !this.hasSk(k)) return false; this.deck.push(k); return true; },
   // 叫不了是缺什么

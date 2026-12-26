@@ -181,3 +181,5 @@ body{font-family:var(--zh);-webkit-tap-highlight-color:transparent}#c{position:f
 /* Boss 来了，天色表缩到左边：士气改成一行小字，不跟它挤 */
 .pg:has(.arc.up_) .mor{flex-direction:column;align-items:flex-start;gap:5px}.pg:has(.arc.up_) .mor i{display:none}.pg:has(.arc.up_) .mor>div{gap:7px;font-size:15px}
 body[data-pg=night] .toast{top:172px}
+/* 大字还在的时候，提示条排到它下面 */
+body:has(#say.on) .toast{top:348px}

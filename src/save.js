@@ -10,7 +10,7 @@ export const Save = {
   // 离开的时候：后勤接着干，最多八小时，城墙照驻守算。返回这段时间多了什么
   offline(sec) {
     const T = Math.min(sec, 8 * 3600); if (T < 60) return null; const was = { ...this.res }, n0 = this.rats.length, g0 = { ...this.made }, D = new Set(this.done), push = this.adv; this.adv = 0; this.quiet = 1; let t = 0; const L = nightLen(this.hourN);
-    while (t < T) { const d = Math.min(20, T - t); t += d; this.cycT = (this.cycT || 0) + d; this.add1('part', partNight(this.hourN) * .5 * d / L); this.phase = this.cycT % L < L * .5 ? 'day' : 'night'; this.ecoStep(d); if (this.cycT >= L) { this.cycT -= L; this.eat(); const N = this.needAmmo(); this.res.ammo = Math.max(0, this.res.ammo - N.ammo); this.res.shell = Math.max(0, this.res.shell - N.shell); this.cycH = L / 3600; this.scoutDay(); this.ratDay(true); this.siteDay(); } }
+    while (t < T) { const d = Math.min(20, T - t); t += d; this.cycT = (this.cycT || 0) + d; this.add1('part', partNight(this.hourN) * .5 * d / L); this.phase = this.cycT % L < L * .5 ? 'day' : 'night'; this.ecoStep(d); if (this.cycT >= L) { this.cycT -= L; this.eat(); const N = this.needAmmo(), sb = k => { const h = this.res[k]; this.res[k] = Math.max(Math.min(h, N[k]), h - N[k]); }; sb('ammo'); sb('shell'); /* 离线扣弹，留够一夜的 */ this.cycH = L / 3600; this.scoutDay(); this.ratDay(true); this.siteDay(); } }
     this.phase = 'day'; this.pt = 0; this.adv = push; this.quiet = 0; this.ev.length = 0; const got = {}; for (const k in this.res) { const v = Math.round(this.res[k] - was[k]); if (v) got[k] = v; } return { t: T, got, rats: this.rats.length - n0, done: [...this.done].filter(k => !D.has(k)), made: Object.keys(this.made).filter(k => this.made[k] > (g0[k] || 0)) };
   },
 };
