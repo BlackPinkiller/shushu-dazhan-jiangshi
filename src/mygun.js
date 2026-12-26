@@ -16,7 +16,7 @@ export const MyGun = {
   mySpot(tx, ty) {
     for (const b of this.air()) { const X = b.x + b.z * SHX, Y = b.y + b.z * SHY; if (b.st < 8 && Math.hypot(X - tx, Y - ty) < 130 && this.myAim(X, Y) !== null && this.myAim(tx, ty) !== null) return [tx, ty, 1]; }
     const gy = this.wallH + this.my.y + Z * SHY + 26; let X = Math.min(tx, this.spawnX + 20), hi = SHY * .98;
-    for (let l = 0; l < LANES; l++) { const z = (l + .5) / LANES, t = this.topAt(l, X - z * SHX); if (t > 4) hi = Math.max(hi, z * SHY + t + 14); } for (const i of this.el) if (i < this.n && !this.st[i] && this.type[i] > 8 && Math.abs(this.sx(i) - X) < this.r[i] * 1.2 + 8) hi = Math.max(hi, this.sy(i) - this.r[i] + this.tall(i));
+    for (let l = 0; l < LANES; l++) { const z = (l + .5) / LANES, t = this.topAt(l, X - z * SHX); if (t > 4) hi = Math.max(hi, z * SHY + t + 14); } for (const i of this.el) if (i < this.n && !this.st[i] && this.type[i] > 8 && Math.abs(this.sx(i) - X) < this.r[i] * 1.2 + 8) hi = Math.max(hi, this.z[i] * SHY + this.y[i] - this.r[i] + this.bodyH(i));
     const Y = clamp(ty, 3, hi), up = (Y - this.wallH) / SHY; return [Math.max(X, 36 + (gy - Y) / Math.tan(-LO), up > 0 ? up * SHX + 12 : 0), Y, 0];
   },
   myStep(dt) {
@@ -30,7 +30,7 @@ export const MyGun = {
   },
   // 自动的时候打哪：先天上的，再是离墙近的、大个的。盯住一个打，死了、够不着了、过一会儿再换
   myFind(dt) {
-    const s = this.my, bad = b => b.st >= 8 || b.st === 5 || b.hz && b.t < b.T * .4, at = b => [b.x + b.z * SHX, b.y + b.z * SHY], low = i => [this.sx(i), this.sy(i) + (this.type[i] > 8 ? this.tall(i) * .5 : 12)]; if (this.phase === 'lost') return null;
+    const s = this.my, bad = b => b.st >= 8 || b.st === 5 || b.hz && b.t < b.T * .4, at = b => [b.x + b.z * SHX, b.y + b.z * SHY], low = i => [this.sx(i), this.sy(i) + (this.type[i] > 8 ? 0 : 12)]; if (this.phase === 'lost') return null;
     if ((s.ft2 = (s.ft2 || 0) - dt) <= 0 || (s.fb ? bad(s.fb) || !(s.fb.hz ? this.hurl : this.birds).includes(s.fb) : !(s.fi >= 0 && s.fi < this.n && !this.st[s.fi]))) {
       s.ft2 = rr(.8, 1.6); s.fb = null; s.fi = -1; let bd = 900; for (const b of this.air()) { if (bad(b)) continue; const [X, Y] = at(b), d = Math.hypot(X, Y - this.wallH) * (b.hz ? .3 : 1); if (d < bd && this.myAim(X, Y) !== null) { bd = d; s.fb = b; } }
       if (!s.fb) { let bs = 0; const see = i => { if (this.st[i] || this.x[i] > 1000 || this.myAim(...low(i)) === null) return; const v = (this.type[i] > 3 ? 3 : this.type[i] > 1 ? 2 : 1) / (200 + this.x[i]); if (v > bs) { bs = v; s.fi = i; } }; for (let k = 0; k < 40 && this.n; k++) see((rand() * this.n) | 0); for (const i of this.el) see(i); }
@@ -49,15 +49,12 @@ export const MyGun = {
     let z = clamp(Y / SHY, .01, .99); for (let l = 0; l < LANES; l++) { const q = (l + .5) / LANES; if (q < z && q * SHY + this.topAt(l, X - q * SHX) >= Y) { z = q; break; } }
     const gx = X - z * SHX, gh = Math.max(0, Y - z * SHY), run = Math.max(60, gx - P.x), sl = Math.max(.1, (P.y - gh) / run), back = clamp(60 / sl, 60, 170), zc = Math.max(.02, z - .05);
     let j = -1, bd = hand && !sky ? 3 : 1; for (let i = 0; i < this.n; i++) {
-      if (this.st[i]) continue; const big = this.type[i] > 8, w = this.r[i] * (big ? 1.2 : 1) + 5, ax = this.ax[i], zi = this.z[i], dx = (ax + zi * SHX - X) / w, dy = this.sy(i) - this.y[i] + this.ay[i];
-      if (dx <= 1 && dx >= -1) { const v = (Y - dy + this.r[i] + 3) / (big ? this.tall(i) : 34 * this.r0[i] / 8); if (v >= 0 && v <= 1) { const q = Math.abs(dx) * .7 + Math.abs(v - .55) * .5; if (q < bd) { bd = q; j = i; } continue; } }
+      if (this.st[i]) continue; const big = this.type[i] > 8, w = this.r[i] * (big ? 1.2 : 1) + 5, ax = this.ax[i], zi = this.z[i], dx = (ax + zi * SHX - X) / w, H = big ? this.bodyH(i) : 34 * this.r0[i] / 8;
+      if (dx <= 1 && dx >= -1) { const v = (Y - zi * SHY - this.ay[i] + this.r[i] + 3) / H; if (v >= 0 && v <= 1) { const q = Math.abs(dx) * .7 + Math.abs(v - .55) * .5; if (q < bd) { bd = q; j = i; } continue; } }
       if (!hand || sky || bd <= 1) continue; const d = gx - ax; if (d > back + w || d < -34 - w) continue; const dz = Math.abs(zi - zc - Math.min(.05, (P.z - z) * Math.max(0, d) / run)); if (dz > .16) continue;
-      const hh = this.ay[i] - this.r[i] - gh - sl * Math.max(0, d); if (hh > 20 || hh < -(big ? this.tall(i) : 34) - Math.max(30, sl * 60)) continue; const q = 1.01 + Math.abs(d) / 170 + dz * 6; if (q < bd) { bd = q; j = i; }
+      const hh = this.ay[i] - this.r[i] - gh - sl * Math.max(0, d); if (hh > 20 || hh < -H - Math.max(30, sl * 60)) continue; const q = 1.01 + Math.abs(d) / 170 + dz * 6; if (q < bd) { bd = q; j = i; }
     }
-    if (j >= 0) { // 弹道上挡在它前头的先挨，再一只只穿过去
-      if (hand) { const mx = this.x[j] - P.x, my = this.y[j] - P.y, m = Math.hypot(mx, my) || 1, l = this.lane[j]; let q = m - 4, f = j; for (let i = 0; i < this.n; i++) { if (this.lane[i] !== l || this.st[i]) continue; const ax = this.x[i] - P.x, ay = this.y[i] - P.y, t = (ax * mx + ay * my) / m; if (t > 0 && t < q && Math.abs(ax * my - ay * mx) / m < this.r[i] * .8) { q = t; f = i; } } j = f; }
-      this.pierce(s, G, A, j, fx); return;
-    }
+    if (j >= 0) { this.pierce(s, G, A, j, fx); return; }        // 弹道上挡在它前头的先挨，再一只只穿过去，跟鼠鼠们的枪一样
     if (sky || !hand && Y > SHY) { const k = 1600 / L; fx(x0 + (X - x0) * k, y0 + (Y - y0) * k); return; }       // 往天上打的没碰着，就飞出去了
     const Y1 = Math.min(Y, z * SHY + this.topAt(clamp((z * LANES) | 0, 0, LANES - 1), gx)); fx(X, Y1, Y1 - z * SHY > 16 ? 1 : 0, X, Y1, 0, z);
   },
