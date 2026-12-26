@@ -129,3 +129,23 @@ def override(kind):
 def normals(path, box, K, **k):
     """出法线：先记世界朝向，再换成画面里的（右、上、朝外）"""
     override('n'); a = shoot(path, box, K, spp=8, raw=True, **k); override(None); f = np.array([-AX, 1, -BY]); f /= np.linalg.norm(f); r = np.array([1, AX, 0]) / math.hypot(1, AX); u = np.cross(r, f); n = a[..., :3] * 2 - 1; l = np.linalg.norm(n, axis=-1, keepdims=True); n /= np.maximum(l, 1e-4); q = np.stack([n @ r, n @ u, -(n @ f)], -1); a[..., :3] = q * .5 + .5; save(path, a); return a
+
+VEG = {'叶': 1., '草': 1., '土': .62, '坡': .62, '菜土': .1, '地': -1.}; FLAT = {'土', '菜土', '地', '坡'}
+def season(path, box, K, spp=12, only=None):
+    """换季、积雪用的遮罩：红 这一面多朝上（往上往外一点，雪落得住的地方），绿 是不是草木（草、叶、长草的土），蓝 是不是地面（下雨积水、踩出脚印的地方）。每种材质换成一样只发光的，拍完换回来"""
+    S = bpy.context.scene; MS, back = {}, []; new = lambda n: (N.new('ShaderNode' + n))
+    for o in S.objects:
+        if o.type != 'MESH': continue
+        for sl in o.material_slots:
+            m = sl.material
+            if not m: continue
+            nm = m.name.split('.')[0]
+            if nm not in MS:
+                q = MS[nm] = bpy.data.materials.new('季_' + nm); q.use_nodes = True; N, L = q.node_tree.nodes, q.node_tree.links; N.clear(); g, d, r, c, e, u = new('NewGeometry'), new('VectorMath'), new('MapRange'), new('CombineColor'), new('Emission'), new('OutputMaterial'); d.operation = 'DOT_PRODUCT'; d.inputs[1].default_value = (0, -.610, .792); L.new(g.outputs['Normal'], d.inputs[0]); L.new(d.outputs['Value'], r.inputs[0]); L.new(r.outputs[0], c.inputs[0]); v = VEG.get(nm, 0.)
+                if v >= 0: c.inputs[1].default_value = v
+                else: # 城外的地：路是灰褐的，长草的地方偏绿，照画上去的颜色分
+                    a, s, f = new('Attribute'), new('SeparateColor'), new('Math'); a.attribute_name = 'c'; L.new(a.outputs['Color'], s.inputs[0]); f.operation = 'DIVIDE'; L.new(s.outputs[2], f.inputs[0]); L.new(s.outputs[1], f.inputs[1]); h = new('MapRange'); L.new(f.outputs[0], h.inputs[0]); [setattr(h.inputs[i + 1], 'default_value', w) for i, w in enumerate((.72, .56, .16, .72))]; L.new(h.outputs[0], c.inputs[1])
+                c.inputs[2].default_value = 1. if nm in FLAT else 0.; L.new(c.outputs[0], e.inputs[0]); L.new(e.outputs[0], u.inputs[0])
+            back.append((sl, m)); sl.material = MS[nm]
+    b = S.world.node_tree.nodes['Background'].inputs[1]; b0 = b.default_value; b.default_value = 0; shoot(path, box, K, spp, raw=True); b.default_value = b0
+    for sl, m in back: sl.material = m

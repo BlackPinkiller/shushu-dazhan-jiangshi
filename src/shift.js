@@ -1,7 +1,7 @@
 // 轮班和熬夜（12-26 她要的：“加入鼠鼠轮班制度…如果鼠鼠不够轮班的话,没有轮班的鼠鼠就会有熬夜带来的负面buff”）。挂在 Sim 上用
 // 每只有精力 0～100：守一夜掉 25，歇一夜补 50，所以守两夜歇一夜正好转得开，人手要一倍半。点点和奶油白天睡得足，一直是满的
 import { rr, clamp } from './base.js';
-import { KP } from './rats.js';
+import { KP } from './rats.js'; import { seasonOf, WIN } from './weather.js';
 export const SHIFT_N = 6, SWAP = 50, REST = 70;       // 第几夜起有轮班；精力到这儿该换下来；补到这儿才顶上去
 const DUTY = 25, OFF = 50, OUT = 10;
 // 疲惫、熬夜各扣多少：rl 装填 rof 攻速 acc 命中 nerve 勇气。睡饱的装填快一点
@@ -14,8 +14,8 @@ export const Shift = {
   enLd(r) { return EN[this.tired(r)].rl || 0; },
   // 天亮：守了一夜的掉精力，歇着的补。丢了城重来的不扣
   enDay(won) {
-    if (this.night <= SHIFT_N) return; const on = new Set(); for (const s of this.slots) { on.add(s.r); on.add(s.lds[0]); on.add(s.lds[1]); } const d = this.high ? DUTY - 5 : DUTY;
-    for (const r of this.rats) if (!r.core) r.en = clamp(this.enOf(r) + (r.out ? -OUT : on.has(r) ? won ? -d : 15 : OFF + (this.hasDsp('phy') ? 10 : 0)), 0, 100);
+    if (this.night <= SHIFT_N) return; const cold = won && seasonOf(this.night - 1) === WIN ? 5 - (this.camp.b.heat ? 2 : 0) : 0, warm = this.postV('camp'); let coat = this.coatN; const on = new Set(); for (const s of this.slots) { on.add(s.r); on.add(s.lds[0]); on.add(s.lds[1]); } const d = this.high ? DUTY - 5 : DUTY;
+    for (const r of this.rats) if (!r.core) r.en = clamp(this.enOf(r) + (r.out ? -OUT : on.has(r) ? won ? -d - (cold ? coat-- > 0 ? cold - 3 : cold : 0) : 15 : OFF + (this.hasDsp('phy') ? 10 : 0)) + (r.out ? 0 : warm), 0, 100);
   },
   // 换班：最累的先换。同兵种的顶上；没有同兵种的，累坏了才让别的兵种顶
   shiftDay() {

@@ -30,7 +30,7 @@ export const Elite = {
   spawnElite(ty) { const l = ty === 10 ? 3 + ((rand() * 4) | 0) : ty === 9 ? 2 + ((rand() * 6) | 0) : (rand() * LANES) | 0, i = this.add(ty, this.spawnX + rr(20, 80) + (ty > 8 ? 60 : 0), l); if (i < 0) return i; this.et[i] = rr(.6, 2); if (ty < 10) this.hp[i] = this.mhp[i] = this.mhp[i] * tough(this.lv); if (ty > 8) { this.zo[i] = 0; this.z[i] = (l + .5) / LANES; } if (ty === 10) { this.hp[i] = this.mhp[i] = this.mhp[i] * (1 + .45 * Math.max(0, this.lv - 3.9)); this.emit('giant', {}); } return i; },
   // 一步里还没倒的高级丧尸各干各的
   eliteStep(dt) {
-    const el = this.el; el.length = 0; for (let i = 0, n = this.n; i < n; i++) { if (this.mad[i] > 0) this.mad[i] -= dt; if (this.type[i] > 3 && !this.st[i]) el.push(i); }
+    const el = this.el, m = this.B.scan(this.n, dt), od = this.odd; el.length = 0; for (let k = 0; k < m; k++) el.push(od[k]);
     if (this.phase !== 'night') return;
     for (const i of el) {
       if (this.st[i]) continue; const ty = this.type[i]; if (ty === 9) { this.rot[i] += this.vx[i] / 34 * dt; if (this.x[i] < 66) this.burstBall(i, 1); continue; }
@@ -53,5 +53,5 @@ export const Elite = {
     else if (this.et[i] <= 0) { if (this.x[i] < 130) { this.es[i] = 1; this.dn[i] = 0; this.et[i] = 1.9; } else this.et[i] = .6; }
   },
   // 攀爬者不跟着挤：从别人头上窜过去，到了墙根自己往上爬
-  kinStep(i, dt) { const l = this.lane[i], x = this.x[i], w = this.r0[i] + 3, tv = this.sp[i] * this.slow[i]; if (x > w + 2) { const nx = Math.max(w, x - tv * dt), g = this.topAt(l, nx - 4), ty = (g > 14 ? g * .96 : 0) + this.r0[i], d = ty - this.y[i]; this.px[i] = nx; this.py[i] = this.y[i] + clamp(d, -260 * dt, 190 * dt); this.es[i] = 0; } else { this.px[i] = w; this.es[i] = 1; this.py[i] = this.y[i] + 46 * dt * this.slow[i] * (this.lv > 6 ? 1.25 : 1); if (this.py[i] > this.wallH + 2) { this.px[i] = -10; this.py[i] = this.wallH + this.r0[i]; this.tp[i] = 1; this.es[i] = 0; this.emit('mount', { x: -6, y: this.wallH, z: this.z[i] }); } } },
+  kinStep(i, dt) { const l = this.lane[i], x = this.x[i], w = this.r0[i] + 3, tv = this.sp[i] * this.slow[i] * this.wk.v; if (x > w + 2) { const nx = Math.max(w, x - tv * dt), g = this.topAt(l, nx - 4), ty = (g > 14 ? g * .96 : 0) + this.r0[i], d = ty - this.y[i]; this.px[i] = nx; this.py[i] = this.y[i] + clamp(d, -260 * dt, 190 * dt); this.es[i] = 0; } else { this.px[i] = w; this.es[i] = 1; this.py[i] = this.y[i] + 46 * dt * this.slow[i] * (this.lv > 6 ? 1.25 : 1); if (this.py[i] > this.wallH + 2) { this.px[i] = -10; this.py[i] = this.wallH + this.r0[i]; this.tp[i] = 1; this.es[i] = 0; this.emit('mount', { x: -6, y: this.wallH, z: this.z[i] }); } } },
 };

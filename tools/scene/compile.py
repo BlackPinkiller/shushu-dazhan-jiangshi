@@ -83,7 +83,7 @@ def main():
     L = ld('logs'); put('logs', bleed(sharp(grade(L[..., :3], .9, 1.2, 1.05), L[..., 3], .8), L[..., 3]), L[..., 3], 88); J['logs'] = json.load(open(f'{RAW}/logs.json'))
     # 前头的草、镇子、墙
     F = ld('fore'); h, w = F.shape[:2]; bx = BOX['fore']; k = w / (bx[2] - bx[0]); gx, gy = np.meshgrid(bx[0] + np.arange(w) / k, bx[3] - np.arange(h) / k); F[..., 3] *= np.clip((gx - .4737 * np.minimum(gy, 0) - 6) / 8, 0, 1); put('fore', bleed(sharp(grade(F[..., :3], .7, 1.1, .72), F[..., 3]), F[..., 3]), F[..., 3], 82)
-    town(); town('yard')
+    for w in CAMP: town(w)
     walltop()
     T = ld('wall_face'); z = ld('wall_face_z'); put('wall_face', bleed(sharp(grade(T[..., :3], .86, 1.12, 1.0), T[..., 3], .7), T[..., 3]), T[..., 3], 88); normal('wall_face_n', 'wall_face_n', z=np.where(z[..., 3] > .3, z[..., 0] / np.maximum(z[..., 3], .3), 1.))
     json.dump(J, open(f'{OUT}/scene.json', 'w'), separators=(',', ':')); print('一共', sum(os.path.getsize(f'{OUT}/{f}') for f in os.listdir(OUT)) // 1024, 'KB')
@@ -92,8 +92,38 @@ def dark(n, r=.55):
     s = ld(n + '_s'); k = np.clip((s[..., 1] - .05) / .22, 0, 1); v = np.clip(1 - s[..., 0] / np.maximum(s[..., 1], .02), 0, 1) * k; o = np.clip((1 - s[..., 2] - .04) / .8, 0, 1)
     return np.dstack([nd.gaussian_filter(v, r), nd.gaussian_filter(o, r)]) * s[..., 3:]
 def puts(name, d): im = (np.clip(np.dstack([d, np.zeros(d.shape[:2])]), 0, 1) * 255 + .5).astype(np.uint8); Image.fromarray(im).save(f'{OUT}/{name}.webp', quality=82, method=5, use_sharp_yuv=True); print(name, im.shape, os.path.getsize(f'{OUT}/{name}.webp') // 1024, 'KB')
-def shade(which): puts({'town': 'town_s', 'yard': 'yard_s', 'top': 'wall_top_s', 'face': 'wall_face_s'}[which], dark({'town': 'town', 'yard': 'yard', 'top': 'wall_top', 'face': 'wall_face'}[which]))        # 城外的在 land() 里
-def town(w='town'): T = ld(w); Y = rs(ld(w + '_y')[..., 0], T.shape[1], T.shape[0], Image.BILINEAR) * 1600; put(w, bleed(haze(sharp(grade(T[..., :3], .78, 1.1, 1.0), T[..., 3]), Y), T[..., 3]), T[..., 3], 84); normal(w + '_n', w + '_n'); e = ld(w + '_e'); put(w + '_e', e[..., :3] * e[..., 3:], None, 84)
+def shade(which): n = {'top': 'wall_top', 'face': 'wall_face'}.get(which, which); puts(n + '_s', dark(n))        # 城外的在 land() 里
+CAMP = ['yard', 'camp1', 'camp2', 'camp3', 'camp4']
+def town(w): T = ld(w); Y = rs(ld(w + '_y')[..., 0], T.shape[1], T.shape[0], Image.BILINEAR) * 1600; put(w, bleed(haze(sharp(grade(T[..., :3], .78, 1.1, 1.0), T[..., 3]), Y), T[..., 3]), T[..., 3], 84); normal(w + '_n', w + '_n'); e = ld(w + '_e'); put(w + '_e', e[..., :3] * e[..., 3:], None, 84); season(w)
+# ---------- 换季、积雪的遮罩 ----------（kit.season 拍的 *_m：红 朝上几成，绿 草木几成，蓝 是不是地面）半大的一张，跟着原图用
+def season(n):
+    m = ld(n + '_m'); c = bleed(m[..., :3], m[..., 3])
+    if n == 'yard': T = np.asarray(Image.open(f'{OUT}/{n}.webp').convert('RGB').resize((m.shape[1], m.shape[0]), Image.BILINEAR)).astype(np.float32) / 255; c[..., 1] *= 1 - np.clip((T.max(-1) - .56) * 9, 0, 1) * (T[..., 1] - T[..., 2] < .16)       # 晾着的布跟叶子是一份材质：浅的不当草
+    put(n + '_m', c, None, 78)
+def masks():
+    for n, to in (('near', 'land'), ('bank', 'land_v'), ('hill', 'land_h'), ('wall_top', 'wall_top'), ('wall_face', 'wall_face'), ('fore', 'fore')):
+        m = ld(n + '_m'); m = bleed(m[..., :3], m[..., 3]); s, v = {'bank': (1.5, .62), 'hill': (5, .42)}.get(n, (0, 1)); m = nd.gaussian_filter(m, (s, s, 0)) if s else m; m[..., 1] *= v
+        if n == 'near': b = BOX['land']; k = m.shape[1] / (b[2] - b[0]); y, x = slice(int((b[3] - 306) * k), int((b[3] - 250) * k)), slice(int((458 - b[0]) * k), int((546 - b[0]) * k)); m[y, x, 1] *= m[y, x, 2] > .5       # 干草垛一年四季都是黄的
+        put(to + '_m', m, None, 78)       # 远处隔着雾：颜色换得少，雪抹匀
+    # 城外一栋栋的房子、树：照 land_p 那张的排法裁
+    J = json.load(open(f'{OUT}/scene.json')); I = json.load(open(f'{RAW}/land.json')); W, H = Image.open(f'{OUT}/land_p.webp').size; o = np.zeros((H // 2, W // 2, 3), np.float32); at = {}; sheets = {}
+    for q in I['sp']:
+        k = at[q['n']] = at.get(q['n'], -1) + 1; w = next(p for p in J['parts'] if p['n'] == q['n'])['sp'][k]; bb = I['box']['fore' if q['near'] else 'far']
+        for s in 'ab':
+            if s not in w: continue
+            n = f"{s}{q['near']}{q['g']}"; M = sheets.get(n)
+            if M is None: m = ld(n + '_m'); M = sheets[n] = bleed(m[..., :3], m[..., 3])
+            K = M.shape[1] / (bb[2] - bb[0]); u, r = w[s], w[s + 'r']; x0, y0, x1, y1 = (round(u[0] * W / 2), round(u[1] * H / 2), round(u[2] * W / 2), round(u[3] * H / 2)); a, b, c, d = max(0, round((r[0] - bb[0]) * K)), max(0, round((bb[3] - r[3]) * K)), round((r[2] - bb[0]) * K), round((bb[3] - r[1]) * K); e = M[b:d, a:c] * ((1, 1 if q['near'] else .5, 1))
+            if e.size and x1 > x0 and y1 > y0: o[y0:y1, x0:x1] = rs(e, x1 - x0, y1 - y0, Image.BILINEAR)[:o.shape[0] - y0, :o.shape[1] - x0]
+    put('land_p_m', o, None, 80)
+    # 地里的菜、灶台是画出来的，没有遮罩：上沿离空的近的地方算朝上；鸡不盖雪
+    A = f'{OUT}/..'; T = np.asarray(Image.open(f'{A}/farm.webp').convert('RGBA')).astype(np.float32)[..., 3] / 255; q = json.load(open(f'{A}/farm.json'))['f']; o = np.zeros((*T.shape, 3), np.float32)
+    for n, (x, y, w, h, *_) in q.items():
+        if n.startswith('hen'): continue
+        a = np.pad(T[y:y + h, x:x + w], ((9, 0), (0, 0))); u = np.ones_like(a)
+        for i in range(1, 9): u[9:] = np.minimum(u[9:], np.where(a[9 - i:-i] < .3, i / 9, 1.))
+        o[y:y + h, x:x + w, 0] = np.clip(1.15 - u[9:] * 1.1, 0, 1) * .95
+    Image.fromarray((rs(o, T.shape[1] // 2, T.shape[0] // 2, Image.BILINEAR) * 255).clip(0, 255).astype(np.uint8)).save(f'{A}/farm_m.webp', quality=80, method=5); print('farm_m')
 def walltop(): T = ld('wall_top'); put('wall_top', bleed(sharp(grade(T[..., :3], .86, 1.12, .98), T[..., 3], .7), T[..., 3]), T[..., 3], 88); normal('wall_top_n', 'wall_top_n'); e = ld('wall_top_e'); put('wall_top_e', e[..., :3] * e[..., 3:], None, 84)
 def small(out, NS, B, K=2.4): # 后院的小件：各裁掉空的，拼成一张；记着原点在哪。NS 是 {文件名: 图里叫什么}
     ims = []; M = {}; W = 0; y = 0; F_ = {b: a for a, b in NS.items()}
@@ -104,13 +134,17 @@ def small(out, NS, B, K=2.4): # 后院的小件：各裁掉空的，拼成一张
     q = np.zeros((y // 2 + 1, W // 2 + 1, 3), np.float32)
     for n, r in M.items(): # 亮灯那层，一半大小
         e = ld(F_[n] + '_e'); e = np.clip(e[..., :3] * e[..., 3:], 0, 1); x0, y0 = round((-B[0] * K - r[4]) / 2), round((B[3] * K - r[5]) / 2); h, w = r[3] // 2, r[2] // 2; q[r[1] // 2:r[1] // 2 + h, :w] = e[y0:y0 + h, x0:x0 + w]
-    Image.fromarray((np.clip(q, 0, 1) * 255 + .5).astype(np.uint8)).save(p + '_e.webp', quality=86, method=5); print('亮灯', q.shape, os.path.getsize(p + '_e.webp') // 1024, 'KB')
+    Image.fromarray((np.clip(q, 0, 1) * 255 + .5).astype(np.uint8)).save(p + '_e.webp', quality=86, method=5); print('亮灯', q.shape, os.path.getsize(p + '_e.webp') // 1024, 'KB'); q[:] = 0
+    for n, r in M.items(): # 换季、积雪的遮罩，也一半大小
+        e = ld(F_[n] + '_m'); e = bleed(e[..., :3], e[..., 3]); x0, y0 = round((-B[0] * K - r[4]) / 2), round((B[3] * K - r[5]) / 2); h, w = r[3] // 2, r[2] // 2; q[r[1] // 2:r[1] // 2 + h, :w] = e[y0:y0 + h, x0:x0 + w]
+    Image.fromarray((np.clip(q, 0, 1) * 255 + .5).astype(np.uint8)).save(p + '_m.webp', quality=80, method=5)
 import sys
 if sys.argv[1:] == ['top']: walltop()  # 只切墙头
-elif sys.argv[1:] in (['town'], ['yard']): town(sys.argv[1]); J = json.load(open(f'{OUT}/scene.json')); J['box'][sys.argv[1]] = list(BOX[sys.argv[1]]); json.dump(J, open(f'{OUT}/scene.json', 'w'), separators=(',', ':'))  # 只切村子、后院
+elif sys.argv[1:2] == ['camp']: J = json.load(open(f'{OUT}/scene.json')); J['box'].pop('town', 0); J['box'].update(camp=list(BOX['camp']), yard=list(BOX['yard'])); [(town(w), os.path.exists(f'{RAW}/{w}_s.npy') and shade(w)) for w in sys.argv[2:] or CAMP]; json.dump(J, open(f'{OUT}/scene.json', 'w'), separators=(',', ':'))  # 只切营地四步和后院
+elif sys.argv[1:] == ['mask']: masks()  # 只切换季、积雪的遮罩（城外、城墙、菜）
 elif sys.argv[1:] == ['med']: small('med', {f'med{i}': f'med{i}' for i in range(4)}, (-216, -72, 268, 200))  # 医务室四级
-elif sys.argv[1:] == ['life']: small('life', {'life_' + n: n for n in 'table board bench fire cards beds saw stump'.split()}, (-120, -50, 150, 130))  # 后院日常的家什
-elif sys.argv[1:2] == ['shade']: [shade(w) for w in sys.argv[2:] or ['town', 'yard', 'top', 'face']]  # 只切光影层
+elif sys.argv[1:] == ['life']: small('life', {'life_' + n: n for n in 'table board bench fire cards beds saw stump ammo radio depot wash smoke glass sap apple pear rotor rod awn heat comp'.split()}, (-130, -60, 180, 210))  # 后院日常的家什
+elif sys.argv[1:2] == ['shade']: [shade(w) for w in sys.argv[2:] or [*CAMP, 'top', 'face']]  # 只切光影层
 elif sys.argv[1:] == ['land']: J = json.load(open(f'{OUT}/scene.json')); [J.pop(k, 0) for k in ('front', 'shade')]; t = J['box']['trench']; land(J); J['box']['trench'] = t; json.dump(J, open(f'{OUT}/scene.json', 'w'), separators=(',', ':'))  # 只切城外
 elif sys.argv[1:] == ['trench']: J = json.load(open(f'{OUT}/scene.json')); trench(J); json.dump(J, open(f'{OUT}/scene.json', 'w'), separators=(',', ':'))  # 只切火沟
 else: main()

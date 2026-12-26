@@ -1,7 +1,7 @@
 """把渲好的几张按游戏坐标叠起来看一眼：python look.py 出图 K x0,y0,x1,y1 名字[@往上挪][^截到多高] …"""
 import sys, os, re, json, numpy as np; from PIL import Image
 RAW = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'art', 'raw')
-BOX = dict(wall_face=(-330, -140, 200, 740), wall_top=(-560, -680, 150, 540), town=(-760, -160, 60, 800), yard=(-2100, -160, -760, 800), land=(-140, -150, 2500, 420), fore=(-140, -150, 2500, 60))
+BOX = dict(wall_face=(-330, -140, 200, 740), wall_top=(-560, -680, 150, 540), camp=(-1090, -160, 60, 800), yard=(-2100, -160, -760, 800), land=(-140, -150, 2500, 420), fore=(-140, -150, 2500, 60))
 def base(n): return max((k for k in BOX if n.startswith(k)), key=len)
 def put(im, n, dy, cut, K, x0, y1, add=False):
     a = np.load(f'{RAW}/{n}.npy').astype(np.float32); b = BOX[base(n)]; k = a.shape[1] / (b[2] - b[0])

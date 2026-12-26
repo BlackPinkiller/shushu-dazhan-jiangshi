@@ -67,7 +67,7 @@ export const Support = {
   useSup(id) { const q = SUP[id]; if (!this.sown[id] || this.sup[q.line] === id) return false; this.sup[q.line] = id; return true; },
   deckIn(k) { if (!SKILLS[k].items && !this.deck.includes(k) && this.deck.length < SK_MAX) this.deck.push(k); },
   deckTog(k) { const i = this.deck.indexOf(k); if (i >= 0) { this.deck.splice(i, 1); return true; } if (this.deck.length >= SK_MAX || SKILLS[k].items || !this.hasSk(k)) return false; this.deck.push(k); return true; },
-  ready(k) { return (SKILLS[k].items || this.deck.includes(k)) && this.hasSk(k) && !(this.cd[k] > 0) && this.phase === 'night' && this.night >= (SKILLS[k].night || 1); },
+  ready(k) { return !(this.wk.nofly && this.sk(k).fly) && (SKILLS[k].items || this.deck.includes(k)) && this.hasSk(k) && !(this.cd[k] > 0) && this.phase === 'night' && this.night >= (SKILLS[k].night || 1); },
   sups() { return LK.filter(k => this.sup[k]); },
   // 自动释放往哪打：最挤的那团，按到达时间让出它这会儿走多远。已经堆在墙根的走不动，就不用让
   spot(k) { const c = this.cluster(90); if (!c || !SKILLS[k].items) return c; let v = 0, m = 0; for (let i = 0; i < this.n; i++) if (!this.st[i] && Math.abs(this.x[i] - c.x) < 90) { v -= this.vx[i]; m++; } return { ...c, x: Math.max(Math.min(c.x, 90), c.x - Math.max(0, v / Math.max(1, m)) * this.sk(k).wait * .85) }; },

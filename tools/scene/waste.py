@@ -1,10 +1,10 @@
-"""墙后的镇子换成废土营地（12-26 她要的：“后面城镇换成废土风的营地,毕竟是丧尸末日”）：地形、树、草、远近都用 town.py 的，房子换成铁皮棚、集装箱、改装车、帐篷、高脚哨棚。
-先是设计稿用的样子：T=1.6 bash run.sh waste.py。她点头以后再接进 town.py 出成品（游戏里一户一户叠的灯、影子照旧）"""
+"""废土营地的房子（12-26 她要的：“后面城镇换成废土风的营地,毕竟是丧尸末日”）：铁皮棚、集装箱、改装车、帐篷、高脚哨棚、集市、澡堂。
+town.py 按坡上的位置一户一户调 hut()。营地分四步长大（STAGE 1～4，她点头的设计稿）：1 几顶帐篷、两辆抛锚的车；2 铁皮棚、灯串；3 集装箱、水塔、风力发电机；4 高脚哨棚、集市、澡堂，坡上住满"""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from tents import *
 from tents import tent as tent_
 import scrap as S, tents as TT
-QK = (*TT.KEY2,); QQ = {k: Geo() for k in QK}; CUR = [None]
+QK = (*TT.KEY2,); QQ = {k: Geo() for k in QK}; CUR = [None]; STAGE = int(os.environ.get('STAGE', 4))
 class At2: # 跟 At 一样，另外带一份废土零件的
     def __init__(s, G, p, sc=1., az=0.): s.G, s.p, s.M = G, np.asarray(p, float), rot(0, 0, az) * sc
     def __enter__(s): s.t = {k: Geo() for k in s.G}; s.q = CUR[0] = {k: Geo() for k in QK}; return s.t
@@ -44,21 +44,30 @@ def tents(g, w, d, h): L = min(w, 74); tent_(g, (0, -d / 2, 0), L, d, 21, 39, li
 def stilt(g, w, d, h): # 高脚哨棚：架在柱子上，底下堆东西
     X, Y = 24, 17; H = 34; [tb(g['wood'], [(a * X, b * Y, -30), (a * X * .94, b * Y * .94, H)], 2.4, lin('#6b543d'), 8) for a in (-1, 1) for b in (-1, 1)]; [tb(g['wood'], [(-X, -Y, a), (X, -Y, b)], 1.3, lin('#75695a'), 6) for a, b in ((2, H - 2), (H - 2, 2))]; [plank(g['wood'], (-X - 6, y, H + 1), (X + 6, y, H + 1), 6.6, 2.4, lin(one(S.WOOD)), UP, int(y) + 40, 4) for y in np.arange(-Y - 6, Y + 6, 6.8)]
     q = {k: Geo() for k in g}; shed(q, 40, 26, 22); [g[k].merge(v, np.eye(3), (2, 3, H + 2)) for k, v in q.items() if v.n]; [bag(g['bag'], (x, -Y - 3, H + 6 + z * 6.4), math.pi / 2, .8) for z in range(2) for x in np.arange(-X, X + 2, 14) + z * 5]; tb(g['iron'], [(-X - 2, Y, H), (-X - 2, Y, H + 66)], .8, lin('#4a4743'), 6); [tb(g['iron'], [(-X - 2 - q, Y, z), (-X - 2 + q, Y, z)], .5, lin('#4a4743'), 5) for q, z in ((7, H + 62), (5, H + 56), (3.4, H + 51))]
-KIND = [shed, boxes, shed, tents, shed, bus, boxes, stilt, shed, tents]
-def hut(t, w=66, d=38, h=36, *a, sd=0, **k):
-    g = CUR[0]; f = KIND[(sd * 7 + sd // 5) % len(KIND)]; w, d = min(w, 80), min(d, 40)
+def market(g, w, d, h): # 集市：三个摊子，支着花花绿绿的篷布，摆着罐头、旧货、菜
+    base_(g, 40, 18)
+    for k, x in enumerate((-30, 0, 30)):
+        c = ['#7a4a3a', '#4f6a78', '#8f8562'][k]; [tb(g['wood'], [(x + a * 13, y, -2), (x + a * 13, y, H)], 1.1, lin('#6b543d'), 6) for a in (-1, 1) for y, H in ((-18, 31), (8, 40))]
+        A, B = np.meshgrid(np.linspace(0, 1, 26), np.linspace(0, 1, 16), indexing='ij'); C = np.where((np.floor(A * 6) % 2 == 0)[..., None], lin(c), lin('#a59a80')); sheet(g['tent'], x - 16 + A * 32, -22 + 33 * B, 30 + 10.5 * B - 3 * np.sin(A * math.pi) * np.sin(B * math.pi) + .5 * fbm(A * 5, B * 4, k), C)
+        plank(g['wood'], (x - 13, -11, 12), (x + 13, -11, 12), 13, 2, lin(one(S.WOOD)), UP, k, 4); [plank(g['wood'], (x + a * 11, -11, -2), (x + a * 11, -11, 11), 2.4, 2.4, lin('#6b543d'), (1, 0, 0)) for a in (-1, 1)]
+        for q in np.arange(-11, 12, 4.4): r = h_(1.4, 2.4); tb(g['paint'], [(x + q, -11 + h_(-4, 4), 13), (x + q, -11, 13 + h_(3, 6)), (x + q, -11, 17.4), (x + q, -11, 17.6)], [r, r, r * .9, .3], lin(one(['#c0762c', '#7a3b2c', '#8b8578', '#4f6448', '#b8b09a'])), 10)
+        crate(g, (x + h_(-8, 8), -22, 0), (13, 10, 8), h_(-.3, .3), one(['#6c6443', '#7a6248', '#5c6443'])); V, F = stone((3.4, 3.4, 4.4), 1., 4, 0); g['win'].add(V + (x, -14, 26), F, lin('#ffc06a') * 1.8)
+def bath(g, w, d, h): # 澡堂：铁皮屋顶上架着水箱，旁边一根大烟囱，门口晾着毛巾
+    base_(g, 36, 19); shed(g, 72, 38, 34); [tb(g['iron'], [(a * 12 - 14, b * 7 + 4, 34), (a * 12 - 14, b * 7 + 4, 58)], 1.1, lin('#5d5a54'), 6) for a in (-1, 1) for b in (-1, 1)]; tb(g['paint'], [(-14, 4, 57), (-14, 4, 58), (-14, 4, 80), (-14, 4, 82), (-14, 4, 83)], [15, 16, 16, 13, 4], lin('#5b7078'), 24); tb(g['iron'], [(2, 4, 66), (10, 2, 60), (12, 0, 40)], 1.2, lin('#8a7340'), 7)
+    tb(g['iron'], [(24, 12, 20), (24, 12, 92)], 3.6, lin('#4a4540'), 12); tb(g['iron'], [(24, 12, 94), (24, 12, 98)], [6.2, 1.], lin('#4a4540'), 12); s = np.linspace(0, 1, 8); tb(g['rope'], np.c_[-34 + 40 * s, np.full(8, -27.), 28 - 10 * s * (1 - s)], .35, lin('#b8a988'), 4); [tb(g['wood'], [(x, -27, -2), (x, -27, 30)], 1.1, lin('#6b543d'), 6) for x in (-34, 6)]
+    for u, c in ((.1, '#a7a08c'), (.32, '#8b95a0'), (.55, '#a8746a'), (.76, '#a7a08c')): A, B = np.meshgrid(np.linspace(0, 1, 6), np.linspace(0, 1, 8), indexing='ij'); sheet(g['cloth'], -34 + 40 * u + A * 6, -27 + np.sin(A * 5 + u) * .8 * B, 27 - 10 * u * (1 - u) - B * 13, lin(c))
+def camp(g): # 头一步还没房子的时候，坡上生的火
+    [(lambda V, F: g['conc'].add(V + (9 * math.cos(a), 7 * math.sin(a), 1.4), F, lin('#77736a') * h_(.8, 1.1)))(*stone((h_(4, 6), h_(4, 5), 4), .9, 4, .14, k)) for k, a in enumerate(np.arange(0, 6.2, .7))]; [tb(g['wood'], [(6 * math.cos(a), 5 * math.sin(a), 1), (-1.6 * math.cos(a), -1.3 * math.sin(a), 7)], 1.5, lin('#2a211a'), 7) for a in (.3, 1.5, 2.8, 4.1, 5.3)]; V, F = stone((7, 6, 6), 1., 4, .3); g['win'].add(V + (0, 0, 4), F, lin('#ff8a3a') * 1.5); [tb(g['wood'], [(x - 9, y, 3), (x + 9, y + 2, 3)], 3.6, lin('#6d5843'), 12) for x, y in ((-20, 4), (20, 6), (0, 17))]
+KIND = [shed, boxes, shed, tents, shed, bus, boxes, stilt, shed, tents]; FROM = {shed: 2, boxes: 3, bus: 1, tents: 1, stilt: 4}
+# 头一步坡上只有这几户；第四步把几处换成集市、澡堂。号是 town.py 里第几户，看小样挑的
+FIRST, SPECIAL, FIRES = {6, 11, 13, 16, 23, 31, 38, 443, 431}, {8: market, 26: bath}, ((-352, -70), (-395, 178))
+def hut(w=66, d=38, h=36, sd=0):
+    """摆一户。用自己的随机数：哪一步少几户，别处的位置都不跟着变"""
+    global hr_; k = (sd * 7 + sd // 5) % len(KIND); f = KIND[k]; n = FROM[f]; g = CUR[0]
+    if sd in SPECIAL and STAGE >= 4: f, n = SPECIAL[sd], 4
+    elif n == 1 and sd not in FIRST: n = 2 + (sd % 3 > 0)
+    elif n == 2 and sd % 5 == 3 or sd >= 300 and n < 4 and sd % 3 == 0: n = min(4, n + 1)
+    if STAGE < n: return
+    a, b = S.rng, TT.rng; S.rng = TT.rng = np.random.default_rng(sd * 17 + 5); hr_ = np.random.default_rng(sd * 31 + 61); w, d = min(w, 80), min(d, 40)
     if f in (shed, boxes, bus): base_(g, w / 2 - 1, d / 2)
-    f(g, w, d, h); junk(g, w / 2, d / 2)
-src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'town.py'), encoding='utf8').read(); src = src[src.index("TEST = float"):src.rindex("place(G, '镇', M)")]
-src = src.replace('for k in range(20):\n    x, y = R(-820', 'for k in range(9):\n    x, y = R(-820').replace('with At(G', 'with At2(G').replace('house(t,', 'hut(t,').replace("M = mats()", "M = TH.mats()").replace('G = geos()', 'G = TH.geos()').replace("('#8f7c40', '#7f7c46', '#a07a3c', '#6d7044')", "('#7f7446', '#75704a', '#8a7444', '#6a6844')")
-from things import *
-exec(compile(src, 'town.py', 'exec'))
-# 空地上添的：风力发电机、灯串、铁丝网
-w0 = np.random.default_rng(5)
-for x, y, H in ((-330, 236, 120), (-520, 120, 128)):
-    z = float(hz(x, y)); p = float(pp(y)); tb(QQ['iron'], [(x, y, z - 8), (x, y, z + H * p)], [2.6 * p, 1.6 * p], lin('#5d5a54'), 8); tb(QQ['iron'], [(x, y - 5, z + H * p), (x, y + 10, z + H * p)], 3.2 * p, lin('#6e3a2b'), 9)
-    for k in range(3): a = k * 2.094 + x; d = np.array([math.cos(a), 0, math.sin(a)]); plank(QQ['paint'], np.array([x, y - 6, z + H * p]) + d * 3, np.array([x, y - 6, z + H * p]) + d * 34 * p, 8 * p, 1.4, lin('#8b8578'), (0, -1, 0), k, 5)
-for x, y, L in ((-250, -40, 120), (-420, -120, 150), (-300, 90, 130), (-560, 0, 150), (-430, 190, 120), (-690, -90, 140)):
-    a, b = (x, y, float(hz(x, y)) + 66), (x - L, y + 22, float(hz(x - L, y + 22)) + 60); s = np.linspace(0, 1, 12); P = np.c_[np.interp(s, (0, 1), (a[0], b[0])), np.interp(s, (0, 1), (a[1], b[1])), np.interp(s, (0, 1), (a[2], b[2])) - 42 * s * (1 - s)]; bulbs(QQ, P[::2] if len(P) % 2 else np.vstack([P[::2], P[-1:]]), 2)
-place(G, '镇', M); QM = TT.setup.__globals__['mats'](); QM.update(tent=mat('篷布', .95, .55, .16, .16, grime=.42, fine=1.5), rope=mat('绳', .9, .2, .2, .2), wood2=mat('牌面', .7, .25, .12, .16, grime=.3), soil=mat('土', .97, 1., .3, .4, grime=.2, fine=1.6), grass=M['grass']); S.place(QQ, '废', QM); sky(.62, 2.6, (-.5, -.42, .76), .6)
-BX = (-760, -160, 60, 800); KK = TEST or 2.4; shoot('waste', BX, KK, 32 if TEST else 80); ypass('waste_y', BX, KK / 2); normals('waste_n', BX, KK / 2); lightsoff(M); QM['win'].node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 6.; shoot('waste_e', (-760, -160, 60, 800), (TEST or 2.4) / 2, 32)
+    f(g, w, d, h); junk(g, w / 2, d / 2); S.rng, TT.rng = a, b

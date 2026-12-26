@@ -25,7 +25,7 @@ export const MyGun = {
     return s.fb ? at(s.fb) : s.fi >= 0 ? low(s.fi) : null;
   },
   myShot(s, G, A, tx, ty) {
-    const P = this.muzzle(s), x0 = P.x + P.z * SHX, y0 = P.y + P.z * SHY, e = (this.myAuto ? 2.5 : 1) * (2 + Math.hypot(tx - x0, ty - y0) * .006) * (1 - .1 * this.ck('stable')), X = tx + rr(-e, e), Y = ty + rr(-e, e), fx = (x1, y1, h = -1, hx = x1, hy = y1, th = 0) => this.emit('shot', { i: -1, g: G.id, x0, y0, x1, y1, h, hx, hy, p: A.dep, m: 0, th });
+    const P = this.muzzle(s), x0 = P.x + P.z * SHX, y0 = P.y + P.z * SHY, e = (this.myAuto ? 2.5 : 1) * (2 + Math.hypot(tx - x0, ty - y0) * .006) * (1 - .1 * this.ck('stable')), X = tx + rr(-e, e), Y = ty + rr(-e, e), fx = (x1, y1, h = -1, hx = x1, hy = y1, th = 0, hz) => this.emit('shot', { i: -1, g: G.id, x0, y0, x1, y1, h, hx, hy, p: A.dep, m: 0, th, hz });
     for (const b of this.air()) if (b.st < 8 && Math.hypot(b.x + b.z * SHX - X, b.y + b.z * SHY - Y) < (b.king ? 60 : b.v || b.hz ? 20 : 12)) { fx(X, Y, b.hz ? 1 : 4); this.birdHurt(b, A.dep / 13, 'hmg'); return; }
     let j = -1, bd = 1; for (let i = 0; i < this.n; i++) { if (this.st[i]) continue; const big = this.type[i] > 8, w = this.r[i] * (big ? 1.2 : 1) + 5, dx = (this.sx(i) - X) / w; if (dx > 1 || dx < -1) continue; const lo = this.sy(i) - this.r[i] - 3, h = big ? this.tall(i) : 34 * this.r0[i] / 8, v = (Y - lo) / h; if (v < 0 || v > 1) continue; const q = Math.abs(dx) * .7 + Math.abs(v - .55) * .5; if (q < bd) { bd = q; j = i; } }
     if (j >= 0) { this.pierce(s, G, A, j, fx); return; }

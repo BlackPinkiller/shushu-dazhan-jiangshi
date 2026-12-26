@@ -1,10 +1,9 @@
 """场景的光影层：同一套场景换成白模，只记太阳照不照得到、缝里角落有多暗，给 compile.py shade 用。原来的画不动。
-bash run.sh shade.py land [ground|whole|ruin] | town | top | face"""
+bash run.sh shade.py land [ground|whole|ruin] | camp（STAGE=1～4）| yard | top | face"""
 import sys, os; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import kit, bpy, math, re
 A_ = sys.argv[sys.argv.index('--') + 1:]
-WHAT = {'land': ('land.py', A_[1:] or ['main']), 'town': ('town.py', []), 'yard': ('town.py', []), 'top': ('wall3.py', ['top3']), 'face': ('wall.py', ['face'])}[A_[0]]
-if A_[0] == 'yard': os.environ['YARD'] = '1'
+WHAT = {'land': ('land.py', A_[1:] or ['main']), 'camp': ('town.py', ['camp']), 'yard': ('town.py', ['yard']), 'top': ('wall3.py', ['top3']), 'face': ('wall.py', ['face'])}[A_[0]]
 shoot, SUN = kit.shoot, []; kit.SHADE = True
 def clay():
     m = bpy.data.materials.new('白模'); m.use_nodes = True; N, L = m.node_tree.nodes, m.node_tree.links; N.clear(); new = lambda k: N.new('ShaderNode' + k)
@@ -13,12 +12,12 @@ def clay():
 def sky(k=1., key=2.2, kd=(-.55, -.35, .76), ang=.5): SUN[:] = [kd]; real_sky(k, key, kd, ang)
 real_sky = kit.sky
 def bake(path, box, K, spp=48, **k):
-    if path not in ('sha', 'shb', 'bank', 'town', 'yard', 'wall_top', 'wall_face') and not re.fullmatch(r'[ab]\d+', path): return
+    if path not in ('sha', 'shb', 'bank', 'yard', 'wall_top', 'wall_face') and not re.fullmatch(r'[ab]\d+|camp\d', path): return
     from mathutils import Vector
     S = bpy.context.scene; S.world.node_tree.nodes['Background'].inputs[1].default_value = 0; [bpy.data.objects.remove(o) for o in [o for o in S.objects if o.type == 'LIGHT']]
     for col, cast in (((1, 0, 0), True), ((0, 1, 0), False)): # 红：有遮挡的太阳；绿：没遮挡的。一除就是照不照得到
         l = bpy.data.lights.new('s', 'SUN'); l.energy = math.pi * .95; l.angle = .10; l.color = col; l.use_shadow = cast; o = bpy.data.objects.new('s', l); S.collection.objects.link(o); o.rotation_euler = Vector(SUN[0]).to_track_quat('Z', 'Y').to_euler()
         if hasattr(l, 'cycles') and hasattr(l.cycles, 'cast_shadow'): l.cycles.cast_shadow = cast
     b0 = S.cycles.max_bounces; S.cycles.max_bounces = 0; bpy.context.view_layer.material_override = clay(); shoot(path + '_s', box, K / 2, 96, raw=True); bpy.context.view_layer.material_override = None; S.cycles.max_bounces = b0; real_sky(kd=SUN[0])
-kit.shoot, kit.sky, kit.normals = bake, sky, lambda *a, **k: None
+kit.shoot, kit.sky, kit.normals = bake, sky, lambda *a, **k: None; kit.season = kit.ypass = lambda *a, **k: None
 f = os.path.join(HERE, WHAT[0]); sys.argv = [f, '--', *WHAT[1]] if WHAT[1] else [f]; exec(compile(open(f, encoding='utf8').read(), f, 'exec'), {'__name__': '__main__', '__file__': f})

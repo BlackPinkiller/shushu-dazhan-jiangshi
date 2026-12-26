@@ -1,6 +1,6 @@
 // 医务室（12-26 她要的：“可以专门设置一个医务室,后面可以升级为野战医院之类的”“可以有医生鼠和护士鼠,医生鼠…是外出分队从外面带回来的高级幸存者”）。挂在 Sim 上用，界面在 campui.js，后院的房子和护士在 yard.js
 // 受伤的按伤势排床位：r.hurt 要歇几夜，r.heal 已经歇了几夜，r.sev 重伤。每天早上 r.heal 加上恢复速度，歇够了归队
-import { rand, clamp } from './base.js';
+import { rand, clamp } from './base.js'; import { SPR } from './weather.js';
 export const MED_N = 7, CARE = 3;       // 第几夜起有医务室；一名护士照看几张床
 // 四级：几张床，护士、医生各几名，有床位恢复快几成，每天多几台手术
 export const WARD = [
@@ -20,11 +20,11 @@ export const Med = {
   nurses() { return this.crew('nurse').sort((a, b) => nurV(b) - nurV(a)); }, docs() { return this.crew('doc'); }, hasDsp(k) { return this.docs().some(r => r.dsp === k); },
   bedOf(r, L = this.sick()) { const i = L.indexOf(r); return this.medOn && i >= 0 && i < this.ward.bed ? i : -1; }, careOf(i) { return i < 0 ? null : this.nurses()[Math.floor(i / CARE)] || null; },
   // 恢复速度：没床位一夜顶一夜；有床位、有护士、有医生查房各加一截
-  healV(r, L) { const i = this.bedOf(r, L); if (i < 0) return 1; const n = this.careOf(i); return 1 + this.ward.v + (n ? nurV(n) : 0) + this.docs().reduce((a, d) => a + docV(d), 0); },
+  healV(r, L) { const i = this.bedOf(r, L); if (i < 0) return 1; const n = this.careOf(i); return 1 + this.ward.v + (n ? nurV(n) : 0) + this.docs().reduce((a, d) => a + docV(d), 0) + (this.season === SPR ? .1 : 0); },
   restN(r, L) { return Math.max(1, Math.ceil((r.hurt - (r.heal || 0)) / this.healV(r, L) - 1e-6)); }, hurtT(r, L) { return `${r.sev ? '重伤' : this.medOn ? '轻伤' : '受伤'}，休息 ${this.restN(r, L)} 夜`; },
   opsN() { const D = this.docs(); return D.length ? D.reduce((a, d) => a + 1 + (d.dsp === 'sur' ? 1 : 0), 0) + this.ward.op : 0; },
   // 受伤：ph 重伤的机会，n 轻伤歇几夜，hp 剩多少生命值
-  injure(r, ph, n, hp) { r.sev = this.medOn && rand() < ph * (this.hasDsp('cbt') ? .5 : 1) ? 1 : 0; r.hurt = this.hurtN(r.sev ? 4 + (rand() < .5) : n); r.heal = 0; r.pri = 0; r.hp = hp; },
+  injure(r, ph, n, hp) { r.sev = this.medOn && rand() < ph * (this.hasDsp('cbt') ? .5 : 1) ? 1 : 0; r.hurt = this.hurtN(r.sev ? 4 + (rand() < .5) : n); r.heal = !r.sev && this.postE('wash') ? .5 : 0; r.pri = 0; r.hp = hp; },
   well(r) { r.hurt = 0; delete r.heal; delete r.sev; delete r.pri; },
   // 早上：先手术，重伤转轻伤；剩下的药给轻伤的
   medDay() {
