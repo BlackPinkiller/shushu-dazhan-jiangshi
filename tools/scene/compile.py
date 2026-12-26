@@ -83,7 +83,7 @@ def main():
     L = ld('logs'); put('logs', bleed(sharp(grade(L[..., :3], .9, 1.2, 1.05), L[..., 3], .8), L[..., 3]), L[..., 3], 88); J['logs'] = json.load(open(f'{RAW}/logs.json'))
     # 前头的草、镇子、墙
     F = ld('fore'); h, w = F.shape[:2]; bx = BOX['fore']; k = w / (bx[2] - bx[0]); gx, gy = np.meshgrid(bx[0] + np.arange(w) / k, bx[3] - np.arange(h) / k); F[..., 3] *= np.clip((gx - .4737 * np.minimum(gy, 0) - 6) / 8, 0, 1); put('fore', bleed(sharp(grade(F[..., :3], .7, 1.1, .72), F[..., 3]), F[..., 3]), F[..., 3], 82)
-    town()
+    town(); town('yard')
     walltop()
     T = ld('wall_face'); z = ld('wall_face_z'); put('wall_face', bleed(sharp(grade(T[..., :3], .86, 1.12, 1.0), T[..., 3], .7), T[..., 3]), T[..., 3], 88); normal('wall_face_n', 'wall_face_n', z=np.where(z[..., 3] > .3, z[..., 0] / np.maximum(z[..., 3], .3), 1.))
     json.dump(J, open(f'{OUT}/scene.json', 'w'), separators=(',', ':')); print('一共', sum(os.path.getsize(f'{OUT}/{f}') for f in os.listdir(OUT)) // 1024, 'KB')
@@ -92,13 +92,13 @@ def dark(n, r=.55):
     s = ld(n + '_s'); k = np.clip((s[..., 1] - .05) / .22, 0, 1); v = np.clip(1 - s[..., 0] / np.maximum(s[..., 1], .02), 0, 1) * k; o = np.clip((1 - s[..., 2] - .04) / .8, 0, 1)
     return np.dstack([nd.gaussian_filter(v, r), nd.gaussian_filter(o, r)]) * s[..., 3:]
 def puts(name, d): im = (np.clip(np.dstack([d, np.zeros(d.shape[:2])]), 0, 1) * 255 + .5).astype(np.uint8); Image.fromarray(im).save(f'{OUT}/{name}.webp', quality=82, method=5, use_sharp_yuv=True); print(name, im.shape, os.path.getsize(f'{OUT}/{name}.webp') // 1024, 'KB')
-def shade(which): puts({'town': 'town_s', 'top': 'wall_top_s', 'face': 'wall_face_s'}[which], dark({'town': 'town', 'top': 'wall_top', 'face': 'wall_face'}[which]))        # 城外的在 land() 里
-def town(): T = ld('town'); Y = rs(ld('town_y')[..., 0], T.shape[1], T.shape[0], Image.BILINEAR) * 1600; put('town', bleed(haze(sharp(grade(T[..., :3], .78, 1.1, 1.0), T[..., 3]), Y), T[..., 3]), T[..., 3], 84); normal('town_n', 'town_n'); e = ld('town_e'); put('town_e', e[..., :3] * e[..., 3:], None, 84)
+def shade(which): puts({'town': 'town_s', 'yard': 'yard_s', 'top': 'wall_top_s', 'face': 'wall_face_s'}[which], dark({'town': 'town', 'yard': 'yard', 'top': 'wall_top', 'face': 'wall_face'}[which]))        # 城外的在 land() 里
+def town(w='town'): T = ld(w); Y = rs(ld(w + '_y')[..., 0], T.shape[1], T.shape[0], Image.BILINEAR) * 1600; put(w, bleed(haze(sharp(grade(T[..., :3], .78, 1.1, 1.0), T[..., 3]), Y), T[..., 3]), T[..., 3], 84); normal(w + '_n', w + '_n'); e = ld(w + '_e'); put(w + '_e', e[..., :3] * e[..., 3:], None, 84)
 def walltop(): T = ld('wall_top'); put('wall_top', bleed(sharp(grade(T[..., :3], .86, 1.12, .98), T[..., 3], .7), T[..., 3]), T[..., 3], 88); normal('wall_top_n', 'wall_top_n'); e = ld('wall_top_e'); put('wall_top_e', e[..., :3] * e[..., 3:], None, 84)
 import sys
 if sys.argv[1:] == ['top']: walltop()  # 只切墙头
-elif sys.argv[1:] == ['town']: town()  # 只切村子
-elif sys.argv[1:2] == ['shade']: [shade(w) for w in sys.argv[2:] or ['town', 'top', 'face']]  # 只切光影层
+elif sys.argv[1:] in (['town'], ['yard']): town(sys.argv[1])  # 只切村子、后院
+elif sys.argv[1:2] == ['shade']: [shade(w) for w in sys.argv[2:] or ['town', 'yard', 'top', 'face']]  # 只切光影层
 elif sys.argv[1:] == ['land']: J = json.load(open(f'{OUT}/scene.json')); [J.pop(k, 0) for k in ('front', 'shade')]; t = J['box']['trench']; land(J); J['box']['trench'] = t; json.dump(J, open(f'{OUT}/scene.json', 'w'), separators=(',', ':'))  # 只切城外
 elif sys.argv[1:] == ['trench']: J = json.load(open(f'{OUT}/scene.json')); trench(J); json.dump(J, open(f'{OUT}/scene.json', 'w'), separators=(',', ':'))  # 只切火沟
 else: main()

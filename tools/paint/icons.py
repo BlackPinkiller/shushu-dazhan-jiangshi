@@ -3,21 +3,25 @@ import sys, os, json, math; H = os.path.dirname(os.path.abspath(__file__)); OUT 
 import numpy as np
 from PIL import Image
 from arms import *
-import arms, arms2
-from arms2 import *
+import arms, arms2, arms3
+from arms3 import *
 S = 4; W, HH = 420, 200         # 每张多大
 def draw(n):
     g = lambda cv, x=0, y=0, a=0, k=1: G(cv, (x, y), a, k)
-    if n in PODS or n in ('kpv', 'gau19', 'mk19'): return lambda cv: ({**PODS, 'kpv': pod_kpv, 'gau19': pod_gau, 'mk19': pod_mk19}[n](g(cv)), GUNS[n](g(cv, a=-.04)))
-    if n in AAY: a = -.24; return lambda cv: ((getattr(arms2, n + '_b', None) or getattr(arms, n + '_b'))(g(cv)), GUNS[n](g(cv, 0, AAY[n], a)))
-    if n in ('mort1', 'mort2', 'mort3', 'grw34', 'vasilek', 'm120'): return lambda cv: (getattr(arms2, n, None) or getattr(arms, n))(g(cv))
+    P = {**PODS, 'kpv': pod_kpv, 'gau19': pod_gau, 'mk19': pod_mk19, 'maxim10': pod_maxim, 'dshk': pod_dshk, 'qjz89': pod_qjz, 'm45': pod_m45, 'ags17': pod_ags, 'qlz87': pod_qlz}
+    if n in P: return lambda cv: (P[n](g(cv)), GUNS[n](g(cv, a=-.04)))
+    if n in AAY: a = -.08 if n in ('m1916', 't92', 'leig18', 'zis3', 'm40rr', 'nap12', 'ontos') else -.24; return lambda cv: (next(getattr(m, n + '_b') for m in (arms, arms2, arms3) if hasattr(m, n + '_b'))(g(cv)), GUNS[n](g(cv, 0, AAY[n], a)))
+    if n in ('mort1', 'mort2', 'mort3', 'grw34', 'vasilek', 'm120', 'm2_107', 'amos'): return lambda cv: next(getattr(m, n) for m in (arms, arms2, arms3) if hasattr(m, n))(g(cv))
+    if n == 'mills': return lambda cv: [GUNS[n](g(cv, i * 17, (i % 2) * 4, -.35 + .5 * i, 1.)) for i in range(3)]
+    if n == 'livens': return lambda cv: (tank_livens(g(cv, -34, 40, 0, .8)), hose(g(cv), [(-20, 6), (-14, 14), (0, 8), (4, 0)], 1.8), GUNS[n](g(cv, 24, -10, -.05)))
+    if n == 'type41': return lambda cv: (pack41(g(cv, -24, 8)), hose(g(cv), [(-34, 22), (-14, 30), (4, 24), (8, 8), (15, 2)], 1.5), GUNS[n](g(cv, 28, -4, .08)))
     if n == 'gren1': return lambda cv: [GUNS[n](g(cv, i * 9, (i % 2) * 3, -.5)) for i in range(3)]
     if n in ('fire1', 'fire2', 'lpo'):
         t = dict(fire1=lambda cv: tank1(g(cv, -30, 26)), fire2=lambda cv: pack2(g(cv, -24, 8)), lpo=lambda cv: pack_lpo(g(cv, -26, 8)))[n]; e = dict(fire1=-12, fire2=-14, lpo=-20)[n]
         return lambda cv: (t(cv), hose(g(cv), [(-34, 22), (-14, 30), (4, 24), (8, 8), (18 + e * .2, 2)], 1.6), GUNS[n](g(cv, 28, -4, .08)))
     return lambda cv: GUNS[n](g(cv))
 def one(n):
-    cv = Canvas((-100, -140, 150, 70), S, 2); draw(n)(cv); a = np.asarray(cv.image()); ys, xs = np.nonzero(a[..., 3] > 8); im = Image.fromarray(a[ys.min():ys.max() + 1, xs.min():xs.max() + 1]); k = min(W / im.width, HH / im.height, 1.1); return im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
+    cv = Canvas((-110, -150, 170, 80), S, 2); draw(n)(cv); a = np.asarray(cv.image()); ys, xs = np.nonzero(a[..., 3] > 8); im = Image.fromarray(a[ys.min():ys.max() + 1, xs.min():xs.max() + 1]); k = min(W / im.width, HH / im.height, 1.1); return im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
 # 支援装备和技能的图在 support.py 里；这里按游戏里的 id 存
 SUPN = dict(m1897='gun75', ml20='gun152', b4='gun203', m240='mort240', bm13='katyusha'); BACK = {v: k for k, v in SUPN.items()}
 def sup(n):

@@ -1,5 +1,5 @@
 // 调试面板：F2 或者右上角“调试”。第一次动手脚之前自动备份一份存档，随时能恢复
-import { GUN, LINES, SKILLS, SLOTS, TYPES, EL, BOSS, WALLMAX, fmt, clamp } from './sim.js'; import { SUP } from './support.js'; import { ROWN, LINE } from './arms.js'; import { clsName } from './rats.js';
+import { GUN, LINES, SKILLS, SLOTS, TYPES, EL, BOSS, WALLMAX, fmt, clamp } from './sim.js'; import { SUP } from './support.js'; import { ROWN, LINE } from './arms.js'; import { clsName } from './rats.js'; import { FOOD, CROP } from './camp.js';
 let G, S, api, box = null, KEY, tab = 'main', acc = 0, fps = 60, last = 0, tbl = null, info = null, shot = {};
 const el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h !== undefined) e.innerHTML = h; return e; };
 const TAB = { main: '进度', spawn: '召唤', rats: '鼠鼠状态', save: '存档' };
@@ -19,7 +19,8 @@ export const Debug = {
   main(b) {
     const inp = el('input'); inp.type = 'number'; inp.min = 1; inp.value = S.night; const lv = () => { if (S.wall < WALLMAX) S.wall++; };
     b.append(row('零件', ...[1e4, 1e6, 1e8].map(v => btn('+' + fmt(v), act(() => { S.money += v; })))), row('研发点', ...[1e4, 1e6, 1e8].map(v => btn('+' + fmt(v), act(() => S.addRP(v))))),
-      row('解锁', btn('全部武器、支援、技能', act(() => { for (const id of [...Object.keys(GUN), ...Object.keys(SUP), ...Object.keys(SKILLS).filter(k => !SKILLS[k].items)]) S.done.add(id); for (const id in SUP) { S.sown[id] = 1; if (!SUP[id].next) S.sup[SUP[id].line] = id; } S.curs = { gun: null, sup: null, sk: null }; S.pts = {}; }))),
+      row('解锁', btn('全部武器、支援、技能', act(() => { for (const id of [...Object.keys(GUN), ...Object.keys(SUP), ...Object.keys(SKILLS).filter(k => !SKILLS[k].items)]) S.done.add(id); for (const id in SUP) if (SUP[id].bp) S.bpS[id] = 9; for (const id in SUP) { S.sown[id] = 1; if (!SUP[id].next) S.sup[SUP[id].line] = id; } S.curs = { gun: null, sup: null, sk: null }; S.pts = {}; }))),
+      row('营地', btn('食材各 +10', act(() => { for (const f in FOOD) S.camp.food[f] = (S.camp.food[f] || 0) + 10; })), btn('全部种子', act(() => { S.camp.seed = Object.keys(CROP); S.camp.hens = Math.max(6, S.camp.hens); })), btn('图纸碎片 ×5', act(() => S.shardIn('top', 5))), btn('指挥官 +5 级', act(() => { S.cmd.lv = Math.min(30, S.cmd.lv + 5); })), btn('小分队立即返回', act(() => { for (const s of [...S.sqs]) { s.back = S.night; if (S.phase !== 'day') S.sqHome(s); else S.pt = Math.max(S.pt, S.dayLen - 13); } }))),
       row('城墙', btn('+1 级', act(lv)), btn('满级', act(() => { S.wall = WALLMAX; }))),
       row('夜数', inp, btn('跳转', act(() => night(+inp.value || 1)))), row('Boss 夜', ...[10, 20, 30, 40, 50].map(n => btn(n, act(() => night(n))))),
       row('时间', btn('天黑', act(() => { if (S.phase === 'day') S.startNight(); })), btn('尸潮', act(() => { need(); S.pt = Math.max(S.pt, S.plan.tH - 9.5); })), btn('天亮', act(() => { need(); S.pt = Math.max(S.pt, S.plan.T - .1); }))),

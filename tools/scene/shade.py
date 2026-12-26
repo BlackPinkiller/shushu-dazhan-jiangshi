@@ -3,7 +3,8 @@ bash run.sh shade.py land [ground|whole|ruin] | town | top | face"""
 import sys, os; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import kit, bpy, math, re
 A_ = sys.argv[sys.argv.index('--') + 1:]
-WHAT = {'land': ('land.py', A_[1:] or ['main']), 'town': ('town.py', []), 'top': ('wall3.py', ['top3']), 'face': ('wall.py', ['face'])}[A_[0]]
+WHAT = {'land': ('land.py', A_[1:] or ['main']), 'town': ('town.py', []), 'yard': ('town.py', []), 'top': ('wall3.py', ['top3']), 'face': ('wall.py', ['face'])}[A_[0]]
+if A_[0] == 'yard': os.environ['YARD'] = '1'
 shoot, SUN = kit.shoot, []; kit.SHADE = True
 def clay():
     m = bpy.data.materials.new('白模'); m.use_nodes = True; N, L = m.node_tree.nodes, m.node_tree.links; N.clear(); new = lambda k: N.new('ShaderNode' + k)
@@ -12,7 +13,7 @@ def clay():
 def sky(k=1., key=2.2, kd=(-.55, -.35, .76), ang=.5): SUN[:] = [kd]; real_sky(k, key, kd, ang)
 real_sky = kit.sky
 def bake(path, box, K, spp=48, **k):
-    if path not in ('sha', 'shb', 'bank', 'town', 'wall_top', 'wall_face') and not re.fullmatch(r'[ab]\d+', path): return
+    if path not in ('sha', 'shb', 'bank', 'town', 'yard', 'wall_top', 'wall_face') and not re.fullmatch(r'[ab]\d+', path): return
     from mathutils import Vector
     S = bpy.context.scene; S.world.node_tree.nodes['Background'].inputs[1].default_value = 0; [bpy.data.objects.remove(o) for o in [o for o in S.objects if o.type == 'LIGHT']]
     for col, cast in (((1, 0, 0), True), ((0, 1, 0), False)): # 红：有遮挡的太阳；绿：没遮挡的。一除就是照不照得到
