@@ -13,7 +13,7 @@ y = Image.open(V + '/yardbg.webp').convert('RGB'); y = y.resize((1600, round(y.h
 b = raw('ui_bench').convert('RGB').crop((330, 200, 1190, 620)); q = np.asarray(b).astype(np.float32); lo = np.asarray(b.filter(ImageFilter.GaussianBlur(70))).astype(np.float32); q = np.clip((q - lo) * .8 + np.array([92, 96, 64]), 0, 255).astype(np.uint8); save(Image.fromarray(np.concatenate([q, q[:, ::-1]], 1)), 'cloth', 78)
 p = Image.open('art/raw/fieldmap.png').convert('RGB').crop((1720, 200, 2560, 640)).filter(ImageFilter.GaussianBlur(14)); r = np.random.default_rng(3).normal(0, 3.2, (440, 840, 1)); save(Image.fromarray(np.clip(np.asarray(p) * 1.05 + r, 0, 255).astype(np.uint8)), 'paper', 78)
 # 小物件：都按同一个比例
-for n in 'wood food part ammo shell med tags vise roll comp hammer book drum flare boom abox tentr pick rope barrow skull fuel seeds brick'.split(): im, _ = trim(fit(raw('ui_' + n), .62)); save(im, 'i_' + n, 84)
+for n in 'wood food part ammo shell med tags vise roll comp hammer book drum flare boom abox tentr pick rope barrow skull fuel seeds brick camp wallg'.split(): im, _ = trim(fit(raw('ui_' + n), .62)); save(im, 'i_' + n, 84)
 for n in 'pblue pred polive pdark pcream'.split(): save(raw('ui_' + n).resize((468, 138), L), n, 80)
 t = raw('ui_bigtag'); m = Image.new('L', t.size, 0); ImageDraw.Draw(m).rounded_rectangle((16, 16, t.width - 17, t.height - 17), 58, fill=255); a = np.asarray(t).copy(); a[..., 3] = np.minimum(a[..., 3], np.asarray(m.filter(ImageFilter.GaussianBlur(.8)))); save(Image.fromarray(a), 'bigtag', 82)
 # 鼠

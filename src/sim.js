@@ -8,7 +8,7 @@ import { Elite, elitePlan, FN, tough } from './elite.js';
 import { Fire } from './fire.js';
 import { Boss, bossAt } from './boss.js';
 import { MyGun } from './mygun.js';
-import { Foes, TYK } from './foe.js'; import { Weather } from './weather.js'; import { hourOf, subOf, SUB, nightLen } from './stage.js';
+import { Intro } from './intro.js'; import { Foes, TYK } from './foe.js'; import { Weather } from './weather.js'; import { hourOf, subOf, SUB, nightLen } from './stage.js';
 export { SUB } from './stage.js'; export * from './base.js'; export { FIELD, WIREW } from './fire.js'; export { LINES, LINE, GUN, SLOTS } from './arms.js'; export { SKILLS, SUP, SK_MAX } from './support.js'; export { EL } from './elite.js'; export { BOSS, bossAt, bossName } from './boss.js';
 const DAZE = 2.4; export const GRAV_R = 520;
 
@@ -32,7 +32,7 @@ export const partNight = h => 110 * (1 + h) ** .82 * nightLen(h) / 3600 + 3;
 const CAP0 = 8200; export const capOf = (N, k = 1) => Math.round(CAP0 + (Math.min(MAX, CAP0 + 550 * Math.max(0, (pace(N) - 4.6) * 180)) - CAP0) * k);
 const young = p => clamp(1 - (p - 1) / 3);
 export const nightPlan = N => {
-  const h = hourOf(N), n = pace(N), T0 = 50 + Math.min(n, 10) * 5, T = T0 + 8, tH = T0 * .45, H = Math.max(6, Math.round(TU.Hk * hordeOf(h) * (N % 4 === 2 ? .9 : N % 4 === 0 ? 1.07 : 1))), sm = [], on = k => N >= FN[k];
+  const h = hourOf(N), n = pace(N), T0 = (50 + Math.min(n, 10) * 5) * Math.min(1, .52 + .12 * N), T = T0 + 8, tH = T0 * .45, H = Math.max(6, Math.round(TU.Hk * hordeOf(h) * (N % 4 === 2 ? .9 : N % 4 === 0 ? 1.07 : 1))), sm = [], on = k => N >= FN[k];
   const fl = Math.max(0, n - pace(FN.crow)), vu = on('vult') ? 1 + ((n - pace(FN.vult)) * 1.2 | 0) : 0, cr = k => Math.min(18, Math.round(k * (1.6 + 1.7 * fl))), birds = !on('crow') ? [] : [{ t: tH * .3, c: cr(1), v: 0 }, { t: tH + 1, c: cr(1.4), v: vu }, { t: tH + (T - tH) * .5, c: cr(1), v: vu }]; if (on('float')) { const g = Math.min(9, 2 + ((n - pace(FN.float)) * 2 | 0)); birds[0].g = Math.ceil(g / 2); birds[1].g = g; }
   for (let t = 1.5, i = 0; t < tH - 7; t += 7.5 - TU.sm[4] * young(n) + rr(-1, 1), i++) sm.push({ t, n: Math.round(Math.max(Math.min(TU.sm[0] * n / 2, H * .12), H * .05) * (.7 + .3 * young(n) + (.4 - .05 * young(n)) * i)) });
   const E = elitePlan(N, tH, T);
@@ -65,7 +65,7 @@ export class Sim {
   // 换了夜：第几小时、哪一小段、走到哪一步，都在这儿算一次
   setNight() { this.hourN = hourOf(this.night); this.lvN = pace(this.night); this.siN = SUB.indexOf(subOf(this.night)); this.partK = 0; }
   get sub() { return SUB[this.siN]; }
-  dayOf() { return Math.max(24, nightLen(this.hourN) - nightPlan(this.night).T - 7); }
+  dayOf() { return Math.max(24, nightLen(this.hourN) - nightPlan(this.night).T - 7) + (this.night === 2 ? 20 : 0); }        // 头一个白天长一点，头一回进营地
   // 打得比计划慢就追一把：同一夜丢了两次，研究、练级快四分之一
   // 敲守夜钟：提前入夜
   ring() { if (this.phase !== 'day' || this.pt > this.dayLen - 6) return false; this.pt = this.dayLen - 5; this.emit('ring', {}); return true; }
@@ -98,7 +98,7 @@ export class Sim {
   }
   smallWave(w) { this.queue.push({ n: w.n, rate: w.n / (3.2 - 1.4 * young(this.lv)), small: 1 }); }
   phaseStep(dt) {
-    this.pt += dt; const P = this.plan; for (const k in this.cd) if (this.cd[k] > 0) this.cd[k] = Math.max(0, this.cd[k] - dt); if (this.lumT > 0) this.lumT -= dt;
+    this.pt += dt; if (this.intro) this.introStep(dt); const P = this.plan; for (const k in this.cd) if (this.cd[k] > 0) this.cd[k] = Math.max(0, this.cd[k] - dt); if (this.lumT > 0) this.lumT -= dt;
     if (this.phase === 'day') { if (!this.dusk && P.small.length && young(this.lv) && this.pt > this.dayLen - TU.sm[3]) { this.dusk = 1; this.smallWave(P.small[0]); } if (this.pt >= this.dayLen) this.startNight(); }
     else if (this.phase === 'night') {
       while (P.small.length && P.small[0].t <= this.pt) this.smallWave(P.small.shift());
@@ -131,7 +131,7 @@ export class Sim {
   cycEnd(won) { const was = this.siN; this.setNight(); this.wxDay(); this.scoutDay(); this.ratDay(won); this.siteDay(); if (this.siN > was) { this.subUp = this.siN; this.emit('sub', { i: this.siN }); this.skNew(was, this.siN); } }
   // 城墙耐久：重甲、撞墙的、巨尸、Boss 到了墙根往下砸，砸穿就丢；墙越高越结实，天亮修好
   batter(v) { if (this.lastT > 0) return; this.dent = Math.min(1, this.dent + v / (1 + .1 * this.wall) * (this.topFx('林地', 'wallhp') ? .83 : 1)); }
-  lose() { if (this.phase === 'lost') return; this.bossGone('lost'); this.phase = 'lost'; this.left = this.foesLeft; this.pt = 0; this.losses++; this.queue.length = 0; this.emit('lost', { left: this.left, dent: this.dent >= 1 }); }
+  lose() { if (this.phase === 'lost') return; if (this.intro) { this.over = this.dent = 0; return; } this.bossGone('lost'); this.phase = 'lost'; this.left = this.foesLeft; this.pt = 0; this.losses++; this.queue.length = 0; this.emit('lost', { left: this.left, dent: this.dent >= 1 }); }
   spawnStep(dt) {
     const P = this.plan;
     for (let q = this.queue.length - 1; q >= 0; q--) {
@@ -153,6 +153,7 @@ export class Sim {
   lightStep(dt) {
     for (const L of this.lights) { if (L.hot > 0) this.glareStep(dt, L);
       if (!(L.hot > 0) && (L.tt -= dt) <= 0) { L.tt = .33; this.pickL(L); }
+      if (this.intro) this.introLit();
       const w = L.id < 0 ? 1.5 : 3.4, cap = L.id < 0 ? 150 : 520, g = Math.min(1, dt * 4.5); L.gx += (L.tx - L.gx) * g; L.gy += (L.ty - L.gy) * g; L.vx += (w * w * (L.gx - L.x) - 2 * w * L.vx) * dt; L.vy += (w * w * (L.gy - L.y) - 2 * w * L.vy) * dt; const v = Math.hypot(L.vx, L.vy); if (v > cap) { L.vx *= cap / v; L.vy *= cap / v; } L.x += L.vx * dt; L.y += L.vy * dt; }
   }
   pickL(L) {
@@ -255,4 +256,4 @@ export class Sim {
     for (let l = 0; l < LANES; l++) { let h = 0; for (let c = 39; c < 43; c++) h = Math.max(h, top[l * NCOL + c]); hs.push(h); } hs.sort((a, b) => b - a); this.pile += ((hs[0] * .6 + hs[1] * .4) / wallH - this.pile) * .1; this.pileMax = Math.max(this.pileMax, this.pile);
   }
 }
-for (const M of [Fire, Support, Rats, Stock, Shop, Lab, Site, Scout, Acts, Goal, Save, Elite, Boss, MyGun, Foes, Weather]) for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(M))) { if (k in Sim.prototype) throw Error('重名：' + k); Object.defineProperty(Sim.prototype, k, d); }
+for (const M of [Fire, Support, Rats, Stock, Shop, Lab, Site, Scout, Acts, Goal, Save, Elite, Boss, MyGun, Foes, Weather, Intro]) for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(M))) { if (k in Sim.prototype) throw Error('重名：' + k); Object.defineProperty(Sim.prototype, k, d); }

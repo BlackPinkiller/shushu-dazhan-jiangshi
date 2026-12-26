@@ -88,6 +88,18 @@ def rope(G): s = np.linspace(0, 2 * math.pi * 5, 170); tb(G['rope'], np.c_[np.co
 def barrow(G): # 手推车
     slab(G['wood'], (-22, -13, 14), FACE, 44, 15, 26, lin('#7d6446'), .06, 6); [plank(G['wood'], (-23, -13.6, z), (23, -13.6, z), 4.4, 1.2, pick(WOOD), OUTW, int(z), 4) for z in (16.6, 21.4, 26.4)]; [tb(G['wood'], [(20, y, 17), (42, y, 26)], 1.5, lin('#9a8465'), 8) for y in (-11, 11)]; s = np.linspace(0, 2 * math.pi, 30); tb(G['rub'], np.c_[-4 + np.cos(s) * 11.4, np.full(30, -16.), 11.6 + np.sin(s) * 11.4], 1.7, lin('#2b2a29'), 8); [tb(G['iron'], [(-4, -16, 11.6), (-4 + math.cos(a) * 11, -16, 11.6 + math.sin(a) * 11)], .5, lin('#8d9396'), 5) for a in np.arange(0, 6.28, 6.2832 / 9)]; tb(G['iron'], [(-4, -17.6, 11.6), (-4, -14, 11.6)], 2.4, lin('#8d9396'), 14); [tb(G['wood'], [(30, y, 0), (28, y, 20)], 1.2, lin('#7d6446'), 6) for y in (-10, 10)]
 def skull(G): V, F = stone((26, 24, 25), 1., 12, .03, 2); G['bone'].add(V + (0, 0, 22), F, lin('#d8d0ba')); V, F = stone((17, 16, 13), .6, 7, .03, 3); G['bone'].add(V + (0, -3, 8), F, lin('#cfc6ae')); [(lambda V, F: G['dark'].add(V + (x, -10.4, 19.6), F, lin('#14110f')))(*stone((8, 6, 8.4), 1., 6, .04, 5)) for x in (-6, 6)]; (lambda V, F: G['dark'].add(V + (0, -11.4, 12.6), F, lin('#14110f')))(*stone((3.4, 3, 4.6), .9, 4, 0)); [plank(G['dark'], (x, -11.2, 3), (x, -11.2, 7.4), .7, .6, lin('#2a231c'), OUTW) for x in np.arange(-5.4, 5.5, 2.7)]
+def camp(G): # 营地：一顶支好的帐篷，门帘掀着、里头亮着灯，杆头一面小旗（12-27 她说营地跟建造都是锤子，“有点误导人”）
+    t = {k: Geo() for k in G}; W, H, D = 27, 37, 44; c = lin('#8b9258'); A, B = np.meshgrid(np.linspace(0, 1, 34), np.linspace(-D / 2, D / 2, 44), indexing='ij')
+    for g in (-1, 1): Z = H * (1 - A) - 2.6 * np.sin(A * math.pi) * (.6 + .4 * np.sin((B / D + .5) * math.pi)) + .5 * fbm(A * 5, B * .12, 3 + g); C = np.ones(A.shape + (3,)) * c * (1.05 if g < 0 else .92) * (1 - .16 * (np.abs((np.abs(B) - D / 6)) < .5))[..., None]; X = g * W * A; sheet(t['tent'], *((X, B, Z) if g > 0 else (X[::-1], B[::-1], Z[::-1])), C if g > 0 else C[::-1])
+    u, v = np.meshgrid(np.linspace(0, 1, 20), np.linspace(.02, 1, 30), indexing='ij'); y0 = -D / 2
+    for g in (-1, 1): a, b = 9.5 * v ** 1.3, W * v; X = g * (a + (b - a) * u); Z = H * (1 - v) - .4; Y = y0 + .9 * np.sin(u * 9) * v; sheet(t['tent'], *((X, Y, Z) if g > 0 else (X[::-1], Y[::-1], Z[::-1])), lin('#7d8450')); tb(t['tent'], np.c_[g * 10 * np.linspace(.04, 1, 14) ** 1.3, np.full(14, y0 - 1.2), H * (1 - np.linspace(.04, 1, 14))], 1.5, lin('#a5ab74'), 10)
+    sheet(t['win'], (u - .5) * 2 * 13 * v, np.full(u.shape, y0 + 7), H * (1 - v), lin('#ffb255') * .95); X = (u - .5) * 2 * W * v; sheet(t['tent'], X[::-1], np.full(u.shape, D / 2), (H * (1 - v))[::-1], lin('#6d7446')); tb(t['wood'], [(0, y0 - .6, 0), (0, y0 - .6, H + 13)], 1.1, lin('#b58a52'), 10); tb(t['wood'], [(0, y0, H + .4), (0, D / 2 + 2, H + .4)], 1., lin('#b58a52'), 8)
+    a, b = np.meshgrid(np.linspace(0, 1, 16), np.linspace(-1, 1, 8), indexing='ij'); X, Y, Z = .8 + a * 15, y0 - .6 + 1.1 * np.sin(a * 5), H + 9 + b * 3.6 * (1 - a * .82); [sheet(t['cloth'], *q, lin('#c2442c')) for q in ((X, Y, Z), (X[::-1], Y[::-1] + .2, Z[::-1]))]
+    for x, y in ((-20, y0 - 15), (20, y0 - 15), (-37, 6), (37, 6)): q = (0, y0, H) if y < 0 else (math.copysign(W * .6, x), y, H * .42); tb(t['rope'], [q, (x, y, .6)], .42, lin('#d8c08a'), 6); tb(t['wood'], [(x, y, -1), (x * 1.04, y, 4)], .8, lin('#8a6a45'), 6)
+    M = rot(0, 0, .5) * .88; [G[k].merge(q, M, (-1, 0, 8)) for k, q in t.items() if q.n]
+def wallg(G): # 城墙：几张铁皮、木桩，墙头一排沙袋
+    WS.hr_ = np.random.default_rng(4); [corr(G['paint'], (x, y, 0), FACE, w, h, lin(c), 4.6, 1.5) for x, y, w, h, c in ((-35, 0, 25, 34, '#7a3b2c'), (-13, -1, 27, 38, '#8b8578'), (12, 0, 25, 33, '#46646c'))]; [tb(G['wood'], [(x, -3.4, -1), (x + .4, -3.4, h)], 2.3, lin(c), 12) for x, h, c in ((-34, 43, '#8a6a45'), (-11.6, 47, '#7d6246'), (13.4, 44, '#8a6a45'), (36, 42, '#7d6246'))]; plank(G['wood'], (-38, -5.4, 11), (39, -5.6, 12.4), 5, 2.4, lin('#9a8465'), OUTW, 3, 10); plank(G['wood'], (-38, -5.4, 27), (39, -5.6, 25.6), 5, 2.4, lin('#8a7355'), OUTW, 5, 10)
+    [bag(G['bag'], (-26.5 + i * 17.6, 4, 39 + (i % 2) * .8), math.pi / 2 + R(-.08, .08), .98) for i in range(4)]
 def plate(c, w=300, h=80): # 掉漆的铁牌：按钮、标签的底，四角铆钉
     def f(G): V, F = stone((w, 5, h), .5, 30, 0); C = np.ones((len(V), 3)) * lin(c); G['paint'].add(V + (w / 2, 0, h / 2), F, C); [tb(G['iron'], [(x, -2.4, z), (x, -3.6, z), (x, -4.2, z)], [2.6, 2.4, 1.2], lin('#7d7f7c'), 14) for x in (9, w - 9) for z in (9, h - 9)]
     return f
@@ -96,7 +108,7 @@ def bigtag(G): # 鼠鼠那页的军牌，字在界面上刻
     for q in (9, 14): pass
 BIG = dict(bench=bench, rack=rack, draft=draft, mapt=mapt, gate=gate)
 PL_ = dict(bigtag=bigtag)
-SM = dict(wood=wood, food=food, part=part, ammo=ammo, shell=shell, med=med, tags=tags, vise=vise, roll=roll, comp=comp, hammer=hammer, book=book, drum=drum, flare=flare, boom=boom, abox=abox, tentr=tentr, pick=pick_, rope=rope, barrow=barrow, skull=skull, fuel=fuel, seeds=seeds, brick=brick)
+SM = dict(wood=wood, food=food, part=part, ammo=ammo, shell=shell, med=med, tags=tags, vise=vise, roll=roll, comp=comp, hammer=hammer, book=book, drum=drum, flare=flare, boom=boom, abox=abox, tentr=tentr, pick=pick_, rope=rope, barrow=barrow, skull=skull, fuel=fuel, seeds=seeds, brick=brick, camp=camp, wallg=wallg)
 PL = dict(pblue=plate('#3b5560'), pred=plate('#a3432b'), polive=plate('#59613f'), pdark=plate('#2c3032'), pcream=plate('#cdc3a6'))
 def lights(k): # 每张大图的灯
     if k == 'bench': sky(.16, 1.0, (-.45, -.8, .5), .5); lamp((330, -330, 330), 5.2e6, 90)

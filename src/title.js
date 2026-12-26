@@ -7,7 +7,7 @@ const TAU = Math.PI * 2, sm = u => u * u * (3 - 2 * u), LAP = 58, OUT = 1.15, RN
 export const Title = {
   on: false, k: 1, al: 1, far: 0,        // k：天亮了几成；al：丧尸还剩多浓；far：地平线上那片有多密
   init(game) {
-    G = game; S = game.sim; this.on = true; this.k = 0; t = 0; W = []; T = []; const P = nightPlan(S.night), all = P.H + P.small.reduce((a, q) => a + q.n, 0), N = Math.round(all < 160 ? all : 160 + 260 * (1 - Math.exp((160 - all) / 3000))), p = game.cam.p, m = clamp((N - 13) / 140);
+    G = game; S = game.sim; this.on = true; this.k = 0; t = 0; W = []; T = []; const P = nightPlan(S.night), all = P.H + P.small.reduce((a, q) => a + q.n, 0), N = !game.saved ? 6 : Math.round(all < 160 ? all : 160 + 260 * (1 - Math.exp((160 - all) / 3000))), p = game.cam.p, m = clamp((N - 13) / 140);
     this.far = .85 * clamp(Math.log(all / 60) / Math.log(40)); const x0 = 500 + 260 * p, x1 = lerp(1010, S.spawnX + 80, m), D = 200 + 130 * p, at = [], foe = S.foe, uid = S.uid; S.foe = new Proxy({}, { get: () => 1 });        // 摆着看的不算遇到过
     const kind = () => { let u = RN(); if ((u -= P.brute || 0) < 0) return 2; if ((u -= P.gas || 0) < 0) return 3; return u < (P.run || 0) * .5 ? 1 : 0; }, free = (x, z, q) => at.every(a => Math.abs(a[0] - x) > 15 * q || Math.abs(a[1] - z) > .055 * q);
     const put = (g, fx, ty = kind()) => { for (let n = 0; n < 14; n++) { const [x, z] = fx(); if (z < .01 || z > .99 || n < 13 && !free(x, z, 1 - n * .05)) continue; const i = S.add(ty, x, z * LANES | 0); if (i < 0) return; at.push([x, z]); S.z[i] = z; if (ty === 0 && RN() < P.helm) S.kdSet?.(i, 1); const run = ty === 1; W.push({ g, to: x - D * rr(.8, 1.15), v: run ? rr(92, 118) : ty === 2 ? rr(11, 15) : rr(15, 25), run, on: 0, d: rr(0, 2.5), dl: rr(0, .7), c: 0, f: rr(.5, 1.1), a: rr(0, TAU), o: rr(0, .16), fv: rr(300, 470) }); return; } };
@@ -20,6 +20,8 @@ export const Title = {
   },
   // 镜头停在哪：从平时那儿起步，先往尸潮那边挪，塔一直留在画面里
   cam(home, max, vw) { return clamp(home + vw * (.035 + .13 * Math.sin(t / LAP * TAU - .273)), 0, max); },
+  // 新档：不演天亮，这几只当场变成真的，接着打（intro.js）
+  hand() { if (!this.on) return; for (let i = 0; i < S.n; i++) { S.id[i] = ++S.uid; S.dz[i] = 0; S.ant[i] = 0; S.sp[i] *= .62; S.zo[i] = S.z[i] - (S.lane[i] + .5) / LANES; } S.foeSee('walk'); this.on = false; this.k = this.al = 1; W = []; T = []; Road.back(1.3); S.introGo(); },
   go() { if (!this.on) return; this.out = 0; Road.back(1.3); },
   step(dt) {
     if (!this.on) return; t += dt; const fl = this.out !== undefined; if (fl) { this.out += dt; this.k = sm(clamp(this.out / .95)); this.al = 1 - sm(clamp((this.out - .3) / .75)); if (this.out > OUT) return this.end(); } else this.k = 0;

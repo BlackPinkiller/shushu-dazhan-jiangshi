@@ -19,6 +19,7 @@ if do('tin'):
     for n, k in (('tiny', 1.06), ('ting', .9)): save(tone(rs(raw(n), 468, 138), k, (1, 1, 1), .9), n, 82)
 if do('board'): save(tone(rs(raw('board'), 936, 616), .50, (1, .95, .88)), 'board', 80)
 if do('post'): save(rs(raw('post'), 432, 900), 'post', 84)
+if do('tabl'): im = box(raw('tabl')); save(tone(rs(im, round(im.width * 264 / im.height), 264), .78, con=.8), 'tabl', 88)
 if do('drawer'): save(tone(raw('drawer'), .62, (1, .95, .88)), 'drawer', 78)
 if do('shelfw'): save(tone(raw('shelfw'), .74, (1, .95, .88)), 'shelfw', 78)
 if do('bez'): [save(rs(raw(n), 232, 232), n, 84) for n in ('bez', 'bezr')]

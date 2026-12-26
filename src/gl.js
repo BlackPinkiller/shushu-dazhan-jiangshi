@@ -55,7 +55,7 @@ void main(){
   if(bu>.01&&s.a<.995) sk=mix(sk,mix(vec3(.36,.55,.80),vec3(.80,.86,.88),smoothstep(.45,1.,su.y))*(.94+.12*fb(vec2(su.x*7.+time*.004,su.y*6.))),bu*clamp(skyK*(.75+.25*d),0.,1.));
   if(cl.x>.01&&s.a<.995){ vec2 q=vec2(su.x*7.+su.y*1.1+time*.012*(1.+cl.w*6.),su.y*5.-su.x*.8); q+=.7*vec2(fb(q*.6+5.),fb(q*.6+19.)); float c=fb(q); vec3 v=mix(mix(vec3(.40,.44,.50),vec3(.66,.69,.73),c),mix(vec3(.20,.23,.29),vec3(.40,.43,.49),c),clamp(cl.y*1.3-.35,0.,1.)); v=mix(v,vec3(.70,.74,.80)*(.82+.3*c),cl.z); sk=mix(sk,mix(v,min(sk,vec3(.07,.09,.14))*.5+v*vec3(.10,.125,.18),nt),cl.x*.94); }
   sk+=L*.05+fl*vec3(.42,.46,.58);
-  float edge=exp(-pow((gx-sunX)/70.,2.))*step(-400.,sunX)*step(sunX,8000.);
+  float edge=exp(-pow((gx-sunX)/70.,2.))*step(sunX,8000.);
   vec3 amb=mix(aN,aD,d)*clamp(1.+dot(N,vec2(-.35,.45)),.6,1.5)+vec3(1.,.62,.28)*edge*.9;
   float up=smoothstep(-60.,420.,w.y); amb*=mix(.86,1.12,up); amb+=fl*vec3(.62,.72,.95)*mix(.45,1.,nt)*clamp(1.+dot(N,vec2(-.2,.5)),.6,1.5);
   float own=nn.a>.01?1.-nn.b/nn.a:0.; vec3 c=sk*(1.-s.a)+s.rgb*mix(amb+L,vec3(1.12),own);
