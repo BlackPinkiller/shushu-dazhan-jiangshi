@@ -2,31 +2,31 @@
 const R_ = Math.random, cl = (v, a, b) => Math.max(a, Math.min(b, v)), pickW = o => { let t = 0; for (const k in o) t += o[k]; let r = R_() * t; for (const k in o) if ((r -= o[k]) <= 0) return k; return Object.keys(o)[0]; };
 // d 单程几夜，risk 险度（四只熟手拿当时的枪正好是 1），at 第几小时露出来，w 翻出来各样东西的份量，hv 翻到装备的机会，of 是哪类装备，lock 有锁
 const PLACE = {
-  village: { n: '对岸村子', d: 1, risk: .40, at: 1.9, w: { wood: 5, food: 3, part: 2, seed: 1 }, hv: .3, of: 'light', who: .10 },
-  farm: { n: '河边农庄', d: 1, risk: .45, at: 1.9, w: { food: 6, seed: 3, wood: 1 }, hv: .1, of: 'light', who: .05 },
+  village: { n: '河湾小镇', d: 1, risk: .40, at: 1.9, w: { wood: 5, food: 3, part: 2, seed: 1 }, hv: .3, of: 'light', who: .10 },
+  farm: { n: '橡树农场', d: 1, risk: .45, at: 1.9, w: { food: 6, seed: 3, wood: 1 }, hv: .1, of: 'light', who: .05 },
   gas: { n: '公路加油站', d: 1, risk: .55, at: 2.4, w: { part: 5, fuel: 4, food: 1 }, hv: .3, of: 'light', who: .04 },
-  post: { n: '河防哨所', d: 2, risk: .85, at: 2.4, w: { ammo: 5, shell: 3, part: 2 }, hv: 1.7, of: 'any', lock: 1, who: .02 },
-  market: { n: '惠民超市', d: 2, risk: .80, at: 2.9, w: { food: 9, med: 1, part: 1 }, hv: .1, of: 'light', who: .06 },
+  post: { n: '废弃哨站', d: 2, risk: .85, at: 2.4, w: { ammo: 5, shell: 3, part: 2 }, hv: 1.7, of: 'any', lock: 1, who: .02 },
+  market: { n: '大型超市', d: 2, risk: .80, at: 2.9, w: { food: 9, med: 1, part: 1 }, hv: .1, of: 'light', who: .06 },
   police: { n: '警察局', d: 2, risk: .95, at: 4, w: { ammo: 6, med: 1, part: 2 }, hv: 1.1, of: 'light', lock: 1, who: .03 },
-  clinic: { n: '镇卫生院', d: 2, risk: .90, at: 7.9, w: { med: 7, food: 1 }, hv: .1, of: 'light', who: .10 },
-  store: { n: '五金建材行', d: 2, risk: .75, at: 5.6, w: { part: 5, wood: 4, build: 2 }, hv: .2, of: 'light', who: .03 },
-  school: { n: '镇中学', d: 3, risk: .95, at: 9.3, w: { book: 6, food: 1, wood: 2 }, hv: .3, of: 'light', who: .12 },
-  rail: { n: '铁路货场', d: 3, risk: 1.35, at: 10, w: { part: 9, ammo: 2, build: 2 }, hv: 1.0, of: 'hmg', lock: 1, who: .03 },
+  clinic: { n: '医院', d: 2, risk: .90, at: 7.9, w: { med: 7, food: 1 }, hv: .1, of: 'light', who: .10 },
+  store: { n: '五金店', d: 2, risk: .75, at: 5.6, w: { part: 5, wood: 4, build: 2 }, hv: .2, of: 'light', who: .03 },
+  school: { n: '图书馆', d: 3, risk: .95, at: 9.3, w: { book: 6, food: 1, wood: 2 }, hv: .3, of: 'light', who: .12 },
+  rail: { n: '货运站', d: 3, risk: 1.35, at: 10, w: { part: 9, ammo: 2, build: 2 }, hv: 1.0, of: 'hmg', lock: 1, who: .03 },
   quarry: { n: '采石场', d: 3, risk: 1.30, at: 12, w: { shell: 6, part: 3 }, hv: 1.0, of: 'art', who: .02 },
-  depot: { n: '陆军仓库', d: 4, risk: 1.95, at: 14, w: { ammo: 5, shell: 3, med: 1, part: 2 }, hv: 2.2, of: 'hmg', lock: 1, who: .04 },
+  depot: { n: '军械库', d: 4, risk: 1.95, at: 14, w: { ammo: 5, shell: 3, med: 1, part: 2 }, hv: 2.2, of: 'hmg', lock: 1, who: .04 },
   dock: { n: '造船厂', d: 4, risk: 2.15, at: 19, w: { part: 7, build: 3, shell: 1 }, hv: 2.2, of: 'aa', lock: 1, who: .02 },
-  range: { n: '炮兵学校', d: 4, risk: 2.25, at: 23, w: { shell: 7, book: 2 }, hv: 2.2, of: 'art', lock: 1, who: .03 },
-  field: { n: '河西机场', d: 5, risk: 2.75, at: 29, w: { fuel: 4, part: 4, ammo: 2 }, hv: 2.6, of: 'sup', lock: 1, who: .03 },
-  lab: { n: '军工研究所', d: 5, risk: 3.10, at: 33, w: { book: 6, part: 2 }, hv: 2.8, of: 'any', lock: 1, who: .08 },
+  range: { n: '炮兵靶场', d: 4, risk: 2.25, at: 23, w: { shell: 7, book: 2 }, hv: 2.2, of: 'art', lock: 1, who: .03 },
+  field: { n: '机场', d: 5, risk: 2.75, at: 29, w: { fuel: 4, part: 4, ammo: 2 }, hv: 2.6, of: 'sup', lock: 1, who: .03 },
+  lab: { n: '实验室', d: 5, risk: 3.10, at: 33, w: { book: 6, part: 2 }, hv: 2.8, of: 'any', lock: 1, who: .08 },
 };
-const GN = { wood: '木料', food: '口粮', part: '零件', ammo: '枪弹', shell: '炮弹', med: '药', seed: '种子', fuel: '汽油', book: '书和图纸', build: '建材' };
+const GN = { wood: '木料', food: '口粮', part: '零件', ammo: '枪弹', shell: '炮弹', med: '药品', seed: '种子', fuel: '汽油', book: '资料', build: '建材' };
 // 拿什么枪：pw 火力，in 屋里，kg 多重，am 打一仗耗几份弹，noi 多响
 const GUN = { pistol: { n: '手枪', pw: .45, in: .5, kg: 1, am: 0, noi: 1 }, rifle: { n: '步枪', pw: 1, in: .8, kg: 4, am: .5, noi: 1.2 }, smg: { n: '冲锋枪', pw: .95, in: 1.45, kg: 4, am: .9, noi: 1 }, shot: { n: '霰弹枪', pw: .8, in: 1.6, kg: 4, am: .6, noi: 1.3 }, lmg: { n: '轻机枪', pw: 1.9, in: 1.1, kg: 10, am: 1.7, noi: 1.7 }, gren: { n: '枪榴弹', pw: 1.35, in: .9, kg: 6, am: 1, noi: 1.8 }, snip: { n: '狙击枪', pw: 1.15, in: .4, kg: 5, am: .3, noi: .5 } };
 // 带什么：kg 多重
 const KIT = { food: { n: '口粮', kg: 1 }, ammo: { n: '弹药箱', kg: 3 }, med: { n: '急救包', kg: 1.5 }, tent: { n: '帐篷', kg: 6 }, pick: { n: '撬棍', kg: 3 }, rope: { n: '绳子', kg: 3 }, flare: { n: '照明弹', kg: 2 }, boom: { n: '炸药', kg: 5 } };
-const CARRY = 22, CART = { none: { n: '背着走', kg: 0, slow: 0, noi: 0 }, hand: { n: '手推车', kg: 60, slow: .15, noi: .25 }, mule: { n: '骡子', kg: 110, slow: 0, noi: .2 }, truck: { n: '卡车', kg: 420, slow: -.4, noi: .9 } };
-const BOND = ['头一回搭伙', '认得脚步声', '不用喊话', '互相盯着背后', '老搭档'], KNOW = ['没去过', '去过', '摸熟了', '有地图'];
-const SPIRIT = { safe: { n: '伤一只就回', hurt: 1, ammo: .35 }, plan: { n: '照计划', hurt: 2, ammo: .15 }, push: { n: '搜完再走', hurt: 9, ammo: -1 } };
+const CARRY = 22, CART = { none: { n: '背包', kg: 0, slow: 0, noi: 0 }, hand: { n: '手推车', kg: 60, slow: .15, noi: .25 }, mule: { n: '骡子', kg: 110, slow: 0, noi: .2 }, truck: { n: '卡车', kg: 420, slow: -.4, noi: .9 } };
+const BOND = ['默契 0 级', '默契 1 级', '默契 2 级', '默契 3 级', '默契 4 级'], KNOW = ['未探索', '已探索', '熟悉', '精通'];
+const SPIRIT = { safe: { n: '谨慎', hurt: 1, ammo: .35 }, plan: { n: '标准', hurt: 2, ammo: .15 }, push: { n: '激进', hurt: 9, ammo: -1 } };
 const load = (Q, P) => { let k = 0; for (const m of Q) k += GUN[m.gun].kg; for (const i in P.kit) k += KIT[i].kg * P.kit[i]; return k; }, room = (Q, P) => Q.length * CARRY + CART[P.cart || 'none'].kg;
 const lvK = l => .62 + .076 * l;
 // 单程走几夜：推车回来重一点慢一点，卡车快；摸得有地图的抄近道
@@ -52,6 +52,11 @@ function trip(Q, P) {
 }
 // 自动装包：口粮按来回加待的夜数，弹药按大概要打几仗，装不下就少待一夜
 const autoPack = (Q, pl, stay, cart = 'none', have = {}) => { const L = PLACE[pl], n = Q.length, am = Q.reduce((a, m) => a + GUN[m.gun].am, 0); for (let st = stay; ; st--) { const k = { food: Math.ceil(n * (legs(L, cart, 0, 0) + legs(L, cart, 0, 1) + st - 1 + .4)), ammo: Math.max(1, Math.ceil(am * .95 * (.7 + L.d * .4 + st * .95) * Math.min(1.5, .6 + L.risk * .3) / 5)), med: 1 + (n >> 2) }; if (L.lock && !Q.some(m => m.job === 'eng')) k.pick = 1; if (have.flare && L.d > 3) k.flare = 1; if (have.boom && L.risk > 1.5) k.boom = 1; const P = { pl, stay: st, cart, kit: k }; if (st <= 1 || room(Q, P) - load(Q, P) > n * 3) return P; } };
-// 出发前的估计：跑几百遍
-const guess = (Q, P, N = 300) => { const o = { ok: 0, early: 0, break: 0, lost: 0, hurt: 0, nights: 0, spots: 0, hv: 0, got: {} }; for (let i = 0; i < N; i++) { const g = trip(Q, P); o[g.end]++; o.hurt += g.bad.length; o.nights += g.nights; o.spots += g.spots; o.hv += g.hv.length; for (const k in g.got) o.got[k] = (o.got[k] || 0) + g.got[k]; } for (const k of ['ok', 'early', 'break', 'lost', 'hurt', 'nights', 'spots', 'hv']) o[k] /= N; for (const k in o.got) o.got[k] /= N; return o; };
+// 东西值多少：越难弄的越值，找着装备另算
+const WORTH = { wood: 1, food: 1, seed: 1.2, part: 1.5, fuel: 1.5, ammo: 1.3, shell: 2, med: 1.8, build: 1.6, book: 2.4 }, worth = (g, L) => Object.entries(g.got).reduce((a, [k, n]) => a + n * WORTH[k], 0) + g.hv.length * (8 + 9 * L.risk);
+// 出发前的估计：跑几百遍；rich 是回得来的那些趟平均带回多少
+const guess = (Q, P, N = 300) => { let rk = 0; const o = { rich: 0, ok: 0, early: 0, break: 0, lost: 0, hurt: 0, nights: 0, spots: 0, hv: 0, got: {} }; for (let i = 0; i < N; i++) { const g = trip(Q, P); o[g.end]++; if (g.end === 'ok' || g.end === 'early') { rk++; o.rich += worth(g, PLACE[P.pl]); } o.hurt += g.bad.length; o.nights += g.nights; o.spots += g.spots; o.hv += g.hv.length; for (const k in g.got) o.got[k] = (o.got[k] || 0) + g.got[k]; } for (const k of ['ok', 'early', 'break', 'lost', 'hurt', 'nights', 'spots', 'hv']) o[k] /= N; for (const k in o.got) o.got[k] /= N; o.rich /= rk || 1; return o; };
+// 地图上手绘的符号；把握、收获只给说法，不给数
+const GL = { dock: 'M32 24V45M32 24a3.500 3.500 0 1 0-.1 0M25 29h14M20 36c1 6 6 9 12 9s11-3 12-9M20 36l-2 4M44 36l2 4', range: 'M32 21a11.500 11.500 0 1 0 .1 0M32 27a5.500 5.500 0 1 0 .1 0M32 16v6M32 43v6M15 32.500h6M43 32.500h6', field: 'M32 19c2 0 2.500 2 2.500 4v5l10 7v3l-10-3v6l3.500 3v2l-6-1.500-6 1.500v-2l3.500-3v-6l-10 3v-3l10-7v-5c0-2 .5-4 2.500-4z', lab: 'M28 20h8M29.500 20v9L21 42.500c-1 2 0 3 2 3h18c2 0 3-1 2-3L34.500 29v-9M25.500 37h13', village: 'M19 42V32l7-6 7 6v10zM33 33l5-4 6 5v8h-11M24 42v-6h4v6', farm: 'M20 42V29l12-8 12 8v13zM26 42V32h12v10M26 32l12 10M38 32 26 42', gas: 'M23 43V22h12v21zM26 26h6v5h-6zM35 31h3v7a2.4 2.4 0 0 0 4.6 0V28l-4-4M21 43h16', market: 'M18 23h4.500l4 13.500h13l3.500-9.500H24.500M28.500 41.500a1.700 1.700 0 1 0 .1 0M38 41.500a1.700 1.700 0 1 0 .1 0', post: 'M27 43l2.500-14h5L37 43M28 37h8M25 29h14l-1.500-7h-11zM32 22v-5l6 2-6 2', police: 'M32 20l11 4v8c0 6-5 10-11 12-6-2-11-6-11-12v-8zM32 26l1.800 3.800 4 .5-3 2.800.8 4-3.600-2-3.600 2 .8-4-3-2.800 4-.5z', store: 'M22 43l12-13M29 25l9 9 4-4-6-3-3-6zM42 43 31 31M22 22l6 6M20 25l5-5', clinic: 'M28.500 21h7v7.500H43v7h-7.500V43h-7v-7.500H21v-7h7.500z', school: 'M32 26c-4-3-8-3.500-12-2.500V40c4-1 8-.5 12 2.500 4-3 8-3.500 12-2.500V23.500c-4-1-8-.5-12 2.500zM32 26v16.500M23.500 29c2 0 4 .3 5.500 1M23.500 34c2 0 4 .3 5.500 1M40.500 29c-2 0-4 .3-5.500 1', rail: 'M26 44l3.500-24M38 44l-3.500-24M23.500 39h17M25 32h14M27 25.500h10', quarry: 'M22 43 39 26M27 21c6-1 14 5 16 16-4-6-10-11-16-16zM36 23l6 6', depot: 'M20 28h24v14H20zM20 33h24M28 28v-5h8v5M30 33v4h4v-4' };
+const SURE = ['凶多吉少', '很危险', '有风险', '比较稳', '把握很大'], RICH = ['微薄', '一般', '丰厚', '非常丰厚'];
 if (typeof module !== 'undefined') module.exports = { PLACE, GUN, KIT, CART, SPIRIT, BOND, KNOW, GN, CARRY, trip, guess, autoPack, legs, load, room, lvK };
