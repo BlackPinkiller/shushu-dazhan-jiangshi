@@ -49,8 +49,8 @@ export const UI = {
   lamp(n) { if (n) G.lamp = G.lamp === 'off' ? 'auto' : 'off'; const b = $('#lampsw'), o = G.lamp === 'off'; b.textContent = '探照灯：' + (o ? '关闭' : '自动'); b.classList.toggle('off', o); },
   // 塔顶那挺：自动就是指挥官自己打，左键空出来拖画面；手动就是按住左键打
   myg(n) { if (n) { S.myAuto = S.myAuto ? 0 : 1; G.trig = 0; } const b = $('#mysw'); b.textContent = '塔顶机枪：' + (S.myAuto ? '自动' : '手动'); b.classList.toggle('on', !!S.myAuto); },
-  // 塔顶那挺够得着屏幕上这一点吗
-  canFire(px, py) { return G.started && !G.paused && !S.myAuto && S.phase !== 'lost' && S.myAim(...G.toWorld(px, py)) !== null; },
+  // 在屏幕上这一点按下去，是不是开火
+  canFire(px, py) { return G.started && !G.paused && !S.myAuto && S.phase !== 'lost' && S.myCan(...G.toWorld(px, py)); },
   sp() { for (const b of document.querySelectorAll('[data-sp]')) b.classList.toggle('on', +b.dataset.sp === G.speed); },
   pause() { if (!G.started || UI.busy) return; G.paused = !G.paused; $('#pause').classList.toggle('on', G.paused); snd.hold(G.paused); },
   // ---- 技能 ----
