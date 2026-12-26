@@ -1,5 +1,5 @@
 """场景的光影层：同一套场景换成白模，只记太阳照不照得到、缝里角落有多暗，给 compile.py shade 用。原来的画不动。
-bash run.sh shade.py land [ground|whole|ruin] | camp（STAGE=1～4）| yard | top | face"""
+bash run.sh shade.py land [ground|whole|ruin] | camp（STAGE=0～4）| yard | top | face"""
 import sys, os; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import kit, bpy, math, re
 A_ = sys.argv[sys.argv.index('--') + 1:]

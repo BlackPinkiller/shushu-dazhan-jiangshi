@@ -1,13 +1,13 @@
 // 研究所：武器一把把画，枪有了才研究它的特殊弹药。研究出来的是图纸，东西还得工坊造。挂在 Sim 上用
 import { GUN } from './arms.js'; import { rand, clamp } from './base.js'; import { RL, atOf, lineOf, clsOf, jobOf, nameOf, heavy } from './goods.js';
 // 一份研究要多少活：那时候的研究所大约正好在 AT 那个钟点画完。SPD 是第几小时研究所大概多快（1 = 一只没练过的）
-export const LAB = {}, SPD = h => 1.6 + 1.2 * Math.min(1, h / 4) + 12 * (1 - Math.exp(-Math.max(0, h - 2) / 34));
+export const LAB = {}, ST = [[0, 1.1], [2, 1.4], [4, 1.9], [9, 3.4], [18, 5], [30, 7], [40, 9.5], [50, 11], [65, 12.5], [100, 13.6]], SPD = h => { let i = 0; while (i < ST.length - 2 && h > ST[i + 1][0]) i++; const [a, x] = ST[i], [b, y] = ST[i + 1]; return x + (y - x) * Math.min(1, (h - a) / (b - a)); };
 { const L = RL.filter(l => !l.out).flatMap(l => l.G).sort((a, b) => atOf(a) - atOf(b)); let t = .5; for (const id of L) { const d = Math.max(.12, Math.min(2.6, atOf(id) - t)); LAB[id] = Math.round(d * 3600 * SPD(atOf(id)) * .6); t = Math.max(t, atOf(id)); } for (const l of RL) for (const id of l.G) { const h = atOf(id), b = Math.min(1.5, .09 + h * .028) * 3600 * SPD(h); GUN[id].ammo.forEach((q, k) => { if (k) LAB[id + ':' + k] = Math.round(b * (.5 + .14 * k)); }); } for (const id in GUN) if (GUN[id].bp) GUN[id].ammo.forEach((q, k) => { if (k) LAB[id + ':' + k] = Math.round((.09 + atOf(id) * .028) * 1800 * SPD(atOf(id))); }); }
 export const HIGH = 21;        // 第几小时往后的算高级项目，要科学家
 const split = key => { const [id, k] = key.split(':'); return [id, +k || 0]; };
 export const Lab = {
   labInit() { this.cur = null; this.pts = {}; this.cur2 = null; this.labQ = []; },
-  labName(key) { const [id, k] = split(key); return nameOf(id) + (k ? ' ' + GUN[id].ammo[k].n : ''); }, labOf: split,
+  labName(key) { const [id, k] = split(key); return nameOf(id) + (k ? ' ' + GUN[id].ammo[k].name : ''); }, labOf: split,
   labDone(key) { const [id, k] = split(key); return k ? this.amHas(id, k) : this.know(id); },
   // 能不能研究，不能就说缺什么
   labWhy(key) { const [id, k] = split(key), i = lineOf(id), l = RL[i]; if (this.labDone(key)) return '已解锁'; if (k) return this.know(id) || this.ownN(id) ? '' : '先解锁武器'; if (GUN[id].bp || l?.out) return '需要图纸'; const p = l.G[l.G.indexOf(id) - 1]; return p && !this.know(p) ? '先解锁 ' + nameOf(p) : ''; },
@@ -21,7 +21,7 @@ export const Lab = {
   labT(key) { const v = this.labSpd * this.labK(key); return v > 0 ? (LAB[key] - (this.pts[key] || 0)) / v : Infinity; },
   study(key) { if (!this.labOn() || this.labWhy(key) || this.cur === key) return false; const b = this.bookOf(key); this.lackB ||= {}; if (!(this.pts[key] > 0) && b) { if (this.res.book >= b) this.res.book -= b; else this.lackB[key] = 1; } if (this.cur && !this.topFx('研究所', 'keep') && this.pts[this.cur] > 0) this.pts[this.cur] *= .85; this.cur = key; return true; },
   // 自己接着挑：手里正用的枪先研究弹药，再照到手时间往后排
-  labNext() { let b = null, bs = 1e9; const use = {}; for (const s of this.slots) if (s.r && s.g) use[s.g] = (use[s.g] || 0) + 1; for (const key in LAB) { if (this.labWhy(key)) continue; const [id, k] = split(key), h = atOf(id); let v = h + (k ? 1.2 + k * 1.6 - (use[id] ? 2 + use[id] * .4 : -4) : 0); if (['gren', 'fire', 'snip'].includes(clsOf(id))) v += 1.5; if (v < bs) { bs = v; b = key; } } if (b) { this.cur = null; this.study(b); } return b; },
+  labNext() { let b = null, bs = 1e9; const use = {}; for (const s of this.slots) if (s.r && s.g) use[s.g] = (use[s.g] || 0) + 1; for (const key in LAB) { if (this.labWhy(key)) continue; const [id, k] = split(key), h = atOf(id); let v = k ? Math.max(h, this.hourN) + .3 + k * .5 + (use[id] ? 0 : 5) : h;  if (v < bs) { bs = v; b = key; } } if (b) { this.cur = null; this.study(b); } return b; },
   labStep(dt) { if (!this.labOn()) return; if (!this.cur) { if (!this.labNext()) return; } const sp = this.labSpd; if (!(sp > 0)) return; const go = (key, m) => { this.pts[key] = (this.pts[key] || 0) + sp * this.labK(key) * m * dt * (this.topFx('研究所', 'luck') && rand() < .05 ? 2 : 1); if (this.pts[key] >= LAB[key]) { this.labFin(key); return 1; } }; const two = this.topFx('研究所', 'dual'); if (two && (!this.cur2 || this.labWhy(this.cur2) || this.cur2 === this.cur)) { const c = this.cur, p = { ...this.pts }; this.labNext(); this.cur2 = this.cur !== c ? this.cur : null; this.cur = c; this.pts = p; } if (two && this.cur2 && go(this.cur2, .6)) this.cur2 = null; if (go(this.cur, two && this.cur2 ? .6 : 1)) { this.cur = null; this.labNext(); } },
   labFin(key) { const [id, k] = split(key); delete this.pts[key]; if (this.lackB) delete this.lackB[key]; if (k) { (this.amk[id] ||= []).push(k); this.emit('done', { id, k }); } else this.unlock(id); },
   // 小队带回来的资料、样品直接顶一截进度

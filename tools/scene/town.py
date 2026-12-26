@@ -1,5 +1,5 @@
 """墙后头的坡：废土营地（房子在 waste.py，STAGE=1～4 长到第几步）和左边的后院（yard.py）。两张图是同一个场景拍的，接得上。
-bash run.sh town.py yard 后院（一张，不带房子） | camp 营地（STAGE 每步一张）| yard camp 两张都要"""
+bash run.sh town.py yard 后院（一张，不带房子） | camp 营地（STAGE 每步一张，0 是还没开荒的空坡）| yard camp 两张都要"""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from things import *
 import waste as W, scrap as S
@@ -10,6 +10,7 @@ def bend(y): y = np.asarray(y, float); return np.where(y <= 230, 0., 190 + (HOR 
 ys_ = lambda y: np.where(np.asarray(y, float) <= 230, y, 230 + 170 * (1 - np.exp(-np.maximum(np.asarray(y, float) - 230, 0) / 170)))
 hz0 = lambda x, y: np.clip(.60 * (-np.asarray(x, float) - 186) + .30 * ys_(y), -10, 420)       # 坡有多高
 hz = lambda x, y: bend(y) + hz0(x, y) * pp(y)       # 摆到画面里的高度
+FREE = lambda x, y: x + .391 * y > -690        # 再往左是后院：房子由她自己摆（12-26），固定的不占那片地
 begin(); M = mats(); G = geos(); i = 0
 rows = np.array([-230, -146, -62, 22, 106, 190, 274.])
 for ri, y in enumerate(rows):
@@ -17,7 +18,7 @@ for ri, y in enumerate(rows):
     while x > -900:
         w = R(92, 122); cx = x - w / 2; z = float(hz(cx, y)); i += 1
         if hz0(cx, y) < 400 and rng.random() < .94:
-            with W.At2(G, (cx, y, z), 1.55 * float(pp(y)), R(-.1, .1)) as t: a_, b_, _ = R(36, 42), [30, 46, 34, 48][i % 4] + R(-3, 4), R(.6, .85); HUTS and W.hut(w / 1.55, a_, b_, sd=i)
+            with W.At2(G, (cx, y, z), 1.55 * float(pp(y)), R(-.1, .1)) as t: a_, b_, _ = R(36, 42), [30, 46, 34, 48][i % 4] + R(-3, 4), R(.6, .85); HUTS and FREE(cx, y) and W.hut(w / 1.55, a_, b_, sd=i)
         x -= w + R(4, 22)
 # 再往后几排，越远越小
 r3 = np.random.default_rng(77); q3 = lambda a, b: a + (b - a) * r3.random()
@@ -26,7 +27,7 @@ for ri, y in enumerate((330, 388, 446, 510, 590, 690)):
     while x > -980:
         w = q3(92, 122) * p; cx = x - w / 2
         if hz0(cx, y) < 400 and r3.random() < .86:
-            with W.At2(G, (cx, y, float(hz(cx, y))), 1.55 * p, q3(-.1, .1)) as t: HUTS and W.hut(w / 1.55 / p, q3(36, 42), [30, 46, 34, 48][int(4 * r3.random())] + q3(-3, 4), sd=300 + ri * 40 + int(-x) % 37)
+            with W.At2(G, (cx, y, float(hz(cx, y))), 1.55 * p, q3(-.1, .1)) as t: a_, b_ = q3(36, 42), [30, 46, 34, 48][int(4 * r3.random())] + q3(-3, 4); HUTS and FREE(cx, y) and W.hut(w / 1.55 / p, a_, b_, sd=300 + ri * 40 + int(-x) % 37)
         x -= w * q3(1.05, 1.5)
 # 坡顶的水塔
 bx, by_ = -600, 300; z = float(hz(bx, by_)) - 4

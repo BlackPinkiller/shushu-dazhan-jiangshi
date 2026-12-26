@@ -11,7 +11,7 @@ export const MyGun = {
   mySync() { const s = this.my, r = this.me, main = this.gid(r), hot = s.off && heavy(main), g = hot ? this.sid(r) : main; if (s.g !== g) { s.g = g; s.G = GUN[g]; s.type = GUN[g].line; s.mag = GUN[g].mag || 1; s.rl = 0; s.bn = 0; s.fire = 0; } s.am = GUN[g].ammo[r.am] && !hot && r.amg === g ? r.am : 0; s.it = this.itm(hot ? r.side : r.gun); s.K = this.kOf(r, g); s.K.acc = Math.max(0, s.K.acc); },
   myHeat(dt) { const s = this.my, H = heatOf(this.gid(this.me)); if (!H) { s.hot = 0; s.off = 0; return; } if (!s.off && s.fire && this.phase === 'night') s.hot = Math.min(1, s.hot + dt / H[0] * (1 - (this.meK?.heat || 0))); else s.hot = Math.max(0, s.hot - dt / H[1]); if (!s.off && s.hot >= 1) { s.off = 1; this.mySync(); this.emit('hot', { i: -1 }); } else if (s.off && s.hot < .22) { s.off = 0; this.mySync(); } },
   // 准星在 (tx, ty) 时枪口该朝哪；够不着（塔后面、城墙顶上）就是 null
-  myAim(tx, ty) { const x = 36, y = this.wallH + this.my.y + Z * SHY + 26, a = Math.atan2(ty - y, tx - x), up = (ty - this.wallH) / SHY; return tx < x || a < LO || a > HI || up > 0 && tx < up * SHX + 10 ? null : a; },
+  myAim(tx, ty) { const x = 36, y = this.wallH + this.my.y + Z * SHY + 26, a = Math.atan2(ty - y, tx - x), up = (ty - this.wallH) / SHY; if (heavy(this.my.g) ? tx < x || a < LO : tx < -4) return null; return a > HI || up > 0 && tx < up * SHX + 10 ? null : heavy(this.my.g) ? a : Math.max(-1.52, tx < x + 6 ? -1.52 : a); },        // 拿轻武器的能探出身子往墙根打
   // 手动的时候能不能从这儿开始打：城墙上、塔后面留给点鼠鼠和拖画面，别处都行
   myCan(tx, ty) { const up = (ty - this.wallH) / SHY; return tx >= 36 && !(up > 0 && tx < up * SHX + 10); },
   // 手动的时候子弹往哪儿落（12-26 她说“应该让他的射击范围自动框在有效范围里, 就算瞄准到外面也不影响”）：准星在天上、村子、墙上，都收到路上最近的地方。
@@ -20,16 +20,16 @@ export const MyGun = {
     for (const b of this.air()) { const X = b.x + b.z * SHX, Y = b.y + b.z * SHY; if (b.st < 8 && Math.hypot(X - tx, Y - ty) < 130 && this.myAim(X, Y) !== null && this.myAim(tx, ty) !== null) return [tx, ty, 1]; }
     const gy = this.wallH + this.my.y + Z * SHY + 26; let X = Math.min(tx, this.spawnX + 20), hi = SHY * .98;
     for (let l = 0; l < LANES; l++) { const z = (l + .5) / LANES, t = this.topAt(l, X - z * SHX); if (t > 4) hi = Math.max(hi, z * SHY + t + 14); } for (const i of this.el) if (i < this.n && !this.st[i] && this.type[i] > 8 && Math.abs(this.sx(i) - X) < this.r[i] * 1.2 + 8) hi = Math.max(hi, this.z[i] * SHY + this.y[i] - this.r[i] + this.bodyH(i));
-    const Y = clamp(ty, 3, hi), up = (Y - this.wallH) / SHY; return [Math.max(X, 36 + (gy - Y) / Math.tan(-LO), up > 0 ? up * SHX + 12 : 0), Y, 0];
+    const Y = clamp(ty, 3, hi), up = (Y - this.wallH) / SHY; return [Math.max(X, heavy(this.my.g) ? 36 + (gy - Y) / Math.tan(-LO) : 4, up > 0 ? up * SHX + 12 : 0), Y, 0];
   },
-  myStep(dt) {
+  myStep(dt) { if (this.mute0) return;
     const s = this.my; if (this.gid(this.me) !== (s.off ? s.mg0 : s.g) || (s.kT = (s.kT || 0) - dt) < 0) { s.kT = 1; if (!s.off) s.mg0 = this.gid(this.me); this.mySync(); } this.myHeat(dt); const G = s.G, rain = this.rain > 0; s.rec *= .82; s.cd -= dt; if (s.rl > 0) s.rl -= dt * this.rlK2(s); if (s.heat > 0) s.heat = Math.max(0, s.heat - dt * .16);
-    let x = s.tx, y = s.ty, go = s.on; if (this.myAuto) { const p = this.myFind(dt); go = 0; if (p) { [x, y] = p; s.bu = (s.bu ?? 1) - dt; if (s.bu < -s.gap || !(s.gap >= 0)) { s.bu = rr(.6, 1.2); s.gap = s.bu * 2.2 * rr(.8, 1.2); } go = rain || s.bu > 0 ? 1 : 0; } else x = -1e4; }
-    let sky = 0, a = null; const hand = !this.myAuto; if (this.phase !== 'lost') { if (hand) { [x, y, sky] = this.mySpot(x, y); a = Math.atan2(y - this.wallH - s.y - Z * SHY - 26, x - 36); } else a = this.myAim(x, y); }
+    let x = s.tx, y = s.ty, go = s.on; if (this.myAuto) { const p = this.myFind(dt); go = 0; if (p) { [x, y] = p; s.bu = (s.bu ?? 1) - dt; if (s.bu < -s.gap || !(s.gap >= 0)) { s.bu = rr(.6, 1.2); s.gap = heavy(s.g) ? s.bu * 2.2 * rr(.8, 1.2) : 0; } go = rain || s.bu > 0 ? 1 : 0; } else x = -1e4; }
+    let sky = 0, a = null; const hand = !this.myAuto; if (this.phase !== 'lost') { if (hand) { [x, y, sky] = this.mySpot(x, y); a = Math.max(-1.52, Math.atan2(y - this.wallH - s.y - Z * SHY - 26, Math.max(1, x - 36))); } else a = this.myAim(x, y); }
     // 点一下也要打出一发：枪口还没转到，记着，转到了再打
     if (hand) { if (s.on && !s.was) s.q = .4; s.was = s.on; if (s.q > 0) { s.q -= dt; go = 1; } } else s.q = 0;
     s.aimT = a ?? -.2; const d = s.aimT - s.aim; s.aim += hand ? clamp(d * .45, -dt * 14, dt * 14) : clamp(d * .3, -dt * 7, dt * 7); if (!go || a === null || Math.abs(d) > (hand ? .25 : .12)) { if (s.cd < 0) s.cd = 0; s.fire = 0; return; }
-    if (s.rl > 0) { s.fire = 0; return; } s.fire = 1; const rof = G.mag < 2 && G.rpm < 60 ? 60 / G.rpm / this.rlK2(s) : 60 / G.rpm * (G.id === 'c96' && hand ? .34 : 1); if (G.kind === 'fire') { s.fire = 0; return; } let g = 0; while (s.cd <= 0 && g++ < 6) { if (s.mag <= 0) { if (!this.feed(s)) { s.cd = 1; s.fire = 0; return; } s.mag = G.mag || 1; if (G.mag > 1) { s.rl = G.rl; s.fire = 0; this.emit('reload', { i: -1 }); return; } } s.mag--; s.cd += rof / (rain ? 2 : 1); s.bn++; s.rec = 1; s.q = 0; s.heat = Math.min(1, s.heat + .0035); const A = G.ammo[s.am]; if (A.W && !A.dep || G.kind === 'lob' || A.fire) this.myLob(s, G, A, x, y); else this.myShot(s, G, A, x, y, hand, sky); }
+    if (s.rl > 0) { s.fire = 0; return; } s.fire = 1; const rof = G.mag < 2 && G.rpm < 60 ? 60 / G.rpm / this.rlK2(s) : 60 / G.rpm * (G.id === 'c96' && hand ? .45 : 1); if (G.kind === 'fire') { s.fire = 0; return; } let g = 0; while (s.cd <= 0 && g++ < 6) { if (s.mag <= 0) { if (!this.feed(s)) { s.cd = 1; s.fire = 0; return; } s.mag = G.mag || 1; if (G.mag > 1) { s.rl = G.rl; s.fire = 0; this.emit('reload', { i: -1 }); return; } } s.mag--; s.cd += rof / (rain ? 2 : 1); s.bn++; s.rec = 1; s.q = 0; s.heat = Math.min(1, s.heat + .0035); const A = G.ammo[s.am]; if (A.W && !A.dep || G.kind === 'lob' || A.fire) this.myLob(s, G, A, x, y); else this.myShot(s, G, A, x, y, hand, sky); }
   },
   rlK2(s) { return Math.max(.3, 1 + s.K.rl + (this.vol > 0 ? .5 : 0)); },
   // 榴弹、炮弹：从枪口飞过去，路上有挡着的就在它身上炸

@@ -114,10 +114,10 @@ export const Rats = {
     if (won) for (const s of this.slots) if (s.r) { const k = Math.max(0, s.kills - (s.k0 ?? s.kills)); s.r.kills += k; s.k0 = s.kills; } this.shiftDay(); this.morDay(won); if (this.auto.learn) for (const r of this.rats) if (this.canLearn(r)) this.autoPick(r); this.sync();
   },
   well(r) { r.hurt = 0; r.sev = 0; r.heal = 0; r.hc = ''; r.pri = 0; r.hp = Math.max(r.hp, 70); if (this.topFx('医务室', 'xpb')) this.gain(r, r.job, .2 * (XPH[r.lv + 1] - XPH[r.lv] || 0) * .3); const k = r.bk; r.bk = ''; if (k && k !== '休息' && this.seated(k).length < this.seatCap(k)) r.at = k; else if (k) r.at = '休息'; },
-  // 换班：困了的下去睡，睡足的、闲着又会这个的顶上
+  // 换班：困了的下去睡，睡足的、闲着又会这个的顶上。没有能顶的就接着熬
   shiftDay() {
     if (!this.tiredOn || !this.auto.rot) return; for (const r of this.rats) if (r.bk && r.at === '休息' && !r.hurt && r.en >= 82) { const k = r.bk; r.bk = ''; if (this.seated(k).length < this.seatCap(k)) r.at = k; else { const q = this.seated(k).find(q => q.sub === r.id); if (q) { q.at = '休息'; q.sub = 0; r.at = k; this.swapGun(q, r); } } }
-    for (const r of this.rats) if (!r.hurt && !r.out && r.at !== '休息' && r.at !== '探索队' && !r.rt && r.en < 24) { const k = r.at, j = SEAT[k][1], q = this.rats.filter(q => q.at === '休息' && !q.hurt && !q.bk && q.en > 70).sort((a, b) => this.lvOf(b, j) - this.lvOf(a, j))[0]; r.bk = k; r.at = '休息'; if (q) { q.at = k; q.sub = r.id; this.swapGun(r, q); } }
+    for (const r of this.rats) if (!r.hurt && !r.out && r.at !== '休息' && r.at !== '探索队' && !r.rt && r.en < 24) { const k = r.at, j = SEAT[k][1], q = this.rats.filter(q => q.at === '休息' && !q.hurt && !q.bk && q.en > 70).sort((a, b) => this.lvOf(b, j) - this.lvOf(a, j))[0]; if (!q) continue; r.bk = k; r.at = '休息'; q.at = k; q.sub = r.id; this.swapGun(r, q); }
   },
   // ---- 经验 ----
   gain(r, job, h) { if (!job || !(h > 0)) return false; r.px[job] = (r.px[job] || 0) + h; const up = this.regrade(r); if (up) { FX.delete(r); this.lvUp.push(r.id); this.emit('lvup', { id: r.id, lv: r.lv }); if (this.auto.learn && !r.me) this.autoPick(r); } return up; },

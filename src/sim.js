@@ -14,7 +14,7 @@ const DAZE = 2.4; export const GRAV_R = 520;
 
 // ---------- 数值 ----------
 // 难度：HH 是第几小时，H 是那时候一夜尸潮多少只（tools/tune.mjs 拿“那时候该有的家当”打出来的，尸墙堆多高照设计稿的曲线），中间按对数插。run 尸潮跑多快、dur 多少秒涌完、tough 从走到哪一步起难死多少、往前挤得多使劲、sm 前些夜尸潮之前那几拨 [至少多少只, 走得快多少, 远处那段再快多少, 头一拨天黑前几秒上路, 一拨跟一拨少隔几秒]
-export const TU = Object.assign({ HH: [0, .1, .25, .5, 1, 1.9, 2.9, 4, 5.6, 8, 12, 17, 24, 32, 41, 51, 62, 75, 88, 100, 130], H: [10, 16, 26, 60, 120, 260, 420, 700, 1100, 1900, 3400, 5600, 8200, 11500, 15500, 20000, 25500, 32000, 39000, 46000, 60000], Hk: 1, run: 1.9, rung: .3, far: 1.2, late: .9, nearN: 2500, hold: 8, holdX: 520, sm: [6, .5, 1, 4.5, 2], dur: 9, br: [.005, .06], rn: [.06, .7], tough: [8, .1, .15] }, globalThis.TUNE || {});
+export const TU = Object.assign({ HH: [0, .1, .25, .5, .75, 1.2, 2, 3, 4.5, 6.5, 9, 13, 18, 25, 34, 45, 60, 78, 98, 130], H: [8, 14, 26, 90, 250, 310, 340, 430, 600, 780, 1080, 1900, 4900, 11200, 15200, 18400, 21400, 24400, 27800, 34000], Hk: 1, run: 1.9, rung: .3, far: 1.2, late: .9, nearN: 2500, hold: 8, holdX: 520, sm: [6, .5, 1, 4.5, 2], dur: 9, br: [.005, .06], rn: [.06, .7], tough: [8, .1, .15] }, globalThis.TUNE || {});
 // 空着、还没架过武器的位置在哪一排
 const ROWX = { front: -40, mid: -158, back: -250, tower: -50 };
 export const WALLMAX = 12;
@@ -31,7 +31,7 @@ const young = p => clamp(1 - (p - 1) / 3);
 export const nightPlan = N => {
   const h = hourOf(N), n = pace(N), T0 = 50 + Math.min(n, 10) * 5, T = T0 + 8, tH = T0 * .45, H = Math.max(6, Math.round(TU.Hk * hordeOf(h) * (N % 4 === 2 ? .9 : N % 4 === 0 ? 1.07 : 1))), sm = [], on = k => N >= FN[k];
   const fl = Math.max(0, n - pace(FN.crow)), vu = on('vult') ? 1 + ((n - pace(FN.vult)) * 1.2 | 0) : 0, cr = k => Math.min(18, Math.round(k * (1.6 + 1.7 * fl))), birds = !on('crow') ? [] : [{ t: tH * .3, c: cr(1), v: 0 }, { t: tH + 1, c: cr(1.4), v: vu }, { t: tH + (T - tH) * .5, c: cr(1), v: vu }];
-  for (let t = 1.5, i = 0; t < tH - 7; t += 7.5 - TU.sm[4] * young(n) + rr(-1, 1), i++) sm.push({ t, n: Math.round(Math.max(TU.sm[0] * n / 2, H * .05) * (.7 + .3 * young(n) + (.4 - .05 * young(n)) * i)) });
+  for (let t = 1.5, i = 0; t < tH - 7; t += 7.5 - TU.sm[4] * young(n) + rr(-1, 1), i++) sm.push({ t, n: Math.round(Math.max(Math.min(TU.sm[0] * n / 2, H * .12), H * .05) * (.7 + .3 * young(n) + (.4 - .05 * young(n)) * i)) });
   const E = elitePlan(N, tH, T);
   return { n: N, T, late: TU.late2 ?? 150, tH, H, birds, el: E.list, elT: E.types, small: sm, small0: sm.map(q => q.t), all: H + sm.reduce((a, q) => a + q.n, 0), dur: TU.dur + Math.min(n, 12) * .8,
     run: on('run') ? Math.min(.05 + TU.rn[0] * n, TU.rn[1]) : 0, brute: on('brute') ? Math.min(.004 + TU.br[0] * n, TU.br[1]) : 0, gas: on('gas') ? Math.min(.012 + .0018 * n, .03) : 0, helm: on('helm') ? Math.min(.06 + .035 * (n - pace(FN.helm)), .22) : 0, dog: on('dog') ? Math.min(.05 + .02 * (n - pace(FN.dog)), .14) : 0, split: on('split') ? .012 : 0, fireman: on('fireman') ? .02 : 0 };

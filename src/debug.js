@@ -1,13 +1,14 @@
 // 调试面板：F2 或者右上角“调试”。第一次动手脚之前自动备份一份存档，随时能恢复
-import { GUN, LINES, SKILLS, SLOTS, TYPES, EL, BOSS, WALLMAX, fmt, clamp } from './sim.js'; import { SUP } from './support.js'; import { ROWN, LINE } from './arms.js'; import { clsName } from './rats.js'; import { FOOD, CROP } from './camp.js'; import { WX, SEASON, SLEN } from './weather.js'; import { BUILD } from './build.js'; import { POST } from './post.js'; import { Sky } from './sky.js';
+import { GUN, SKILLS, TYPES, EL, BOSS, WALLMAX, fmt, clamp } from './sim.js'; import { SUP } from './support.js'; import { ROWN } from './arms.js'; import { XPH } from './rats.js'; import { nameOf, RES } from './goods.js'; import { WX, SEASON, SLEN } from './weather.js'; import { BLD } from './site.js'; import { SUB } from './stage.js'; import { Sky } from './sky.js'; import { refresh } from './uikit.js';
 let G, S, api, box = null, KEY, tab = 'main', acc = 0, fps = 60, last = 0, tbl = null, info = null, shot = {};
 const el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h !== undefined) e.innerHTML = h; return e; };
 const TAB = { main: '进度', spawn: '召唤', rats: '鼠鼠状态', save: '存档' };
 const bak = () => { try { if (!localStorage.getItem(KEY + '-debug')) { api.save(); const s = localStorage.getItem(KEY); if (s) localStorage.setItem(KEY + '-debug', s); } } catch (e) { } };
-const act = fn => () => { bak(); fn(); api.save(); };
+const act = fn => () => { bak(); fn(); refresh(); api.save(); };
 const btn = (t, fn, c = '') => { const b = el('button', c, t); b.onclick = fn; return b; };
 const row = (name, ...L) => { const r = el('div', 'dr'); r.append(el('b', '', name), ...L); return r; };
-const night = n => { S.boss = null; S.bossQ.length = 0; S.bossK = 0; S.night = clamp(n | 0, 1, 999); S.toDay(false); };
+const night = n => { S.boss = null; S.bossQ.length = 0; S.bossK = 0; S.night = clamp(n | 0, 1, 999); S.setNight(); S.toDay(false); };
+const made = k => { const L = BLD[k].L.length; if (S.at_[k] === undefined && !BLD[k].fix) { for (let i = 0; i < 13; i++) if (S.fitsAt(k, i)) { S.at_[k] = i; break; } if (S.at_[k] === undefined) return; } S.b[k] = L; };
 const need = () => { if (S.phase !== 'night') S.startNight(); };
 export const Debug = {
   get on() { return !!box; },
@@ -17,23 +18,23 @@ export const Debug = {
     box.innerHTML = ''; tbl = info = null; const h = el('div', 'dh'); for (const k in TAB) h.append(btn(TAB[k], () => { tab = k; this.draw(); }, tab === k ? 'on' : '')); h.append(btn('×', () => this.toggle(), 'x')); box.append(h); const b = el('div', 'db'); box.append(b); this[tab](b); info = el('div', 'di'); box.append(info); this.info();
   },
   main(b) {
-    const inp = el('input'); inp.type = 'number'; inp.min = 1; inp.value = S.night; const lv = () => { if (S.wall < WALLMAX) S.wall++; };
-    b.append(row('零件', ...[1e4, 1e6, 1e8].map(v => btn('+' + fmt(v), act(() => { S.money += v; })))), row('研发点', ...[1e4, 1e6, 1e8].map(v => btn('+' + fmt(v), act(() => S.addRP(v))))),
-      row('解锁', btn('全部武器、支援、技能', act(() => { for (const id of [...Object.keys(GUN), ...Object.keys(SUP), ...Object.keys(SKILLS).filter(k => !SKILLS[k].items)]) S.done.add(id); for (const id in SUP) if (SUP[id].bp) S.bpS[id] = 9; for (const id in SUP) { S.sown[id] = 1; if (!SUP[id].next) S.sup[SUP[id].line] = id; } S.curs = { gun: null, sup: null, sk: null }; S.pts = {}; }))),
-      row('营地', btn('食材各 +10', act(() => { for (const f in FOOD) S.camp.food[f] = (S.camp.food[f] || 0) + 10; })), btn('全部种子', act(() => { S.camp.seed = Object.keys(CROP); S.camp.hens = Math.max(6, S.camp.hens); })), btn('图纸碎片 ×5', act(() => S.shardIn('top', 5))), btn('指挥官 +5 级', act(() => { S.cmd.lv = Math.min(30, S.cmd.lv + 5); })), btn('小分队立即返回', act(() => { for (const s of [...S.sqs]) { s.back = S.night; if (S.phase !== 'day') S.sqHome(s); else S.pt = Math.max(S.pt, S.dayLen - 13); } }))),
+    const inp = el('input'); inp.type = 'number'; inp.min = 1; inp.value = S.night; const inv = el('select'); inv.innerHTML = [...Object.keys(GUN), ...Object.keys(SUP)].map(g => `<option value="${g}">${nameOf(g)}</option>`).join(''); const sub = el('select'); sub.innerHTML = SUB.map((q, i) => `<option value="${q.n0}" ${i === S.siN ? 'selected' : ''}>${q.big}　${q.n}</option>`).join('');
+    b.append(row('材料', ...[100, 1000, 100000].map(v => btn('全部 +' + fmt(v), act(() => { for (const k in RES) S.res[k] += v; })))), row('阶段', sub, btn('跳转', act(() => night(+sub.value)))),
+      row('研究', btn('完成当前项目', act(() => { if (S.cur) { (S.pts ||= {})[S.cur] = 1e12; S.labStep(.1); } })), btn('全部武器', act(() => { for (const g in GUN) S.done.add(g); }))), row('武器', inv, btn('获得 1 件', act(() => S.itNew(inv.value, 2))), btn('获得 5 件', act(() => { for (let i = 0; i < 5; i++) S.itNew(inv.value, 2); }))),
+      row('鼠鼠', btn('+1 只', act(() => S.join(S.ratNew()))), btn('+10 只', act(() => { for (let i = 0; i < 10; i++) S.join(S.ratNew()); })), btn('等级 +1', act(() => { for (const r of S.rats) { r.lv = Math.min(10, (r.lv || 0) + 1); if (r.job) r.px[r.job] = Math.max(r.px[r.job] || 0, XPH[r.lv]); } for (const r of S.rats) S.regrade(r); })), btn('全部恢复', act(() => { for (const r of S.rats) { r.hurt = 0; r.en = 100; r.hp = 100; } S.sync(); }))),
+      row('营地', btn('完成当前建造', act(() => { for (const u of [...S.ups]) u.left = .01; S.upStep(1); })), btn('全部建造', act(() => { for (const k in BLD) made(k); S.sync(); })), btn('小队立即返回', act(() => { for (const q of S.sqs) if (q.st === 'out') q.back = S.cyc; S.scoutDay(); }))),
       row('天气', ...Object.keys(WX).map(k => btn(WX[k].n, act(() => { S.wx.L[S.night] = k; S.wxSet(); S.boltQ.length = 0; if (S.phase === 'night') S.wxNight(); Sky.set(S); })))), row('季节', ...SEASON.map((q, i) => btn(q.n, act(() => { let n = S.night; do n++; while ([2, 3, 0, 1][((n - 1) / SLEN | 0) % 4] !== i); night(n); Sky.set(S); }))), btn('积雪', act(() => { S.wx.snow = S.wx.snow > .3 ? 0 : .8; })), btn('落雷', act(() => { need(); S.strike(); }))),
-      row('后勤', btn('全部建造', act(() => { for (const id in BUILD) { while (S.bN(id) < S.bMax(id)) { S.camp.b[id] = S.bN(id) + 1; if (id === 'apple' || id === 'pear') S.camp.tree.push({ k: id, n: S.night - 9 }); } } S.wxSet(); })), btn('岗位 +1 级', act(() => { for (const k in POST) S.camp.post[k] = Math.min(5, S.postLv(k) + 1); S.tune(); })), btn('自动安排', act(() => { S.autoP = 1; S.postDay(); })), ...[1, 2, 3, 4].map(k => btn(`营地 ${k}`, () => { S.camp.sz = k; S.emit('grow', { k }); }))),
-      row('城墙', btn('+1 级', act(lv)), btn('满级', act(() => { S.wall = WALLMAX; }))),
-      row('夜数', inp, btn('跳转', act(() => night(+inp.value || 1)))), row('Boss 夜', ...[10, 20, 30, 40, 50].map(n => btn(n, act(() => night(n))))),
-      row('时间', btn('天黑', act(() => { if (S.phase === 'day') S.startNight(); })), btn('尸潮', act(() => { need(); S.pt = Math.max(S.pt, S.plan.tH - 9.5); })), btn('天亮', act(() => { need(); S.pt = Math.max(S.pt, S.plan.T + S.plan.late - .1); }))),
-      row('倍速', ...[.25, .5, 1, 5, 10].map(v => { const q = btn('×' + v, () => { G.speed = v; for (const o of q.parentNode.querySelectorAll('button')) o.classList.toggle('on', o === q); document.querySelectorAll('[data-sp]').forEach(o => o.classList.toggle('on', +o.dataset.sp === v)); }, G.speed === v ? 'on' : ''); return q; })),
+      row('城墙', btn('+1 级', act(() => { if (S.wall < WALLMAX) S.wall++; S.sync(); })), btn('满级', act(() => { S.wall = WALLMAX; S.sync(); }))), row('塔顶', ...[1, 2, 3, 4].map(k => btn(k + ' 级', act(() => { S.twr = k; })))),
+      row('夜数', inp, btn('跳转', act(() => night(+inp.value || 1)))),
+      row('时间', btn('天黑', act(() => { if (S.phase === 'day') S.startNight(); })), btn('尸潮', act(() => { need(); S.pt = Math.max(S.pt, S.plan.tH - 9.5); })), btn('天亮', act(() => { need(); for (let i = S.n - 1; i >= 0; i--) S.del(i); S.queue.length = 0; S.pt = Math.max(S.pt, S.plan.T + S.plan.late - .1); }))),
+      row('倍速', ...[.25, .5, 1, 5, 10].map(v => { const q = btn('×' + v, () => { G.dbg = 1; G.speed = v; for (const o of q.parentNode.querySelectorAll('button')) o.classList.toggle('on', o === q); }, G.speed === v ? 'on' : ''); return q; })),
       row('开关', ...[['god', '无敌'], ['freeCd', '技能无冷却'], ['mute1', '停止开火'], ['frz', '丧尸不动']].map(([k, t]) => { const q = btn(t, () => { bak(); S[k] = S[k] ? 0 : 1; if (k === 'freeCd') for (const c in S.cd) S.cd[c] = 0; q.classList.toggle('on', !!S[k]); }, S[k] ? 'on' : ''); return q; })));
   },
   spawn(b) {
     const put = (ty, n) => act(() => { need(); for (let i = 0; i < n; i++) if (ty > 3) S.spawnElite(ty); else S.add(ty, S.spawnX + Math.random() * 260, (Math.random() * 10) | 0); });
     b.append(row('普通', btn('100', put(0, 100)), btn('500', put(0, 500)), btn('2000', put(0, 2000))), row('种类', ...[1, 2, 3].map(t => btn({ 1: '疾行 ×20', 2: '巨汉 ×5', 3: '胀气 ×10' }[t], put(t, { 1: 20, 2: 5, 3: 10 }[t])))), row('高级', ...Object.keys(EL).map(t => btn(EL[t].name, put(+t, 1)))),
       row('飞行', btn('尸鸦 ×8', act(() => { need(); S.flock({ c: 8, v: 0 }); })), btn('秃鹫', act(() => { need(); S.flock({ c: 0, v: 1 }); }))),
-      row('Boss', ...BOSS.map((B, k) => btn(B.name, act(() => { need(); if (S.boss) { const o = S.boss; if (o.bird) S.birds.splice(S.birds.indexOf(o.bird), 1); else { const i = S.el.find(j => S.id[j] === o.id); S.boss = null; if (i !== undefined) S.del(i); } S.boss = null; } S.bossQ = [{ k, t: 0, n: S.night, hp: 1 }]; S.bossUp = true; S.spawnBoss(S.bossQ[0]); })))),
+      row('Boss', ...BOSS.map((B, k) => btn(B.name, act(() => { need(); if (S.boss) { const o = S.boss; if (o.bird) S.birds.splice(S.birds.indexOf(o.bird), 1); else { const i = S.el.find(j => S.id[j] === o.id); S.boss = null; if (i !== undefined) S.del(i); } S.boss = null; } S.bossQ = [{ k, t: 0, n: S.night, hp: 1 }]; S.spawnBoss(S.bossQ[0]); })))),
       row('Boss 血量', btn('减到一半', act(() => this.bhp(.5))), btn('减到 1%', act(() => this.bhp(.01)))), row('清场', btn('清除全部丧尸', act(() => { const o = S.boss; S.boss = null; for (let i = S.n - 1; i >= 0; i--) S.del(i); S.birds.length = S.queue.length = S.hurl.length = 0; if (o) S.bossQ.shift(); S.gridN = 0; }))));
   },
   bhp(u) { const b = S.boss; if (!b) return; if (b.bird) b.bird.hp = Math.min(b.bird.hp, b.mhp * u); else { const i = S.el.find(j => S.id[j] === b.id); if (i !== undefined) S.hp[i] = Math.min(S.hp[i], b.mhp * u); } },

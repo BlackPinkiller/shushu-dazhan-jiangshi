@@ -1,7 +1,6 @@
 // 墙上的鼠：在岗位上打枪、扔手榴弹、装炮、喷火；白天各干各的。帧都是 tools/paint/ 离线画好的：平时的在 art/rats，上墙打仗的在 art/units
 import { clamp } from './core.js';
 import { SHX, SHY, RK } from './sim.js';
-import { DD, NY } from './arms.js';
 import { MUZ, AIMS } from './muzzle.js';
 const R = Math.random, rr = (a, b) => a + (b - a) * R();
 export const whoOf = s => s.g ? s.who || 'x' : null;
@@ -15,7 +14,7 @@ const GAP = [.53, .07, -.39, -.85], back = p => p[0] < -204 && p[1] > -1.3 && p[
 const cell = (k, aim) => { const [a, b, n] = AIMS[k], u = clamp(Math.round((-aim - a) / (b - a) * (n - 1)), 0, n - 1); return [u, clamp(aim + a + (b - a) * u / (n - 1), -.3, .3)]; };
 // 岗位上不归鼠拿着的东西：[图, 横, 竖, 转, 红不红]。held：鼠正拿着枪；worn：头盔在头上
 export function gear(s, held, worn) {
-  const G = s.G, id = s.g, P = MUZ[id], o = [], k = G.kind;
+  const G = s.G, id = s.g, P = MUZ[id], o = [], k = G.kind; if (!P) return o;
   if (P.p) { const q = -(k === 'hmg' ? 1.7 : 2.4) * s.rec, c = Math.cos(s.aim), n = Math.sin(s.aim); o.push([id + 'b', 0, 0, 0], [id + 'g', P.p[0] * RK + c * q, P.p[1] * RK + n * q, s.aim, s.heat]); if (k === 'cram' && !held) o.push(['aaboxb', 0, 0, 0]); }
   else if (k === 'mortar' || k === 'clip') o.push([id + 'b', 0, -1.4 * s.rec, 0]); else if (!held) o.push([id + 'r', 0, 0, 0]);
   if (!worn) o.push([`hat${G.hat}h`, k === 'fire' || k === 'stick' || k === 'lob' || k === 'rg' || k === 'tube' ? -7 : 0, 0, 0]); return o;
@@ -27,7 +26,7 @@ export class Mate {
   post(s) { return [s.x, s.z]; }
   go(x, z, then) { let a = [this.x, this.z]; for (const c of this.q) if (c.go) a = [c.x, c.z]; for (const p of way(a, [x, z])) this.q.push({ go: 1, x: p[0], z: p[1] }); if (then) this.q.push(then); return this; }
   day(sim, all) { // 白天的打算：每次不一样
-    const s = sim.slots[this.i]; this.q.length = 0; const u = R(), dd = all[DD], ny = all[NY], nap = { do: 'nap', t: 99 }, home = () => this.go(...this.post(s), { ...nap });
+    const s = sim.slots[this.i]; this.q.length = 0; const u = R(), dd = all.find(m => m.who === 'dd' && m.act !== 'gone'), nap = { do: 'nap', t: 99 }, home = () => this.go(...this.post(s), { ...nap });
     this.who = this.kin(s);
     this.q.push({ do: 'idle', t: rr(.3, 1.4) });
     if (s.row === 'tower' || (this.who === 'x' && R() < .55)) { this.q.push(u < .4 ? { do: 'look', t: rr(2, 5) } : { do: 'wash', t: rr(2, 4) }, { ...nap }); return; }      // 塔顶那只不下来；别的也不会一窝蜂地乱走
@@ -35,7 +34,7 @@ export class Mate {
       if (u < .4) { this.go(rr(-76, -64), rr(.2, .8), { do: 'look', t: rr(1.6, 3) }); if (R() < .6) this.go(rr(-84, -66), rr(.3, .95), { do: 'dig', t: rr(.8, 1.6) }); home(); }
       else if (u < .7) this.go(NEST[0] - 3, NEST[1] + .004, nap);
       else { this.q.push({ do: 'wash', t: rr(2, 3.6) }); home(); }
-    } else if (this.who === 'ny') {
+    } else if (this.who === 'ny' && dd) {
       if (u < .36) { this.go(BOWL[0] - 15, BOWL[1], { do: 'eat', t: rr(3, 5) }); this.q.push({ do: 'near', to: dd }); }
       else if (u < .64) { this.go(NEST[0] + 12, NEST[1] - .02, { do: 'dig', t: rr(2, 3.4) }); if (R() < .6) this.go(NEST[0] + 2, NEST[1] - .004, nap); else this.q.push({ do: 'near', to: dd }); }
       else this.q.push({ do: 'near', to: dd }, { do: 'wash', t: 2.4 });

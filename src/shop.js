@@ -9,7 +9,7 @@ export const Shop = {
   shopLv() { return this.seated('工坊').reduce((a, r) => Math.max(a, this.lvOf(r, '工匠')), 0); },
   get odds() { return oddsOf(this.shopLv() * .33 + Math.max(0, this.bLv('shop') - 1) * .25, this.topFx('工坊', 'fine')); },
   // 缺什么造不了；空就是能造
-  makeWhy(id) { const c = clsOf(id), l = this.bLv('shop'); if (!l) return '需要工坊'; if (!this.know(id)) return '无图纸'; const h = atOf(id); if ((heavy(id) || h > 9) && l < 2 && id !== 'vickers' && id !== 'stokes') return '工坊 2 级'; if (h > 40 && l < 3) return '工坊 3 级'; if (c === 'sup' && h > 50 && !this.bLv('cast')) return '铸炮车间'; return ''; },
+  makeWhy(id) { const c = clsOf(id), l = this.bLv('shop'); if (!l) return '需要工坊'; if (!this.know(id)) return '无图纸'; const h = atOf(id); if ((heavy(id) || h > 9) && l < 2 && id !== 'vickers' && id !== 'stokes') return '工坊 2 级'; if (h > 40 && l < 3) return '工坊 3 级'; if (c === 'sup' && h > 50 && l < 4) return '工坊 4 级'; return ''; },
   costOf(id) { const c = { ...costOf(id) }, k = (1 - this.topFx('工坊', 'cost')) * (1 - (atOf(id) > this.hourN - 3 ? this.topFx('研究所', 'ncost') : 0)); c.part = Math.round(c.part * k); for (const q in c) if (!c[q]) delete c[q]; return c; },
   // 一批弹药：零件、几份
   batch(id, k = 0) { const B = CL[clsOf(id)].bat, f = .5 + .5 * Math.min(1, this.hourN / 1.2); return B ? { part: Math.max(1, Math.round(B[0] * f * (1 + .5 * k))), n: Math.round(B[1] * (1 + .3 * this.bLv('ammo') + this.nearK('shop', 'ammo')) * (this.topFx('工坊', 'bulk') || 1)), work: B[0] * 5 * (1 + .3 * k) } : null; },
