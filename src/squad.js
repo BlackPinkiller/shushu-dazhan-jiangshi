@@ -3,14 +3,14 @@
 import { GUN } from './arms.js'; import { POWER } from './power.js'; import { clsOf, QJAM } from './goods.js';
 const cl = (v, a, b) => Math.max(a, Math.min(b, v));
 // 枪多重（公斤），真的数。投掷的是一身弹：手榴弹八颗、枪榴弹连枪
-const KGS = { c96: 1.1, gew98: 4.1, leef: 4.1, m1: 4.3, stg44: 4.6, qbz95: 3.3, m4a1: 2.9, fal: 4.3, akm: 3.1, hk416: 3.5, fg42: 4.3, an94: 3.9, mp18: 4.2, w1897: 3.6, m1928: 4.9, mp40: 4, ppsh: 3.6, mp5: 2.5, m1014: 3.8, p90: 2.6, aa12: 5.2, ks23: 3.9, lewis: 13, bren: 10.3, mg42: 11.6, pkm: 7.5, zb26: 9.6, dp27: 9.1, bar: 8.8, m249: 7.5, m60: 10.5, qjy88: 11.8, gew98s: 4.6, mosin: 4.3, ptrd: 17.3, ntw: 26, awm: 6.5, lahti: 49.5, svd: 4.3, m82: 14, stick: 4.8, mills: 6.1, rg: 5.2, m79: 2.7, rpg7: 7, m32: 5.3, pzf100: 6.8, carlg: 8.5, type41: 18, m2f: 32, lpo: 23, rpoa: 11, grof: 36, livens: 90, m202: 12 };
+const KGS = { c96: 1.1, gew98: 4.1, leef: 4.1, m1: 4.3, g43: 4.3, m2c: 2.4, m14: 4.1, stg44: 4.6, qbz95: 3.3, m4a1: 2.9, fal: 4.3, akm: 3.1, hk416: 3.5, fg42: 4.3, an94: 3.9, mp18: 4.2, w1897: 3.6, m1928: 4.9, mp40: 4, ppsh: 3.6, mp5: 2.5, m1014: 3.8, p90: 2.6, aa12: 5.2, ks23: 3.9, lewis: 13, bren: 10.3, mg42: 11.6, pkm: 7.5, zb26: 9.6, dp27: 9.1, bar: 8.8, m249: 7.5, m60: 10.5, qjy88: 11.8, gew98s: 4.6, mosin: 4.3, ptrd: 17.3, ntw: 26, awm: 6.5, lahti: 49.5, svd: 4.3, m82: 14, stick: 4.8, mills: 6.1, rg: 5.2, m79: 2.7, rpg7: 7, m32: 5.3, pzf100: 6.8, carlg: 8.5, type41: 18, m2f: 32, lpo: 23, rpoa: 11, grof: 36, livens: 90, m202: 12 };
 // 一发多重（克），按口径
-const RND = [['7.92×57', 26], ['7.62×63', 27], ['7.7×56', 25], ['7.62×51', 24], ['7.62×54', 23], ['7.92×33', 17], ['7.62×39', 16], ['5.56', 12], ['5.8×', 13], ['5.45', 11], ['5.7×', 6], ['9×19', 12], ['11.43', 21], ['7.62×25', 11], ['7.63', 11], ['12 号', 45], ['23 毫米', 80], ['14.5', 200], ['12.7', 117], ['20×', 260], ['8.6', 47], ['40×46', 230], ['装药 170', 600], ['全重 765', 765], ['22 毫米', 420], ['40 毫米', 2200], ['149', 3000], ['84 毫米', 3000]];
+const RND = [['7.92×57', 26], ['7.62×63', 27], ['7.7×56', 25], ['7.62×51', 24], ['7.62×54', 23], ['7.92×33', 17], ['7.62×33', 13], ['7.62×39', 16], ['5.56', 12], ['5.8×', 13], ['5.45', 11], ['5.7×', 6], ['9×19', 12], ['11.43', 21], ['7.62×25', 11], ['7.63', 11], ['12 号', 45], ['23 毫米', 80], ['14.5', 200], ['12.7', 117], ['20×', 260], ['8.6', 47], ['40×46', 230], ['装药 170', 600], ['全重 765', 765], ['22 毫米', 420], ['40 毫米', 2200], ['149', 3000], ['84 毫米', 3000]];
 export const kgOf = id => KGS[id] ?? 5, rndOf = id => (RND.find(q => GUN[id].cal.startsWith(q[0])) || [0, 26])[1];
 // 三段距离：远（45 米外）、中（15～45 米）、近。aim 换一个目标几秒，hit 打散开的有几成，hold 贴身了能顶几只，noi 多响
 const CLS = {
-  pistol: { aim: [2.4, 1.6, 1.3], hit: [.08, .32, .6], hold: 1.5, noi: 1 }, rifle: { aim: [1.7, 1.3, 1.3], hit: [.6, .85, .92], hold: 1.6, noi: 1.2 }, smg: { aim: [1.9, 1, .7], hit: [.14, .6, .92], hold: 2.3, noi: 1 },
-  shot: { aim: [2, 1, .75], hit: [.06, .6, .97], hold: 2.5, noi: 1.3 }, lmg: { aim: [1, .85, 1.5], hit: [.55, .75, .75], hold: 1.2, noi: 1.7 }, snip: { aim: [1.7, 1.8, 2.6], hit: [.95, .95, .8], hold: 1, noi: 1.3 },
+  pistol: { aim: [2.4, 1.6, 1.3], hit: [.08, .32, .6], hold: 1.5, noi: 1 }, rifle: { aim: [1.3, 1, 1.5], hit: [.72, .92, .92], hold: 1.5, noi: 1.2 }, smg: { aim: [2.2, 1.3, .6], hit: [.05, .34, .94], hold: 2.6, noi: 1 },
+  shot: { aim: [2.4, 1.3, .62], hit: [.02, .3, .98], hold: 2.9, noi: 1.3 }, lmg: { aim: [1, .85, 1.5], hit: [.55, .75, .75], hold: 1.2, noi: 1.7 }, snip: { aim: [1.7, 1.8, 2.6], hit: [.95, .95, .8], hold: 1, noi: 1.3 },
   gren: { aim: [2.6, 2.4, 6], hit: [.75, .9, .5], hold: 1, noi: 1.8 }, fire: { aim: [9, 3, .8], hit: [.01, .3, 1], hold: 2, noi: 1.2 },
 };
 const DEN = [.32, .4, .45];        // 散开的打法里，一发多杀还剩多少（几次方）：越近挤得越紧
@@ -40,4 +40,4 @@ export const battle = (M, E) => {
   const kb = Math.max(0, E.big - Math.max(0, Math.ceil(B / (E.hp || 1)))); return { out, left: z / (E.z || 1), w, am: Math.min(am, E.cap), pk, kill: Math.round(E.z - z) + kb, kb, dry: dry() };
 };
 // 顶得住那地方的几倍：1 是刚刚好。给编队时说缺什么用
-export const margin = (M, E, big = 0) => { let a = .05, b = 8; const ok = k => !battle(M, { ...E, cap: 1e9, lim: 0, ...(big ? { z: 0, big: E.big * k } : { z: E.z * k, fl: E.fl * k ** .5 }) }).out; for (let i = 0; i < 9; i++) { const m = Math.sqrt(a * b); if (ok(m)) a = m; else b = m; } return a; };
+export const margin = (M, E, big = 0, N = 9) => { let a = .05, b = 8; const ok = k => !battle(M, { ...E, cap: 1e9, lim: 0, ...(big ? { z: 0, big: E.big * k } : { z: E.z * k, fl: E.fl * k ** .5 }) }).out; for (let i = 0; i < N; i++) { const m = Math.sqrt(a * b); if (ok(m)) a = m; else b = m; } return a; };

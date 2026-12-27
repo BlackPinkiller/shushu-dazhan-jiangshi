@@ -7,6 +7,8 @@ const USE = { pistol: 0, rifle: 9, smg: 9, shot: 9, lmg: 14, snip: 5, gren: 4, f
 export const nightAmmo = id => USE[clsOf(id)] * (1 + atOf(id)) ** .42;
 // 装满一次算几份：一夜大约真打 50 秒
 const perMag = id => { const G = GUN[id]; if (G.kind === 'fire') return nightAmmo(id) * Math.min(1, (G.on + G.off) / 50); const m = Math.max(1, G.mag || 1), t = m * 60 / Math.max(1, G.rpm || 60) * (G.bst > 1 ? 1.6 : 1) + (G.rl || 0); return nightAmmo(id) * Math.min(1, t / 50); }, PM = {};
+// 自动挑枪时同样的每分钟杀伤打几折：墙上冲锋枪、霰弹枪够不着远处，实打起来只剩一半上下；小队多半在屋里，轻机枪、狙击枪、榴弹施展不开
+const WALLK = { smg: .55, shot: .5 }, TEAMK = { lmg: .5, snip: .6, gren: .5, rifle: .8 };
 export const Stock = {
   stockInit() { this.res = Object.fromEntries(RKEY.map(k => [k, 0])); this.res.wood = 12; this.res.food = 36; this.inv = []; this.iuid = 0; this.done = new Set(['c96']); this.amk = {}; this.frag = {}; this.auto = { learn: 0, rot: 1, ammo: 1, fix: 1, plant: 1, gear: 0 }; this.made = {}; this.madeN = 0; this.got = {}; },
   get depK() { return this.kin('depot').reduce((a, q) => a + DEP[this.bLv(q)] - 1, 1); }, capR(k) { return Math.round(CAP0[k] * this.depK); },
@@ -28,8 +30,8 @@ export const Stock = {
   // 这件枪在这只手里值多少：威力、练没练过、品质
   // 写给人看的每分钟杀伤：枪炮取已经解锁的弹药里最高的（给了 k 就只看那一种），支援是一次杀伤摊到冷却时间里
   perMin(id, k = -1) { const V = VOLLEY[id], P = POWER[id]; return V ? V[0] * 60 / this.cdOf(id) : !P ? 0 : k >= 0 ? P[k]?.[1] || 0 : Math.max(...P.map((q, i) => this.amHas(id, i) ? q[1] : 0)); },
-  pw1(id, k = 0) { const P = clsOf(id) === 'pistol' ? null : POWER[id]; return P ? (P[k]?.[1] ?? P[0]?.[1] ?? 1) : clsOf(id) === 'pistol' ? 1 : 2; },
-  worthIt(r, it) { return this.pw1(it.g) * Math.max(.2, 1 - .11 * Math.max(0, needLv(it.g) - this.lvOf(r, jobOf(it.g)))) * (1 + QACC[it.q]) * (.6 + .4 * Math.min(1, it.hp / 50)); },
+  pw1(id, k = 0, team = 0) { const c = clsOf(id), P = c === 'pistol' ? null : POWER[id]; return P ? (P[k]?.[1] ?? P[0]?.[1] ?? 1) * ((team ? TEAMK : WALLK)[c] || 1) : c === 'pistol' ? 1 : 2; },
+  worthIt(r, it) { return this.pw1(it.g, 0, r.at === '探索队') * Math.max(.2, 1 - .11 * Math.max(0, needLv(it.g) - this.lvOf(r, jobOf(it.g)))) * (1 + QACC[it.q]) * (.6 + .4 * Math.min(1, it.hp / 50)); },
   seatFits(k, id) { const c = clsOf(id); return k === '机枪位' ? c === 'hmg' : k === '防空位' ? c === 'aa' : k === '后排' ? c === 'mort' : !heavy(id); },
   bestFor(r, k) { let b = null, bs = 0; for (const it of this.freeIt(q => this.seatFits(k, q.g) && clsOf(q.g) !== 'pistol')) { const c = clsOf(it.g); let v = this.worthIt(r, it); if (!heavy(it.g)) { if (r.job && jobOf(it.g) === r.job) v *= 1.5; if (c === 'fire' || c === 'gren') v *= .55 + .45 * (this.lvOf(r, jobOf(it.g)) > 1); } if (it.u === r.fav) v *= 3; if (v > bs) { bs = v; b = it; } } return b; },
   // 换了岗位，手里的家伙跟着换：重武器留在墙上，轻武器自己带着；没枪的自动去库里挑一把

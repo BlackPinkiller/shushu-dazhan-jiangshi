@@ -38,10 +38,10 @@ export const heatOf = id => heavy(id) && clsOf(id) !== 'sup' ? HEATS[id] || HT[c
 export const QN = ['粗糙', '普通', '精良', '优秀', '杰作'], QACC = [-.08, 0, .05, .1, .16], QJAM = [.05, .025, .012, .006, .002], QWEAR = [1.5, 1, .8, .65, .5];
 // 塔顶只拿轻武器（12-27 她：“把塔顶指挥官的重武器去掉吧”）。喷火器够不着地面，也不行
 export const twOk = id => !heavy(id) && GUN[id]?.kind !== 'fire';
-// 研究的七条线。图纸只能从外面带回来的三条写 out：在哪儿找得到
+// 研究的八条线。步枪跟冲锋枪、霰弹枪 12-27 分开了：一条守墙、野外，一条进屋搜（她：“守城近射程武器没有多少用处…冲锋枪和霰弹枪会给外出小队更大的增益”），先走哪条自己挑。图纸只能从外面带回来的三条写 out：在哪儿找得到
 const by = f => Object.values(GUN).filter(f).sort((a, b) => atOf(a.id) - atOf(b.id)).map(g => g.id);
 export const RL = [
-  { n: '步兵枪', key: '步兵', G: by(g => ['rifle', 'smg', 'shot', 'lmg'].includes(g.cl) && !g.bp) }, { n: '狙击枪', key: '狙击', G: by(g => g.cl === 'snip' && !g.bp) }, { n: '投掷', key: '爆破', G: by(g => g.cl === 'gren' && !g.bp) }, { n: '喷火器', key: '喷火', G: by(g => g.cl === 'fire' && !g.bp) },
+  { n: '步枪、轻机枪', key: '步兵', fit: '守城、野外', G: by(g => ['rifle', 'lmg'].includes(g.cl) && !g.bp) }, { n: '冲锋枪、霰弹枪', key: '步兵', fit: '探索小队、室内', G: by(g => ['smg', 'shot'].includes(g.cl) && !g.bp) }, { n: '狙击枪', key: '狙击', G: by(g => g.cl === 'snip' && !g.bp) }, { n: '投掷', key: '爆破', G: by(g => g.cl === 'gren' && !g.bp) }, { n: '喷火器', key: '喷火', G: by(g => g.cl === 'fire' && !g.bp) },
   { n: '重机枪', key: '重机枪', G: by(g => g.cl === 'hmg' && !g.bp), out: ['depot', 'rail'] }, { n: '防空', key: '防空', G: by(g => g.cl === 'aa' && !g.bp), out: ['dock', 'depot'] }, { n: '火炮', key: '火炮', G: by(g => g.cl === 'mort' && !g.bp), out: ['quarry', 'range'] }];
 export const lineOf = id => RL.findIndex(l => l.G.includes(id));
 // 只有小队翻得到图纸的：跟着时间，差不多到点才翻得到
