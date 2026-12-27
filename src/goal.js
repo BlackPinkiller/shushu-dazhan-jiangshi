@@ -4,7 +4,7 @@ const G = (t, now, need, go = '', gv = null) => ({ t, now, need, go, gv }), bl =
 // 新手单子：一组做完就换下一组，跟着手里有什么走，不管第几夜；半小时左右走完，主要系统就全开了，指路的小三角也到这儿为止（12-27 她定：“半小时解锁所有东西, 然后就可以靠玩家自己来探索就行了”）
 export const TUT = [
   [bl('beds'), wall(1)], [bl('saw'), seat('林地'), bl('fire')], [G('拆回卡车上的机枪', s => +!!s.truck, 1, 'truck'), bl('shop'), { ...gun(1, '修好维克斯重机枪', cl('hmg')), cl: 'hmg' }, seat('机枪位')],
-  [bl('farm'), seat('伙房'), bl('lab'), seat('研究所')], [G('派出探索小队', s => s.tripN || 0, 1, 'map'), wall(2), bl('depot')], [{ ...gun(1, '制造步枪', cl('rifle')), cl: 'rifle' }, G('小队探索归来', s => s.sqs[0].n + s.sqs[1].n, 1, 'map'), bl('med')], [wall(3), bl('radio'), bl('board')]];
+  [bl('farm'), seat('伙房'), bl('lab'), seat('研究所')], [G('派出探索小队', s => s.tripN || 0, 1, 'map'), wall(2), bl('depot')], [{ ...gun(1, '制造步枪', cl('rifle')), cl: 'rifle' }, G('小队探索归来', s => s.sqs[0].n + s.sqs[1].n, 1, 'map'), bl('med'), { ...G('装备步枪', s => s.rats.filter(r => clsOf(s.gid(r)) === 'rifle').length, 1, 'rats'), eq: 'rifle' }], [wall(3), bl('radio'), bl('board')]];
 // 后面的一串：没做完的头三样摆在单子上，做完一样补一样，先做哪样都行，一样卡住不耽误别的
 export const FREE = [
   rats(10), gun(1, '获得迫击炮', cl('mort'), 'map'), G('研究 1 种特殊弹药', s => Object.keys(s.amk).length, 1, 'lab'), bl('beds', 2), trip(4), bl('shop', 2), gun(4, '拥有轻武器', id => !heavy(id)), bl('farm', 2), gun(1, '获得防空武器', cl('aa'), 'map'), wall(4), lv(3, 3), G('获得支援武器', s => Object.keys(s.sup).length, 1, 'map'),
@@ -23,7 +23,8 @@ export const Goal = {
   goalStep() { for (const g of this.goals) if (g.ok && !this.gdone[g.id]) { this.gdone[g.id] = 1; const h = this.hourN; this.add1('part', Math.round(3 + 5 * h ** .8)); this.add1('wood', Math.round(6 + 5 * h ** .7)); this.emit('goal', { n: g.t }); } this.opened(); },
   opened(q) { const O = this.opd ||= {}; for (const n in OPN) if (!O[n] && OPN[n](this)) { O[n] = 1; if (!q) this.emit('open', { n }); } },
   // 旧存档：已经有的直接算做完，不补奖励；玩了很久的不再走新手单子
-  goalOld() { if (Object.keys(this.gdone ||= {}).some(k => /^[tf]/.test(k))) return; const D = this.gdone = {}; TUT.forEach((L, k) => L.forEach((g, i) => { if (this.night > 30 || g.now(this) >= g.need) D[`t${k}.${i}`] = 1; })); FREE.forEach((g, i) => { if (g.now(this) >= g.need) D['f' + i] = 1; }); this.opened(1); },
+  // 单子里后来加进来的：那一组早走过了，就算做完，不把人拉回去
+  goalOld() { const E = this.gdone ||= {}, K = TUT.reduce((a, L, k) => L.some((g, i) => E[`t${k}.${i}`]) ? k : a, -1); TUT.forEach((L, k) => { if (k < K || k === K && k === TUT.length - 1 && FREE.some((g, i) => E['f' + i])) L.forEach((g, i) => E[`t${k}.${i}`] = 1); }); if (Object.keys(E).some(k => /^[tf]/.test(k))) return; const D = this.gdone = {}; TUT.forEach((L, k) => L.forEach((g, i) => { if (this.night > 30 || g.now(this) >= g.need) D[`t${k}.${i}`] = 1; })); FREE.forEach((g, i) => { if (g.now(this) >= g.need) D['f' + i] = 1; }); this.opened(1); },
   // 抛锚的卡车：枪和制造图纸一起拿到（12-27 去掉过图纸，知道前期只有一个机枪位以后又让改回来）。派一两只去拆机枪，路上捡回来第二只鼠（前两只总是点点和奶油，修枪得有人手）
   get truckOn() { return this.bLv('saw') > 0; },
   truckGo() { if (!this.truckOn || this.truck || this.truckT) return false; const L = this.rats.filter(r => !r.hurt && !r.out).slice(0, 2); if (!L.length) return false; this.truckT = WK.T; this.truckL = L.map(r => r.id); for (const r of L) { r.bk1 = r.at; r.at = '休息'; r.out = 1; } this.sync(); this.emit('truck', {}); return true; },

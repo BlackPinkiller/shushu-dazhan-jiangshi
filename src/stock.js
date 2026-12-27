@@ -8,7 +8,7 @@ export const nightAmmo = id => USE[clsOf(id)] * (1 + atOf(id)) ** .42;
 // 装满一次算几份：一夜大约真打 50 秒
 const perMag = id => { const G = GUN[id]; if (G.kind === 'fire') return nightAmmo(id) * Math.min(1, (G.on + G.off) / 50); const m = Math.max(1, G.mag || 1), t = m * 60 / Math.max(1, G.rpm || 60) * (G.bst > 1 ? 1.6 : 1) + (G.rl || 0); return nightAmmo(id) * Math.min(1, t / 50); }, PM = {};
 export const Stock = {
-  stockInit() { this.res = Object.fromEntries(RKEY.map(k => [k, 0])); this.res.wood = 12; this.res.food = 36; this.inv = []; this.iuid = 0; this.done = new Set(['c96']); this.amk = {}; this.frag = {}; this.auto = { learn: 0, rot: 1, ammo: 1, fix: 1, plant: 1, gear: 1 }; this.made = {}; this.madeN = 0; this.got = {}; },
+  stockInit() { this.res = Object.fromEntries(RKEY.map(k => [k, 0])); this.res.wood = 12; this.res.food = 36; this.inv = []; this.iuid = 0; this.done = new Set(['c96']); this.amk = {}; this.frag = {}; this.auto = { learn: 0, rot: 1, ammo: 1, fix: 1, plant: 1, gear: 0 }; this.made = {}; this.madeN = 0; this.got = {}; },
   get depK() { return this.kin('depot').reduce((a, q) => a + DEP[this.bLv(q)] - 1, 1); }, capR(k) { return Math.round(CAP0[k] * this.depK); },
   // 进账：放不下的就丢了，返回真放进去多少
   add1(k, n) { if (!(n > 0)) return 0; const c = this.capR(k), v = Math.min(n, Math.max(0, c - this.res[k])); this.res[k] += v; this.got[k] = (this.got[k] || 0) + v; return v; },
@@ -41,7 +41,7 @@ export const Stock = {
     r.fav = u; r.am = this.bestAm(r); this.sync(); this.emit('gear', { id: r.id, g: id }); return true; },
   unequip(r, side = 0) { if (r.out) return; if (side) r.side = 0; else { r.gun = heavy(this.gid(r)) ? r.side : 0; if (r.gun === r.side) r.side = 0; } r.am = 0; this.sync(); },
   swapGun(a, b) { const g = a.gun; if (g && !heavy(this.gid(a)) && !b.gun) { b.gun = g; a.gun = 0; b.am = this.bestAm(b); } else if (g && heavy(this.gid(a))) { a.gun = a.side; a.side = 0; if (b.gun) b.side = b.gun; b.gun = g; b.am = this.bestAm(b); } },
-  // 天亮：空着手的去库里拿，好的换差的
+  // 自动装备（12-27 她说“生产出来的武器不要自动装备”，默认关，自动规则里能开）。开着时早晚各一回：空着手的去库里拿，好的换差的。关着时只有派去守重武器位才跟着架上库里那挺
   gearDay() { if (!this.auto.gear) return; for (const r of this.rats) if (!r.hurt && !r.out && !r.lock && (this.onWall(r) || r.at === '探索队') && r.at !== '装填手') { const b = this.bestFor(r, r.at); if (!b) continue; const it = this.itm(r.gun); if (!it || !this.seatFits(r.at, it.g) || this.worthIt(r, b) > this.worthIt(r, it) * 1.25) { if (it && !heavy(it.g) && heavy(b.g)) r.side = r.gun; r.gun = b.u; r.am = this.bestAm(r); } } this.sync(); },
   // 架上这把枪；keep 是临时换手，不动别的
   arm(s, id, am = 0, keep = 0) { const g = GUN[id]; s.g = id; s.G = g; s.type = g.line; s.am = g.ammo[am] ? am : 0; if (!keep) { s.x = s.mil ? -58 : s.row === 'front' && !heavy(id) ? -38 : g.x; s.lt = heavy(id) || s.mil ? 0 : 1; s.main = null; s.hot = 0; s.dry = 0; s.sp1 = 0; s.jam = 0; if (heavy(id)) { s.z = s.z0; s.zt = s.z0; } } this.idle(s); s.mag = g.mag || 0; },
