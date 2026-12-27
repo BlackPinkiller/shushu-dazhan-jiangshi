@@ -63,7 +63,7 @@ export class Life {
   sit(f) { const s = f.sp; f.act = s[4]; f.up = s[2]; f.dir = s[3] ? -1 : 1; f.walk = 0; }
   // 去工地：头一只左边敲，第二只右边，第三只来回运料，第四只上脚手架；菜地就锄地；城墙和塔是往墙那边搬料
   toSite(f, u, now) {
-    const S = this.sim, i = u.cr.indexOf(f.id); f.u = u; f.ix = i; f.act = 'idle'; f.t = 1e9; if (u.k === 'wall' || u.k === 'tower') { f.haul = 1; f.full = 0; const p = toW(1240, 330 + 10 * i); if (now) { [f.x, f.y] = p; } f.q = now ? [] : route(f.x, f.y, ...p); f.sp = [p[0], p[1], 0, 0, 'wall', 1]; return; }
+    const S = this.sim, i = u.cr.indexOf(f.id); f.u = u; f.ix = i; f.act = 'idle'; f.t = 1e9; if (u.k === 'wall') { f.haul = 1; f.full = 0; const p = toW(1240, 330 + 10 * i); if (now) { [f.x, f.y] = p; } f.q = now ? [] : route(f.x, f.y, ...p); f.sp = [p[0], p[1], 0, 0, 'wall', 1]; return; }
     f.haul = i === 2 ? 2 : 0; let p, l = 0; if (u.k === 'farm') { const N = this.yard.nextP(), [a, b] = PLOTS[N[i % N.length]]; p = at(a + (i > 1 ? 20 : -14), b); l = i & 1; f.sp = [p[0], p[1], 0, l, 'till', 1]; f.haul = 0; }
     else { const [x, y] = SPOT[S.at_[u.k]], D = BLD[u.k], j = JOB[i], z = D.S === 'M' ? .72 : 1; p = [x + j[0] * z / PXU, y - j[1] * z / PXU]; f.sp = [p[0], p[1], 0, j[2] < 0, 'knock', 1]; } if (now) { f.x = p[0]; f.y = p[1]; f.q = []; } else f.q = route(f.x, f.y, ...p);
   }

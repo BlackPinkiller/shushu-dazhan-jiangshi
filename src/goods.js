@@ -26,9 +26,8 @@ const HEATS = { vickers: [90, 14, '水冷'], maxim10: [90, 14, '水冷'], mk19: 
 export const heatOf = id => heavy(id) && clsOf(id) !== 'sup' ? HEATS[id] || HT[clsOf(id)] : null;
 // 品质：准头、卡壳、掉耐久
 export const QN = ['粗糙', '普通', '精良', '优秀', '杰作'], QACC = [-.08, 0, .05, .1, .16], QJAM = [.05, .025, .012, .006, .002], QWEAR = [1.5, 1, .8, .65, .5];
-// 塔顶能架什么：几级塔
-export const TOWER = [{ n: '瞭望台', d: '轻武器' }, { n: '木枪架', d: '重机枪', c: { wood: 60, part: 20 } }, { n: '沙袋亭', d: '自动榴弹发射器，受到伤害 −30%', c: { wood: 120, part: 70 } }, { n: '炮台', d: '高射炮', c: { part: 160, build: 40 } }];
-export const twNeed = id => { const c = clsOf(id); return c === 'hmg' ? GUN[id].line === 'gren' ? 3 : 2 : c === 'aa' ? 4 : c === 'mort' || c === 'sup' ? 9 : 1; };
+// 塔顶只拿轻武器（12-27 她：“把塔顶指挥官的重武器去掉吧”）。喷火器够不着地面，也不行
+export const twOk = id => !heavy(id) && GUN[id]?.kind !== 'fire';
 // 研究的七条线。图纸只能从外面带回来的三条写 out：在哪儿找得到
 const by = f => Object.values(GUN).filter(f).sort((a, b) => atOf(a.id) - atOf(b.id)).map(g => g.id);
 export const RL = [
