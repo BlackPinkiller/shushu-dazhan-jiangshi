@@ -21,7 +21,7 @@ export const PLACE = {
   field: { n: '机场', d: 5, risk: 2.75, at: 29, w: { fuel: 4, part: 4, ammo: 2 }, hv: 2.6, of: 'sup', lock: 1, who: .03 },
   lab: { n: '实验室', d: 5, risk: 3.10, at: 33, w: { book: 6, part: 2 }, hv: 2.8, of: 'any', lock: 1, who: .08 },
 };
-export const RN = { wood: '木料', food: '口粮', part: '零件', ammo: '枪弹', shell: '炮弹', med: '药品', seed: '种子', fuel: '汽油', book: '资料', build: '建材' };
+export const RN = { wood: '木料', food: '口粮', part: '零件', ammo: '弹药', shell: '炮弹', med: '药品', seed: '种子', fuel: '汽油', book: '资料', build: '建材' };
 // 拿什么枪：pw 火力，in 屋里，kg 多重，am 打一仗耗几份弹，noi 多响
 export const KIND = { pistol: { n: '手枪', pw: .45, in: .5, kg: 1, am: 0, noi: 1 }, rifle: { n: '步枪', pw: 1, in: .8, kg: 4, am: .5, noi: 1.2 }, smg: { n: '冲锋枪', pw: .95, in: 1.45, kg: 4, am: .9, noi: 1 }, shot: { n: '霰弹枪', pw: .8, in: 1.6, kg: 4, am: .6, noi: 1.3 }, lmg: { n: '轻机枪', pw: 1.9, in: 1.1, kg: 10, am: 1.7, noi: 1.7 }, gren: { n: '枪榴弹', pw: 1.35, in: .9, kg: 6, am: 1, noi: 1.8 }, snip: { n: '狙击枪', pw: 1.15, in: .4, kg: 5, am: .3, noi: .5 } };
 // 带什么：kg 多重

@@ -1,6 +1,6 @@
 // 营地：建筑（几级、摆哪块地、谁去盖）、城墙和塔、菜地、伙房、床位、士气相关的加成。挂在 Sim 上用
 // 盖房子要派鼠鼠去，多一只只快一点；盖到一半也能换人。位置：空地（SITE），菜地、城墙、塔不占地。有些能盖好几份（MORE），每份自己升级、自己占一块地
-import { rand, clamp } from './base.js'; import { seasonOf, sdayOf, SPR, AUT, WIN } from './weather.js'; import { TOWER, clsOf, heavy, twNeed } from './goods.js'; import { SEAT } from './rats.js'; import { nightLen } from './stage.js';
+import { rand, rr, clamp } from './base.js'; import { seasonOf, sdayOf, SPR, AUT, WIN } from './weather.js'; import { TOWER, clsOf, heavy, twNeed } from './goods.js'; import { SEAT } from './rats.js'; import { nightLen } from './stage.js';
 const B = (n, si, L, im, d, c, t, o = {}) => ({ n, si, L, im, d, c, t, S: 'L', ...o });
 // si 每一级从第几小段起能盖（SUB 的序号）；t 一只没练过的盖多少秒
 export const BLD = {
@@ -33,8 +33,9 @@ export const CROP = {
   cabbage: { n: '白菜', t: 2, y: 8, s: [1, 0, 2, 1], dish: '白菜炖肉', d: '疲劳恢复 +20%', k: { en: .2 } }, tomato: { n: '番茄', t: 2.4, y: 9, s: [0, 2, 1, 0], dish: '番茄炒蛋', d: '精准 +3%，士气 +3', k: { acc: .03, mor: 3 } }, corn: { n: '玉米', t: 3, y: 14, s: [0, 2, 1, 0], dish: '煮玉米', d: '生命恢复 +20%，士气 +3', k: { hp: .2, mor: 3 } }, shroom: { n: '蘑菇', t: 2, y: 7, s: [1, 0, 1, 1], dish: '蘑菇鸡汤', d: '伤势恢复 +25%', k: { heal: .25 } }, berry: { n: '草莓', t: 3, y: 7, s: [2, 1, 0, 0], dish: '草莓', d: '士气 +8', k: { mor: 8 } }, pumpkin: { n: '南瓜', t: 4, y: 20, s: [0, 1, 2, 0], dish: '南瓜浓汤', d: '生命恢复 +50%', k: { hp: .5 } } };
 export const SEEDSI = { potato: 3, carrot: 3, wheat: 5, cabbage: 6, pea: 7, tomato: 9, corn: 11, shroom: 12, berry: 13, pumpkin: 15 };
 const near = (a, b) => a && b && Math.hypot(a.x - b.x, (a.y - b.y) * 1.6) < 460;
+const TOWN = [4, 40, 100, 150];
 export const Site = {
-  siteInit() { this.b = {}; this.at_ = {}; this.ups = []; this.plots = Array.from({ length: 14 }, () => ({ c: '', g: 0 })); this.twr = 1; this.hens = 0; this.larder = {}; this.dish = ''; this.dish2 = ''; this.hungry = 0; this.forest = 1; this.mlog = {}; },
+  siteInit() { this.b = {}; this.at_ = {}; this.ups = []; this.plots = Array.from({ length: 14 }, () => ({ c: '', g: 0 })); this.twr = 1; this.hens = 0; this.larder = {}; this.dish = ''; this.dish2 = ''; this.hungry = 0; this.forest = 1; this.mlog = {}; this.folk = this.folkQ = this.folkT = this.townN = 0; },
   bLv(k) { return this.b?.[k] || 0; }, upOf(k) { return this.ups.find(u => u.k === k) || null; }, spotOf(k) { return SITE[this.at_[k]] || null; },
   // 同一种的几份：盖好的是哪几份、各几级，加起来几级、最高几级
   kin(k) { return KIN[k].filter(q => this.bLv(q)); }, bSum(k) { return this.kin(k).reduce((a, q) => a + this.bLv(q), 0); }, bMax(k) { return this.kin(k).reduce((a, q) => Math.max(a, this.bLv(q)), 0); },
@@ -91,7 +92,15 @@ export const Site = {
   // 开饭：天黑前。有伙房的先做一道菜
   eat() { const n = this.eatN(), have = this.res.food; this.res.food = Math.max(0, have - n); this.hungry = have < n && this.rats.length ? 1 : 0; const L = this.seated('伙房'); this.dish = this.dish2 = ''; if (L.length && !this.hungry) { const N = this.rats.length / 7, O = Object.keys(this.larder).filter(c => this.larder[c] >= Math.min(1.2, N * .5)).sort((a, b) => (b === this.dishW) - (a === this.dishW) || this.larder[b] - this.larder[a]); for (const [k, c] of O.slice(0, this.topFx('伙房', 'two') ? 2 : 1).entries()) { this.larder[c] = Math.max(0, this.larder[c] - N * .6 / (1 + .15 * L.length)); if (k) this.dish2 = c; else this.dish = c; } } this.emit('eat', { n: Math.round(n), hungry: this.hungry, dish: this.dish }); this.sync(); },
   // 天亮前后的零碎：鸡、烧炭、草药……
-  siteDay() { const F = (s, k) => this.topFx(s, k); this.add1('food', this.hens * 1.5 + F('菜地', 'egg') * 3 + F('菜地', 'shroom') * 5 + F('菜地', 'pump') * 6 + F('伙房', 'pot')); if (F('菜地', 'herb')) this.add1('med', .4); if (F('林地', 'coal')) this.add1('fuel', .5); if (F('林地', 'over')) this.add1('wood', this.woodSpd * this.cycL * .3); this.comeDay(); this.gearDay(); },
+  siteDay() { const F = (s, k) => this.topFx(s, k); this.add1('food', this.hens * 1.5 + F('菜地', 'egg') * 3 + F('菜地', 'shroom') * 5 + F('菜地', 'pump') * 6 + F('伙房', 'pot')); if (F('菜地', 'herb')) this.add1('med', .4); if (F('林地', 'coal')) this.add1('fuel', .5); if (F('林地', 'over')) this.add1('wood', this.woodSpd * this.cycL * .3); this.comeDay(); this.folkDay(); this.gearDay(); },
+  // ---- 城墙后面的小营地 ----
+  // 12-27 她要回来的：“每天都有从村庄逃难的普通鼠鼠,不是我可以操纵的鼠鼠,这样更像一个真实的世界”。每天来一到三只，也有接着往别处走的，几百夜以后稳在一百来只；只是背景，不吃粮、不占床
+  // 人口算上自己的鼠鼠，四级各要几只在 TOWN；换图在 main.js 的 campArt
+  folkDay() { this.folk += this.folkQ; const u = rand(); this.folkQ = u < .6 ? 1 : u < .9 ? 2 : 3; if (rand() < this.folk * .012) this.folk -= 1 + (this.folk > 90 && rand() < .4 ? 1 : 0); this.folkT = rr(3, Math.max(5, this.dayLen * .35)); },
+  folkStep(dt) { if (this.folkQ > 0 && this.phase === 'day' && !this.intro && (this.folkT -= dt) <= 0) { this.folkQ--; this.folk++; this.folkT = rand() < .6 ? rr(.4, 1) : rr(5, 16); this.emit('folk', {}); } const l = this.townLv; if (l > this.townN) { this.townN = l; this.emit('town', { lv: l }); } },
+  get people() { return this.rats.length + this.folk; }, get townLv() { return TOWN.filter(n => this.people >= n).length; },
+  // 没记过的旧档：按守了几夜补上
+  folkInit(n) { this.folk = Math.round(120 * (1 - Math.exp(-(n - 1) * .012))); this.folkQ = 0; this.folkT = 0; this.townN = this.townLv; },
   // 一昼夜多长、白天多长。敲守夜钟提前入夜
   get cycL() { return nightLen(this.hourN); },
   // 离墙近的旧接口：天气、画面读的

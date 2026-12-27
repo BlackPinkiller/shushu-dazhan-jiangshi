@@ -1,12 +1,12 @@
 // 材料、武器分哪一类、要几级、造一件多少零件。只有数据，库存和换枪在 stock.js
 import { GUN, LINES } from './arms.js'; import { SUP } from './support.js'; import { AT } from './stage.js';
-export const RES = { wood: '木料', food: '口粮', part: '零件', ammo: '枪弹', shell: '炮弹', med: '药品', seed: '种子', fuel: '汽油', book: '资料', build: '建材' };
+export const RES = { wood: '木料', food: '口粮', part: '零件', ammo: '弹药', shell: '炮弹', med: '药品', seed: '种子', fuel: '汽油', book: '资料', build: '建材' };
 export const RKEY = Object.keys(RES), CAP0 = { wood: 150, food: 200, part: 120, ammo: 20000, shell: 1500, med: 20, seed: 30, fuel: 20, book: 10, build: 40 };
-// 类：谁拿、在哪个岗位、一批弹药 [零件, 多少发]
-const C = (n, job, seat, bat, hv = 0) => ({ n, job, seat, bat, hv });
+// 类：谁拿、在哪个岗位
+const C = (n, job, seat, hv = 0) => ({ n, job, seat, hv });
 export const CL = {
-  pistol: C('手枪', '步兵', '前排', null), rifle: C('步枪', '步兵', '前排', [4, 200]), smg: C('冲锋枪', '步兵', '前排', [3, 200]), shot: C('霰弹枪', '步兵', '前排', [4, 100]), lmg: C('轻机枪', '步兵', '前排', [5, 300]), snip: C('狙击枪', '狙击', '前排', [4, 60]), gren: C('投掷', '爆破', '前排', [6, 60]), fire: C('喷火器', '喷火', '前排', [5, 60]),
-  hmg: C('重机枪', '重机枪', '机枪位', [8, 400], 1), aa: C('防空', '防空', '防空位', [12, 60], 1), mort: C('火炮', '火炮', '后排', [14, 20], 1), sup: C('支援', '', '', null, 1),
+  pistol: C('手枪', '步兵', '前排'), rifle: C('步枪', '步兵', '前排'), smg: C('冲锋枪', '步兵', '前排'), shot: C('霰弹枪', '步兵', '前排'), lmg: C('轻机枪', '步兵', '前排'), snip: C('狙击枪', '狙击', '前排'), gren: C('投掷', '爆破', '前排'), fire: C('喷火器', '喷火', '前排'),
+  hmg: C('重机枪', '重机枪', '机枪位', 1), aa: C('防空', '防空', '防空位', 1), mort: C('火炮', '火炮', '后排', 1), sup: C('支援', '', '', 1),
 };
 const SHOT = new Set(['w1897', 'm1014', 'aa12', 'ks23']), BYL = { rifle: 'rifle', smg: 'smg', lmg: 'lmg', hmg: 'hmg', gren: 'gren', fire: 'fire', snipe: 'snip', aa: 'aa', aamg: 'aa', ig: 'mort', mortar: 'mort', pistol: 'pistol' };
 for (const id in GUN) { const g = GUN[id]; g.cl = SHOT.has(id) ? 'shot' : g.L.row === 'front' && g.kind === 'hmg' ? 'hmg' : BYL[g.line]; }

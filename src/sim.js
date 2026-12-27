@@ -115,7 +115,7 @@ export class Sim {
     else if (this.phase === 'lost') { if (this.pt > 6.5) this.toDay(false); }
   }
   // 后勤：半秒算一次。画面外的、离线的也走这儿，dt 可以很大
-  ecoStep(dt) { this.playT += dt; this.add1('wood', this.woodSpd * dt); this.postOut(dt); this.labStep(dt); this.shopStep(dt); this.upStep(dt); this.comeStep(dt); this.farmStep(dt); this.ratXP(dt / 3600); this.truckStep(dt); if ((this.ecoT = (this.ecoT || 0) - dt) <= 0) { this.ecoT = 4; this.shopAuto(); this.goalStep(); if (this.auto.act2 && this.phase === 'day') this.autoPlay?.(); } }
+  ecoStep(dt) { this.playT += dt; this.add1('wood', this.woodSpd * dt); this.postOut(dt); this.labStep(dt); this.shopStep(dt); this.upStep(dt); this.comeStep(dt); this.folkStep(dt); this.farmStep(dt); this.ratXP(dt / 3600); this.truckStep(dt); if ((this.ecoT = (this.ecoT || 0) - dt) <= 0) { this.ecoT = 4; this.shopAuto(); this.goalStep(); if (this.auto.act2 && this.phase === 'day') this.autoPlay?.(); } }
   // 今晚还剩多少只：场上的加上还没来的
   get foesLeft() { let n = this.alive; for (const q of this.queue) n += Math.max(0, q.n); return this.phase === 'night' && !this.horde ? n + this.plan.H : n; }
   setCap(k = this.capK) { this.capK = k; this.cap = this.capFix || Math.min(this.capM, capOf(this.night, k)); }
