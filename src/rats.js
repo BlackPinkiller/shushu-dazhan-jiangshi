@@ -8,7 +8,7 @@ const NAMES = '花卷 板栗 芝麻 年糕 土豆 豆包 麻薯 小满 铁蛋 �
 export const SEAT = {
   前排: ['墙上', '步兵', 'g_m1', '火力', '用步枪、冲锋枪、轻机枪射击，自己找位置'], 机枪位: ['墙上', '重机枪', 'g_vickers', '火力', '操作城墙上的重机枪'], 后排: ['墙上', '火炮', 'g_stokes', '炮击', '操作迫击炮、步兵炮'], 防空位: ['墙上', '防空', 'g_bofors', '防空火力', '操作高射炮、防空机枪'], 装填手: ['墙上', '装填', 'i_abox', '装填速度', '给重武器装填、散热。无装填手时装填 −50%'],
   探索队: ['小队', '侦察', 'i_comp', '队伍侦察', '编入探索小队，跟队出发'], 林地: ['后勤', '伐木', 'i_wood', '木料产量', '砍树、锯木板'], 工坊: ['后勤', '工匠', 'i_vise', '生产速度', '制造武器、弹药，维修重武器'], 工地: ['后勤', '工匠', 'i_hammer', '建造速度', '建造、升级营地建筑'], 研究所: ['后勤', '研究', 'i_roll', '研究速度', '研究新图纸'],
-  训练场: ['后勤', '步兵', 's_board', '经验', '带其他鼠鼠训练'], 菜地: ['后勤', '种植', 'f_carrot', '收成', '种植、收割'], 伙房: ['后勤', '烹饪', 'f_d_carrot', '备餐速度', '做饭，送上城墙'], 医务室: ['后勤', '医疗', 'i_med', '恢复速度', '治疗伤员'], 据点: ['后勤', '侦察', 'i_barrow', '物资产量', '驻守林场据点，运回木料、零件、建材。小队路程 −1 夜'], 休息: ['后勤', '', 's_beds', '', '一夜恢复疲劳'] };
+  训练场: ['后勤', '步兵', 's_board', '经验', '带其他鼠鼠训练'], 菜地: ['后勤', '种植', 'f_carrot', '收成', '种植、收割'], 伙房: ['后勤', '烹饪', 'f_d_carrot', '备餐速度', '做饭，送上城墙'], 医务室: ['后勤', '医疗', 'i_med', '恢复速度', '治疗伤员'], 据点: ['后勤', '侦察', 'i_barrow', '物资产量', '驻守林场据点，运回木料、零件、建材。小队路程 −1 夜'], 休息: ['后勤', '', 's_beds', '', '精力恢复最快'] };
 // 墙有几级，各排能站几只
 const CAPW = { 前排: [2, 3, 4, 5, 6, 7, 7, 8, 9, 10, 11, 12, 12], 机枪位: [1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 4], 后排: [0, 0, 1, 1, 2, 2, 3, 3, 3, 4, 4, 5, 5], 防空位: [0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 5, 6, 6], 装填手: [0, 1, 1, 2, 2, 3, 3, 3, 5, 6, 8, 10, 12] };
 // 墙上的位置先开哪几个。前排空出来的四个架重机枪；哨塔那两个给狙击手
@@ -106,11 +106,19 @@ export const Rats = {
   ratNight() { this.saved = 0; this.freeLog = this.topFx('林地', 'log'); for (const s of this.slots) { s.k0 = s.kills; const f = s.K?.fx || {}; s.cold = f.cold || 0; s.pre = s.K?.lf?.pre ? 1 : 0; s.n3 = 0; if (s.r) s.r.ac = 0; } this.me.ac = 0; this.gearDay(); if (this.morK < -.06 && rand() < .5) this.emit('lowmor', {}); },
   // 尸潮来的那一下：绊雷、燃烧瓶、巨木
   ratHorde() { let d = 0; for (const s of this.slots) { const f = s.r ? this.fx(s.r) : {}; if (f.trip) for (let i = 0; i < f.trip; i++) this.shells.push({ T: .1, t: -(6 + i * 2.5), x0: 300 + i * 90, y0: 0, z0: .5, x1: 300 + i * 90, z1: rr(.15, .85), fx: { W: .5, N: 600 }, c: 'gren', s: s.i, k: .5, arc: 0 }); if (f.molo) for (let i = 0; i < f.molo; i++) this.shells.push({ T: .9, t: -(8 + i * 3), x0: s.x, y0: this.wallH + 30, z0: s.z, x1: rr(60, 190), z1: rr(.1, .9), fx: { W: .05, N: 0, fire: [44, 9] }, c: 'gren', s: s.i, k: 1 }); } if (this.topFx('林地', 'giant')) this.rollLog(3); },
+  // 精力：白天都睡觉，下墙的睡得好，守在墙上的只恢复六成，也用不上床；夜里守墙最累，后勤轻些，休息的接着睡。to 是这一夜（或者这个白天）过了几成，边过边扣
+  enDusk() { this.enTo(0, 1); this.enF = 0; this.enN = 1; },
+  enTo(night, to) {
+    const k = to - (this.enF || 0); if (k <= 0) return; this.enF = to; if (!this.tiredOn) { for (const r of this.rats) r.en = 100; return; }
+    const good = (1 + this.dishK('en')) * (1 + this.topFx('医务室', 'en')), bed = this.bLv('beds') >= 3 ? 1.5 : 1, snack = this.topFx('伙房', 'snack') ? .5 : 1, feast = this.topFx('伙房', 'feast') ? .3 : 1, warm = seasonOf(this.night) === WIN && !this.topFx('伙房', 'warm') ? 3 : 0; let ch = 0;
+    for (const r of this.rats) { if (r.out) continue; const f = this.fx(r), w = this.onWall(r), t0 = r.en < 30, up = good * (1 + (f.rest || 0)), d = !night ? (w ? 18 : 30 * bed) * up : r.at === '休息' || r.hurt ? 25 * bed * up : w ? -(25 - (this.att(r)[2] - 64) / 7) * (1 - (f.owl || 0)) * snack * feast - warm : f.night ? 0 : -18; r.en = clamp(r.en + d * k, 0, 100); if (w && t0 !== r.en < 30) ch = 1; }
+    if (ch) this.tune();
+  },
   // ---- 天亮 ----
   ratDay(won) {
-    const h = this.cycH || .04, warm = seasonOf(this.night) === WIN && !this.topFx('伙房', 'warm') ? 3 : 0, b3 = this.bLv('beds') >= 3, snack = this.topFx('伙房', 'snack'), feast = this.topFx('伙房', 'feast');
+    const h = this.cycH || .04; if (!this.enN) this.enDusk(); this.enTo(1, 1); this.enF = this.enN = 0;
     const med = this.res.med; for (const r of this.sick()) { const v = this.healV(r); if (r.sev && med > 0 && this.bLv('med') && this.res.med >= 1) { this.res.med -= rand() < this.topFx('医务室', 'med') ? 0 : 1; r.heal = (r.heal || 0) + .5; } r.heal = (r.heal || 0) + v; if (r.heal >= r.hurt - 1e-6) this.well(r); }
-    for (const r of this.rats) { const w = this.onWall(r), f = this.fx(r); if (this.tiredOn) { let d = w ? -(17 - (this.att(r)[2] - 64) / 5) * (1 - (f.owl || 0)) * (snack ? .5 : 1) * (feast ? .3 : 1) - warm : r.out ? -7 : r.at === '休息' || r.hurt ? 48 * (b3 ? 1.5 : 1) * (1 + (f.rest || 0)) : f.night ? 0 : -6; d += 7 + this.topFx('医务室', 'en') * 10; r.en = clamp(r.en + d, 0, 100); } else r.en = 100; if (!r.hurt) r.hp = Math.min(100, r.hp + 45 + 60 * (this.dishK('hp') || 0) + 30 * this.topFx('伙房', 'heal')); if (r.rt && !--r.rt) { r.rt = 0; r.at = '休息'; } if (w && won) r.nights = (r.nights || 0) + 1; }
+    for (const r of this.rats) { const w = this.onWall(r); if (!r.hurt) r.hp = Math.min(100, r.hp + 45 + 60 * (this.dishK('hp') || 0) + 30 * this.topFx('伙房', 'heal')); if (r.rt && !--r.rt) { r.rt = 0; r.at = '休息'; } if (w && won) r.nights = (r.nights || 0) + 1; }
     if (won) for (const s of this.slots) if (s.r) { const k = Math.max(0, s.kills - (s.k0 ?? s.kills)); s.r.kills += k; s.k0 = s.kills; } this.shiftDay(); this.morDay(won); if (this.auto.learn) for (const r of this.rats) if (this.canLearn(r)) this.autoPick(r); this.sync();
   },
   well(r) { r.hurt = 0; r.sev = 0; r.heal = 0; r.hc = ''; r.pri = 0; r.hp = Math.max(r.hp, 70); if (this.topFx('医务室', 'xpb')) this.gain(r, r.job, .2 * (XPH[r.lv + 1] - XPH[r.lv] || 0) * .3); const k = r.bk; r.bk = ''; if (!k || k === '休息') return; const q = this.seated(k).find(q => q.sub === r.id); if (q) { this.subOff(q); r.at = k; this.swapGun(q, r); } else r.at = this.seated(k).length < this.seatCap(k) ? k : '休息'; },

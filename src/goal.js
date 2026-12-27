@@ -11,7 +11,7 @@ export const GOALS = [
 export const Goal = {
   get goals() { return (GOALS[this.si] || []).map((g, i) => { const n = Math.min(g.need, Math.floor((g.now(this) || 0) * 2) / 2); return { ...g, i, n, ok: n >= g.need }; }); },
   goalStep() { const k = this.si; this.gdone ||= {}; for (const g of this.goals) if (g.ok && !this.gdone[k + ':' + g.i]) { this.gdone[k + ':' + g.i] = 1; const h = this.hourN; this.add1('part', Math.round(3 + 5 * h ** .8)); this.add1('wood', Math.round(6 + 5 * h ** .7)); this.emit('goal', { n: g.t }); } },
-  // 抛锚的卡车：派一两只去拆机枪，路上捡回来第二只鼠（前两只总是点点和奶油，修枪得有人手）
+  // 抛锚的卡车：只有枪，没有图纸（12-27 她定的，不然前期就能一直造重机枪）。派一两只去拆机枪，路上捡回来第二只鼠（前两只总是点点和奶油，修枪得有人手）
   truckGo() { if (this.si < 2 || this.truck || this.truckT) return false; const L = this.rats.filter(r => !r.hurt && !r.out).slice(0, 2); if (!L.length) return false; this.truckT = WK.T; this.truckL = L.map(r => r.id); for (const r of L) { r.bk1 = r.at; r.at = '休息'; r.out = 1; } this.sync(); this.emit('truck', {}); return true; },
-  truckStep(dt) { if (!(this.truckT > 0) || (this.truckT -= dt) > 0) return; this.truckT = 0; this.truck = 1; for (const id of this.truckL) { const r = this.ratOf(id); if (r) { r.out = 0; r.at = r.bk1 || '休息'; } } this.done.add('vickers'); const it = this.itNew('vickers', 1, { hp: 0 }); this.add1('part', 24); this.add1('ammo', 260); if (this.rats.length < 3) this.come(); this.sync(); this.emit('truckHome', { u: it.u }); },
+  truckStep(dt) { if (!(this.truckT > 0) || (this.truckT -= dt) > 0) return; this.truckT = 0; this.truck = 1; for (const id of this.truckL) { const r = this.ratOf(id); if (r) { r.out = 0; r.at = r.bk1 || '休息'; } } const it = this.itNew('vickers', 1, { hp: 0 }); this.add1('part', 24); this.add1('ammo', 260); if (this.rats.length < 3) this.come(); this.sync(); this.emit('truckHome', { u: it.u }); },
 };

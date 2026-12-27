@@ -94,7 +94,7 @@ export class Sim {
   // ---------- 一步 ----------
   step(last) {
     if (this.pend) this.reap(); const dt = DT; this.t += dt; this.wxStep(dt); this.wallH += (wallHOf(this.wall) - this.wallH) * .06;
-    this.phaseStep(dt); this.spawnStep(dt); this.lightStep(dt); this.eliteStep(dt); this.bossStep(dt); this.weaponStep(dt); this.myStep(dt); this.supStep(dt); this.actStep(dt); this.foeStep(dt); this.birdStep(dt); if (this.tick % 30 === 0) this.ecoStep(dt * 30); this.fieldStep(dt); if (this.gasQ.length) for (const q of this.gasQ.splice(0, 6)) this.bang(...q, .03, 0, 'gas'); this.physics(dt, last);
+    this.phaseStep(dt); this.spawnStep(dt); this.lightStep(dt); this.eliteStep(dt); this.bossStep(dt); this.weaponStep(dt); this.myStep(dt); this.supStep(dt); this.actStep(dt); this.foeStep(dt); this.birdStep(dt); if (this.tick % 30 === 0) { this.ecoStep(dt * 30); if (this.phase === 'day') this.enTo(0, Math.min(1, this.pt / this.dayLen)); else if (this.phase === 'night') this.enTo(1, Math.min(1, this.pt / this.plan.T)); } this.fieldStep(dt); if (this.gasQ.length) for (const q of this.gasQ.splice(0, 6)) this.bang(...q, .03, 0, 'gas'); this.physics(dt, last);
   }
   smallWave(w) { this.queue.push({ n: w.n, rate: w.n / (3.2 - 1.4 * young(this.lv)), small: 1 }); }
   phaseStep(dt) {
@@ -119,7 +119,7 @@ export class Sim {
   get foesLeft() { let n = this.alive; for (const q of this.queue) n += Math.max(0, q.n); return this.phase === 'night' && !this.horde ? n + this.plan.H : n; }
   setCap(k = this.capK) { this.capK = k; this.cap = this.capFix || Math.min(this.capM, capOf(this.night, k)); }
   replan() { this.plan = nightPlan(this.night); }
-  startNight() { if (this.truckT > 4.4) this.truckT = 4.4; this.eat(); this.pt = 0; this.phase = 'night'; this.setCap(); this.plan = nightPlan(this.night); this.partK = partNight(this.hourN) * (this.adv ? 1 : .8) / this.plan.all; if (this.dusk) this.plan.small.shift(); this.dusk = 0; this.bell = this.horde = false; this.clr = this.over = this.dent = 0; this.overMax = this.topFx('林地', 'wallhp') ? 4 : 3; this.pileMax = 0; this.sunX = 9999; this.nk = this.kills; this.ratNight(); this.bossNight(); this.wxNight(); this.emit('night', { n: this.night }); }
+  startNight() { if (this.truckT > 4.4) this.truckT = 4.4; this.enDusk(); this.eat(); this.pt = 0; this.phase = 'night'; this.setCap(); this.plan = nightPlan(this.night); this.partK = partNight(this.hourN) * (this.adv ? 1 : .8) / this.plan.all; if (this.dusk) this.plan.small.shift(); this.dusk = 0; this.bell = this.horde = false; this.clr = this.over = this.dent = 0; this.overMax = this.topFx('林地', 'wallhp') ? 4 : 3; this.pileMax = 0; this.sunX = 9999; this.nk = this.kills; this.ratNight(); this.bossNight(); this.wxNight(); this.emit('night', { n: this.night }); }
   // 天亮。推进就往下一夜走，驻守就再守一夜一样的；丢了城退回上一夜，自动改成驻守。Boss 没打死也退回上一夜，过一夜它再来
   toDay(won) {
     this.phase = 'day'; this.pt = 0; this.over = this.dusk = 0; this.sunX = 9999; this.won = won; for (let i = this.n - 1; i >= 0; i--) if (!won || !this.st[i]) this.del(i); this.gridN = 0; this.lumT = 0; this.queue.length = this.gasQ.length = this.pools.length = this.shells.length = this.birds.length = this.acid.length = this.hurl.length = this.subs.length = this.lures.length = this.planes.length = this.marks.length = this.doz.length = 0; this.rally = this.rapid = this.hoseT = 0;
