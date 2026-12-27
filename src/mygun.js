@@ -12,8 +12,8 @@ export const MyGun = {
   myHeat(dt) { const s = this.my, H = heatOf(this.gid(this.me)); if (!H) { s.hot = 0; s.off = 0; return; } if (!s.off && s.fire && this.phase === 'night') s.hot = Math.min(1, s.hot + dt / H[0] * (1 - (this.meK?.heat || 0))); else s.hot = Math.max(0, s.hot - dt / H[1]); if (!s.off && s.hot >= 1) { s.off = 1; this.mySync(); this.emit('hot', { i: -1 }); } else if (s.off && s.hot < .22) { s.off = 0; this.mySync(); } },
   // 准星在 (tx, ty) 时枪口该朝哪；够不着（塔后面、城墙顶上）就是 null
   myAim(tx, ty) { const x = 36, y = this.wallH + this.my.y + Z * SHY + 26, a = Math.atan2(ty - y, tx - x), up = (ty - this.wallH) / SHY; if (heavy(this.my.g) ? tx < x || a < LO : tx < -4) return null; return a > HI || up > 0 && tx < up * SHX + 10 ? null : heavy(this.my.g) ? a : Math.max(-1.52, tx < x + 6 ? -1.52 : a); },        // 拿轻武器的能探出身子往墙根打
-  // 手动的时候能不能从这儿开始打：城墙上、塔后面留给点鼠鼠和拖画面，别处都行
-  myCan(tx, ty) { const up = (ty - this.wallH) / SHY; return tx >= 36 && !(up > 0 && tx < up * SHX + 10); },
+  // 手动的时候能不能从这儿开始打：城墙上、塔后面留给点鼠鼠和拖画面，别处都行。墙根、贴着墙往上爬的都算，紧贴墙面才是界
+  myCan(tx, ty) { const up = (ty - this.wallH) / SHY; return tx >= 3 && !(up > 0 && tx < up * SHX + 3); },
   // 手动的时候子弹往哪儿落（12-26 她说“应该让他的射击范围自动框在有效范围里, 就算瞄准到外面也不影响”）：准星在天上、村子、墙上，都收到路上最近的地方。
   // 天上有能打的，准星靠近它才往天上抬；尸堆多高、大个的多高，就能指多高
   mySpot(tx, ty) {
