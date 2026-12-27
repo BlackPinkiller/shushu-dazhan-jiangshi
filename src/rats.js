@@ -1,7 +1,7 @@
 // 鼠鼠（12-26 她定的：“全部变自由职业, 根据装备来做相对应的事情”）：名册、岗位、职业和技能、疲劳、受伤、士气。挂在 Sim 上用
 // 干什么就长什么的本事：r.px 是每个职业干了几个小时，最多的是主职业（到 10 级），第二多的是副职业（到 6 级，只加属性）。学过技能以后主职业就定了，要改去训练场
 // 岗位在 r.at；墙上的四种岗位再由 sync 排到 arms.js 的位置（SLOTS）上，打仗的那一层只认 slots[].r、g、K、lds
-import { SLOTS, GUN } from './arms.js'; import { COATN } from './coats.js'; import { rand, rr, clamp } from './base.js';
+import { SLOTS, GUN } from './arms.js'; import { COATN } from './coats.js'; import { rand, rr, clamp, REST } from './base.js';
 import { BEDN } from './site.js'; import { CL, clsOf, jobOf, needLv, heavy, heatOf, QACC } from './goods.js'; import { JOBS, SKD, SLV, WAR } from './jobs.js'; import { subOf } from './stage.js'; import { seasonOf, WIN } from './weather.js';
 const NAMES = '花卷 板栗 芝麻 年糕 土豆 豆包 麻薯 小满 铁蛋 米粒 馒头 橡皮 纽扣 螺丝 扳手 火柴 铆钉 煎饼 麦子 高粱 榆钱 山楂 冬瓜 南瓜 萝卜 白菜 豆芽 蘑菇 木耳 海带 虾皮 鱼丸 汤圆 元宵 粽子 麻花 油条 豆腐 豆浆 酱油 陈醋 花椒 八角 桂皮 茴香 孜然 胡椒 肉松 锅巴 窝头 烧饼 麻团 米糕 蛋挞 布丁 果冻 曲奇 可可 拿铁 摩卡 墨水 铅笔 橡子 松果 石榴 柿子 杏仁 桃酥 雪糕 冰棍 毛线 棉花 绒球 围巾 手套 雨靴 闹钟 灯泡 电池 罐头 水壶 饭盒 小雨 大雪 立冬 谷雨 惊蛰 白露 霜降 小寒 阿福 阿旺 阿贵 老六 十七 初八 半夏 当归 陀螺 弹珠 风筝 口琴 竹竿 斗笠 蓑衣 灯笼 算盘 秤砣 门闩 井盖 磨盘 油灯 火钳 锅铲 擀面杖 搪瓷 帆布 麻绳 号角'.split(' ');
 // 岗位：[在哪儿, 练什么, 图标, 涨什么, 说明]。加一种岗位：这儿一行，seatCap 里给它几个位子
@@ -20,8 +20,8 @@ export const SP = Object.fromEntries(Object.entries(CL).map(([k, c]) => [k, c.jo
 export const XPH = [0, .02, .16, .5, 1.3, 2.8, 5.4, 9.5, 15.5, 24.5, 38], lvAt = h => { let l = 0; while (l < 10 && h >= XPH[l + 1]) l++; return l; };
 // 脾气：每只两条。k 里的键跟技能通用
 export const TEMP = {
-  owl: ['夜猫子', '守夜不容易疲劳', { owl: .5 }], shy: ['胆小', '前排精准降低，爆头率 +5%', { acc: -.08, hs: .05 }], bold: ['胆大', '不受尖啸影响', { calm: 1 }], keen: ['眼尖', '精准提高', { acc: .06 }], quick: ['手快', '换弹、工作速度 +8%', { rl: .08, spd: .08 }], tough: ['皮实', '受到的伤害 −25%', { tough: .25 }],
-  glut: ['贪吃', '吃得多，生命值恢复快', { eat: .5, heal: .3 }], lazy: ['懒散', '工作速度 −8%，疲劳恢复快', { spd: -.08, rest: .4 }], hard: ['勤快', '工作速度 +12%', { spd: .12 }], pal: ['合群', '旁边有鼠鼠时精准提高', { pal: .06 }], lone: ['独来独往', '旁边没有鼠鼠时精准提高', { lone: .1 }], neat: ['细心', '武器耐久下降减慢', { rust: .25 }],
+  owl: REST ? ['夜猫子', '守夜不容易疲劳', { owl: .5 }] : ['夜猫子', '夜间换弹速度 +5%', { rl: .05 }], shy: ['胆小', '前排精准降低，爆头率 +5%', { acc: -.08, hs: .05 }], bold: ['胆大', '不受尖啸影响', { calm: 1 }], keen: ['眼尖', '精准提高', { acc: .06 }], quick: ['手快', '换弹、工作速度 +8%', { rl: .08, spd: .08 }], tough: ['皮实', '受到的伤害 −25%', { tough: .25 }],
+  glut: ['贪吃', '吃得多，生命值恢复快', { eat: .5, heal: .3 }], lazy: REST ? ['懒散', '工作速度 −8%，疲劳恢复快', { spd: -.08, rest: .4 }] : ['懒散', '工作速度 −8%，生命值恢复快', { spd: -.08, heal: .3 }], hard: ['勤快', '工作速度 +12%', { spd: .12 }], pal: ['合群', '旁边有鼠鼠时精准提高', { pal: .06 }], lone: ['独来独往', '旁边没有鼠鼠时精准提高', { lone: .1 }], neat: ['细心', '武器耐久下降减慢', { rust: .25 }],
   hasty: ['急性子', '射速 +8%，精准降低', { rof: .08, acc: -.05 }], calm: ['慢性子', '精准提高，射速 −5%', { acc: .09, rof: -.05 }], nose: ['好奇', '探索时物资 +8%', { loot: .08 }], study: ['好学', '经验 +15%', { xp: .15 }] };
 const KEYS = Object.keys(TEMP);
 // 点点和奶油：头两只来的。样子是照他们自己画的，岗位、职业跟别的鼠鼠一样由她安排
@@ -61,7 +61,7 @@ export const Rats = {
   // 换岗位。满了就跟手艺最差的那只换（o 指定是谁）
   post(r, k, o) { if (r.me || r.hurt || r.out || r.rt || r.at === k) return false; const L = this.seated(k); if (L.length >= this.seatCap(k)) { if (!this.seatCap(k)) return false; const q = o || [...L].sort((a, b) => this.lvOf(a, SEAT[k][1]) - this.lvOf(b, SEAT[k][1]))[0]; if (q.out) return false; q.bk = q.sb = ''; q.sub = 0; q.at = '休息'; this.stow(q, '休息'); } r.bk = r.sb = ''; r.sub = 0; r.at = k; this.stow(r, k); this.sync(); return true; },
   free(r) { r.bk = r.sb = ''; r.sub = 0; r.si = undefined; r.at = '休息'; this.stow(r, '休息'); },
-  tired(r) { return !r.me && this.tiredOn && r.en < 30; }, get tiredOn() { return this.rats.length >= 14; }        /* 有得轮换了才讲累不累 */,
+  tired(r) { return !r.me && this.tiredOn && r.en < 30; }, get tiredOn() { return !!REST && this.rats.length >= 14; }        /* 有得轮换了才讲累不累 */,
   // ---- 把鼠鼠排到墙上的位置 ----
   sync() {
     const S = this.slots, was = S.map(s => [s.du && !s.tmp ? null : s.r, s.lds[0]]), use = new Set(); for (const s of S) { s.r = null; s.du = s.tmp = s.hlp = 0; s.lds[0] = s.lds[1] = null; }
@@ -136,10 +136,12 @@ export const Rats = {
   },
   well(r) { r.hurt = 0; r.sev = 0; r.heal = 0; r.hc = ''; r.pri = 0; r.hp = Math.max(r.hp, 70); if (this.topFx('医务室', 'xpb')) this.gain(r, r.job, .2 * (XPH[r.lv + 1] - XPH[r.lv] || 0) * .3); const k = r.bk; r.bk = ''; if (!k || k === '休息') return; const q = this.seated(k).find(q => q.sub === r.id); if (q) { this.subOff(q); r.at = k; this.swapGun(q, r); } else r.at = this.seated(k).length < this.seatCap(k) ? k : '休息'; },
   subOff(q) { const k = q.sb; q.sub = 0; q.sb = ''; q.at = k && this.seated(k).length < this.seatCap(k) ? k : '休息'; },
+  // 下去睡的睡足了，回原来的岗位（关着轮班读到旧档，也靠它把睡着的都叫回来）
+  shiftBack() { for (const r of this.rats) if (r.bk && r.at === '休息' && !r.hurt && r.en >= 82) { const k = r.bk; r.bk = ''; if (this.seated(k).length < this.seatCap(k)) r.at = k; else { const q = this.seated(k).find(q => q.sub === r.id); if (q) { this.subOff(q); r.at = k; this.swapGun(q, r); } } } },
   // 换班：墙上受伤的先补（重武器在前），闲着的顶，不够再从林地、菜地、训练场叫，原主养好了各回各位。困了的下去睡，睡足的、闲着又会这个的顶上，没有能顶的就接着熬
   shiftDay() {
     if (!this.auto.rot) return; const ON = ['机枪位', '防空位', '后排', '前排', '装填手']; for (const k of ON) for (const r of this.rats) { if (!(r.hurt > 0) || r.at !== k || this.seated(k).length >= this.seatCap(k) || this.rats.some(q => q.sub === r.id && q.at === k && !q.hurt)) continue; const j = SEAT[k][1], q = this.rats.filter(q => ['休息', '林地', '菜地', '训练场'].includes(q.at) && !q.hurt && !q.out && !q.rt && !q.bk && q.en > 40).sort((a, b) => (b.at === '休息') - (a.at === '休息') || this.lvOf(b, j) - this.lvOf(a, j))[0]; if (!q) break; q.sb = q.at; q.at = k; q.sub = r.id; this.swapGun(r, q); }
-    if (!this.tiredOn) return; for (const r of this.rats) if (r.bk && r.at === '休息' && !r.hurt && r.en >= 82) { const k = r.bk; r.bk = ''; if (this.seated(k).length < this.seatCap(k)) r.at = k; else { const q = this.seated(k).find(q => q.sub === r.id); if (q) { this.subOff(q); r.at = k; this.swapGun(q, r); } } }
+    if (!this.tiredOn) return; this.shiftBack();
     for (const r of this.rats) if (!r.hurt && !r.out && r.at !== '休息' && r.at !== '探索队' && !r.rt && r.en < 24) { const k = r.at, j = SEAT[k][1], q = this.rats.filter(q => q.at === '休息' && !q.hurt && !q.bk && q.en > 70).sort((a, b) => this.lvOf(b, j) - this.lvOf(a, j))[0]; if (!q) continue; r.bk = k; r.at = '休息'; q.at = k; q.sub = r.id; this.swapGun(r, q); }
   },
   // ---- 经验 ----

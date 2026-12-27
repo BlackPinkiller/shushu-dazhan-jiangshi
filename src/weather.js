@@ -1,6 +1,6 @@
 // 四季和天气（12-26 她要的：“加入天气和季节系统,有雨天,暴风雨,雷暴,雪天.分为四季”）。挂在 Sim 上用；画面在 sky.js、gl.js，应对的装备在 build.js
 // 一季 8 夜，从秋天开始轮。天气一夜一变，白天到夜里是同一个天气。对两边都有影响，不单单让守夜更难
-import { LANES, SHX, rand, rr, clamp } from './base.js';
+import { LANES, SHX, rand, rr, clamp, REST } from './base.js';
 import { bossAt } from './boss.js';
 export const SLEN = 8, SPR = 0, SUM = 1, AUT = 2, WIN = 3;
 export const seasonOf = n => [AUT, WIN, SPR, SUM][((n - 1) / SLEN | 0) % 4], sdayOf = n => (n - 1) % SLEN + 1;
@@ -9,7 +9,7 @@ export const SEASON = [
   { n: '春', d: '雨多，菜长得快', w: { sun: 36, rain: 44, bolt: 12, storm: 8 }, fx: [['菜地', '生长速度 +25%'], ['菜地', '胡萝卜、豌豆、草莓丰收']] },
   { n: '夏', d: '白天长，雷暴多', w: { sun: 44, rain: 10, bolt: 34, storm: 12 }, fx: [['白天', '晴天多'], ['菜地', '小麦、玉米、番茄丰收'], ['火焰', '燃烧时间 +20%']] },
   { n: '秋', d: '收成好，适合存粮', w: { sun: 52, rain: 34, bolt: 6, storm: 8 }, fx: [['菜地', '收成 +20%'], ['菜地', '土豆、白菜、南瓜丰收']] },
-  { n: '冬', d: '地里长得少，靠存粮', w: { sun: 44, snow: 56 }, fx: [['菜地', '只能种胡萝卜、白菜、蘑菇'], ['疲劳', '守夜的鼠鼠更容易疲劳'], ['丧尸', '移动速度 −10%，更容易被打碎']] },
+  { n: '冬', d: '地里长得少，靠存粮', w: { sun: 44, snow: 56 }, fx: [['菜地', '只能种胡萝卜、白菜、蘑菇'], ...(REST ? [['疲劳', '守夜的鼠鼠更容易疲劳']] : []), ['丧尸', '移动速度 −10%，更容易被打碎']] },
 ];
 // v 丧尸走多快，see 没照到的地方看多远，fire 火烧多久，mor 迫击炮散布，frag 破片，nofly 天上飞不了
 export const WX = {
