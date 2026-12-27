@@ -6,7 +6,7 @@ import { SKILLS, SUP, Support } from './support.js';
 import { Rats } from './rats.js'; import { Stock } from './stock.js'; import { Shop } from './shop.js'; import { Lab } from './lab.js'; import { Site } from './site.js'; import { Scout } from './scout.js'; import { Acts } from './acts.js'; import { Goal } from './goal.js'; import { Bell } from './bell.js'; import { Save } from './save.js';
 import { Elite, elitePlan, FN, tough } from './elite.js';
 import { Fire } from './fire.js';
-import { Boss, bossAt } from './boss.js';
+import { Boss, bossAt } from './boss.js'; import { BossAct } from './bossact.js'; import { Hold, CLB } from './hold.js';
 import { MyGun } from './mygun.js';
 import { Intro } from './intro.js'; import { Foes, TYK } from './foe.js'; import { Weather } from './weather.js'; import { hourOf, subOf, SUB, nightLen } from './stage.js';
 export { SUB } from './stage.js'; export * from './base.js'; export { FIELD, WIREW } from './fire.js'; export { LINES, LINE, GUN, SLOTS } from './arms.js'; export { SKILLS, SUP, SK_MAX } from './support.js'; export { EL } from './elite.js'; export { BOSS, bossAt, bossName } from './boss.js';
@@ -110,7 +110,7 @@ export class Sim {
       // 尸潮清完就天亮（12-26 她说 50 夜往后每晚都清不完，“改成打完丧尸才天亮”）。清得慢的接着打，过了 P.T 再给 P.late 秒，还剩的才归太阳；到点以后只剩零星几只、半天没动静的也不等了
       if (this.horde && !this.queue.length && !P.el.length && !P.birds.length && this.alive < 6 && !this.boss?.hp) { if ((this.clr += dt) > (this.alive ? 12 : 1.6)) this.pt = P.T + P.late; } else this.clr = 0;
       if (this.pt >= P.T + P.late) { this.phase = 'dawn'; this.pt = 0; this.queue.length = 0; for (const b of this.birds) if (b.st < 8) b.st = 5; if (this.boss && this.boss.bird) this.bossGone('sun'); this.sunX = this.spawnX + 120; this.sunV = (this.spawnX + 200) / 3.6; this.emit('dawn', {}); }
-      else if (this.over >= this.overMax || this.dent >= 1) { if (this.god) this.over = this.dent = 0; else this.lose(); }
+      else this.holdStep(dt);
     } else if (this.phase === 'dawn') { if (this.pt > 1.1) this.sunX -= this.sunV * dt; if (this.pt > 6.5) this.toDay(true); }
     else if (this.phase === 'lost') { if (this.pt > 6.5) this.toDay(false); }
   }
@@ -120,19 +120,19 @@ export class Sim {
   get foesLeft() { let n = this.alive; for (const q of this.queue) n += Math.max(0, q.n); return this.phase === 'night' && !this.horde ? n + this.plan.H : n; }
   setCap(k = this.capK) { this.capK = k; this.cap = this.capFix || Math.min(this.capM, capOf(this.night, k)); }
   replan() { this.plan = nightPlan(this.night); }
-  startNight() { if (this.truckT > 4.4) this.truckT = 4.4; this.enDusk(); this.eat(); this.pt = 0; this.phase = 'night'; this.setCap(); this.plan = nightPlan(this.night); this.partK = partNight(this.hourN) * (this.adv ? 1 : .8) / this.plan.all; if (this.dusk) this.plan.small.shift(); this.dusk = 0; this.bell = this.horde = false; this.clr = this.over = this.dent = 0; this.overMax = this.topFx('林地', 'wallhp') ? 4 : 3; this.pileMax = 0; this.sunX = 9999; this.nk = this.kills; this.ratNight(); this.bossNight(); this.wxNight(); this.emit('night', { n: this.night }); }
+  startNight() { if (this.truckT > 4.4) this.truckT = 4.4; this.enDusk(); this.eat(); this.pt = 0; this.phase = 'night'; this.setCap(); this.plan = nightPlan(this.night); this.partK = partNight(this.hourN) * (this.adv ? 1 : .8) / this.plan.all; if (this.dusk) this.plan.small.shift(); this.dusk = 0; this.bell = this.horde = false; this.clr = this.over = this.dent = 0; this.holdNight(); this.pileMax = 0; this.sunX = 9999; this.nk = this.kills; this.ratNight(); this.bossNight(); this.wxNight(); this.emit('night', { n: this.night }); }
   // 天亮。推进就往下一夜走，驻守就再守一夜一样的；丢了城退回上一夜，自动改成驻守。Boss 没打死也退回上一夜，过一夜它再来
   toDay(won) {
-    this.musEnd(); this.phase = 'day'; this.pt = 0; this.over = this.dusk = 0; this.sunX = 9999; this.won = won; for (let i = this.n - 1; i >= 0; i--) if (!won || !this.st[i]) this.del(i); this.gridN = 0; this.lumT = 0; this.queue.length = this.gasQ.length = this.pools.length = this.shells.length = this.birds.length = this.acid.length = this.hurl.length = this.subs.length = this.lures.length = this.planes.length = this.marks.length = this.doz.length = this.craters.length = 0; this.tmp = null; this.warnT = this.dlH = this.accT = 0; this.rally = this.rapid = this.hoseT = 0;
+    this.musEnd(); this.phase = 'day'; this.pt = 0; this.over = this.dusk = this.dent = this.gone = 0; this.brZ = -1; this.sunX = 9999; this.won = won; for (let i = this.n - 1; i >= 0; i--) if (!won || !this.st[i]) this.del(i); this.gridN = 0; this.lumT = 0; this.queue.length = this.gasQ.length = this.pools.length = this.shells.length = this.birds.length = this.acid.length = this.hurl.length = this.subs.length = this.lures.length = this.planes.length = this.marks.length = this.doz.length = this.craters.length = 0; this.tmp = null; this.warnT = this.dlH = this.accT = 0; this.rally = this.rapid = this.hoseT = 0;
     this.cycH = (this.playT - (this.cyc0 || 0)) / 3600; this.cyc0 = this.playT; if (won) { this.best = Math.max(this.best, this.night); if (this.night > (this.lostAt || 0) - 1) this.lose2 = 0; if (this.bossQ.length) this.night = Math.max(1, this.night - 1); else if (this.adv) this.night++; } else { this.lose2 = this.lostAt === this.night ? this.lose2 + 1 : 1; this.lostAt = this.night; this.night = Math.max(1, this.night - 1); this.adv = 0; for (const s of this.fslots) if (s.type === 'mine') s.armed = 1; }
     if (this.bossQ.length) { this.bossQ.length = 0; this.bossK = 0; }        // 没打死的 Boss 回去养伤，再走到这一夜它满血再来
     this.cycEnd(won); for (const s of this.slots) { if (s.main) this.mainBack(s); this.idle(s); } this.plan = nightPlan(this.night); this.dayLen = this.dayOf(); this.emit('day', { won, n: this.night });
   }
   // 过了一昼夜，后勤这边要结的账（离线也用）
   cycEnd(won) { const was = this.siN; this.setNight(); this.wxDay(); this.scoutDay(); this.ratDay(won); this.siteDay(); if (this.siN > was) { this.subUp = this.siN; this.emit('sub', { i: this.siN }); } }
-  // 城墙耐久：重甲、撞墙的、巨尸、Boss 到了墙根往下砸，疾行者、巨汉也砸（elite.js 的 bashStep），砸穿就丢；墙越高越结实，天亮修好
+  // 城墙耐久：重甲、撞墙的、巨尸、Boss 到了墙根往下砸，疾行者、巨汉也砸（elite.js 的 bashStep），砸穿了塌一个缺口（hold.js）；墙越高越结实，天亮修好
   batter(v) { if (this.lastT > 0) return; this.dent = Math.min(1, this.dent + v / (1 + .1 * this.wall) * (this.topFx('林地', 'wallhp') ? .83 : 1)); }
-  lose() { if (this.phase === 'lost') return; if (this.intro) { this.over = this.dent = 0; return; } this.bossGone('lost'); this.phase = 'lost'; this.left = this.foesLeft; this.pt = 0; this.losses++; this.queue.length = 0; this.emit('lost', { left: this.left, dent: this.dent >= 1 }); }
+  lose() { if (this.phase === 'lost') return; if (this.intro) { this.over = this.dent = 0; return; } this.bossGone('lost'); this.phase = 'lost'; this.left = this.foesLeft; this.pt = 0; this.losses++; this.queue.length = 0; this.emit('lost', { left: this.left, down: this.downs?.length || 0 }); }
   spawnStep(dt) {
     const P = this.plan;
     for (let q = this.queue.length - 1; q >= 0; q--) {
@@ -203,7 +203,7 @@ export class Sim {
     if (!s.r) { this.tp[i] = 1; return 0; } const dx = s.x + 15 - this.x[i]; if (Math.abs(dx) < 9) { s.pin = .35; this.wound(s, (this.type[i] === 6 ? 16 : 7) * dt, .35); this.hp[i] -= this.mhp[i] * dt / 7; if (this.hp[i] <= 0) this.kill(i, 'melee'); return 0; } return Math.sign(dx) * this.sp[i] * .8;
   }
   flak(X, Y, R, d) { this.emit('flak', { x: X, y: Y, R }); for (const b of this.air()) { if (b.st >= 8) continue; const e = Math.hypot(b.x + b.z * SHX - X, b.y + b.z * SHY - Y) - (b.king ? 60 : b.v || b.hz ? 16 : 6); if (e < R) this.birdHurt(b, d * (1 - .5 * Math.max(0, e) / R)); } }
-  birdHurt(b, d, c = 'aa') { if (b.hz) return this.hurlHurt(b, d, c); if (b.st >= 8) return; b.hp -= d; b.hit = 1; if (b.hp > 0) return; if (b.king) this.bossDown(b.x, b.y, b.z); else if (b.v && b.load >= 0) this.dropOne(b, 0); this.foeDie(b.king ? 'king' : b.gas ? 'float' : b.v ? 'vult' : 'crow'); b.st = 8; b.vx *= .5; b.vy = 60; b.a = rr(-9, 9); this.add1('part', (b.v ? 9 : 2.5) * this.partK); this.kills++; if (this.wp) this.gunK[this.wp] = (this.gunK[this.wp] || 0) + 1; if (c === 'aa' && this.crashK) this.bang(b.x, Math.max(10, b.y - 60), b.z, .3, 300, 'aa'); this.emit('bdie', { x: b.x, y: b.y, z: b.z, v: b.v }); }
+  birdHurt(b, d, c = 'aa') { if (!(d > 0)) return; if (b.hz) return this.hurlHurt(b, d, c); if (b.st >= 8) return; if (b.king && this.boss?.bird === b) d = this.bossTake(this.boss, b.hp, d); b.hp -= d; b.hit = 1; if (b.hp > 0) return; if (b.king) this.bossDown(b.x, b.y, b.z); else if (b.v && b.load >= 0) this.dropOne(b, 0); this.foeDie(b.king ? 'king' : b.gas ? 'float' : b.v ? 'vult' : 'crow'); b.st = 8; b.vx *= .5; b.vy = 60; b.a = rr(-9, 9); this.add1('part', (b.v ? 9 : 2.5) * this.partK); this.kills++; if (this.wp) this.gunK[this.wp] = (this.gunK[this.wp] || 0) + 1; if (c === 'aa' && this.crashK) this.bang(b.x, Math.max(10, b.y - 60), b.z, .3, 300, 'aa'); this.emit('bdie', { x: b.x, y: b.y, z: b.z, v: b.v }); }
   // 场上有诱饵：近的往那儿挤，挤到跟前就围着打转
   lureV(i, m) { const v = this.sp[i] * this.slow[i] * m; for (const L of this.lures) { const d = L.x - this.x[i]; if (Math.abs(d) < 330 && Math.abs(this.z[i] - L.z) < .75) { if (rand() < .02) { const t = clamp((L.z * LANES) | 0, 0, LANES - 1); this.lane[i] += Math.sign(t - this.lane[i]); } return Math.abs(d) < 14 ? 0 : Math.sign(d) * v; } } return -v; }
   avTop(x) { let a = 0; for (let l = 0; l < LANES; l++) a += this.topAt(l, x); return a / LANES; }
@@ -229,6 +229,7 @@ export class Sim {
       if (slT[i] > 0) { slT[i] -= dt; sl = Math.min(sl, slK[i]); }
       const top = tp[i]; km[i] = top ? 2 : 0; let A = 0, vX = vx[i], vY = vy[i];
       if (this.frz && !dead) vX *= .8;
+      else if (!dead && top === CLB) { if (fl[i] > 0 || x[i] > 60) tp[i] = 0; else { this.climbStep(i, dt); vx[i] = (px[i] - x[i]) / dt; vy[i] = (py[i] - y[i]) / dt; km[i] = 1; cell[i] = lane[i] * NC + (NY - 1) * NX + 1 + (id[i] % 180); continue; } }
       else if (!dead && fl[i] <= 0 && tum[i] <= 0) { const m9 = mads[i] > 0 ? 1.7 : 1; slow[i] = sl; const tv = top ? this.topGo(i, dt) : ty > 3 ? this.eliteV(i) : LU ? this.lureV(i, m9) : -sp[i] * sl * m9 * (far ? far(x[i]) : 1), want = (tv * (WXS && !top ? this.wxV(i) : 1) - vX) * 9, lim = GRAV * (con[i] ? .86 : .5) * drv[i] * (Math.abs(lane[i] - this.surgeL) < 2 ? 1 + .45 * this.surge : 1) * (ty === 2 ? 1.15 : 1) * mad * m9 * (sl < 1 ? .5 : 1) * (FAR < 0 && x[i] > FX ? 1 - FAR * Math.min(1, (x[i] - FX) / 160) : 1) * K0; A = want < -lim ? -lim : want > lim * .6 ? lim * .6 : want; }
       else if ((dead || fl[i] <= 0) && y[i] < r[i] + 3) A = -vX * (dead ? 24 : 12);
       slow[i] = 1; if (ty === 6 && this.isKin(i)) { this.kinStep(i, dt); vx[i] = (px[i] - x[i]) / dt; vy[i] = (py[i] - y[i]) / dt; km[i] |= 1; cell[i] = lane[i] * NC + (NY - 1) * NX + 1 + (id[i] % 180); continue; }
@@ -257,4 +258,4 @@ export class Sim {
     for (let l = 0; l < LANES; l++) { let h = 0; for (let c = 39; c < 43; c++) h = Math.max(h, top[l * NCOL + c]); hs.push(h); } hs.sort((a, b) => b - a); this.pile += ((hs[0] * .6 + hs[1] * .4) / wallH - this.pile) * .1; this.pileMax = Math.max(this.pileMax, this.pile);
   }
 }
-for (const M of [Fire, Support, Rats, Stock, Shop, Lab, Site, Scout, Acts, Goal, Bell, Save, Elite, Boss, MyGun, Foes, Weather, Intro]) for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(M))) { if (k in Sim.prototype) throw Error('重名：' + k); Object.defineProperty(Sim.prototype, k, d); }
+for (const M of [Fire, Support, Rats, Stock, Shop, Lab, Site, Scout, Acts, Goal, Bell, Save, Elite, Boss, BossAct, Hold, MyGun, Foes, Weather, Intro]) for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(M))) { if (k in Sim.prototype) throw Error('重名：' + k); Object.defineProperty(Sim.prototype, k, d); }

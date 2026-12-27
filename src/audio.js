@@ -75,6 +75,7 @@ gunfar(K) { if (ac && !K.rocket && !K.drop && ok(.05, 'gf')) put(bake('b8', 2, r
   thunder(k = .6) { if (!ac) return; const v = Math.min(1.2, k); if (k > 1) { put(bake('zap', 2, r => F.clack(r, [[.001, 5200, 1], [.02, 3900, .9], [.045, 4600, .8], [.09, 2900, .9]])), .5, { wet: 3 }); put(bake('b3', 2, r => F.blast(r, 3)), .34, { wet: 3, rate: rr(.9, 1.05) }); } put(bake('thd', 3, r => rumble(r)), .5 * v, { wet: 2, rate: rr(.85, 1.1), lp: k > 1 ? 0 : 420 + 500 * k }); },
   bell() { if (!ac) return; for (let i = 0; i < 6; i++) { const t = ac.currentTime + i * .62; for (const [m, a, d] of [[1, .17, 1.7], [2.01, .10, 1.1], [2.76, .08, .8], [5.4, .04, .35]]) tone('sine', 392 * m, 390 * m, t, d, a, .002); nb(t, .03, 3200, .10, 'highpass', .001); } },
   heart() { if (!ac) return; const t = ac.currentTime; tone('sine', 62, 40, t, .16, .55); tone('sine', 54, 36, t + .2, .2, .42); },
+  growl(k = 1) { if (ok(.4, 'gw')) put(bake('gr', 8, r => F.groan(r), 24000), .3 * k, { wet: 2, lp: 900, rate: rr(.4, .5) }); },        // Boss 蓄力：压得很低的一声
   groan(k = 1) { if (ok(.5, 'gr')) put(bake('gr', 8, r => F.groan(r), 24000), rr(.026, .05) * k, { x: VL + VW * rr(.35, 1.15), wet: 1, rate: rr(.86, 1.16) }); },
   buy(big) { if (!ac) return; const t = ac.currentTime; nb(t, .04, 2400, .16, 'bandpass', .001); tone('triangle', big ? 330 : 440, big ? 330 : 440, t + .02, .12, .12); tone('triangle', big ? 495 : 660, big ? 495 : 660, t + .09, .2, .12); if (big) { nb(t, .3, 240, .5, 'lowpass', .003); } },
   no() { if (!ac) return; tone('square', 130, 110, ac.currentTime, .09, .05); },

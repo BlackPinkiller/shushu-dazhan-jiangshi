@@ -2,22 +2,22 @@
 import { subOf, SUB, HOURS } from './stage.js'; import { LANES, SHX, SHY, GU, HEAD, ARM, LEG, LEGF, HALF, TYPES, rand, rr, clamp } from './base.js';
 // ty 是地上走的那几个在 TYPES 里的号；秃鹫王在天上，算鸟。hp 是血（千），照那个钟点该有的家当量的：跟得上的一夜打得死，差一大截的打不死
 export const BOSS = [
-  { k: 'butch', ty: 11, name: '屠夫', hp: 7, tip: '会把丧尸扔上城墙，靠近后劈砍城墙。使用火炮和重机枪集中攻击' },
-  { k: 'giant', ty: 10, name: '巨尸', hp: 150, tip: '用手扒城墙，打断双腿后仍会爬行。使用重炮和反坦克武器' },
-  { k: 'iron', ty: 12, name: '铁甲巨尸', hp: 250, tip: '装甲完好时子弹几乎无效，先用火炮和反坦克武器击碎装甲' },
-  { k: 'brood', ty: 13, name: '巢母', hp: 250, tip: '停在远处不断产出丧尸，使用迫击炮、狙击手和支援火力' },
-  { k: 'king', ty: 0, name: '秃鹫王', hp: 9, tip: '空中单位，俯冲攻击炮手并空投丧尸，依靠防空炮击落' },
-  { k: 'tower', ty: 13, name: '尸塔', hp: 90, hold: 400, tip: '一层层丧尸搭成的塔，从高处把丧尸抛上城墙。先用重炮打断底座' },
-  { k: 'digm', ty: 13, name: '掘地母体', hp: 350, hold: 200, tip: '钻入地下时无法命中，冒头的几秒内集中所有火力' },
-  { k: 'hurl', ty: 10, name: '投石巨尸', hp: 300, hold: 880, tip: '站在最远处投掷汽车，优先砸中排和后排。使用射程最远的火炮和支援' },
-  { k: 'wail', ty: 11, name: '哭丧者', hp: 120, hold: 420, tip: '哭声会熄灭探照灯，并唤醒周围的尸体。备好照明弹' },
-  { k: 'lord', ty: 12, name: '尸王', hp: 600, hold: 520, tip: '指挥尸潮分批进攻：先是盾队，再是尸潮，最后全体狂暴' },
+  { k: 'butch', ty: 11, name: '屠夫', hp: 37, tip: '会把丧尸扔上城墙，靠近后劈砍城墙。使用火炮和重机枪集中攻击' },
+  { k: 'giant', ty: 10, name: '巨尸', hp: 46, tip: '用手扒城墙，打断双腿后仍会爬行。使用重炮和反坦克武器' },
+  { k: 'iron', ty: 12, name: '铁甲巨尸', hp: 75, tip: '装甲完好时子弹几乎无效，先用火炮和反坦克武器击碎装甲' },
+  { k: 'brood', ty: 13, name: '巢母', hp: 360, hold: 470, tip: '先在远处产出丧尸，生命值降低后逼近城墙。使用迫击炮、狙击手和支援火力' },
+  { k: 'king', ty: 0, name: '秃鹫王', hp: 24, tip: '空中单位，俯冲攻击炮手并空投丧尸，依靠防空炮击落' },
+  { k: 'tower', ty: 13, name: '尸塔', hp: 420, hold: 400, tip: '一层层丧尸搭成的塔，从高处把丧尸抛上城墙。先用重炮打断底座' },
+  { k: 'digm', ty: 13, name: '掘地母体', hp: 850, hold: 200, tip: '钻入地下时无法命中，冒头的几秒内集中所有火力' },
+  { k: 'hurl', ty: 10, name: '投石巨尸', hp: 1300, hold: 880, tip: '站在最远处投掷汽车，优先砸中排和后排。使用射程最远的火炮和支援' },
+  { k: 'wail', ty: 11, name: '哭丧者', hp: 2400, hold: 420, tip: '哭声会熄灭探照灯，并唤醒周围的尸体。备好照明弹' },
+  { k: 'lord', ty: 12, name: '尸王', hp: 2300, hold: 520, tip: '指挥尸潮分批进攻：先是盾队，再是尸潮，最后全体狂暴' },
 ];
 const NB = n => { const s = subOf(n); return s.boss && n === s.n1 ? BOSS.findIndex(b => b.name === s.boss) : -1; };
 export const bossAt = n => { if (n > SUB.at(-1).n1) return n % 12 ? null : { k: (n / 12) % BOSS.length, t: 1 }; const k = NB(n); return k < 0 ? null : { k, t: 0 }; };
 const BH = BOSS.map(b => (SUB.find(s => s.boss === b.name) || {}).t1 || HOURS);
 export const bossName = q => BOSS[q.k].name;
-const HAND = 1.5, HOLD13 = 470;
+const HAND = 1.5, HOLD13 = 470, QU = [1, .8, .65];
 export const Boss = {
   bossNight() { const n = this.night, q = bossAt(n); if (q && this.bossK !== n) { this.bossK = n; this.bossQ.push({ ...q, n, hp: 1 }); } this.boss = null; this.bossUp = false; },
   // 一百小时以后轮着再来的，血跟着钟点涨
@@ -29,11 +29,12 @@ export const Boss = {
   bossStep(dt) {
     if (this.phase !== 'night') return; if (!this.bossUp && this.bossQ.length && this.pt >= this.plan.tH - 9) { this.bossUp = true; this.spawnBoss(this.bossQ[0]); }
     this.hurlStep(dt);
-    const b = this.boss; if (!b) return; if (b.bird) { b.hp = Math.max(0, b.bird.hp); return; } const i = this.el.find(j => this.id[j] === b.id && !this.st[j]); if (i === undefined) return; b.hp = Math.max(0, this.hp[i]);
-    if (b.id2) this.boss2Step(i, b, dt); else if (b.k === 0) this.butchStep(i, dt); else if (b.k === 3) this.broodStep(i, dt); else if (b.k === 2 && !this.vr[i] && this.hp[i] < this.mhp[i] * .6) { this.vr[i] = 1; this.emit('gbreak', { x: this.x[i], y: this.y[i], z: this.z[i] }); }
+    const b = this.boss; if (!b) return; if (b.bird) { b.hp = Math.max(0, b.bird.hp); if (b.hp > 0) this.bossCore(-1, b, dt); return; } const i = this.el.find(j => this.id[j] === b.id && !this.st[j]); if (i === undefined) return; b.hp = Math.max(0, this.hp[i]); this.fl[i] = this.tum[i] = 0; if (b.ram) this.bossRam(i, b);
+    if (b.k === 2 && !this.vr[i] && b.ph > 0) { this.vr[i] = 1; this.emit('gbreak', { x: this.x[i], y: this.y[i], z: this.z[i] }); } if (this.bossCore(i, b, dt)) return;
+    if (b.id2) this.boss2Step(i, b, dt); else if (b.k === 0) this.butchStep(i, dt); else if (b.k === 3) this.broodStep(i, dt);
   },
   spawnBoss(q) {
-    const B = BOSS[q.k], mhp = this.bossHP(q), hp = Math.max(1, Math.round(mhp * q.hp)), b = this.boss = { ...q, name: bossName(q), mhp, hp, id: 0, bird: null, hold: B.hold || 0, id2: q.k > 4 ? B.k : '' };
+    const B = BOSS[q.k], mhp = this.bossHP(q), hp = Math.max(1, Math.round(mhp * q.hp)), b = this.boss = { ...q, name: bossName(q), mhp, hp, id: 0, bird: null, hold: B.hold || 0, id2: q.k > 4 ? B.k : '', ph: 0, bigT: 3, roar: 0, sta: 0, ch: null, rush: 0 };
     if (!B.ty) { b.bird = { x: this.spawnX + 160, y: this.wallH + 230, z: .5, vx: -200, vy: 0, st: 0, t: 0, cd: 3, a: 0, dir: -1, hit: 0, v: 2, king: 1, hp, sp: 170, load: 0, n: 0 }; this.birds.push(b.bird); this.foeSee('king'); }
     else { const l = 4 + ((rand() * 2) | 0), i = this.add(B.ty, this.spawnX + 80, l); if (i < 0) { this.bossUp = false; this.boss = null; return; } this.zo[i] = 0; this.z[i] = (l + .5) / LANES; this.hp[i] = hp; this.mhp[i] = mhp; this.et[i] = 5; this.vr[i] = q.k > 4 ? 100 + q.k : q.hp < .6 ? 1 : 0;        // 12 号（铁甲巨尸）的 1 是甲碎了；100 往上是后来的五个，照这个认样子
       b.id = this.id[i]; this.foeSee(B.k); }
@@ -41,10 +42,11 @@ export const Boss = {
   },
   // 半空中的丧尸：arc 是抛上去多高，0 就是从天上往下掉。x、y、vx、vy 每步算好，防空炮、防空机枪、塔顶那挺照着打
   hurlNew(o) { this.hurl.push({ hz: 1, st: 0, t: 0, hp: 90, hit: 0, arc: 0, x: o.x0, y: o.y0, vx: 0, vy: 0, ...o }); },
+  // 落到墙头上：已经站着好几只了，后来的直接摔碎，砸着旁边的
   hurlStep(dt) {
     for (let k = this.hurl.length - 1; k >= 0; k--) {
       const h = this.hurl[k]; if (h.st) { this.hurl.splice(k, 1); continue; } h.t += dt; if (h.hit > 0) h.hit -= dt * 5; const u = Math.min(1, h.t / h.T), y1 = this.wallH + 14, x = h.x0 + (h.x1 - h.x0) * u, y = h.arc ? h.y0 + (y1 - h.y0) * u + 4 * h.arc * u * (1 - u) : h.y0 + (y1 - h.y0) * u * u; h.vx = (x - h.x) / dt; h.vy = (y - h.y) / dt; h.x = x; h.y = y; if (u < 1) continue;
-      this.hurl.splice(k, 1); const j = this.hurlOut(h); if (j < 0) continue; this.y[j] = this.ay[j] = this.wallH + 12; this.vx[j] = -50; this.vy[j] = 0; this.fl[j] = .2; this.tp[j] = 1; this.emit('thud', { x: h.x1, y: this.wallH, z: h.z, p: 160 });
+      this.hurl.splice(k, 1); const j = this.hurlOut(h); if (j < 0) continue; this.y[j] = this.ay[j] = this.wallH + 12; this.vx[j] = -50; this.vy[j] = 0; this.fl[j] = .2; this.tp[j] = 1; let up = 0; for (let q = 0; q < this.n; q++) if (this.tp[q] && !this.st[q]) up++; if (up > 3 + (this.boss?.ph || 0)) { const s = this.slots.filter(s => s.r && s.row === 'front').sort((a, b) => Math.abs(a.z - h.z) - Math.abs(b.z - h.z))[0]; if (s && Math.abs(s.z - h.z) < .22) this.wound(s, rr(9, 16), rr(.8, 1.4)); this.shed(j, 0, 1, 200); this.mi[j] = 255; this.kill(j, 'log'); } this.emit('thud', { x: h.x1, y: this.wallH, z: h.z, p: 160 });
     }
   },
   hurlOut(h) { const j = this.add(0, h.x, clamp((h.z * LANES) | 0, 0, LANES - 1)); if (j < 0) return j; this.vr[j] = h.v; this.z[j] = h.z; this.ax[j] = h.x; this.y[j] = this.ay[j] = h.y; return j; },
@@ -54,28 +56,34 @@ export const Boss = {
   },
   // 屠夫：半路上抓起一只往墙上扔；到了墙根抡刀劈
   butchStep(i, dt) {
-    this.et[i] -= dt; const x = this.x[i]; if (this.es[i] === 1) { if (this.et[i] < HAND * .48 && !this.dn[i]) { this.dn[i] = 1; const z = this.z[i]; if (x > 130) { this.hurlNew({ T: 1 + x / 640, arc: 90 + x * .06, x0: x - 24, y0: 150 * this.gk(), z, x1: rr(-46, -20), v: (rand() * 8) | 0 }); this.emit('throw', {}); } else { const L = this.slots.filter(s => s.r && s.row === 'front').sort((a, b) => Math.abs(a.z - z) - Math.abs(b.z - z)).slice(0, 2); for (const s of L) this.wound(s, rr(10, 20), rr(1.2, 2)); this.batter(.08); this.emit('gslam', { x: 4, y: this.wallH * .72, z }); } } if (this.et[i] <= 0) { this.es[i] = 0; this.et[i] = x > 130 ? rr(5.5, 7.5) : rr(2.6, 3.8); } }
-    else if (this.et[i] <= 0) { if (x < 130 || x < 820 && this.over < 2 && !this.hurl.length) { this.es[i] = 1; this.dn[i] = 0; this.et[i] = HAND; } else this.et[i] = .5; }
+    this.et[i] -= dt; const x = this.x[i]; if (this.es[i] === 1) { if (this.et[i] < HAND * .48 && !this.dn[i]) { this.dn[i] = 1; const z = this.z[i]; if (x > 130) { this.hurlNew({ T: 1 + x / 640, arc: 90 + x * .06, x0: x - 24, y0: 150 * this.gk(), z, x1: rr(-46, -20), v: (rand() * 8) | 0 }); this.emit('throw', {}); } else { const L = this.slots.filter(s => s.r && s.row === 'front').sort((a, b) => Math.abs(a.z - z) - Math.abs(b.z - z)).slice(0, 2); for (const s of L) this.wound(s, rr(10, 20), rr(1.2, 2)); this.batter(.08); this.emit('gslam', { x: 4, y: this.wallH * .72, z }); } } if (this.et[i] <= 0) { this.es[i] = 0; this.et[i] = (x > 130 ? rr(5.5, 7.5) : rr(2.6, 3.8)) * this.bossQ2(i); } }
+    else if (this.et[i] <= 0) { if (x < 130 || x < 820 && this.over < 6 && !this.hurl.length) { this.es[i] = 1; this.dn[i] = 0; this.et[i] = HAND; } else this.et[i] = .5; }
   },
   // 巢母：站在远处一窝一窝地下，隔一阵下几只会爬墙的
   broodStep(i, dt) {
-    this.et[i] -= dt; const x = this.x[i], z = this.z[i]; if (this.es[i] === 1) { if (this.et[i] < .7 && !this.dn[i]) { this.dn[i] = 1; const kin = ++this.eN % 4 === 0, n = kin ? 4 : 7 + Math.min(9, this.lv | 0); for (let q = 0; q < n && this.n < this.cap - 300; q++) { const j = this.add(kin ? 6 : rand() < .3 ? 1 : 0, x - rr(20, 70), clamp((z * LANES + rr(-2.4, 2.4)) | 0, 0, LANES - 1)); if (j < 0) break; this.y[j] = this.ay[j] = rr(30, 70); this.vx[j] = -rr(120, 330); this.vy[j] = rr(20, 190); this.fl[j] = .35; if (kin) { this.et[j] = 0; this.fl[j] = 0; } else this.tum[j] = GU + rr(0, .5); } this.emit('birth', { x: x - 44, y: 60 * this.gk(), z }); } if (this.et[i] <= 0) { this.es[i] = 0; this.et[i] = rr(2.6, 3.8); } }
+    this.et[i] -= dt; const x = this.x[i], z = this.z[i]; if (this.es[i] === 1) { if (this.et[i] < .7 && !this.dn[i]) { this.dn[i] = 1; const kin = ++this.eN % 4 === 0; this.broodOut(i, kin, (kin ? 4 : 7 + Math.min(9, this.lv | 0)) + 3 * (this.boss?.ph || 0)); } if (this.et[i] <= 0) { this.es[i] = 0; this.et[i] = rr(2.6, 3.8) * this.bossQ2(i); } }
     else if (this.et[i] <= 0) { if (x < 800) { this.es[i] = 1; this.dn[i] = 0; this.et[i] = 1.4; } else this.et[i] = .4; }
   },
-  bossHold() { return HOLD13; },
+  broodOut(i, kin, n) {
+    const x = this.x[i], z = this.z[i]; for (let q = 0; q < n && this.n < this.cap - 300; q++) { const j = this.add(kin ? 6 : rand() < .3 ? 1 : 0, x - rr(20, 70), clamp((z * LANES + rr(-2.4, 2.4)) | 0, 0, LANES - 1)); if (j < 0) break; this.y[j] = this.ay[j] = rr(30, 70); this.vx[j] = -rr(120, 330); this.vy[j] = rr(20, 190); this.fl[j] = .35; if (kin) { this.et[j] = 0; this.fl[j] = 0; } else this.tum[j] = GU + rr(0, .5); } this.emit('birth', { x: x - 44, y: 60 * this.gk(), z });
+  },
+  bossHold() { return this.boss?.hold || HOLD13; },
   // 秃鹫王：0 飞过来 1 在墙头上空盘着、往下扔 2 俯冲 3 拉起来飞远再绕回来
   kingStep(b, dt) {
-    let tx, ty, sp = b.sp, turn = 1.8; b.st0 = b.st; if (b.st === 5) { tx = b.x + 400; ty = b.y + 260; sp = 300; if (b.x > this.spawnX + 260 || b.y > this.wallH + 900) return false; }
+    const o = this.boss, ph = o?.ph || 0; let tx, ty, sp = b.sp, turn = 1.8; b.st0 = b.st; if (o && b.st !== 5 && (this.bossBusy(o) || b.st === 2 && o.ch)) { tx = o.ch ? 330 : b.x + (o.sta > 0 ? 60 : -4); ty = this.wallH + (o.sta > 0 ? 130 : o.ch ? 165 : 235); sp = o.ch ? 230 : 60; turn = 3;        /* 蓄力的时候退到墙外前方：塔顶的枪够得着，才打得断 */ b.wd = o.ch ? 1 : 0; if (o.sta > 0) { b.st = 3; b.wd = 0; } }
+    else if (b.wd && b.st === 1) { b.wd = 0; b.pt = 0; b.st = 2; b.pt = 4; b.more = ph; tx = b.x; ty = b.y; }
+    else if (b.st === 5) { tx = b.x + 400; ty = b.y + 260; sp = 300; if (b.x > this.spawnX + 260 || b.y > this.wallH + 900) return false; }
     else if (b.st === 0) { tx = 60; ty = this.wallH + 200 + 14 * Math.sin(b.t * 1.4); if (b.x < 200) { b.st = 1; b.cd = 2; b.pt = 9; } }
-    else if (b.st === 1) { b.a += dt * .8; tx = 40 + Math.cos(b.a) * 190; ty = this.wallH + 190 + Math.sin(b.a) * 46; b.cd -= dt; b.pt -= dt; if (b.cd <= 0) { b.cd = 3.2; if (this.over < 2) { this.hurlNew({ T: .95, x0: b.x, y0: b.y - 40, z: b.z, x1: clamp(b.x, -60, -20), v: (rand() * 8) | 0 }); this.emit('drop', { x: b.x, y: b.y, z: b.z }); } } if (b.pt <= 0) { const L = this.slots.filter(s => s.r && s.g && s.row !== 'tower'); if (L.length) { b.tgt = L[(rand() * L.length) | 0]; b.st = 2; b.pt = 4; this.emit('screech', {}); } else b.pt = 3; } }
-    else if (b.st === 2) { const s = b.tgt; tx = s.x + 10; ty = this.wallH + s.y + 44; sp = 520; turn = 5; b.z += (s.z - b.z) * .06; b.pt -= dt; if (Math.hypot(b.x - tx, b.y - ty) < 26 || b.pt <= 0) { if (b.pt > 0) { for (const q of this.slots.filter(q => q.r && Math.abs(q.x - s.x) < 50).sort((p, q) => Math.abs(p.z - s.z) - Math.abs(q.z - s.z)).slice(0, 3)) this.wound(q, rr(22, 40), rr(2, 3)); this.emit('gslam', { x: tx, y: this.wallH + s.y, z: s.z, air: 1 }); } b.st = 3; } }
+    else if (b.st === 1) { b.a += dt * .8; tx = 40 + Math.cos(b.a) * 190; ty = this.wallH + 190 + Math.sin(b.a) * 46; b.cd -= dt; b.pt -= dt; if (b.cd <= 0) { b.cd = 3.2 * QU[ph]; if (this.over < 6) for (let q = 0; q <= ph; q++) { this.hurlNew({ T: .95, x0: b.x, y0: b.y - 40, z: clamp(b.z + q * rr(-.3, .3), .05, .95), x1: clamp(b.x, -60, -20), v: (rand() * 8) | 0 }); this.emit('drop', { x: b.x, y: b.y, z: b.z }); } } if (b.pt <= 0) { const L = this.slots.filter(s => s.r && s.g && s.row !== 'tower'); if (L.length) { b.tgt = L[(rand() * L.length) | 0]; if (o) this.bossCharge(-1, o); else { b.st = 2; b.pt = 4; } this.emit('screech', {}); } else b.pt = 3; } }
+    else if (b.st === 2) { const s = b.tgt; tx = s.x + 10; ty = this.wallH + s.y + 44; sp = 520; turn = 5; b.z += (s.z - b.z) * .06; b.pt -= dt; if (Math.hypot(b.x - tx, b.y - ty) < 26 || b.pt <= 0) { if (b.pt > 0) { for (const q of this.slots.filter(q => q.r && Math.abs(q.x - s.x) < 50).sort((p, q) => Math.abs(p.z - s.z) - Math.abs(q.z - s.z)).slice(0, 3)) this.wound(q, rr(15, 28), rr(1.4, 2.2)); this.emit('gslam', { x: tx, y: this.wallH + s.y, z: s.z, air: 1 }); } b.st = 3; const L = b.more > 0 ? this.slots.filter(s => s.r && s.g && s.row !== 'tower') : []; if (L.length) { b.more--; b.tgt = L[(rand() * L.length) | 0]; b.st = 4; } } }
+    else if (b.st === 4) { tx = 330; ty = this.wallH + 210; sp = 380; turn = 3.4; if (b.x > 230) { b.st = 2; b.pt = 4; } }
     else { tx = 760; ty = this.wallH + 260; sp = 250; if (b.x > 680) { b.st = 0; b.n++; } }
     const ax = tx - b.x, ay = ty - b.y, d = Math.hypot(ax, ay) || 1, q = Math.min(1, turn * dt); b.vx += (ax / d * sp - b.vx) * q; b.vy += (ay / d * sp - b.vy) * q; b.x += b.vx * dt; b.y += b.vy * dt; b.z += (.5 - b.z) * (b.st === 2 ? 0 : .01); if (Math.abs(b.vx) > 40) b.dir = b.vx < 0 ? -1 : 1; return true;
   },
   // 天亮了、墙丢了：没打死的走了
   bossGone(why) { const b = this.boss; this.boss = null; if (!b || !this.bossQ.length) return; const u = clamp(b.hp / b.mhp, .02, 1); this.emit('bossgone', { name: b.name, u, why }); },
   bossDown(x, y, z) {
-    const b = this.boss; if (!b) return; this.boss = null; this.bossQ.shift(); this.bossN = (this.bossN || 0) + 1; const P = this.plan, B = BOSS[b.k];
+    const b = this.boss; if (!b) return; this.boss = null; this.bossQ.shift(); this.bossN = (this.bossN || 0) + 1; if (!b.bird) this.bossFall(x, z);
     const h = this.hourN, w = { part: Math.round(26 + 34 * h ** .85), wood: Math.round(40 + 22 * h ** .8), build: Math.round(h > 9 ? 6 + h * .9 : 0), book: 1 + (h / 14 | 0) }; for (const k in w) this.add1(k, w[k]); this.labGift(2); const r = this.come({}); if (r) { r.px[r.job] = Math.min(14, .6 + h * .22); this.regrade(r); if (this.auto.learn) this.autoPick(r); }
     this.emit('bossdown', { name: b.name, got: w, rat: r?.id || 0, x, y, z, k: b.k });
   },

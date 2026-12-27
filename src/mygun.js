@@ -49,7 +49,7 @@ export const MyGun = {
     const P = this.muzzle(s), x0 = P.x + P.z * SHX, y0 = P.y + P.z * SHY, e = (this.myAuto ? 2.5 : 1) / Math.max(.3, this.band(s, G, tx - clamp(ty / SHY, 0, 1) * SHX)) * (2 + Math.hypot(tx - x0, ty - y0) * .006) * (1 - .25 * Math.min(1, s.K.acc)) * (G.id === 'c96' ? 1.5 : 1), X = tx + rr(-e, e), Y = ty + rr(-e, e), fx = (x1, y1, h = -1, hx = x1, hy = y1, th = 0, hz) => this.emit('shot', { i: -1, g: G.id, x0, y0, x1, y1, h, hx, hy, p: A.dep, m: 0, th, hz });
     const L = Math.hypot(X - x0, Y - y0) || 1, ux = (X - x0) / L, uy = (Y - y0) / L; let B = null, bb = 1;
     for (const b of this.air()) { if (b.st >= 8) continue; const dx = b.x + b.z * SHX - x0, dy = b.y + b.z * SHY - y0, k = dx * ux + dy * uy, big = b.king ? 60 : b.v || b.hz ? 20 : 12, q = (sky ? Math.abs(dx * uy - dy * ux) / (big + 9) : Math.hypot(dx - ux * L, dy - uy * L) / big) + (k < 0 ? 9 : 0); if (q < bb) { bb = q; B = b; } }
-    if (B) { const k = Math.hypot(B.x + B.z * SHX - x0, B.y + B.z * SHY - y0); fx(x0 + ux * k, y0 + uy * k, B.hz ? 1 : 4); this.birdHurt(B, A.dep / 13, 'hmg'); return; }
+    if (B) { const k = Math.hypot(B.x + B.z * SHX - x0, B.y + B.z * SHY - y0); fx(x0 + ux * k, y0 + uy * k, B.hz ? 1 : 4); if (B.king) this.bossPoke(-1, G, B); this.birdHurt(B, A.dep / 13, 'hmg'); return; }
     // 落点在第几排：从近往远找，头一个盖得住这一点的
     let z = clamp(Y / SHY, .01, .99); for (let l = 0; l < LANES; l++) { const q = (l + .5) / LANES; if (q < z && q * SHY + this.topAt(l, X - q * SHX) >= Y) { z = q; break; } }
     const gx = X - z * SHX, gh = Math.max(0, Y - z * SHY), run = Math.max(60, gx - P.x), sl = Math.max(.1, (P.y - gh) / run), back = clamp(60 / sl, 60, 170), zc = Math.max(.02, z - .05);

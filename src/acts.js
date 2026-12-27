@@ -28,7 +28,7 @@ export const Acts = {
     this.emit('act', { id: r.id, a, i: s ? s.i : -9, n: q.n }); return true;
   },
   actStep(dt) {
-    for (const k of ['blockT', 'tagT', 'lastT', 'aceT', 'aidT', 'focT', 'accT', 'nfT', 'warnT']) if (this[k] > 0) this[k] -= dt; if (this.lastT > 0) this.over = Math.min(this.over, this.overMax - .4); for (const s of this.slots) { if (s.actT > 0 && (s.actT -= dt) <= 0) s.act = ''; if (s.lastT > 0) s.lastT -= dt; }
+    for (const k of ['blockT', 'tagT', 'lastT', 'aceT', 'aidT', 'focT', 'accT', 'nfT', 'warnT']) if (this[k] > 0) this[k] -= dt; for (const s of this.slots) { if (s.actT > 0 && (s.actT -= dt) <= 0) s.act = ''; if (s.lastT > 0) s.lastT -= dt; }
     if (this.tmp && (this.tmp.t -= dt) <= 0) { this.tmp = null; this.sync(); }
     for (const s of this.slots) if (s.act === 'barr' && s.r && s.actT > .6) { s.bq -= dt; while (s.bq <= 0) { s.bq += .4; const G = s.G, A = G.ammo[0], Q = this.muzzle(s); this.shells.push({ T: 1.1, t: 0, x0: Q.x, y0: Q.y, z0: s.z, x1: s.bx + rr(-34, 34), z1: rr(.03, .97), fx: { W: clamp(A.W || 1, .9, 3), N: clamp(A.N || 0, 500, 1500) }, c: G.line, g: G.id, s: s.i, arc: 330, k: G.k || 1 }); s.bl = (s.bl || 0) + 1; if (s.bl % 3 === 0) this.emit(G.kind === 'gun' ? 'toss' : 'launch', { i: s.i, g: G.id, x: Q.x, y: Q.y, z: s.z, a: s.aim }); } }        // 拦阻射击：一条线上不停地落炮弹
     // 送饭上墙：尸潮来了以后隔半分钟送一趟，吃上的慢慢回血

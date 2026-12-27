@@ -2,7 +2,7 @@
 // 干什么就长什么的本事：r.px 是每个职业干了几个小时，最多的是主职业（到 10 级），第二多的是副职业（到 6 级，只加属性）。学过技能以后主职业就定了，要改去训练场
 // 岗位在 r.at；墙上的四种岗位再由 sync 排到 arms.js 的位置（SLOTS）上，打仗的那一层只认 slots[].r、g、K、lds
 import { SLOTS, GUN } from './arms.js'; import { COATN } from './coats.js'; import { rand, rr, clamp, REST } from './base.js';
-import { BEDN } from './site.js'; import { CL, clsOf, jobOf, needLv, heavy, heatOf, QACC } from './goods.js'; import { JOBS, SKD, SLV, WAR } from './jobs.js'; import { subOf } from './stage.js'; import { seasonOf, WIN } from './weather.js';
+import { BEDN } from './site.js'; import { CL, clsOf, jobOf, needLv, heavy, heatOf, QACC } from './goods.js'; import { JOBS, SKD, SLV, WAR } from './jobs.js'; import { subOf, hourOf } from './stage.js'; import { seasonOf, WIN } from './weather.js';
 const NAMES = '花卷 板栗 芝麻 年糕 土豆 豆包 麻薯 小满 铁蛋 米粒 馒头 橡皮 纽扣 螺丝 扳手 火柴 铆钉 煎饼 麦子 高粱 榆钱 山楂 冬瓜 南瓜 萝卜 白菜 豆芽 蘑菇 木耳 海带 虾皮 鱼丸 汤圆 元宵 粽子 麻花 油条 豆腐 豆浆 酱油 陈醋 花椒 八角 桂皮 茴香 孜然 胡椒 肉松 锅巴 窝头 烧饼 麻团 米糕 蛋挞 布丁 果冻 曲奇 可可 拿铁 摩卡 墨水 铅笔 橡子 松果 石榴 柿子 杏仁 桃酥 雪糕 冰棍 毛线 棉花 绒球 围巾 手套 雨靴 闹钟 灯泡 电池 罐头 水壶 饭盒 小雨 大雪 立冬 谷雨 惊蛰 白露 霜降 小寒 阿福 阿旺 阿贵 老六 十七 初八 半夏 当归 陀螺 弹珠 风筝 口琴 竹竿 斗笠 蓑衣 灯笼 算盘 秤砣 门闩 井盖 磨盘 油灯 火钳 锅铲 擀面杖 搪瓷 帆布 麻绳 号角'.split(' ');
 // 岗位：[在哪儿, 练什么, 图标, 涨什么, 说明]。加一种岗位：这儿一行，seatCap 里给它几个位子
 export const SEAT = {
@@ -10,7 +10,7 @@ export const SEAT = {
   探索队: ['小队', '侦察', 'i_comp', '队伍侦察', '编入探索小队，跟队出发'], 林地: ['后勤', '伐木', 'i_wood', '木料产量', '砍树、锯木板'], 工坊: ['后勤', '工匠', 'i_vise', '生产速度', '制造武器、弹药，维修重武器'], 工地: ['后勤', '工匠', 'i_hammer', '建造速度', '建造、升级营地建筑'], 研究所: ['后勤', '研究', 'i_roll', '研究速度', '研究新图纸'],
   训练场: ['后勤', '步兵', 's_board', '经验', '带其他鼠鼠训练'], 菜地: ['后勤', '种植', 'f_carrot', '收成', '种植、收割'], 伙房: ['后勤', '烹饪', 'f_d_carrot', '备餐速度', '食材做成口粮，送上城墙'], 医务室: ['后勤', '医疗', 'i_med', '恢复速度', '治疗伤员'], 据点: ['后勤', '侦察', 'i_barrow', '物资产量', '驻守林场据点，运回木料、零件、建材。小队路程 −1 夜'], 休息: ['后勤', '', 's_beds', '', '精力恢复最快'] };
 // 墙有几级，各排能站几只
-const WANT = [[.05, 3], [.12, 5], [.22, 7], [.35, 9], [.5, 10], [1.05, 12], [1.9, 14], [2.9, 16], [6, 18], [12, 23], [17, 26]];        // [第几小时, 几只]。开伙以后多出来的一两只是补给伙房的
+const WANT = [[.05, 3], [.12, 5], [.22, 7], [.35, 9], [.5, 10], [1.05, 12], [1.9, 14], [2.9, 16], [6, 18], [12, 23], [17, 26]]; for (let h = 23; h < 125; h += 6) WANT.push([h, Math.round(26 + (h - 17) * .85)]);        // [第几小时, 几只]。开伙以后多出来的一两只是补给伙房的
 const CAPW = { 前排: [2, 3, 4, 5, 6, 7, 7, 8, 9, 10, 11, 12, 12], 机枪位: [1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 4], 后排: [0, 0, 1, 1, 2, 2, 3, 3, 3, 4, 4, 5, 5], 防空位: [0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 5, 6, 6] };
 // 墙上的位置先开哪几个。前排空出来的四个架重机枪；哨塔那两个给狙击手
 const ORD = { 机枪位: [8, 4, 12, 1], 防空位: [17, 18, 16, 19, 15, 14], 后排: [23, 22, 24, 21, 20], 前排: [6, 10, 2, 9, 5, 13, 0, 11, 3, 7], 塔: [25, 26] };
@@ -109,7 +109,7 @@ export const Rats = {
   wound(s, d, pin, c = '') { if (!s.r || this.god) return; if (s.act === 'stand') return; s.pin = Math.max(s.pin, pin); const q = s.lds[0] && rand() < .3, r = q ? s.lds[0] : s.r, f = this.fx(r); if (c === 'fire' && f.nofire) return; d *= (1 - (q ? f.tough || 0 : s.K.tough)) * (70 / this.att(r)[2]) * (this.sectOn && Math.abs(s.z - this.sectOn) < .3 ? .8 : 1); r.hp = Math.max(0, this.hpOf(r) - d); s.hitT = this.t; if (c) r.hc = c; if (r.hp > 0) return; if (f.last && !q && !s.lastT) { s.lastT = f.last; r.hp = 1; return; } if (s.lastT > 0) { r.hp = 1; return; }
     if (this.seated('医务室').some(n => this.has(n, 'back')) && rand() < .5) { r.hp = 35; s.pin = Math.max(s.pin, 12); return; } const h = !q && !s.du && s.lds[0] && this.has(s.lds[0], 'take') ? s.lds[0] : null; this.injure(r, r.hc); const tk = h && r.hurt ? 1 : 0; if (tk) { h.sb = h.at; h.at = r.at; h.sub = r.id; h.si = s.i; this.swapGun(r, h); this.mvTo = { i: s.i, f: s.i, w: 1 }; } this.emit(q ? 'hurtld' : 'hurt', { i: s.i, j: 0, id: r.id, tk }); this.sync(); },
   // 重伤要歇得久；救护当场救一把
-  injure(r, c = '') { const sv = rand() < .3 * (1 - this.topFx('医务室', 'sev')); if (this.topFx('医务室', 'save1') && this.saved !== this.night) { this.saved = this.night; r.hp = 50; return; } r.sev = sv ? 1 : 0; r.hurt = sv ? 4 + (rand() < .5) : 1 + (rand() < .5) + (rand() < .3); if (c === 'acid' && this.topFx('医务室', 'acid')) r.hurt = Math.ceil(r.hurt / 1.5); r.heal = 0; r.hp = 45; r.bk = r.at; r.hurt0 = r.hurt; },
+  injure(r, c = '') { const sv = rand() < .3 * (1 - this.topFx('医务室', 'sev')); if (this.topFx('医务室', 'save1') && this.saved !== this.night) { this.saved = this.night; r.hp = 50; return; } r.sev = sv ? 1 : 0; r.hurt = sv ? 3 + (rand() < .5) : 1 + (rand() < .35); this.downs?.push(r.id); if (c === 'acid' && this.topFx('医务室', 'acid')) r.hurt = Math.ceil(r.hurt / 1.5); r.heal = 0; r.hp = 45; r.bk = r.at; r.hurt0 = r.hurt; },
   scare() { for (const s of this.slots) if (s.r && !s.K.calm && !(this.rally > 0) && rand() < clamp(.6 - .035 * s.r.lv - this.mor * .002, .04, .6)) s.pin = Math.max(s.pin, rr(1.5, 3)); },
   sick() { return this.rats.filter(r => r.hurt > 0).sort((a, b) => (b.pri || 0) - (a.pri || 0) || (b.sev || 0) - (a.sev || 0) || a.id - b.id); },
   // 一夜好几分：没床位一夜顶一夜；有床位的看医务室几级、几个护士、本事多大
@@ -130,7 +130,7 @@ export const Rats = {
   // ---- 天亮 ----
   ratDay(won) {
     const h = this.cycH || .04; if (!this.enN) this.enDusk(); this.enTo(1, 1); this.enF = this.enN = 0;
-    const med = this.res.med; for (const r of this.sick()) { const v = this.healV(r); if (r.sev && med > 0 && this.bLv('med') && this.res.med >= 1) { this.res.med -= rand() < this.topFx('医务室', 'med') ? 0 : 1; r.heal = (r.heal || 0) + .5; } r.heal = (r.heal || 0) + v; if (r.heal >= r.hurt - 1e-6) this.well(r); }
+    if (!won) this.holdBack(); const med = this.res.med; for (const r of this.sick()) { const v = this.healV(r); if (r.sev && med > 0 && this.bLv('med') && this.res.med >= 1) { this.res.med -= rand() < this.topFx('医务室', 'med') ? 0 : 1; r.heal = (r.heal || 0) + .5; } r.heal = (r.heal || 0) + v; if (r.heal >= r.hurt - 1e-6) this.well(r); }
     for (const r of this.rats) { const w = this.onWall(r); if (!r.hurt) r.hp = Math.min(100, r.hp + 45 + 60 * (this.dishK('hp') || 0) + 30 * this.topFx('伙房', 'heal')); if (r.rt && !--r.rt) { r.rt = 0; r.at = '休息'; } if (w && won) r.nights = (r.nights || 0) + 1; }
     if (won) for (const s of this.slots) if (s.r) { const k = Math.max(0, s.kills - (s.k0 ?? s.kills)); s.r.kills += k; s.k0 = s.kills; } this.shiftDay(); this.morDay(won); if (this.auto.learn) for (const r of this.rats) if (this.canLearn(r)) this.autoPick(r); this.sync();
   },
@@ -155,14 +155,22 @@ export const Rats = {
   // ---- 士气 ----
   get morK() { return clamp((this.mor - 50) / 50, -1, 1) * .1; },
   morDay(won) { const n = this.rats.length || 1, sick = this.sick().length / n, bed = n > this.beds, t = 52 + 6 - 40 * this.hungry + (this.dishK('mor') || 0) + this.topFx('伙房', 'mor') + this.topFx('菜地', 'mor') + (this.bLv('fire') ? 6 : 0) + (this.bLv('table') ? 6 : 0) + (this.fx(this.me).mor || 0) + this.topFx('医务室', 'mor') * (sick ? 1 : 0) - (this.topFx('医务室', 'mor') ? 0 : 30 * sick) - (bed ? 16 : 0) - (this.wet > .5 && this.bMax('beds') < 4 ? 4 : 0); this.mor = clamp(this.mor + (t - this.mor) * .35 + (won ? 1 : -14), 5, 100); },
-  // 早上有没有新来的（12-27 她定：低概率，不能天天来、不能一升床位就涌进来）：床位够、有吃的，才有一点机会来一只；比这个钟点该有的少得越多机会越大，最多三成。想多要靠小队带回来
+  // 早上有没有新来的：床位够、有吃的，才有一点机会来一只，低概率（12-26 她定的）。想多要靠小队带回来
+  // 几率一夜一夜慢慢涨（12-27 她定的：“每一夜都会增加概率”，到阶段末是普通几率的上限，“过了这个时间没到数量就增加”；原来到数了一直 3%，过了槛又扎堆来）：WANT 两格之间算一个阶段，从平均的一半涨到一倍半；
+  // 过了哪一格还没到那个数，就从那一格的上限接着每夜再加一成，最多三成；来得比预想的多，几率跟着降一点，不会断
   // 这时候大概该有几只。12-27 她玩到第 40 夜才 9 只：“组织不了探索队,也没有空余的拿着步枪的鼠鼠守城去”，前三小时提上来，到第 40 夜前后有 13 只上下，够一支小队、墙上还有拿步枪的，十几小时以后跟原来一样
-  get ratWant() { const h = this.hourN; if (!this.bLv('beds')) return 0; if (h >= 17) return Math.round(26 + (h - 17) * .85); const i = WANT.findIndex(q => h < q[0]); if (!i) return WANT[0][1]; const [a, u] = WANT[i - 1], [b, v] = WANT[i]; return Math.round(u + (v - u) * (h - a) / (b - a)); },
+  get ratWant() { const h = this.hourN; if (!this.bLv('beds')) return 0; if (h >= WANT[WANT.length - 1][0]) return WANT[WANT.length - 1][1]; const i = WANT.findIndex(q => h < q[0]); if (!i) return WANT[0][1]; const [a, u] = WANT[i - 1], [b, v] = WANT[i]; return Math.round(u + (v - u) * (h - a) / (b - a)); },
   // 盖好一座鼠窝、鼠窝升一级，听说有地方住就来几只：离该有的数差多少来多少，最多三只；差不多够了就不来，盖再多也不涨。路上来的自己带几天口粮
   nestN(k, lv) { const n = this.rats.length + (this.comeN || 0); return clamp(Math.min(this.ratWant, this.beds + (this.bLv(k) >= lv ? 0 : BEDN[lv] - BEDN[this.bLv(k)])) - n, 0, 3); },
   comeStep(dt) { if (this.comeN > 0 && (this.comeT -= dt) <= 0) { this.comeN--; this.comeT = 4.2; this.come({}, 1); this.add1('food', 8); this.sync(); } },
+  // 上面算的是这阵子平均多久来一只；落到某一夜，看上一只来了以后空了几夜，空一夜涨一点，来一只再从头涨。不会好几十夜没有，也不会连着来
+  comeQ(n) { const p = this.comeP(n); return Math.min(.45, 1.5 * p * p * this.comeK); },
+  comeP(n) {
+    const h = this.hourN, nt = Math.max(.01, hourOf(this.night + 1) - hourOf(this.night)), avg = i => { const [a, u] = i ? WANT[i - 1] : [0, 1], [b, v] = WANT[i]; return (v - u) * nt / (b - a); }, late = WANT.findIndex(q => q[0] <= h && q[1] > n); if (late >= 0) return Math.min(.3, 1.5 * avg(late) * (1 + .1 * (h - WANT[late][0]) / nt));
+    const i = WANT.findIndex(q => h < q[0]); if (i < 0) return .03; const [a, u] = i ? WANT[i - 1] : [0, 1], [b, v] = WANT[i], x = (h - a) / (b - a), more = n - u - (v - u) * (x + x * x) / 2; return Math.min(.3, avg(i) * (.5 + x) * (more > 0 ? .8 ** more : 1));
+  },
   comeDay() {
-    const n = this.rats.length, want = Math.min(this.beds, this.ratWant); if (!this.bLv('beds') || n >= this.beds || this.res.food + this.larSum / 2 < n * 1.5) return; const gap = want - n; if (rand() < (gap <= 0 ? .03 : Math.min(.25, .1 + .04 * gap))) { this.come({}, 1); this.add1('food', 8); }
+    const n = this.rats.length; this.comeK = n > (this.comeC || 0) ? 1 : (this.comeK || 0) + 1; this.comeC = n; if (!this.bLv('beds') || n >= this.beds || this.res.food + this.larSum / 2 < n * 1.5) return; if (rand() < this.comeQ(n)) { this.come({}, 1); this.add1('food', 8); }
   },
   come(o = {}, road = 0) { const w = ['dd', 'ny'].find(w => !this.rats.some(r => r.core === w)); if (w) return this.join(this.coreNew(w), road); const J = Object.keys(JOBS).filter(j => j !== '指挥官'), h = this.hourN, lack = J.filter(j => !this.rats.some(r => r.job === j)); return this.join(this.ratNew(rand() < .55 && lack.length ? pickOf(lack) : pickOf(J), rand() < .35 ? .03 : Math.min(12, .1 + h * rr(.02, .16)), o), road); },
 };
