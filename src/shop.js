@@ -12,7 +12,7 @@ export const Shop = {
   makeWhy(id) { const c = clsOf(id), l = this.bLv('shop'); if (!l) return '需要工坊'; if (!this.know(id)) return '无图纸'; const h = atOf(id); if ((heavy(id) || h > 9) && l < 2 && id !== 'vickers' && id !== 'stokes') return '工坊 2 级'; if (h > 40 && l < 3) return '工坊 3 级'; if (c === 'sup' && h > 50 && l < 4) return '工坊 4 级'; return ''; },
   costOf(id) { const c = { ...costOf(id) }, k = (1 - this.topFx('工坊', 'cost')) * (1 - (atOf(id) > this.hourN - 3 ? this.topFx('研究所', 'ncost') : 0)); c.part = Math.round(c.part * k); for (const q in c) if (!c[q]) delete c[q]; return c; },
   // 一批弹药：零件、几份
-  batch(id, k = 0) { const B = CL[clsOf(id)].bat, f = .5 + .5 * Math.min(1, this.hourN / 1.2); return B ? { part: Math.max(1, Math.round(B[0] * f * (1 + .5 * k))), n: Math.round(B[1] * (1 + .3 * this.bLv('ammo') + this.nearK('shop', 'ammo')) * (this.topFx('工坊', 'bulk') || 1)), work: B[0] * 5 * (1 + .3 * k) } : null; },
+  batch(id, k = 0) { const B = CL[clsOf(id)].bat, f = .5 + .5 * Math.min(1, this.hourN / 1.2); return B ? { part: Math.max(1, Math.round(B[0] * f * (1 + .5 * k))), n: Math.round(B[1] * (1 + .3 * this.bSum('ammo') + this.nearK('shop', 'ammo')) * (this.topFx('工坊', 'bulk') || 1)), work: B[0] * 5 * (1 + .3 * k) } : null; },
   fixCost(it) { return Math.max(1, Math.ceil((100 - it.hp) / 100 * costOf(it.g).part * (heavy(it.g) ? .42 : .34))); }, fixWork(it) { return this.fixCost(it) * 9 * (1 + atOf(it.g) / 60) / (1 + this.topFx('工坊', 'fix')); },
   // 下单。n 几件（弹药几批）；front 插到最前面
   order(k, o, front = 0) {
@@ -29,7 +29,7 @@ export const Shop = {
     else if (j.k === 'ammo') { if (j.a) { const k = j.g + ':' + j.a; this.amo[k] = Math.min(this.amCap(j.g), (this.amo[k] || 0) + j.q); } else this.add1(shellGun(j.g) ? 'shell' : 'ammo', j.q); this.emit('madeA', { id: j.g, a: j.a || 0, n: j.q }); }
     else { const it = this.itm(j.u); if (it) { const was = it.hp <= 0; it.hp = 100; it.fx = 0; if (was && SUP[it.g]) this.supGet(it.g); if (this.topFx('研究所', 'rev')) this.labGift(.6); this.emit('fixed', { id: it.g, u: it.u }); if (was) this.handOut(it); } }
   },
-  amCap(id) { return Math.round((this.batch(id, 1)?.n || 100) * 4 * (1 + this.bLv('depot'))); },
+  amCap(id) { return Math.round((this.batch(id, 1)?.n || 100) * 60 * (1 + this.bLv('depot'))); },
   // 新到手的：墙上谁空着手、谁拿的差，就给谁
   handOut(it) { if (!this.auto.gear || SUP[it.g]) return; const L = this.rats.filter(r => !r.hurt && !r.out && !r.lock && this.onWall(r) && r.at !== '装填手' && this.seatFits(r.at, it.g)); let b = null, bs = .2; for (const r of L) { const n = this.itm(r.gun), v = this.worthIt(r, it) / Math.max(.4, n && this.seatFits(r.at, n.g) ? this.worthIt(r, n) : .5) - 1; if (v > bs) { bs = v; b = r; } } if (b) { const n = this.itm(b.gun); if (n && heavy(it.g) && !heavy(n.g)) b.side = b.gun; b.gun = it.u; b.am = 0; this.sync(); } },
   // 自动补弹、自动保养：够几夜用的
@@ -40,5 +40,5 @@ export const Shop = {
     if (this.auto.fix && this.jobs.length < 4) { const it = this.inv.filter(q => !q.fx && q.hp > 0 && q.hp < 52 && this.holder(q.u)).sort((a, b) => a.hp - b.hp)[0]; if (it) this.order('fix', { u: it.u }, it.hp < 25); }
   },
   // 拆掉：退一些零件；坏的重武器还能摸出一截图纸
-  scrapIt(u) { const i = this.inv.findIndex(q => q.u === u); if (i < 0) return 0; const it = this.inv[i]; if (it.fx || this.holder(u)?.out) return 0; for (const r of [...this.rats, this.me]) { if (r.gun === u) r.gun = 0; if (r.side === u) r.side = 0; } this.inv.splice(i, 1); const n = Math.round(costOf(it.g).part * .3 * (1 + this.topFx('工坊', 'scrap'))); this.add1('part', n); if (heavy(it.g)) this.fragAdd(it.g, it.hp > 0 ? .7 : .4); this.sync(); return n; },
+  scrapIt(u) { const i = this.inv.findIndex(q => q.u === u); if (i < 0) return 0; const it = this.inv[i]; if (it.fx || this.holder(u)?.out) return 0; for (const r of [...this.rats, this.me]) { if (r.gun === u) r.gun = 0; if (r.side === u) r.side = 0; } this.inv.splice(i, 1); const n = Math.round(costOf(it.g).part * .3 * (1 + this.topFx('工坊', 'scrap'))); this.add1('part', n); if (heavy(it.g)) { const bp = this.topFx('研究所', 'bpx'); if (bp && this.know(it.g)) this.add1('book', 2); else this.fragAdd(it.g, bp ? 1 : it.hp > 0 ? .7 : .4); } this.sync(); return n; },        // 额外图纸：拆一件就画得出整张；早有这张的，多得两本书
 };

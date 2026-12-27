@@ -21,7 +21,7 @@ export function gear(s, held, worn) {
 // 塔顶的自己：跟墙头的鼠用同一套取帧，名字用 y 那套（tools/paint/me.py），重机枪用 x.bos1
 export const ME_ = { t: 0, idle: 0, c: 0, frame(sim, dt) { const s = sim.my, G = s.G, day = sim.phase !== 'night'; this.t += dt; this.idle = s.fire || s.on ? 0 : this.idle + dt; if (s.rec > .9) this.c = 0; else this.c = Math.min(1, this.c + dt * Math.max(G.rpm, 20) / 60); const br = (this.t * .45 % 1 * 2) | 0; if (day && (this.t / 7 | 0) % 3 === 1) return [`x.bos1s${br}`, false, 0]; if (G.kind === 'hmg') { const [a, b, n] = AIMS.hmg, u = clamp(Math.round((-s.aim - a) / (b - a) * (n - 1)), 0, n - 1); return day ? [`x.bos1i${br}`, false, 0] : [`x.bos1${s.rec > .5 ? 'r' : 'a'}${u}`, false, 0]; } const q = Mate.prototype.frame.call({ i: -1, who: 'y', kin: () => 'y', act: 'post', dir: 1, wk: 0, t: this.t, idle: this.idle }, { phase: sim.phase, slots: { [-1]: { ...s, cyc: this.c, dz: 0, pin: 0, dir: 1, mv: 0 } } }); return q; } };
 export class Mate {
-  rat(s) { return s.r; }
+  rat(s) { return s.du && !s.tmp ? null : s.r; }        // 一只管两门炮的，第二门那儿没有鼠
   constructor(i) { this.i = i; this.x = -300; this.z = .4; this.dir = 1; this.q = []; this.act = 'post'; this.t = R() * 9; this.wk = R(); this.idle = 0; this.sp = 46; this.joy = 0; this.dy = 0; this.h = 0; this.coat = -1; }
   kin(s) { const r = this.rat(s); return this.old || !r ? this.who || 'x' : r.core || 'x'; }        // 点点、奶油用自己的图，别的都用 x 上毛色
   post(s) { return [s.x, s.z]; }
@@ -52,6 +52,8 @@ export class Mate {
   seat(s) { const r = this.rat(s); if (r) this.coat = r.coat; }
   // 从墙外翻上来的（开局的点点）：站稳了先洗把脸，再到自己的位置上
   vault(s, z) { this.old = 0; this.seat(s); this.who = this.kin(s); this.q.length = 0; this.joy = this.dy = this.h = 0; this.x = -12; this.z = z; this.q.push({ sp: 104 }); this.go(...this.post(s)); this.q.push({ do: 'wash', t: 2.1 }, { do: 'post', t: 1e9 }); }
+  // 装填手直接过来顶上：从炮边上走到枪后头。w：原来那只受了伤，自己跑下去（借装填手那个位置画）
+  shift(h, s, w) { const { x, z, h: y } = h, me = [this.x, this.z, this.h, this.coat, this.who]; if (w && this.act !== 'gone' && !(this.dy < 0)) { h.old = h.dy = h.joy = 0; [h.x, h.z, h.h, h.coat, h.who] = me; h.act = 'run'; h.flee(s); } else { h.q.length = 0; h.q.push({ do: 'gone', t: 1e9 }); h.act = 'gone'; } this.old = this.dy = this.joy = 0; this.seat(s); this.who = this.kin(s); this.x = x; this.z = z; this.h = y; this.act = 'run'; this.q.length = 0; this.q.push({ sp: 150 }); this.go(...this.post(s)); this.q.push({ do: 'post', t: 1e9 }); if (!h.rat(s)) return; if (h.act === 'gone') return h.climbUp(s, .6, 150, 'post'); h.old = 1; h.q.pop(); h.q.push({ do: 'gone', t: .5, seat: 1 }, { climb: 1 }, { sp: 150 }); h.go(...h.post(s)); h.q.push({ do: 'post', t: 1e9 }); }        // 最后那段：又有装填手补上来了，等受伤的下去再爬上来
   climbUp(s, wait, sp, act) { this.old = 0; this.seat(s); this.who = this.kin(s); this.q.length = 0; this.joy = 0; this.h = 0; if (s.row === 'tower') { [this.x, this.z] = this.post(s); this.dy = 0; this.h = s.y; this.q.push({ do: act, t: 1e9 }); return; } [this.x, this.z] = LADDER; this.dy = -DEEP; this.q.push({ do: 'gone', t: wait }, { climb: 1 }, { sp }); this.go(...this.post(s)); this.q.push({ do: act, t: 1e9 }); }
   update(dt, sim) {
     this.t += dt; const s = sim.slots[this.i]; if (this.rat(s)) { if (!this.old) this.seat(s); } else if (this.act !== 'gone' && (!this.q.length || this.act === 'post')) this.flee(s); const c = this.q[0]; this.who = this.kin(s); if (s.row === 'tower') this.h = s.y; else this.h += (floorY(this.x, this.z) - this.h) * Math.min(1, dt * 16);

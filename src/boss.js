@@ -24,6 +24,8 @@ export const Boss = {
   bossHP(q) { return Math.round(BOSS[q.k].hp * 1000 * (q.t ? (this.hourN / BH[q.k]) ** 1.5 : 1)); },
   // 再过几夜来 Boss（三夜以内才有动静）；0 是今晚，-1 没有
   get omen() { for (let d = 0; d < 4; d++) if (bossAt(this.night + d)) return d; return -1; },
+  // 情报：两夜以内要来的 Boss 是谁、怕什么
+  get intelB() { if (this.tk1 !== this.night || this.tkR !== this.rats.length + (this.pt | 0)) { this.tk1 = this.night; this.tkR = this.rats.length + (this.pt | 0); this.tkB = null; if (this.rats.some(r => !r.hurt && this.has(r, 'intel'))) for (let d = 0; d < 3 && !this.tkB; d++) { const q = bossAt(this.night + d); if (q) { const B = BOSS[q.k]; this.tkB = { d, name: B.name, tip: B.tip, k: B.k }; } } } return this.tkB; },
   bossStep(dt) {
     if (this.phase !== 'night') return; if (!this.bossUp && this.bossQ.length && this.pt >= this.plan.tH - 9) { this.bossUp = true; this.spawnBoss(this.bossQ[0]); }
     this.hurlStep(dt);

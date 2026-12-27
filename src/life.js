@@ -1,6 +1,6 @@
 // 后院里的鼠鼠：不在墙上、没出远门的都在这儿。派去盖房的跑到工地抡锤子、上脚手架、运料；种地的锄地浇水；砍树的砍一阵扛回来；造枪的在工坊跟前敲；没活的吃饭、烤火、打牌、看书、打盹。
 // 只管样子，不碰数值。加一样活动：FR 里写用哪几格，spots() 里写在哪儿；画在 tools/paint/camp.py 的 DAILY
-import { BLD, FORD } from './site.js'; import { at, toW, PLOTS, STOVEAT, SPOT, ZK, PXU } from './lot.js';
+import { BLD, FORD } from './site.js'; import { at, toW, PLOTS, STOVEAT, SPOT, ZK, PXU } from './lot.js'; import { NODE, route } from './path.js'; import { WIN } from './weather.js';
 const R = Math.random, rr = (a, b) => a + (b - a) * R(), one = L => L[(R() * L.length) | 0], cyc = (n, s, k) => t => n + ((t * s) | 0) % k, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const FR = {
   eat: cyc('x.dine', 5, 4), read: t => 'x.lrd' + (t % 6 < 3 ? 0 : t % 6 < 5.6 ? 1 : 2), teach: t => 'x.ltc' + [0, 1, 0, 2][(t * .8 | 0) % 4], listen: (t, s) => 'x.lls' + (s > .72 && t % 7 < 1.6 ? 2 : (t * .5 + s * 5 | 0) % 3 === 1 ? 1 : 0),
@@ -8,9 +8,8 @@ const FR = {
   till: t => { let u = t % 1.08, k = 0; for (const a of [.42, .1, .22]) { if (u <= a) break; u -= a; k++; } return 'x.farmh' + k; }, pour: cyc('x.farmp', 5, 2), stir: t => `x.cookt${((t * 1.2) % 1 * 4) | 0}`, bind: t => `x.nurb${(t * 3.2 | 0) % 3}`, chart: t => `x.docc${(t * 1.1 | 0) % 4}`, sick: (t, s) => `x.pat${(t * .4 + s) % 1 < .72 ? 0 : 1}`,
   card: (t, s) => 'x.lcd' + ((t + s * 6) % 5 < 1.1 ? 1 : 0), play: cyc('x.lgt', 2.4, 2), warm: (t, s) => 'x.lwm' + ((t * .4 + s * 3 | 0) % 2), nap: t => 'x.nap' + [0, 1, 2, 1, 0, 3][(t * 1.6 | 0) % 6], wash: cyc('x.wash', 10, 6), look: cyc('x.look', 1.4, 4), idle: cyc('x.idle', 2, 4),
 };
-// 走的道：绕着菜地一圈，去哪儿都先上这条道
-const RING = [[640, 344], [840, 344], [1010, 338], [1215, 334], [1170, 450], [1118, 565], [1078, 668], [900, 676], [740, 664], [560, 596], [548, 480], [596, 392]].map(p => toW(...p)), near = (x, y) => { let b = 0, d = 1e9; RING.forEach((q, i) => { const e = Math.hypot(q[0] - x, (q[1] - y) * 1.3); if (e < d) { d = e; b = i; } }); return b; };
-const route = (x, y, X, Y) => { if (Math.hypot(x - X, y - Y) < 90) return [[X, Y]]; const n = RING.length, i = near(x, y), j = near(X, Y), f = (j - i + n) % n, d = f <= n / 2 ? 1 : -1, o = []; for (let k = i; ; k = (k + d + n) % n) { o.push([RING[k][0] + rr(-9, 9), RING[k][1] + rr(-6, 6)]); if (k === j) break; } o.push([X, Y]); return o; };
+// 去哪儿都走小路（path.js）；绕菜地那一圈是闲逛、追着跑的地方
+const RING = NODE.slice(0, 14);
 // 工地上各站哪儿（舞台上的像素，离地基中心多少）：左边敲、右边敲、来回运料、上脚手架
 const JOB = [[-104, 40, 1], [108, 44, -1], [18, 60, 1], [-52, 40, 1]], FRONT = [[-96, 52, 1], [34, 60, -1], [-34, 60, 1], [98, 52, -1], [0, 70, 1], [-140, 44, 1], [140, 46, -1]], TREE = [[438, 166, 1], [500, 164, -1], [1540, 560, 1], [1606, 556, -1], [392, 172, 1], [540, 172, -1]].map(p => [...toW(p[0], p[1]), p[2]]), WALLGATE = toW(1700, 316);
 export class Life {
@@ -18,11 +17,11 @@ export class Life {
   // 一处盖好的房子：离它多少的地方在画面哪儿。a、b 是搭景时的平面坐标
   by(k, a, b, up = 0) { const p = this.yard.pos(k), z = 1.2 * ZK(k); return [p[0] + (a + .391 * b) * z, p[1] + .826 * b * z, up * z]; }
   front(k, i) { const p = this.yard.pos(k), f = FRONT[i % FRONT.length], z = BLD[k].S === 'M' ? .72 : 1; return [p[0] + f[0] * z / PXU, p[1] - f[1] * z / PXU, 0, f[2] < 0]; }
-  // 这只现在能去的地方：[x, y, 抬高, 朝左, 做什么, 多想去]
-  spots(f, r, night) {
-    const S = this.sim, h = k => S.bLv(k) && !S.upOf(k), o = [], add = (k, a, b, up, l, act, w = 1) => { const [x, y, u] = this.by(k, a, b, up); o.push([x, y, u, l, act, w]); }, fr = (k, n, acts, w = 1) => { for (let i = 0; i < n; i++) { const [x, y, u, l] = this.front(k, i); o.push([x, y, u, l, acts[i % acts.length], w]); } };
-    switch (f.role) {
-      case '工坊': if (h('shop')) { if (S.bLv('shop') === 1) { add('shop', -62, 1, 11, 0, 'clean'); add('shop', -14, -13, 0, 0, 'clean'); add('shop', 38, -15, 0, 1, 'knock'); } else fr('shop', 7, ['knock', 'clean', 'clean', 'knock', 'clean']); } break;
+  // 这只现在能去的地方：[x, y, 抬高, 朝左, 做什么, 多想去]。同一种盖了几份就几份都能去；rest 是歇一会儿，不去干活的地方
+  spots(f, r, night, rest) {
+    const S = this.sim, open = k => S.kin(k).filter(q => !S.upOf(q)), h = k => open(k).length, o = [], a1 = (q, a, b, up, l, act, w = 1) => { const [x, y, u] = this.by(q, a, b, up); o.push([x, y, u, l, act, w]); }, f1 = (q, n, acts, w = 1) => { for (let i = 0; i < n; i++) { const [x, y, u, l] = this.front(q, i); o.push([x, y, u, l, acts[i % acts.length], w]); } }, add = (k, ...a) => open(k).forEach(q => a1(q, ...a)), fr = (k, ...a) => open(k).forEach(q => f1(q, ...a));
+    if (!rest) switch (f.role) {
+      case '工坊': if (h('shop')) { for (const q of open('shop')) if (S.bLv(q) === 1) { a1(q, -62, 1, 11, 0, 'clean'); a1(q, -14, -13, 0, 0, 'clean'); a1(q, 38, -15, 0, 1, 'knock'); } else f1(q, 7, ['knock', 'clean', 'clean', 'knock', 'clean']); } break;
       case '研究所': if (h('lab')) fr('lab', 5, ['read', 'teach', 'listen', 'read', 'look']); break;
       case '训练场': if (h('board')) { add('board', 10, -3, 0, 0, 'teach', 9); for (const [a, b] of [[-28, 4], [-56, 6], [-84, 3], [-42, -18], [-70, -16]]) add('board', a, b, 10, 0, 'listen'); } break;
       case '医务室': if (h('med')) { const n = this.beds().length; this.beds().forEach((q, i) => i < Math.min(n, S.sick().length) && o.push([q[0] - 23, q[1] - 5, 0, 0, r.lv > 4 ? 'chart' : 'bind', 3])); fr('med', 4, ['chart', 'look', 'read']); } break;
@@ -31,27 +30,34 @@ export class Life {
       case '林地': for (const [x, y, l] of TREE) o.push([x, y, 0, l < 0, 'chop', x < -1700 ? 3 : 1]); if (h('saw')) { add('saw', -36, -6, 0, 0, 'knock', 1.4); add('saw', 36, -8, 0, 1, 'knock', 1.4); } break;
     }
     if (o.length) return o;
-    if (h('fire')) for (const [a, b, up, l, act, w] of [[-50, 12, 8, 0, 'warm', 3], [-54, -3, 8, 0, 'play', 3], [48, 14, 8, 1, 'eat', 3], [44, -1, 8, 1, 'warm', 3], [-10, 35, 7, 0, 'read', 2], [12, 36, 7, 1, 'warm', 2]]) add('fire', a, b, up, l, act, night ? w * 3 : w);
-    if (h('table')) for (const [a, b, up, l, act, w] of [[-40, -11, 9, 0, 'eat', 5], [-14, -11, 9, 1, 'eat', 5], [12, -11, 9, 0, 'read', 3], [38, -11, 9, 1, 'eat', 5], [-26, 26, 8, 0, 'eat', 4], [20, 26, 8, 1, 'eat', 4]]) add('table', a, b, up, l, act, night ? w * .3 : w);
-    if (h('beds')) { if (S.bLv('beds') === 1) for (const [a, b, l] of [[-74, -12, 0], [-22, -16, 1], [30, -14, 0], [80, -10, 1]]) add('beds', a, b, 3, l, 'nap', night || S.tired(r) ? 8 : 1.5); else fr('beds', 5, ['nap', 'look', 'read', 'idle', 'wash'], 2); }
-    if (h('depot')) for (const [a, b, l, act] of [[-42, -18, 0, 'look'], [6, -20, 1, 'read'], [46, -17, 0, 'idle']]) add('depot', a, b, 0, l, act, 1); if (h('ammo')) for (const [a, b, l, act] of [[-24, -14, 0, 'clean'], [22, -15, 1, 'knock']]) add('ammo', a, b, 0, l, act, 1.4); if (h('radio')) for (const [a, b, l, act] of [[-14, -14, 0, 'listen'], [20, -15, 1, 'read']]) add('radio', a, b, 0, l, act, 1.4);
-    for (const [x, y, l, act, w] of [[1136, 300, 0, 'look', 1], [520, 420, 1, 'idle', 1], [470, 210, 0, 'read', 1], [870, 330, 0, 'wash', 1], [1230, 372, 1, 'look', 1], [620, 700, 0, 'nap', .7], [1190, 610, 1, 'idle', 1]]) { const p = toW(x, y); o.push([p[0], p[1], 0, l, act, w * (night ? .4 : 1)]); }
+    // 累不累、天黑没黑、下没下雨、冷不冷，决定更想去哪：烤火有棚子，下雨天冷都往那儿凑；困了回窝；露天的地方下雨没人待
+    const Z = this.mood(r, night), warm = (night ? 2.6 : 1) * (1 + 2.4 * Z.wet + 1.2 * Z.cold), sleep = .5 + 5 * Z.sleepy, dry = 1 - .85 * Z.wet;
+    if (h('fire')) for (const [a, b, up, l, act, w] of [[-50, 12, 8, 0, 'warm', 3], [-54, -3, 8, 0, 'play', 3], [48, 14, 8, 1, 'eat', 3], [44, -1, 8, 1, 'warm', 3], [-10, 35, 7, 0, 'read', 2], [12, 36, 7, 1, 'warm', 2]]) add('fire', a, b, up, l, act, w * warm);
+    if (h('table')) for (const [a, b, up, l, act, w] of [[-40, -11, 9, 0, 'eat', 5], [-14, -11, 9, 1, 'eat', 5], [12, -11, 9, 0, 'read', 3], [38, -11, 9, 1, 'eat', 5], [-26, 26, 8, 0, 'eat', 4], [20, 26, 8, 1, 'eat', 4]]) add('table', a, b, up, l, act, night ? w * .3 : w * (Z.meal ? 5 : rest ? 1.6 : 1 - .6 * Z.sleepy));
+    for (const q of open('beds')) if (S.bLv(q) === 1) for (const [a, b, l] of [[-74, -12, 0], [-22, -16, 1], [30, -14, 0], [80, -10, 1]]) a1(q, a, b, 3, l, 'nap', 1.6 * sleep * dry); else { f1(q, 5, ['nap', 'look', 'read', 'idle', 'wash'], 1.6 * dry); const p = this.yard.pos(q); for (let i = 0; i < 4; i++) o.push([p[0] - 26 + i * 17, p[1] - 34, 0, 0, 'in', 1.3 * sleep * (1 + Z.wet)]); }
+    if (rest && o.length) return o;        // 干活中间歇一会儿：就这三处
+    if (h('depot')) for (const [a, b, l, act] of [[-42, -18, 0, 'look'], [6, -20, 1, 'read'], [46, -17, 0, 'idle']]) add('depot', a, b, 0, l, act, dry); if (h('ammo')) for (const [a, b, l, act] of [[-24, -14, 0, 'clean'], [22, -15, 1, 'knock']]) add('ammo', a, b, 0, l, act, 1.4 * dry); if (h('radio')) for (const [a, b, l, act] of [[-14, -14, 0, 'listen'], [20, -15, 1, 'read']]) add('radio', a, b, 0, l, act, 1.4 * dry);
+    for (const [x, y, l, act, w] of [[1136, 300, 0, 'look', 1], [520, 420, 1, 'idle', 1], [470, 210, 0, 'read', 1], [870, 330, 0, 'wash', 1], [1230, 372, 1, 'look', 1], [620, 700, 0, 'nap', .7], [1190, 610, 1, 'idle', 1]]) { const p = toW(x, y); o.push([p[0], p[1], 0, l, act, w * (night ? .4 : 1) * dry * (1 - .7 * Z.sleepy)]); }
     return o;
   }
+  // 这会儿的样子：困（精力低、天黑了）、淋不淋得着、冷不冷
+  mood(r, night) { const S = this.sim, en = r.en ?? 100, wet = clamp((S.wet || 0) * 1.6, 0, 1); const u = S.phase === 'day' && S.dayLen > 0 ? S.pt / S.dayLen : 0; return { meal: u > .38 && u < .56 || u > .84, sleepy: clamp((60 - en) / 55 + (night ? .45 : 0), 0, 1), wet, cold: S.season === WIN ? 1 : 0 }; }
+  // 派了活的也不是一直干（12-27 她说“你上班干活不休息啊”）：干两三样就去烤火、睡一会儿、上饭棚吃饭，歇够了回去接着干；到饭点、累了、天黑了、露天下着雨歇得更勤。只是样子，产量照算
+  tea(f, r, night) { if (f.role === '休息' || !(f.stint > 0) && f.stint !== undefined) return f.role !== '休息'; if (f.stint === undefined) { const Z = this.mood(r, night), out = f.role === '林地' || f.role === '菜地' || f.role === '训练场'; f.stint = Math.max(1, Math.round(rr(2, 4.6) * (1 - .5 * Z.sleepy) * (Z.meal ? .6 : 1) * (out ? 1 - .5 * Z.wet : 1))); } f.stint--; return false; }
   // 病床：帐篷里头和门前几张担架
-  beds() { const k = this.sim.bLv('med') - 1; if (k < 0) return []; return [[[-28, -26]], [[-66, -34], [62, -34]], [[-98, -44], [24, -44], [78, -44]], [[-126, -48], [-10, -48], [44, -48], [100, -48]]][k].map(([a, b]) => { const q = this.by('med', a + 5, b); return [q[0], q[1] + 10]; }); }
+  beds() { return this.sim.kin('med').flatMap(m => [[[-28, -26]], [[-66, -34], [62, -34]], [[-98, -44], [24, -44], [78, -44]], [[-126, -48], [-10, -48], [44, -48], [100, -48]]][this.sim.bLv(m) - 1].map(([a, b]) => { const q = this.by(m, a + 5, b); return [q[0], q[1] + 10]; })); }
   who() { const S = this.sim, W = []; for (const r of S.rats) { if (r.out || r.at === '据点') continue; const wall = S.slots.some(s => s.r === r || s.lds.includes(r)); if (r.hurt) { W.push([r, 'sick']); continue; } if (wall || this.yard.cooks.some(c => c.id === r.id)) continue; W.push([r, r.at]); } return W.slice(0, 44); }
   // 找下一件事做。now：直接摆在那儿，不走过去
   next(f, r, now) {
-    const S = this.sim, night = S.phase !== 'day'; f.on = 0; f.up = 0; f.box = 0; f.wk = R() * 9; f.t = rr(8, 20);
+    const S = this.sim, night = S.phase !== 'day', rest = !now && this.tea(f, r, night); if (rest) f.stint = undefined; f.on = 0; f.up = 0; f.box = 0; f.wk = R() * 9; f.t = rr(8, 20);
     if (f.role === '工地') { const u = S.ups.find(u => u.cr.includes(f.id)); if (u) { this.toSite(f, u, now); return; } }
     if (f.role === 'sick') { const i = S.sick().indexOf(r), b = this.beds()[i]; if (b) { f.sp = [b[0], b[1], 1, 0, 'sick', 1]; f.x = b[0]; f.y = b[1]; f.q = []; f.act = 'sick'; f.up = 1; f.t = 6; f.hide = 0; } else f.hide = 1; f.t = 4; return; } f.hide = 0;
     // 天黑了没活的去睡：进屋就看不见了
-    if (night && f.role !== '工坊' && f.role !== '研究所' && f.role !== '医务室' && R() < .5 && S.bLv('beds')) { const p = this.yard.pos('beds'); if (p) { f.sp = [p[0] + rr(-30, 30), p[1] - 34, 0, 0, 'in', 1]; f.t = rr(20, 50); if (now) { f.x = f.sp[0]; f.y = f.sp[1]; f.act = 'in'; f.q = []; } else f.q = route(f.x, f.y, f.sp[0], f.sp[1]); return; } }
-    const used = this.L.filter(q => q !== f && q.sp).map(q => q.sp), C = this.spots(f, r, night).filter(s => !used.some(u => Math.hypot(u[0] - s[0], u[1] - s[1]) < 9)); if (!C.length) { const p = RING[(R() * 12) | 0]; C.push([p[0] + rr(-20, 20), p[1] + rr(-10, 10), 0, R() < .5, one(['look', 'idle']), 1]); }
-    let T = 0; const W = C.map(s => { const w = s[5] / (1 + (f.x === undefined ? 0 : Math.hypot(f.x - s[0], f.y - s[1]) / 420)); T += w; return w; }); let q = R() * T, i = 0; while (i < C.length - 1 && (q -= W[i]) > 0) i++; const s = f.sp = C[i];
+    if (night && f.role !== '工坊' && f.role !== '研究所' && f.role !== '医务室' && R() < .3 + .4 * this.mood(r, night).sleepy && S.bLv('beds')) { const B = S.kin('beds').map(q => this.yard.pos(q)).sort((a, b) => Math.hypot(a[0] - f.x, a[1] - f.y) - Math.hypot(b[0] - f.x, b[1] - f.y)), p = now || R() < .3 ? one(B) : B[0]; f.sp = [p[0] + rr(-30, 30), p[1] - 34, 0, 0, 'in', 1]; f.t = rr(20, 50); if (now) { f.x = f.sp[0]; f.y = f.sp[1]; f.act = 'in'; f.q = []; } else f.q = route(f.x, f.y, f.sp[0], f.sp[1]); return; }
+    const used = this.L.filter(q => q !== f && q.sp).map(q => q.sp), C = this.spots(f, r, night, rest).filter(s => !used.some(u => Math.hypot(u[0] - s[0], u[1] - s[1]) < 9)); if (!C.length) { const p = RING[(R() * 12) | 0]; C.push([p[0] + rr(-20, 20), p[1] + rr(-10, 10), 0, R() < .5, one(['look', 'idle']), 1]); }
+    let T = 0; const W = C.map(s => { const w = s[5] / (1 + (f.x === undefined ? 0 : Math.hypot(f.x - s[0], f.y - s[1]) / 420)); T += w; return w; }); let q = R() * T, i = 0; while (i < C.length - 1 && (q -= W[i]) > 0) i++; const s = f.sp = C[i]; if (s[4] === 'nap' || s[4] === 'in' || s[4] === 'warm') f.t = rr(18, 40);
     // 砍下来的扛回去；仓库、工坊也搬搬东西
-    if (!now && f.role === '林地' && f.act === 'chop') { const d = this.yard.pos('saw') || this.yard.pos('depot') || toW(1010, 330); f.q = [['box'], ...route(f.x, f.y, d[0] + rr(-30, 30), d[1] - 40), ['drop'], ...route(d[0], d[1] - 40, s[0], s[1])]; return; }
+    if (!now && f.role === '林地' && f.act === 'chop') { const d = this.yard.pos(one(S.kin('saw')) || 'saw') || this.yard.pos('depot') || toW(1010, 330); f.q = [['box'], ...route(f.x, f.y, d[0] + rr(-30, 30), d[1] - 40), ['drop'], ...route(d[0], d[1] - 40, s[0], s[1])]; return; }
     if (now) { f.x = s[0]; f.y = s[1]; f.q = []; this.sit(f); } else f.q = route(f.x, f.y, s[0], s[1]);
   }
   sit(f) { const s = f.sp; f.act = s[4]; f.up = s[2]; f.dir = s[3] ? -1 : 1; f.walk = 0; }
@@ -76,7 +82,7 @@ export class Life {
     f.walk = 1; f.up = 0; f.on = 0; if (d <= st + .2) { f.x = x; f.y = y; f.q.shift(); if (!f.q.length) { f.walk = 0; if (f.role !== '工地' && f.sp) this.sit(f); } } else { f.x += a * st / d; f.y += b * st / d; if (Math.abs(a) > 2) f.dir = a < 0 ? -1 : 1; f.wk += st / 26; } }
   // 鼠崽：鼠窝二级以后有两三只，追着跑，跑一阵停下来喘口气。天黑了回屋
   kids(dt) {
-    const S = this.sim, K = this.K; if (S.phase !== 'day' || S.bLv('beds') < 2) { K.length = 0; return; } if (!K.length) for (let i = 0; i < (S.bLv('beds') > 2 ? 3 : 2); i++) K.push({ c: [9, 3, 12][i], wk: R(), dir: 1, q: [], t: .2 + i * .34, x: RING[9][0] + i * 14, y: RING[9][1] }); const A = K[0];
+    const S = this.sim, K = this.K; if (S.phase !== 'day' || S.bMax('beds') < 2) { K.length = 0; return; } if (!K.length) for (let i = 0; i < (S.bMax('beds') > 2 ? 3 : 2); i++) K.push({ c: [9, 3, 12][i], wk: R(), dir: 1, q: [], t: .2 + i * .34, x: RING[9][0] + i * 14, y: RING[9][1] }); const A = K[0];
     for (const k of K) { if (!k.q.length) { k.run = 0; k.wk += dt; if ((k.t -= dt) > 0) continue; if (k === A) { const n = RING[(R() * 12) | 0], P = route(A.x, A.y, n[0] + rr(-20, 20), n[1] + rr(-8, 8)); K.forEach((q, i) => { q.nx = P.map(([a, b]) => [a + rr(-9, 9), b + rr(-5, 5)]); q.t = i * .34; }); A.t = 0; } if (k.nx) { k.q = k.nx; k.nx = null; } else k.t = .1; continue; }
       const [x, y] = k.q[0], a = x - k.x, b = y - k.y, d = Math.hypot(a, b), st = 118 * dt; k.run = 1; if (d <= st + .2) { k.x = x; k.y = y; k.q.shift(); if (!k.q.length) k.t = k === A ? rr(1.4, 3.6) : .1; } else { k.x += a * st / d; k.y += b * st / d; if (Math.abs(a) > 2) k.dir = a < 0 ? -1 : 1; k.wk += st / 24; } }
   }

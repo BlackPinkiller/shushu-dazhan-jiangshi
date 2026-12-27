@@ -80,7 +80,12 @@ export function burst(sr, k, hz, m = 18) { const P = sr / hz, n = m * P | 0, d =
 // 首尾接得上的一段：尾巴化到开头去
 function seam(d, k) { const n = d.length - k, o = new Float32Array(n); for (let i = 0; i < n; i++) o[i] = d[i]; for (let i = 0; i < k; i++) { const u = i / k; o[i] = d[i] * Math.sqrt(u) + d[n + i] * Math.sqrt(1 - u); } return o; }
 const even = d => { let q = 0; for (const x of d) q += x * x; q = .16 / Math.sqrt(q / d.length); return d.map(x => x * q); };
-export function downpour() { const sr = 24000, n = sr * 5, d = new Float32Array(n); let a = 0, b = 0; for (let i = 0; i < n; i++) { const w = R() * 2 - 1; a += (w - a) * .42; b += (a - b) * .06; d[i] = (a - b) * .5 + b * .55; } for (let k = 0; k < 900; k++) { const s = (R() * (n - 900)) | 0, f = 700 + R() * 2600, g = .12 + .5 * R() ** 5, l = 90 + R() * 260; for (let i = 0; i < l * 3; i++) d[s + i] += g * Math.exp(-i / l) * Math.sin(6.283 * f * i / sr * (1 + i / l * .05)); } return even(seam(d, sr * .8 | 0)); }
+// 雨：一层匀的沙沙声，上头落着近近远远的雨点。雨点只用一小撮噪声，不带音高——带音高、往上滑的水滴叠起来就是溪水冒泡，听着一直在流水（12-27 她听出来的）
+export function downpour() {
+  const sr = 24000, n = sr * 9, d = new Float32Array(n); let a = 0, b = 0, c = 0, e = 0; for (let i = 0; i < n; i++) { const w = N(); a += (w - a) * .4; b += (a - b) * .17; c += (w - c) * .05; e += (N() - e) * .0004; d[i] = ((a - b) * .4 + c * .09) * (1 + cl(e * 9, -.25, .25)); }
+  for (let k = 0; k < 9000; k++) { const o = (R() * (n - 700)) | 0, near = R() ** 9, l = rr(5, 16) + 46 * near, g = .1 + .75 * near, f = rr(.13, .5) * (1 - .45 * near), h = rr(.03, .1); let z = 0, y = 0, q = g; for (let i = 0; q > g * .02; i++) { z += (N() - z) * f; y += (z - y) * h; d[o + i] += (z - y) * q * Math.min(1, (i + 1) / 3); q *= Math.exp(-1 / l); } }
+  return even(seam(d, sr * 1.2 | 0));
+}
 export function gust() { const sr = 24000, n = sr * 9, d = new Float32Array(n); let a = 0, b = 0, c = 0; for (let i = 0; i < n; i++) { const t = i / sr, w = R() * 2 - 1, e = .5 + .3 * Math.sin(t * .9) + .2 * Math.sin(t * 2.3 + 1), f = .03 + .035 * e; a += (w - a) * f; b += (a - b) * f; c += (b - c) * .004; d[i] = (b - c) * (.35 + e); } return even(seam(d, sr * 1.4 | 0)); }
 // 一段火声。底子是压得很低的呼呼声，一阵大一阵小；中间是火苗扑动；再稀稀拉拉几下闷的噼啪（一阵一阵来，大多很轻）。两千赫兹往上比底子低二十几分贝，再多就是刺耳的沙沙声
 export function blaze(sr, jet) {

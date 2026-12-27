@@ -1,7 +1,7 @@
 // 材料、武器分哪一类、要几级、造一件多少零件。只有数据，库存和换枪在 stock.js
 import { GUN, LINES } from './arms.js'; import { SUP } from './support.js'; import { AT } from './stage.js';
 export const RES = { wood: '木料', food: '口粮', part: '零件', ammo: '枪弹', shell: '炮弹', med: '药品', seed: '种子', fuel: '汽油', book: '资料', build: '建材' };
-export const RKEY = Object.keys(RES), CAP0 = { wood: 150, food: 200, part: 120, ammo: 1000, shell: 60, med: 20, seed: 30, fuel: 20, book: 10, build: 40 };
+export const RKEY = Object.keys(RES), CAP0 = { wood: 150, food: 200, part: 120, ammo: 20000, shell: 1500, med: 20, seed: 30, fuel: 20, book: 10, build: 40 };
 // 类：谁拿、在哪个岗位、一批弹药 [零件, 多少发]
 const C = (n, job, seat, bat, hv = 0) => ({ n, job, seat, bat, hv });
 export const CL = {
@@ -14,9 +14,9 @@ export const clsOf = id => GUN[id]?.cl || (SUP[id] ? 'sup' : 'pistol'), heavy = 
 // 第几小时前后到手。图纸独有的那几件排在同类里靠后
 const LATE = { fg42: 48, an94: 82, aa12: 86, ks23: 62, bar: 55, m45: 44, carlg: 72, livens: 58, lahti: 60, pj11: 94, nap12: 30, ontos: 78, amos: 95, bertha: 60, karl: 80, gustav: 92 };
 export const atOf = id => AT[id] ?? LATE[id] ?? 0;
-// 要几级才用得顺：到手得越晚要得越高
-const LV = { c96: 0, vickers: 1, stokes: 1, pdr2: 2, lewis2: 2, stick: 1, rg: 2, grof: 2, m1916: 2, maxim10: 2, mp18: 2 };
-export const needLv = id => LV[id] ?? Math.min(10, Math.floor(1.3 + 1.2 * Math.log(1 + atOf(id) / .9) + Math.max(0, atOf(id) - 45) / 26));
+// 重武器要几级才用得顺，不到就掉精准和装填：到手得越晚要得越高。轻武器是基本装备，谁都能用，没有等级这回事（12-27 她定的）
+const LV = { vickers: 1, stokes: 1, pdr2: 2, lewis2: 2, m1916: 2, maxim10: 2 };
+export const needLv = id => !heavy(id) ? 0 : LV[id] ?? Math.min(10, Math.floor(1.3 + 1.2 * Math.log(1 + atOf(id) / .9) + Math.max(0, atOf(id) - 45) / 26));
 // 造一件：零件、木料、多少活。一只没练过的工匠一秒干一份活
 export const costOf = id => { const h = atOf(id), P = heavy(id) ? 34 * (1 + h) ** .78 : 8 * (1 + h) ** .8, p = Math.max(6, Math.round(P * (clsOf(id) === 'sup' ? 1.3 : 1))); return { part: p, wood: h < 5 ? Math.round(p * .35) : 0, build: heavy(id) && h > 14 ? Math.round(p / 22) : 0 }; };
 export const workOf = id => costOf(id).part * 9 * (1 + atOf(id) / 60);

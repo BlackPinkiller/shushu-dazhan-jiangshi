@@ -9,7 +9,7 @@ export const nightAmmo = id => USE[clsOf(id)] * (1 + atOf(id)) ** .42;
 const perMag = id => { const G = GUN[id]; if (G.kind === 'fire') return nightAmmo(id) * Math.min(1, (G.on + G.off) / 50); const m = Math.max(1, G.mag || 1), t = m * 60 / Math.max(1, G.rpm || 60) * (G.bst > 1 ? 1.6 : 1) + (G.rl || 0); return nightAmmo(id) * Math.min(1, t / 50); }, PM = {};
 export const Stock = {
   stockInit() { this.res = Object.fromEntries(RKEY.map(k => [k, 0])); this.res.wood = 12; this.res.food = 24; this.inv = []; this.iuid = 0; this.done = new Set(['c96']); this.amk = {}; this.amo = {}; this.frag = {}; this.auto = { learn: 0, rot: 1, ammo: 1, fix: 1, plant: 1, gear: 1 }; this.made = {}; this.madeN = 0; this.got = {}; },
-  capR(k) { return Math.round(CAP0[k] * DEP[this.bLv('depot')]); },
+  capR(k) { return Math.round(CAP0[k] * this.kin('depot').reduce((a, q) => a + DEP[this.bLv(q)] - 1, 1)); },
   // 进账：放不下的就丢了，返回真放进去多少
   add1(k, n) { if (!(n > 0)) return 0; const c = this.capR(k), v = Math.min(n, Math.max(0, c - this.res[k])); this.res[k] += v; this.got[k] = (this.got[k] || 0) + v; return v; },
   can(c) { for (const k in c) if (this.res[k] < c[k]) return false; return true; }, lackOf(c) { return Object.keys(c).find(k => this.res[k] < c[k]) || ''; },
@@ -42,7 +42,7 @@ export const Stock = {
   // 天亮：空着手的去库里拿，好的换差的
   gearDay() { if (!this.auto.gear) return; for (const r of this.rats) if (!r.hurt && !r.out && !r.lock && (this.onWall(r) || r.at === '探索队') && r.at !== '装填手') { const b = this.bestFor(r, r.at); if (!b) continue; const it = this.itm(r.gun); if (!it || !this.seatFits(r.at, it.g) || this.worthIt(r, b) > this.worthIt(r, it) * 1.25) { if (it && !heavy(it.g) && heavy(b.g)) r.side = r.gun; r.gun = b.u; r.am = this.bestAm(r); } } this.sync(); },
   // 架上这把枪；keep 是临时换手，不动别的
-  arm(s, id, am = 0, keep = 0) { const g = GUN[id]; s.g = id; s.G = g; s.type = g.line; s.am = g.ammo[am] ? am : 0; if (!keep) { s.x = s.row === 'front' && !heavy(id) ? -38 : g.x; s.lt = heavy(id) ? 0 : 1; s.main = null; s.hot = 0; s.dry = 0; s.short = 0; s.jam = 0; if (heavy(id)) { s.z = s.z0; s.zt = s.z0; } } this.idle(s); s.mag = g.mag || 0; },
+  arm(s, id, am = 0, keep = 0) { const g = GUN[id]; s.g = id; s.G = g; s.type = g.line; s.am = g.ammo[am] ? am : 0; if (!keep) { s.x = s.row === 'front' && !heavy(id) ? -38 : g.x; s.lt = heavy(id) ? 0 : 1; s.main = null; s.hot = 0; s.dry = 0; s.short = 0; s.sp1 = 0; s.jam = 0; if (heavy(id)) { s.z = s.z0; s.zt = s.z0; } } this.idle(s); s.mag = g.mag || 0; },
   idle(s) { Object.assign(s, { cd: 1, aim: -.2, aimT: -.2, rec: 0, cyc: 1, on: 0, heat: 0, pin: 0, dir: 1, tid: -1, ti: -1, tb: null, rl: 0, bn: 0, ft: 0, gc: null, tk: 0, wt: 0, tg: null, nb: 0, act: '', actT: 0 }); if (s.G) s.mag = s.G.mag || 0; },
   // ---- 弹药 ----
   amHas(id, k) { return !k || (this.amk[id] || []).includes(k); }, amKey: (id, k) => id + ':' + k, amN(id, k) { return k ? this.amo[id + ':' + k] || 0 : shellGun(id) ? this.res.shell : this.res.ammo; },
@@ -50,8 +50,10 @@ export const Stock = {
   setAm(r, k) { const id = this.gid(r); if (!GUN[id].ammo[k] || !this.amHas(id, k)) return false; r.am = k; r.amg = id; this.sync(); return true; },
   // 装一次弹：扣库存，磨枪。没弹返回 false；特殊弹没了先用普通的
   feed(s) {
-    const id = s.g, it = s.it, r = s.r, K = s.K; if (clsOf(id) === 'pistol') return true; let v = (PM[id] ??= perMag(id)) * (1 - (K.save || 0) * .5) * (this.meK?.amall ? .9 : 1), key = s.am ? id + ':' + s.am : ''; if (key && !(this.amo[key] >= v)) { s.am = 0; s.short = 1; key = ''; } if (key) this.amo[key] -= v; else { const k = shellGun(id) ? 'shell' : 'ammo', w = k === 'shell' && this.shellSave ? .9 : 1; if (this.res[k] < v * w) { s.dry = 1; return false; } this.res[k] -= v * w; if (s.short && r && this.amo[id + ':' + r.am] > v * 3) { s.am = r.am; s.short = 0; } } s.dry = 0; this.usedA = (this.usedA || 0) + v;
-    if (it) { const rust = 1 - (K.fx?.rust || 0) - (it.sp === 'rust' ? .3 : 0); it.hp = Math.max(1, it.hp - 1.15 * v / nightAmmo(id) * QWEAR[it.q] * Math.max(.3, rust)); if (rand() < (it.hp < 30 ? .12 : [.05, .025, .012, .006, .002][it.q]) * K.jam * (it.hp < 60 ? 1.6 : 1)) { s.jam = 2.2; this.emit('jam', { i: s.i }); } } return true;
+    const id = s.g, it = s.it, r = s.r, K = s.K; if (clsOf(id) === 'pistol') return true; if (s.sp1) { s.am = s.sp0; s.sp1 = 0; } let v = (PM[id] ??= perMag(id)) * (1 - (K.save || 0) * .5) * (this.meK?.amall ? .9 : 1), key = s.am ? id + ':' + s.am : ''; if (key && !(this.amo[key] >= v)) { s.am = 0; s.short = 1; key = ''; } if (key) this.amo[key] -= v; else { const k = shellGun(id) ? 'shell' : 'ammo', w = k === 'shell' && this.shellSave ? .9 : 1; if (this.res[k] < v * w) { s.dry = 1; return false; } this.res[k] -= v * w; if (s.short && r && this.amo[id + ':' + r.am] > v * 3) { s.am = r.am; s.short = 0; } } s.dry = 0; this.usedA = (this.usedA || 0) + v;
+    if (it) { const rust = 1 - (K.fx?.rust || 0) - (it.sp === 'rust' ? .3 : 0); it.hp = Math.max(1, it.hp - 1.15 * v / nightAmmo(id) * QWEAR[it.q] * Math.max(.3, rust)); if (rand() < (it.hp < 30 ? .12 : [.05, .025, .012, .006, .002][it.q]) * K.jam * (it.hp < 60 ? 1.6 : 1)) { s.jam = 2.2; this.emit('jam', { i: s.i }); } }
+    if (K.lf?.spec && rand() < K.lf.spec) { const L = GUN[id].ammo.map((q, k) => k).filter(k => k && k !== s.am && !GUN[id].ammo[k].lum); if (L.length) { s.sp0 = s.am; s.am = L[(rand() * L.length) | 0]; s.sp1 = 1; } }        // 挑选弹药：这一匣是特种弹，打完换回来
+    return true;
   },
   // 几夜的弹药够不够（自动补用）
   needAmmo() { let a = 0, s = 0; const sp = {}; for (const r of [...this.rats, this.me]) { if (!this.onWall(r) && !r.me || r.at === '装填手') continue; const id = this.gid(r), v = nightAmmo(id); if (r.am && this.amHas(id, r.am)) sp[id + ':' + r.am] = (sp[id + ':' + r.am] || 0) + v; else if (shellGun(id)) s += v; else a += v; } return { ammo: a, shell: s, sp }; },

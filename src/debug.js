@@ -1,5 +1,5 @@
 // 调试面板：F2 或者右上角“调试”。第一次动手脚之前自动备份一份存档，随时能恢复
-import { GUN, SKILLS, TYPES, EL, BOSS, WALLMAX, fmt, clamp } from './sim.js'; import { SUP } from './support.js'; import { ROWN } from './arms.js'; import { XPH } from './rats.js'; import { nameOf, RES } from './goods.js'; import { WX, SEASON, SLEN } from './weather.js'; import { BLD } from './site.js'; import { SUB } from './stage.js'; import { Sky } from './sky.js'; import { refresh } from './uikit.js';
+import { GUN, SKILLS, TYPES, EL, BOSS, WALLMAX, fmt, clamp } from './sim.js'; import { SUP } from './support.js'; import { ROWN } from './arms.js'; import { XPH } from './rats.js'; import { nameOf, RES } from './goods.js'; import { WX, SEASON, SLEN } from './weather.js'; import { BLD, SITE } from './site.js'; import { SUB } from './stage.js'; import { Sky } from './sky.js'; import { refresh } from './uikit.js';
 let G, S, api, box = null, KEY, tab = 'main', acc = 0, fps = 60, last = 0, tbl = null, info = null, shot = {};
 const el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h !== undefined) e.innerHTML = h; return e; };
 const TAB = { main: '进度', spawn: '召唤', rats: '鼠鼠状态', save: '存档' };
@@ -8,7 +8,7 @@ const act = fn => () => { bak(); fn(); refresh(); api.save(); };
 const btn = (t, fn, c = '') => { const b = el('button', c, t); b.onclick = fn; return b; };
 const row = (name, ...L) => { const r = el('div', 'dr'); r.append(el('b', '', name), ...L); return r; };
 const night = n => { S.boss = null; S.bossQ.length = 0; S.bossK = 0; S.night = clamp(n | 0, 1, 999); S.setNight(); S.toDay(false); };
-const made = k => { const L = BLD[k].L.length; if (S.at_[k] === undefined && !BLD[k].fix) { for (let i = 0; i < 13; i++) if (S.fitsAt(k, i)) { S.at_[k] = i; break; } if (S.at_[k] === undefined) return; } S.b[k] = L; };
+const made = k => { const L = BLD[k].L.length; if (S.at_[k] === undefined && !BLD[k].fix) { for (let i = 0; i < SITE.length; i++) if (S.fitsAt(k, i)) { S.at_[k] = i; break; } if (S.at_[k] === undefined) return; } S.b[k] = L; };
 const need = () => { if (S.phase !== 'night') S.startNight(); };
 export const Debug = {
   get on() { return !!box; },

@@ -2,29 +2,30 @@
 // 规则在 site.js，底图是 tools/scene/yard.py 渲的，房子和脚手架在 art/site life med，菜、灶台、鸡在 art/farm。院子里的鼠鼠怎么走动在 life.js
 import { clamp, rnd } from './core.js';
 import { SHY, SHX, RK } from './base.js';
-import { BLD, FORD, OPEN } from './site.js';
+import { BLD, FORD, OPEN, baseOf } from './site.js'; import { lay } from './path.js';
 import { floorY, LADDER, DEEP, way } from './crew.js';
 import { at, PXU, PLOTS, STOVEAT, SPOT, ZK } from './lot.js'; import { Life } from './life.js';
 const R = Math.random, rr = (a, b) => a + (b - a) * R();
 const PEN = [[-1482, 0], [-1478, -44], [-1420, -58], [-1348, -54], [-1344, 0]], inPen = (u, v) => { let c = false; for (let i = 0, j = PEN.length - 1; i < PEN.length; j = i++) { const [a, b] = PEN[i], [p, q] = PEN[j]; if ((b > v) !== (q > v) && u < (p - a) * (v - b) / (q - b) + a) c = !c; } return c; };
 const SMOKE = { 0: [20, 44], 1: [-18, 96], 2: [14, 70], 3: [30, 92] };
-const SHEET = { beds: 'life', bench: 'life', saw: 'life', fire: 'life', table: 'life', ammo: 'life', depot: 'life', radio: 'life', board: 'life', smoke: 'life', med0: 'med', med1: 'med', med2: 'med', med3: 'med' };
+const SHEET = { beds: 'life', bench: 'life', saw: 'life', fire: 'life', ftop: 'life', fback: 'life', table: 'life', ammo: 'life', depot: 'life', radio: 'life', board: 'life', smoke: 'life', med0: 'med', med1: 'med', med2: 'med', med3: 'med' };
+const ROOF = [['fback', 42], ['ftop', 3]];        // 篝火的雨棚：背后那面在鼠身后，顶棚盖在鼠头上
 export class Yard {
   constructor(sim) { this.sim = sim; this.hens = []; this.cooks = []; this.t = 0; this.sm = 0; this.life = new Life(sim, this); this.C = {}; this.part = null; }
   get folk() { return this.cooks; }
   // 一张房子图，按这个大小缩放好
-  pic(farm, n, z = 1) { const k = n + z; if (this.C[k]) return this.C[k]; const A = farm[SHEET[n] || 'site'], f = A?.f[n]; if (!f) return null; const q = f.slice(); q.o = f.o.map(v => v * 1.2 * z); q.t = A.t; q.A = A; return this.C[k] = q; }
+  pic(farm, n, z = 1) { const k = n + z; if (this.C[k]) return this.C[k]; const A = farm[SHEET[n] || (n[1] === 'k' && n[0] === 'p' || n[0] === 'd' && n[1] === 't' ? 'life' : 'site')], f = A?.f[n]; if (!f) return null; const q = f.slice(); q.o = f.o.map(v => v * 1.2 * z); q.t = A.t; q.A = A; return this.C[k] = q; }
   // 盖好的各在哪（画面坐标）
   pos(k) { const i = this.sim.at_[k]; return i === undefined ? null : SPOT[i]; }
-  get hearth() { const p = this.sim.bLv('fire') && this.pos('fire'); return p ? [p[0] + 2, p[1] + 4] : null; }
+  get hearths() { return this.sim.kin('fire').map(k => { const p = this.pos(k); return [p[0] + 2, p[1] + 4]; }); }
   isO(i) { return FORD.indexOf(i) < this.sim.openN; }
   nextP() { const S = this.sim, l = S.bLv('farm'); return FORD.slice(OPEN[l], OPEN[l + 1] || 0); }
   // 菜地的木牌插在下一级要开的地上；升满了、正在升就收起来
   sign() { const S = this.sim, n = S.nextOf('farm'); if (!n || S.upOf('farm') || S.si < n.si) return null; const c = i => at(PLOTS[i][0] - 8, PLOTS[i][1]), O = FORD.slice(0, Math.max(1, S.openN)).map(c), mx = O.reduce((a, v) => a + v[0], 0) / O.length, my = O.reduce((a, v) => a + v[1], 0) / O.length, q = this.nextP().map(c).sort((a, b) => Math.hypot(a[0] - mx, (a[1] - my) * 1.6) - Math.hypot(b[0] - mx, (b[1] - my) * 1.6))[0]; return q && [q[0], q[1] - 15]; }
   fr(c, T) { return c.act === 's' ? `x.cooks${(T * 3 + c.n) % 3 | 0}` : `x.cookw${((c.wk % 1) * 8) | 0}`; }
-  // 开饭：伙房的一只一排，从梯子上来，挨着送
-  serve(mates) {
-    const S = this.sim, own = S.seated('伙房'), n = Math.min(6, own.length), run = [[], [], []]; this.cooks = []; if (!n) return; for (const s of S.slots) if (s.r && s.row !== 'tower') run[{ front: 0, mid: 1, back: 2 }[s.row]].push(s); const X = [-62, -196, -284];
+  // 开饭：伙房的一只一排，从梯子上来，挨着送。nt：夜里送饭上墙，去一两只，不坐下来吃
+  serve(mates, nt = 0) {
+    this.nt = nt; this.off = 0; const S = this.sim, own = S.seated('伙房'), n = Math.min(nt ? 2 : 6, own.length), run = [[], [], []]; this.cooks = []; if (!n) return; for (const s of S.slots) if (s.r && s.row !== 'tower') run[{ front: 0, mid: 1, back: 2 }[s.row]].push(s); const X = [-62, -196, -284];
     const L = []; run.forEach((r, k) => { if (!r.length) return; r.sort((a, b) => a.z - b.z); const m = k === 0 ? n > 2 ? Math.max(2, Math.round(n * .5)) : 1 : n > 5 ? Math.round(n * .25) : 1, h = Math.ceil(r.length / m); for (let i = 0; i < m; i++) { const p = r.slice(i * h, i * h + h); if (p.length) L.push([X[k], p]); } });
     for (let i = 0; i < n; i++) { const q = []; L.forEach((l, j) => { if (j % n === i) q.push(l); }); if (!q.length) continue; const c = { x: LADDER[0], z: LADDER[1], dy: -DEEP, h: 0, q: [], dir: 1, wk: R(), act: 'w', wait: i * Math.min(.9, 5 / n), coat: own[i].coat, id: own[i].id, n: i, sp: 0 }; let p = [LADDER[0], LADDER[1]], len = 0; const go = to => { for (const w of way(p, to)) { len += Math.hypot(w[0] - p[0], (w[1] - p[1]) * SHY); c.q.push({ x: w[0], z: w[1] }); p = w; } };
       c.q.push({ climb: 1 }); for (const [x, S2] of q) { for (let j = 0; j < S2.length; j += 2) { const a = S2[j], b = S2[j + 1] || a; go([x, (a.z + b.z) / 2]); c.q.push({ give: [a.i, b.i] }); } } go(LADDER); c.q.push({ climb: -1 }); const stops = c.q.filter(o => o.give).length; c.sp = clamp(len / Math.max(5, 17 - i * .9 - stops * .75), 60, 175); this.cooks.push(c); }
@@ -35,7 +36,7 @@ export class Yard {
     this.t += dt; const S = this.sim, A = this.cooks;
     for (let i = A.length - 1; i >= 0; i--) { const c = A[i], q = c.q[0]; if (c.wait > 0) { c.wait -= dt; continue; } if (!q) { A.splice(i, 1); continue; } c.h += (floorY(c.x, c.z) - c.h) * Math.min(1, dt * 14);
       if (q.climb) { c.act = 'w'; c.wk += dt * 2.2; c.dy = clamp(c.dy + q.climb * 120 * dt, -DEEP, 0); if (c.dy === (q.climb > 0 ? 0 : -DEEP)) { c.q.shift(); if (q.climb < 0) A.splice(i, 1); } }
-      else if (q.give) { c.act = 's'; c.dir = 1; q.t = (q.t || 0) + dt; if (!q.on) { q.on = 1; for (const k of new Set(q.give)) { const m = mates[k]; if (m && m.act !== 'gone' && !(m.dy < 0)) m.meal(S); } } if (q.t > .75) c.q.shift(); }
+      else if (q.give) { c.act = 's'; c.dir = 1; q.t = (q.t || 0) + dt; if (!q.on) { q.on = 1; for (const k of new Set(q.give)) { const m = mates[k]; if (m && m.act !== 'gone' && !(m.dy < 0)) this.nt ? this.fed?.(m) : m.meal(S); } } if (q.t > .75) c.q.shift(); }
       else { const dx = q.x - c.x, dz = (q.z - c.z) * SHY, d = Math.hypot(dx + dz * .47, dz), st = c.sp * dt; c.act = 'w'; if (d <= st + .3) { c.x = q.x; c.z = q.z; c.q.shift(); } else { const k = st / d, vx = dx + dz * .47; c.x += dx * k; c.z += (q.z - c.z) * k; if (Math.abs(vx) > 3) c.dir = vx < 0 ? -1 : 1; c.wk += st / 26; } } }
     // 奶油吃完自己那碗，去找炊事员再要
     { const m = mates.find(m => m.who === 'ny' && m.act !== 'gone'), c = m && A.find(c => !(c.dy < 0) && c.q.length > 3); if (m && m.more && c && m.act !== 'dine' && !m.q.some(q => q.do === 'dine') && S.phase === 'day' && S.dayLen - S.pt > 9) { m.more = 0; m.q.length = 0; m.sp = 92; m.go(clamp(c.x + (c.x < -120 ? 18 : -18), -276, -34), clamp(c.z, -1.2, .96), { do: 'dine', t: rr(3, 4.5) }); m.go(...m.post(S.slots[m.i]), { do: 'nap', t: 99 }); } }
@@ -47,9 +48,9 @@ export class Yard {
   // 一阵土：盖好了、搬东西、种下去
   dust(x, y, n, w = 60, big = 1) { if (this.part) for (let i = 0; i < n; i++) this.part({ k: 'sm', x: x + rr(-w, w), y: y + rr(-5, 8), vx: rr(-16, 16), vy: rr(6, 24), life: rr(.6, 1.3), s: rr(6, 14) * big, gr: 14 * big, a: .34, f: (R() * 4) | 0, dirt: 1 }); }
   // 灶上、篝火冒的烟
-  smoke(dt, part, vis) { this.part = part; const S = this.sim; if (!vis || (this.sm -= dt) > 0) return; this.sm = .22; const l = this.stoveLv, [x, y] = at(...STOVEAT); if (l >= 0 && (S.phase !== 'night' || l > 2)) { const [a, b] = SMOKE[l]; part({ k: 'sm', x: x + a, y: y + b * RK * 1.6, vx: rr(-6, 2), vy: rr(14, 26), life: rr(1.8, 3.2), s: rr(5, 9), gr: 9, a: .26, f: (R() * 4) | 0 }); } const h = this.hearth; if (h && R() < .5) part({ k: 'sm', x: h[0] + rr(-3, 3), y: h[1] + 20, vx: rr(-6, 3), vy: rr(14, 24), life: rr(1.6, 2.8), s: rr(3, 6), gr: 8, a: .2, f: (R() * 4) | 0 }); const p = S.bLv('smoke') && this.pos('smoke'); if (p && R() < .7) part({ k: 'sm', x: p[0] + 14, y: p[1] + 92, vx: rr(-6, 3), vy: rr(10, 20), life: rr(2, 3.4), s: rr(5, 8), gr: 9, a: .26, f: (R() * 4) | 0 }); }
+  smoke(dt, part, vis) { this.part = part; const S = this.sim; if (!vis || (this.sm -= dt) > 0) return; this.sm = .22; const l = this.stoveLv, [x, y] = at(...STOVEAT); if (l >= 0 && (S.phase !== 'night' || l > 2)) { const [a, b] = SMOKE[l]; part({ k: 'sm', x: x + a, y: y + b * RK * 1.6, vx: rr(-6, 2), vy: rr(14, 26), life: rr(1.8, 3.2), s: rr(5, 9), gr: 9, a: .26, f: (R() * 4) | 0 }); } for (const h of this.hearths) if (R() < .5) part({ k: 'sm', x: h[0] + rr(-3, 3), y: h[1] + 20, vx: rr(-6, 3), vy: rr(14, 24), life: rr(1.6, 2.8), s: rr(3, 6), gr: 8, a: .2, f: (R() * 4) | 0 }); const p = S.bLv('smoke') && this.pos('smoke'); if (p && R() < .7) part({ k: 'sm', x: p[0] + 14, y: p[1] + 92, vx: rr(-6, 3), vy: rr(10, 20), life: rr(2, 3.4), s: rr(5, 8), gr: 9, a: .26, f: (R() * 4) | 0 }); }
   // 灶台有几级：人越多灶越大。没有伙房的时候是个小土灶
-  get stoveLv() { const S = this.sim; return S.si < 1 ? -1 : S.seated('伙房').length ? clamp(S.bLv('beds') - 1, 1, 3) : 0; }
+  get stoveLv() { const S = this.sim; return S.si < 1 ? -1 : S.seated('伙房').length ? clamp(S.bMax('beds') - 1, 1, 3) : 0; }
   // 底图是整片草地；开到哪块就把哪块田画上去：木框落在草上的影子 → 田 → 田里的光影。推车跟着头一块，稻草人站在第八、第十块之间
   ground(T, C, fogc, R_, sw) { const S2 = R_.spr, J = this.gj; if (!J) return; const u = this.sim.upOf('farm'), A = J.p.map((_, i) => +this.isO(i)); if (u) this.nextP().forEach((i, k, L) => { A[i] = clamp((1 - u.left / u.w) * L.length - k, 0, 1); }); if (!A.some(a => a > 0)) return;
     const at_ = b => [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2, b[2] - b[0], b[3] - b[1], 0], all = f => { J.p.forEach((q, i) => A[i] > 0 && f(q.uv, q.b, A[i])); for (const [q, a] of [[J.cart, A[0]], [J.crow, Math.min(A[8], A[10])]]) if (a > 0) f(q.uv, q.b, a); }, k = [sw[0], sw[1]];
@@ -62,22 +63,31 @@ export class Yard {
     for (let i = 0; i < 14; i++) { const p = S.plots[i]; if (!p.c || !this.isO(i)) continue; const [u0, v0] = PLOTS[i], g = p.g > .74 ? 2 : p.g > .3 ? 1 : 0, nx = p.c === 'pumpkin' ? 4 : 6; for (let r = 0; r < 3; r++) for (let q = 0; q < nx; q++) { const e = rnd(i * 91 + r * 17 + q * 5), [x, y] = at(u0 - 38 + (q + .5) * 76 / nx + (e - .5) * 5, v0 + (r - 1) * 16 + (rnd(i * 7 + q * 3 + r) - .5) * 3); L.push([y, () => put(p.c + g, x, y - 1, .92 + .2 * e, e < .5, k * (.93 + .14 * e))]); } }
     { const g = this.sign(), f = g && this.pic(farm, 'farm', 1.155); if (f) L.push([g[1], () => spr(f, ...g, o.hot === 'farm' ? 1.3 : 1.04)]); }
     if (this.stoveLv >= 0) { const [x, y] = at(...STOVEAT); L.push([y, () => put('stove' + this.stoveLv, x, y)]); }
+    // 小路：盖好的、正在盖的都通上。新铺的一块块冒出来
+    this.lanes(farm, S2, to, L);
     // 房子
     for (const b in S.at_) { const [x, y] = SPOT[S.at_[b]], u = S.upOf(b), lv = S.bLv(b), D = BLD[b], z = ZK(b), hot = o.hot === b ? 1.2 : 1; if (!u && !lv) continue; const n = D.im[(u ? u.lv : lv) - 1].slice(2);
-      if (!u) { const f = this.pic(farm, n, z); if (!f) continue; const e = [y, () => { spr(f, x, y, hot); lit.push([f, x, y]); if (b === 'depot' || b === 'saw') this.extra(farm, b, lv, x, y, spr); }]; if (D.flat) e[0] = 1e4 + y; else e[0] += 10; L.push(e); continue; }
+      if (!u) { const f = this.pic(farm, n, z); if (!f) continue; const e = [y, () => { spr(f, x, y, hot); lit.push([f, x, y]); const q = baseOf(b); if (q === 'depot' || q === 'saw') this.extra(farm, q, lv, x, y, spr); }]; if (D.flat) e[0] = 1e4 + y; else e[0] += 10; L.push(e); if (D.roof) for (const [m, dy] of ROOF) L.push([y + dy, () => { const f = this.pic(farm, m, z); spr(f, x, y, hot); lit.push([f, x, y]); }]); continue; }
       L.push([y + 10, () => this.raise(farm, u, D, n, lv, x, y, z, spr, to, S2, who, hot)]); }
     for (const q of this.life.list()) if (!q.on) L.push([q.y, () => who(q)]);
     if (S.phase !== 'night') for (const h of this.hens) { const [x, y] = at(h.u, h.v), n = h.st === 1 ? (h.k * 7 & 1) : h.st === 2 ? ((h.k * 3) % 1 < .5 ? 3 : 2) : 2; L.push([y, () => put(`hen${h.c}${n}`, x, y, 1, h.dir < 0)]); }
     L.sort((a, b) => b[0] - a[0]); for (const l of L) l[1](); return lit;
   }
+  // 小路：底下一层踩实的土，上头一块块木板
+  lanes(farm, S2, to, L) {
+    const S = this.sim, K = Object.keys(S.at_).filter(b => S.bLv(b) || S.upOf(b)).map(b => S.at_[b]).sort((a, b) => a - b), key = K.join(); if (key !== this.lk) { const old = this.lp && new Set(this.lp.map(q => q.k)); this.lk = key; this.lp = lay(K); let n = 0; for (const q of this.lp) q.t0 = old && !old.has(q.k) ? this.t + .5 + n++ * .035 : -9; } if (!this.lp.length) return;
+    L.push([3e4, () => { const D = [0, 1, 2, 3].map(i => this.pic(farm, 'dt' + i, 1)); if (!D[0]) return; to(D[0].t); const T = this.t, one = (f, x, y, s, a) => { const [ox, oy, w, h] = f.o; S2(f, x + (w / 2 - ox) * s, y + (oy - h / 2) * s, w * s, h * s, 0, 1, 1, 1, a); };
+      for (let i = 0; i < this.lp.length; i += 3) { const q = this.lp[i], a = clamp((T - q.t0) * 3); if (a > 0) one(D[i / 3 & 3], q.x, q.y, .62, .9 * a); }
+      for (const q of this.lp) { const a = clamp((T - q.t0) * 5); if (a <= 0 || q.gone) continue; one(this.pic(farm, `pk${q.d}${'abc'[q.v]}`, 1), q.x, q.y + (1 - a) * 9, 1, a); } }]);
+  }
   // 仓库、伐木场升了级：旁边的东西多起来
   extra(farm, b, lv, x, y, spr) { if (lv < 2) return; const f = this.pic(farm, 'stump', .8), g = this.pic(farm, 'depot', .56), A = b === 'saw' ? [[-104, -26, f], [96, -30, f]] : [[118, -34, g], [-126, -30, g], [10, -58, g]]; for (let i = 0; i < Math.min(A.length, lv - 1); i++) if (A[i][2]) spr(A[i][2], x + A[i][0], y + A[i][1]); }
   // 正在盖：地基、旧的一点点拆掉、脚手架往上搭、新的一片一片往上铺；帐篷是撑起来的
   raise(farm, u, D, n, was, x, y, z, spr, to, S2, who, hot) {
-    const p = 1 - u.left / u.w, L = D.S === 'L', f = this.pic(farm, n, z), w0 = f.o[2] * PXU, k = clamp(w0 / 440, .82, 1.3), soft = u.lv - 1 < (D.soft || 0), rise = clamp(p / .14, 0, 1), end = clamp((1 - p) / .03, 0, 1), g = was ? 2 : 1, sc = L ? `scL${g}` : '';
+    const p = 1 - u.left / u.w, L = D.S === 'L', f = this.pic(farm, n, z), tops = D.roof ? ROOF.map(q => this.pic(farm, q[0], z)) : [], w0 = f.o[2] * PXU, k = clamp(w0 / 440, .82, 1.3), soft = u.lv - 1 < (D.soft || 0), rise = clamp(p / .14, 0, 1), end = clamp((1 - p) / .03, 0, 1), g = was ? 2 : 1, sc = L ? `scL${g}` : '';
     const rev = (q, v, tent) => { if (!q || v < .01) return; if (v >= 1) return spr(q, x, y, hot); const [ox, oy, w, h] = q.o; to(q.t); if (tent) { const s = .3 + .7 * (1 - (1 - v) ** 2), b = h - oy; S2(q, x + w / 2 - ox, y - b + h * s / 2, w, h * s, 0, hot, hot, hot, Math.min(1, v * 5)); return; }
       const r = 20 / h, H = Math.floor(v / r) * r, bar = (v0, v1, u1) => { const V = q[3] - q[1], U = q[2] - q[0]; S2([q[0], q[3] - v1 * V, q[0] + U * u1, q[3] - v0 * V], x - ox + w * u1 / 2, y + oy - h + h * (v0 + v1) / 2, w * u1, h * (v1 - v0), 0, hot, hot, hot, 1); }; if (H > 0) bar(0, H, 1); const e = Math.round((.14 + .72 * (v - H) / r) * w / 14) * 14 / w; if (e > 0) bar(H, Math.min(1, H + r), Math.min(1, e)); };
-    spr(this.pic(farm, L ? 'grL' : 'grM', L ? k : .8), x, y); if (was && p < .42) { const q = this.pic(farm, D.im[was - 1].slice(2), z); rev(q, p < .16 ? 1 : 1 - (p - .16) / .26); } if (L) rev(this.pic(farm, sc + 'b', k), Math.min(rise, end)); const a = was ? .42 : L ? .2 : .1; if (p > a) rev(f, (p - a) / (.97 - a), soft); if (L) rev(this.pic(farm, sc + 'f', k), Math.min(rise, end)); for (const q of this.life.list()) if (q.on === u) who(q);
+    spr(this.pic(farm, L ? 'grL' : 'grM', L ? k : .8), x, y); if (was && p < .42) { const q = this.pic(farm, D.im[was - 1].slice(2), z); rev(q, p < .16 ? 1 : 1 - (p - .16) / .26); } if (L) rev(this.pic(farm, sc + 'b', k), Math.min(rise, end)); const a = was ? .42 : L ? .2 : .1; if (p > a) { const v = (p - a) / (.97 - a); if (tops.length) { rev(f, clamp(v * 2.2)); rev(tops[0], clamp(v * 2.2 - .7)); rev(tops[1], clamp(v * 2.2 - 1.2), 1); } else rev(f, v, soft); } if (L) rev(this.pic(farm, sc + 'f', k), Math.min(rise, end)); for (const q of this.life.list()) if (q.on === u) who(q);
   }
   small(rats, n, k) { const m = this.sm_ || (this.sm_ = {}); return m[n] || (rats.f[n] ? m[n] = Object.assign(rats.f[n].slice(), rats.f[n], { o: rats.f[n].o.map(v => v * k) }) : null); }
 }
