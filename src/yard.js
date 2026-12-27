@@ -2,16 +2,18 @@
 // 规则在 site.js，底图是 tools/scene/yard.py 渲的，房子和脚手架在 art/site life med，菜、灶台、鸡在 art/farm。院子里的鼠鼠怎么走动在 life.js
 import { clamp, rnd } from './core.js';
 import { SHY, SHX, RK } from './base.js';
-import { BLD, FORD, OPEN, baseOf } from './site.js'; import { lay } from './path.js';
+import { BLD, FORD, OPEN, baseOf } from './site.js'; import { lay, POSTS } from './path.js';
 import { floorY, LADDER, DEEP, way } from './crew.js';
 import { at, PXU, PLOTS, STOVEAT, SPOT, ZK } from './lot.js'; import { Life } from './life.js';
 const R = Math.random, rr = (a, b) => a + (b - a) * R();
 const PEN = [[-1482, 0], [-1478, -44], [-1420, -58], [-1348, -54], [-1344, 0]], inPen = (u, v) => { let c = false; for (let i = 0, j = PEN.length - 1; i < PEN.length; j = i++) { const [a, b] = PEN[i], [p, q] = PEN[j]; if ((b > v) !== (q > v) && u < (p - a) * (v - b) / (q - b) + a) c = !c; } return c; };
 const SMOKE = { 0: [20, 44], 1: [-18, 96], 2: [14, 70], 3: [30, 92] };
-const SHEET = { beds: 'life', bench: 'life', saw: 'life', fire: 'life', ftop: 'life', fback: 'life', table: 'life', ammo: 'life', depot: 'life', radio: 'life', board: 'life', smoke: 'life', med0: 'med', med1: 'med', med2: 'med', med3: 'med' };
+const SHEET = { beds: 'life', bench: 'life', saw: 'life', fire: 'life', ftop: 'life', fback: 'life', table: 'life', ammo: 'life', depot: 'life', radio: 'life', board: 'life', smoke: 'life', post: 'life', med0: 'med', med1: 'med', med2: 'med', med3: 'med' };
 const ROOF = [['fback', 42], ['ftop', 3]];        // 篝火的雨棚：背后那面在鼠身后，顶棚盖在鼠头上
+// 这张房子图上横几成、竖几成（从上往下）的地方是不是实的（A.a：main.js 装图的时候缩成八分之一留的一份透明度）
+const solid = (f, u, v) => { if (u < 0 || v < 0 || u >= 1 || v >= 1) return false; const { w, h, d } = f.A.a; return d[((f[1] + v * (f[3] - f[1])) * h | 0) * w + ((f[0] + u * (f[2] - f[0])) * w | 0)] > 120; };
 export class Yard {
-  constructor(sim) { this.sim = sim; this.hens = []; this.cooks = []; this.t = 0; this.sm = 0; this.life = new Life(sim, this); this.C = {}; this.part = null; }
+  constructor(sim) { this.sim = sim; this.hens = []; this.cooks = []; this.t = 0; this.sm = 0; this.life = new Life(sim, this); this.C = {}; this.part = null; this.posts = POSTS.map(q => ({ ...q, t0: q.k ? -9 : 1e9, fl: false, on: 0, hid: false })); }
   get folk() { return this.cooks; }
   // 一张房子图，按这个大小缩放好
   pic(farm, n, z = 1) { const k = n + z; if (this.C[k]) return this.C[k]; const A = farm[SHEET[n] || (n[1] === 'k' && n[0] === 'p' || n[0] === 'd' && n[1] === 't' ? 'life' : 'site')], f = A?.f[n]; if (!f) return null; const q = f.slice(); q.o = f.o.map(v => v * 1.2 * z); q.t = A.t; q.A = A; return this.C[k] = q; }
@@ -57,25 +59,29 @@ export class Yard {
     J.p.forEach((q, i) => A[i] > 0 && S2(J.x.uv, ...at_(q.b.map((v, j) => v + J.x.d[j])), ...k, 0, A[i])); R_.flush(T.yard_g_s, C, fogc); all((uv, b, a) => S2(uv, ...at_(b), .94, .94, .96, a)); R_.flush(T.yard_g, C, fogc, T.yard_g_n); all((uv, b, a) => S2(uv, ...at_(b), ...k, 0, a)); R_.flush(T.yard_g_s, C, fogc); }
   // 画：o = { S 画一张, to 换贴图, rat 画一只鼠, cast 投影子, rats, farm, nl, T }。按远近排好一次画完，返回亮着灯的房子
   draw(o) {
-    const S = this.sim, { S2, to, rat, cast, rats, farm, T } = o, F = farm.f, L = [], lit = [], k = 1.02, put = (n, x, y, s = 1, fl = false, l = k) => { const f = F[n]; if (!f) return; to(farm.t); const [ox, oy, w, h] = f.o; S2(f, x + (w / 2 - ox) * s * (fl ? -1 : 1), y + (oy - h / 2) * s, w * s, h * s, 0, l, l, l, 1, 0, fl); };
+    const S = this.sim, { S2, to, rat, cast, rats, farm, T } = o, F = farm.f, L = [], lit = [], cov = [], k = 1.02, put = (n, x, y, s = 1, fl = false, l = k) => { const f = F[n]; if (!f) return; to(farm.t); const [ox, oy, w, h] = f.o; S2(f, x + (w / 2 - ox) * s * (fl ? -1 : 1), y + (oy - h / 2) * s, w * s, h * s, 0, l, l, l, 1, 0, fl); };
     const spr = (f, x, y, l = 1, a = 1) => { const [ox, oy, w, h] = f.o; to(f.t); S2(f, x + w / 2 - ox, y + oy - h / 2, w, h, 0, l, l, l * 1.01, a); }, who = q => { const f = q.k ? this.small(rats, q.n, q.k) : rats.f[q.n]; if (!f) return; if (!q.up) cast(f, q.x, q.y, q.fl); rat(f, q.x, q.y + q.up, q.fl, q.c); };
     // 菜
     for (let i = 0; i < 14; i++) { const p = S.plots[i]; if (!p.c || !this.isO(i)) continue; const [u0, v0] = PLOTS[i], g = p.g > .74 ? 2 : p.g > .3 ? 1 : 0, nx = p.c === 'pumpkin' ? 4 : 6; for (let r = 0; r < 3; r++) for (let q = 0; q < nx; q++) { const e = rnd(i * 91 + r * 17 + q * 5), [x, y] = at(u0 - 38 + (q + .5) * 76 / nx + (e - .5) * 5, v0 + (r - 1) * 16 + (rnd(i * 7 + q * 3 + r) - .5) * 3); L.push([y, () => put(p.c + g, x, y - 1, .92 + .2 * e, e < .5, k * (.93 + .14 * e))]); } }
     { const g = this.sign(), f = g && this.pic(farm, 'farm', 1.155); if (f) L.push([g[1], () => spr(f, ...g, o.hot === 'farm' ? 1.3 : 1.04)]); }
     if (this.stoveLv >= 0) { const [x, y] = at(...STOVEAT); L.push([y, () => put('stove' + this.stoveLv, x, y)]); }
     // 小路：盖好的、正在盖的都通上。新铺的一块块冒出来
-    this.lanes(farm, S2, to, L);
+    this.lanes(farm, S2, to, L); { const f = this.pic(farm, 'post', .833); if (f) for (const p of this.posts) if (!p.bg && this.t > p.t0) L.push([p.y, () => { const s = 1 - (1 - clamp((this.t - p.t0) * 2.6)) ** 2, [ox, oy, w, h] = f.o; to(f.t); S2(f, p.x + (w / 2 - ox) * (p.fl ? -1 : 1), p.y + (oy - h / 2) * s, w, h * s, 0, k, k, k, 1, 0, p.fl); }]); }
     // 房子
-    for (const b in S.at_) { const [x, y] = SPOT[S.at_[b]], u = S.upOf(b), lv = S.bLv(b), D = BLD[b], z = ZK(b), hot = o.hot === b ? 1.2 : 1; if (!u && !lv) continue; const n = D.im[(u ? u.lv : lv) - 1].slice(2);
+    for (const b in S.at_) { const [x, y] = SPOT[S.at_[b]], u = S.upOf(b), lv = S.bLv(b), D = BLD[b], z = ZK(b), hot = o.hot === b ? 1.2 : 1; if (!u && !lv) continue; const n = D.im[(u ? u.lv : lv) - 1].slice(2); { const f = this.pic(farm, n, z); if (f) cov.push([f, x, y]); }
       if (!u) { const f = this.pic(farm, n, z); if (!f) continue; const e = [y, () => { spr(f, x, y, hot); lit.push([f, x, y]); const q = baseOf(b); if (q === 'depot' || q === 'saw') this.extra(farm, q, lv, x, y, spr); }]; if (D.flat) e[0] = 1e4 + y; else e[0] += 10; L.push(e); if (D.roof) for (const [m, dy] of ROOF) L.push([y + dy, () => { const f = this.pic(farm, m, z); spr(f, x, y, hot); lit.push([f, x, y]); }]); continue; }
       L.push([y + 10, () => this.raise(farm, u, D, n, lv, x, y, z, spr, to, S2, who, hot)]); }
     for (const q of this.life.list()) if (!q.on) L.push([q.y, () => who(q)]);
     if (S.phase !== 'night') for (const h of this.hens) { const [x, y] = at(h.u, h.v), n = h.st === 1 ? (h.k * 7 & 1) : h.st === 2 ? ((h.k * 3) % 1 < .5 ? 3 : 2) : 2; L.push([y, () => put(`hen${h.c}${n}`, x, y, 1, h.dir < 0)]); }
-    L.sort((a, b) => b[0] - a[0]); for (const l of L) l[1](); return lit;
+    L.sort((a, b) => b[0] - a[0]); for (const l of L) l[1]();
+    // 路灯亮不亮：刚立起来的闪两下才亮；让前头的房子挡住灯泡的不画光晕，地上的光也收着点
+    for (const p of this.posts) { const u = this.t - p.t0 - .7, dx = p.fl ? -7 : 7, bx = p.x + dx, by = p.y + 66; p.on = u <= 0 ? 0 : u < .5 ? +(Math.sin(u * 47) > .1) : 1; p.bx = bx; p.by = by; p.hid = cov.some(([f, x, y]) => y < p.y - 4 && solid(f, (bx - x + f.o[0]) / f.o[2], (y + f.o[1] - by) / f.o[3])); }
+    return lit;
   }
   // 小路：底下一层踩实的土，上头一块块木板
   lanes(farm, S2, to, L) {
-    const S = this.sim, K = Object.keys(S.at_).filter(b => S.bLv(b) || S.upOf(b)).map(b => S.at_[b]).sort((a, b) => a - b), key = K.join(); if (key !== this.lk) { const old = this.lp && new Set(this.lp.map(q => q.k)); this.lk = key; this.lp = lay(K); let n = 0; for (const q of this.lp) q.t0 = old && !old.has(q.k) ? this.t + .5 + n++ * .035 : -9; } if (!this.lp.length) return;
+    const S = this.sim, K = Object.keys(S.at_).filter(b => S.bLv(b) || S.upOf(b)).map(b => S.at_[b]).sort((a, b) => a - b), key = K.join(); if (key !== this.lk) { const old = this.lp && new Set(this.lp.map(q => q.k)); this.lk = key; this.lp = lay(K); let n = 0; for (const q of this.lp) q.t0 = old && !old.has(q.k) ? this.t + .5 + n++ * .035 : -9;
+      for (const p of this.posts) { let d = 1e9, b = null; for (const q of this.lp) { const e = Math.hypot(q.x - p.x, (q.y - p.y) * 1.3); if (e < d) { d = e; b = q; } } if (d < 90 && b && !p.bg) p.fl = b.x < p.x - 2; if (!p.k) { const on = d < 46; if (!on) p.t0 = 1e9; else if (p.t0 > 1e8) p.t0 = b.t0 < 0 ? -9 : b.t0 + .5; } } } if (!this.lp.length) return;
     L.push([3e4, () => { const D = [0, 1, 2, 3].map(i => this.pic(farm, 'dt' + i, 1)); if (!D[0]) return; to(D[0].t); const T = this.t, one = (f, x, y, s, a) => { const [ox, oy, w, h] = f.o; S2(f, x + (w / 2 - ox) * s, y + (oy - h / 2) * s, w * s, h * s, 0, 1, 1, 1, a); };
       for (let i = 0; i < this.lp.length; i += 3) { const q = this.lp[i], a = clamp((T - q.t0) * 3); if (a > 0) one(D[i / 3 & 3], q.x, q.y, .62, .9 * a); }
       for (const q of this.lp) { const a = clamp((T - q.t0) * 5); if (a <= 0 || q.gone) continue; one(this.pic(farm, `pk${q.d}${'abc'[q.v]}`, 1), q.x, q.y + (1 - a) * 9, 1, a); } }]);

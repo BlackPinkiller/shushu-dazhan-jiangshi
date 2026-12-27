@@ -161,7 +161,7 @@ elif sys.argv[1:2] == ['camp']: J = json.load(open(f'{OUT}/scene.json')); J['box
 elif sys.argv[1:] == ['mask']: masks()  # 只切换季、积雪的遮罩（城外、城墙、菜）
 elif sys.argv[1:] == ['med']: small('med', {f'med{i}': f'med{i}' for i in range(4)}, (-216, -72, 268, 200))  # 医务室四级
 elif sys.argv[1:] == ['site']: small('site', {'site_' + n: n for n in 'scL1b scL1f scL2b scL2f scM1b scM1f scM2b scM2f grL grM beds2 beds3 beds4 shop2 shop3 lab1 lab2 farm'.split()}, (-170, -70, 230, 215))  # 脚手架、往上升的房子
-elif sys.argv[1:] == ['life']: small('life', {'life_' + n: n for n in 'table board bench fire ftop fback beds saw stump ammo radio depot smoke'.split()}, (-130, -60, 180, 210), more=lane())  # 后院的房子和家什。life.py 里还有温室、果树、避雷针那些，现在的营地没有，不装
+elif sys.argv[1:] == ['life']: small('life', {'life_' + n: n for n in 'table board bench fire ftop fback beds saw stump ammo radio depot smoke post'.split()}, (-130, -60, 180, 210), more=lane())  # 后院的房子和家什。life.py 里还有温室、果树、避雷针那些，现在的营地没有，不装
 elif sys.argv[1:2] == ['shade']: [shade(w) for w in sys.argv[2:] or [*CAMP, 'top', 'face']]  # 只切光影层
 elif sys.argv[1:] == ['land']: J = json.load(open(f'{OUT}/scene.json')); [J.pop(k, 0) for k in ('front', 'shade')]; t = J['box']['trench']; land(J); J['box']['trench'] = t; json.dump(J, open(f'{OUT}/scene.json', 'w'), separators=(',', ':'))  # 只切城外
 elif sys.argv[1:] == ['trench']: J = json.load(open(f'{OUT}/scene.json')); trench(J); json.dump(J, open(f'{OUT}/scene.json', 'w'), separators=(',', ':'))  # 只切火沟
