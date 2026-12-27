@@ -13,13 +13,15 @@ const GAP = [.53, .07, -.39, -.85], back = p => p[0] < -204 && p[1] > -1.3 && p[
 const cell = (k, aim) => { const [a, b, n] = AIMS[k], u = clamp(Math.round((-aim - a) / (b - a) * (n - 1)), 0, n - 1); return [u, clamp(aim + a + (b - a) * u / (n - 1), -.3, .3)]; };
 // 岗位上不归鼠拿着的东西：[图, 横, 竖, 转, 红不红]。held：鼠正拿着枪；worn：头盔在头上
 export function gear(s, held, worn) {
-  const G = s.G, id = s.g, P = MUZ[id], o = [], k = G.kind; if (!P) return o;
+  const G = s.G, id = s.g, P = MUZ[id], o = [], k = G?.kind; if (!P) return o;
   if (P.p) { const q = -(k === 'hmg' ? 1.7 : 2.4) * s.rec, c = Math.cos(s.aim), n = Math.sin(s.aim); o.push([id + 'b', 0, 0, 0], [id + 'g', P.p[0] * RK + c * q, P.p[1] * RK + n * q, s.aim, s.heat]); if (k === 'cram' && !held) o.push(['aaboxb', 0, 0, 0]); }
   else if (k === 'mortar' || k === 'clip') o.push([id + 'b', 0, -1.4 * s.rec, 0]); else if (!held) o.push([id + 'r', 0, 0, 0]);
   if (!worn) o.push([`hat${G.hat}h`, k === 'fire' || k === 'stick' || k === 'lob' || k === 'rg' || k === 'tube' ? -7 : 0, 0, 0]); return o;
 }
 // 塔顶的自己：跟墙头的鼠用同一套取帧，名字用 y 那套（tools/paint/me.py），白天坐着歇的用 x.bos1s
 export const ME_ = { t: 0, idle: 0, c: 0, frame(sim, dt) { const s = sim.my, G = s.G, day = sim.phase !== 'night'; this.t += dt; this.idle = s.fire || s.on ? 0 : this.idle + dt; if (s.rec > .9) this.c = 0; else this.c = Math.min(1, this.c + dt * Math.max(G.rpm, 20) / 60); const br = (this.t * .45 % 1 * 2) | 0; if (day && (this.t / 7 | 0) % 3 === 1) return [`x.bos1s${br}`, false, 0]; const q = Mate.prototype.frame.call({ i: -1, who: 'y', kin: () => 'y', act: 'post', dir: 1, wk: 0, t: this.t, idle: this.idle }, { phase: sim.phase, slots: { [-1]: { ...s, cyc: this.c, dz: 0, pin: 0, dir: 1, mv: 0 } } }); return q; } };
+// 拿着走的家伙是哪一种（端枪走路的图按这个分）；重武器留在墙上，空手走
+const CARRY = { smg: 's', shot: 's', pistol: 's', lmg: 'm', gren: 'g', rifle: 'r', snip: 'r' };
 export class Mate {
   rat(s) { return s.du && !s.tmp ? null : s.r; }        // 一只管两门炮的，第二门那儿没有鼠
   constructor(i) { this.i = i; this.x = -300; this.z = .4; this.dir = 1; this.q = []; this.act = 'post'; this.t = R() * 9; this.wk = R(); this.idle = 0; this.sp = 46; this.joy = 0; this.dy = 0; this.h = 0; this.coat = -1; }
@@ -45,7 +47,9 @@ export class Mate {
   // 炊事员递过来一碗：手上的事放下，先吃。奶油吃完去找炊事员再要，点点闷头吃自己的
   meal(sim) { const s = sim.slots[this.i], w = this.who; if (this.act === 'gone' || this.joy > 0 || s.on) return; const e = { do: 'dine', t: w === 'ny' ? rr(4, 5.5) : w === 'dd' ? rr(6, 8) : rr(4.5, 7.5) }, k = this.q.findIndex(q => !q.go && !q.sp && !q.climb); if (k === 0) this.q[0].on = 0; this.q.splice(k < 0 ? this.q.length : k, 0, e); this.more = w === 'ny' && R() < .85 ? 1 : 0; }
   back(sim) { this.old = 0; this.q.length = 0; this.joy = 0; const s = sim.slots[this.i]; if (this.dy < 0) { const y = this.dy; this.climbUp(s, 0, 150, 'post'); this.dy = y; return; } const d = Math.abs(this.x - s.x) + Math.abs(this.z - s.z) * SHY; this.sp = Math.max(rr(108, 126), d / 2.6); if (s.row !== 'tower') this.go(...this.post(s)); this.q.push({ do: 'post', t: 1e9 }); }
-  flee(s) { this.old = 0; this.q.length = 0; this.joy = 0; if (s.row === 'tower') { this.q.push({ do: this.rat(s) ? 'duck' : 'gone', t: 1e9 }); return; } if (this.dy < 0) { this.q.push({ climb: -1 }, { do: 'gone', t: 1e9 }); return; } this.sp = rr(175, 225); this.go(...LADDER, { climb: -1 }); this.q.push({ do: 'gone', t: 1e9 }); }
+  // 离岗（集结散了、调去别处，12-27 她要的“走下城墙的动画”）：原地等轮到自己，拿着家伙走到梯子，一只跟一只下去。受了伤的照旧跑
+  leave(s, wait = 0) { const n = this.q.length; if (n > 1 && this.q[n - 1].do === 'gone') return; if (this.act === 'gone' || s.row === 'tower' || this.dy < 0) return this.flee(s); this.old = this.joy = 0; this.q = [{ do: 'hold', t: wait }, { sp: rr(70, 79) }]; this.go(...LADDER, { climb: -1 }); this.q.push({ do: 'gone', t: 1e9 }); this.act = 'hold'; this.dir = 1; this.cy = 1; }
+  flee(s) { this.old = this.cy = 0; this.q.length = 0; this.joy = 0; if (this.act === 'gone') { this.q.push({ do: 'gone', t: 1e9 }); return; } if (!s.g) this.act = s.row === 'tower' ? 'gone' : 'run'; if (s.row === 'tower') { this.q.push({ do: this.rat(s) ? 'duck' : 'gone', t: 1e9 }); return; } if (this.dy < 0) { this.q.push({ climb: -1 }, { do: 'gone', t: 1e9 }); return; } this.sp = rr(175, 225); this.go(...LADDER, { climb: -1 }); this.q.push({ do: 'gone', t: 1e9 }); }
   // 换班：原来那只先从梯子下去，换的那只再上来，接着干自己白天的事
   swap(s, wait) { if (s.row === 'tower' || this.dy < 0 || this.act === 'gone' ) { this.old = 0; return; } const rest = this.q; this.q = []; this.old = 1; this.q.push({ do: 'idle', t: wait }, { sp: rr(82, 104) }); this.go(...LADDER, { climb: -1 }); this.q.push({ do: 'gone', t: .5, seat: 1 }, { climb: 1 }, { sp: rr(82, 104) }); this.go(...this.post(s)); this.q.push(...rest); }
   // 刚打开游戏，还没动的时候
@@ -54,9 +58,9 @@ export class Mate {
   vault(s, z) { this.old = 0; this.seat(s); this.who = this.kin(s); this.q.length = 0; this.joy = this.dy = this.h = 0; this.x = -12; this.z = z; this.q.push({ sp: 104 }); this.go(...this.post(s)); this.q.push({ do: 'wash', t: 2.1 }, { do: 'post', t: 1e9 }); }
   // 装填手直接过来顶上：从炮边上走到枪后头。w：原来那只受了伤，自己跑下去（借装填手那个位置画）
   shift(h, s, w) { const { x, z, h: y } = h, me = [this.x, this.z, this.h, this.coat, this.who]; if (w && this.act !== 'gone' && !(this.dy < 0)) { h.old = h.dy = h.joy = 0; [h.x, h.z, h.h, h.coat, h.who] = me; h.act = 'run'; h.flee(s); } else { h.q.length = 0; h.q.push({ do: 'gone', t: 1e9 }); h.act = 'gone'; } this.old = this.dy = this.joy = 0; this.seat(s); this.who = this.kin(s); this.x = x; this.z = z; this.h = y; this.act = 'run'; this.q.length = 0; this.q.push({ sp: 150 }); this.go(...this.post(s)); this.q.push({ do: 'post', t: 1e9 }); if (!h.rat(s)) return; if (h.act === 'gone') return h.climbUp(s, .6, 150, 'post'); h.old = 1; h.q.pop(); h.q.push({ do: 'gone', t: .5, seat: 1 }, { climb: 1 }, { sp: 150 }); h.go(...h.post(s)); h.q.push({ do: 'post', t: 1e9 }); }        // 最后那段：又有装填手补上来了，等受伤的下去再爬上来
-  climbUp(s, wait, sp, act) { this.old = 0; this.seat(s); this.who = this.kin(s); this.q.length = 0; this.joy = 0; this.h = 0; if (s.row === 'tower') { [this.x, this.z] = this.post(s); this.dy = 0; this.h = s.y; this.q.push({ do: act, t: 1e9 }); return; } [this.x, this.z] = LADDER; this.dy = -DEEP; this.q.push({ do: 'gone', t: wait }, { climb: 1 }, { sp }); this.go(...this.post(s)); this.q.push({ do: act, t: 1e9 }); }
+  climbUp(s, wait, sp, act) { this.old = this.cy = 0; this.seat(s); this.who = this.kin(s); this.q.length = 0; this.joy = 0; this.h = 0; if (s.row === 'tower') { [this.x, this.z] = this.post(s); this.dy = 0; this.h = s.y; this.q.push({ do: act, t: 1e9 }); return; } [this.x, this.z] = LADDER; this.dy = -DEEP; this.q.push({ do: 'gone', t: wait }, { climb: 1 }, { sp }); this.go(...this.post(s)); this.q.push({ do: act, t: 1e9 }); }
   update(dt, sim) {
-    this.t += dt; const s = sim.slots[this.i]; if (this.rat(s)) { if (!this.old) this.seat(s); } else if (this.act !== 'gone' && (!this.q.length || this.act === 'post')) this.flee(s); const c = this.q[0]; this.who = this.kin(s); if (s.row === 'tower') this.h = s.y; else this.h += (floorY(this.x, this.z) - this.h) * Math.min(1, dt * 16);
+    this.t += dt; const s = sim.slots[this.i]; if (s.G) this.K = { hat: s.G.hat, id: s.g, c: CARRY[clsOf(s.g)] || '', i: ['rifle', 'lmg', 'snipe'].includes(s.G.kind) }; if (this.rat(s)) { if (!this.old) this.seat(s); } else if (this.act !== 'gone' && (!this.q.length || this.act === 'post')) this.flee(s); const c = this.q[0]; this.who = this.kin(s); if (s.row === 'tower') this.h = s.y; else this.h += (floorY(this.x, this.z) - this.h) * Math.min(1, dt * 16);
     if (this.joy > 0) { this.joy -= dt; this.act = 'cheer'; this.dir = 1; return; }
     if (!c) this.act = 'post';
     else if (c.sp) { this.sp = c.sp; this.q.shift(); return; }
@@ -69,10 +73,12 @@ export class Mate {
   }
   // 现在该用哪一格：[名字, 翻不翻, 歪多少, 枪在手里吗, 头盔戴着吗]
   frame(sim) {
-    const s = sim.slots[this.i], w = this.who = this.kin(s), lf = this.dir < 0, two = w === 'dd' || w === 'ny', T = this.t, br = (n, sp) => ((T * sp % 1) * n) | 0, G = s.G, id = s.g, K = G.kind, hat = G.hat;
+    const s = sim.slots[this.i], w = this.who = this.kin(s), lf = this.dir < 0, two = w === 'dd' || w === 'ny', T = this.t, br = (n, sp) => ((T * sp % 1) * n) | 0, G = s.G || {}, id = s.g, K = G.kind, hat = G.hat ?? this.K?.hat ?? 0;
     const D = (nm, k) => [`${w}.${nm}${lf && two ? 'L' : ''}${k}`, lf];
+    if (this.cy && this.K?.c && (this.act === 'walk' || this.act === 'run' || this.act === 'hold')) return this.act === 'hold' && this.K.i ? [`${w}.${this.K.id}i${br(2, .45)}`, false, 0, true, true] : [`x.sq${Math.max(1, hat)}${this.K.c}${this.act === 'hold' ? 0 : ((this.wk % 1) * 8) | 0}`, lf, 0, true, true];
     switch (this.act) {
       case 'gone': return ['', false];
+      case 'hold': return D('idle', br(4, .5));
       case 'walk': return D('walk', ((this.wk % 1) * 8) | 0);
       case 'run': return D('run', ((this.wk % 1) * 8) | 0);
       case 'nap': return D('nap', [0, 1, 2, 1, 0, 3][br(6, .28)]);
