@@ -97,7 +97,7 @@ export const Fire = {
     let b = -1, bs = -1e9; const n = this.n, mk = this.markT > 0, dx0 = G0 && G0.row === 'mid' ? 130 : 0, dy0 = this.wallH * .55; if (!n) return -1;        // 中排的炮隔着墙垛，看不见城墙脚下那一截
     for (let k = 0; k < k0; k++) {
       const i = (rand() * n) | 0; if (this.st[i] || this.x[i] < -30 || this.x[i] > range || this.x[i] < dx0 && this.y[i] < dy0 || !this.sees(i, R)) continue; const dep = this.topAt(this.lane[i], this.x[i]) - this.y[i]; if (dep > this.r[i] * 3.2) continue;
-      let s = this.y[i] / this.wallH * 2.4 - this.x[i] / range * 1.3 + rand() * .7 - (this.fl[i] > 0 ? 1 : 0) + this.litK(i); if (this.type[i] === 3 && this.x[i] > 90) s += .5; if (this.y[i] > this.wallH * .7) s += 1.6; if (mk && Math.abs(this.x[i] - this.markX) < 70) s += 1.5; if (near && Math.abs(this.x[i] - near) < 60) s += 1.2; if (G0) { s -= 9 * this.off(G0, this.sx(i), this.sy(i)); if (G0.type === 'smg') s += 1.4 * Math.max(0, 1 - this.x[i] / 260) + this.y[i] / this.wallH; }      // 突击兵专管跟前的、爬上来的
+      let s = this.y[i] / this.wallH * 2.4 - this.x[i] / range * 1.3 + rand() * .7 - (this.fl[i] > 0 ? 1 : 0) + this.litK(i); if (this.type[i] === 3 && this.x[i] > 90) s += .5; if (this.y[i] > this.wallH * .7) s += 1.6; if (this.bt[i] > 0) s += this.type[i] === 2 ? .9 : .4; if (mk && Math.abs(this.x[i] - this.markX) < 70) s += 1.5; if (near && Math.abs(this.x[i] - near) < 60) s += 1.2; if (G0) { s -= 9 * this.off(G0, this.sx(i), this.sy(i)); if (G0.type === 'smg') s += 1.4 * Math.max(0, 1 - this.x[i] / 260) + this.y[i] / this.wallH; }      // 突击兵专管跟前的、爬上来的
       if (s > bs) { bs = s; b = i; }
     }
     // 高级丧尸少，随机碰不上，单独看一遍：都会多打它几下，专打它的更上心；到了墙根砸墙的先打

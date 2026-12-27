@@ -13,8 +13,8 @@ export { SUB } from './stage.js'; export * from './base.js'; export { FIELD, WIR
 const DAZE = 2.4; export const GRAV_R = 520;
 
 // ---------- 数值 ----------
-// 难度：HH 是第几小时，H 是那时候一夜尸潮多少只（tools/tune.mjs 拿“那时候该有的家当”打出来的，尸墙堆多高照设计稿的曲线），中间按对数插。run 尸潮跑多快、dur 多少秒涌完、tough 从走到哪一步起难死多少、往前挤得多使劲、sm 前些夜尸潮之前那几拨 [至少多少只, 走得快多少, 远处那段再快多少, 头一拨天黑前几秒上路, 一拨跟一拨少隔几秒]
-export const TU = Object.assign({ HH: [0, .1, .25, .5, .75, 1.2, 2, 3, 4.5, 6.5, 9, 13, 18, 25, 34, 45, 60, 78, 98, 130], H: [8, 14, 26, 90, 330, 540, 640, 720, 800, 950, 1250, 1900, 3000, 4400, 9200, 13800, 16600, 19000, 27500, 34000], Hk: 1, E: [1, 1, 1, 1, 1, 1, 1.3, 1.6, 1, .85, 1, 1.4, 2, 1.15, 1.45, 2, 1.6, 1.8, 1.35, 1.5], EN: [1, 1, 1, 1, 1, 1, 1.3, 1.6, 1, .85, 1, 1.4, 2, 1.15, 1.45, 2, 1.6, 1.8, 1.35, 1.5], Ek: 1, En: 1, run: 1.9, rung: .3, far: 1.2, late: .9, nearN: 2500, hold: 8, holdX: 520, sm: [6, .5, 1, 4.5, 2], dur: 9, br: [.005, .06], rn: [.06, .7], tough: [8, .1, .15] }, globalThis.TUNE || {});
+// 难度：HH 是第几小时，H 是那时候一夜尸潮多少只（tools/tune.mjs 拿“那时候该有的家当”打出来的，尸墙堆多高照设计稿的曲线），中间按对数插。ba 疾行者、巨汉砸一下墙掉多少，墙越高越不怕（按级数平方算，五级以后拳头基本砸不动，后头的难处是重甲那些）；run 尸潮跑多快、dur 多少秒涌完、tough 从走到哪一步起难死多少、往前挤得多使劲、sm 前些夜尸潮之前那几拨 [至少多少只, 走得快多少, 远处那段再快多少, 头一拨天黑前几秒上路, 一拨跟一拨少隔几秒]
+export const TU = Object.assign({ HH: [0, .1, .25, .5, .75, 1.2, 2, 3, 4.5, 6.5, 9, 13, 18, 25, 34, 45, 60, 78, 98, 130], H: [8, 14, 26, 90, 330, 540, 640, 720, 800, 950, 1250, 1900, 3000, 4400, 9200, 13800, 16600, 19000, 27500, 34000], Hk: 1, E: [1, 1, 1, 1, 1, 1, 1.3, 1.6, 1, .85, 1, 1.4, 2, 1.15, 1.45, 2, 1.6, 1.8, 1.35, 1.5], EN: [1, 1, 1, 1, 1, 1, 1.3, 1.6, 1, .85, 1, 1.4, 2, 1.15, 1.45, 2, 1.6, 1.8, 1.35, 1.5], Ek: 1, En: 1, run: 1.9, rung: .3, far: 1.2, late: .9, nearN: 2500, ba: [.0032, .015, .15], hold: 8, holdX: 520, sm: [6, .5, 1, 4.5, 2], dur: 9, br: [.005, .06], rn: [.06, .7], tough: [8, .1, .15] }, globalThis.TUNE || {});
 // 空着、还没架过武器的位置在哪一排
 const ROWX = { front: -40, mid: -158, back: -250, tower: -50 };
 export const WALLMAX = 12;
@@ -52,7 +52,7 @@ export class Sim {
     this.twin = this.pend = null; this.freed = []; this.n = 0; this.uid = 0; this.t = 0; this.ev = []; this.gridN = 0;
     this.cap = CAP0; this.capM = MAX; this.capK = 1; this.capFix = 0; this.shells = []; this.logs = []; this.birds = []; this.tops = []; this.queue = []; this.pools = []; this.gasQ = []; this.el = []; this.acid = []; this.hurl = []; this.subs = []; this.lures = []; this.planes = []; this.marks = []; this.doz = []; this.craters = []; this.rally = this.rapid = this.hoseT = 0; this.spawnX = 1430; this.viewR = 1290;
     this.lights = [0, 1].map(k => ({ k, x: 300 + k * 700, y: 60, tx: 300 + k * 700, ty: 60, gx: 300 + k * 700, gy: 60, vx: 0, vy: 0, tt: 0, id: -1, r: 95, hot: 0 })); this.myInit(); this.light = this.lights[0]; this.lumT = 0; this.markT = 0; this.markX = 0;
-    this.night = 1; this.best = 0; this.phase = 'day'; this.pt = 0; this.kills = 0; this.wall = 0; this.adv = 1; this.lose2 = 0; this.playT = 0; this.kd = new Uint8Array(MAX); this.cols.push(this.kd);
+    this.night = 1; this.best = 0; this.phase = 'day'; this.pt = 0; this.kills = 0; this.wall = 0; this.adv = 1; this.lose2 = 0; this.playT = 0; this.kd = new Uint8Array(MAX); this.bt = new Float32Array(MAX); this.own = [this.kd, this.bt]; this.cols.push(...this.own);        /* own 不在 wasm 那块内存里，重排的时候自己挪 */
     this.sup = {}; this.deck = ['log']; this.boss = null; this.bossN = 0; this.bossQ = []; this.bossK = 0; this.eN = 0; this.cd = {};
     this.slots = SLOTS.map((q, i) => ({ y: 0, ...q, i, x: ROWX[q.row], z0: q.z, g: null, G: null, type: null, am: 0, kills: 0, r: null, lds: [null, null], ldr: null, K: null, hot: 0 })); for (const s of this.slots) this.idle(s);
     this.fslots = FSLOTS.map((s, i) => ({ ...s, i, type: null, lv: 0, cd: 0, armed: 1, on: 0 }));
@@ -77,7 +77,7 @@ export class Sim {
     this.wf[i] = 1; this.x[i] = x; this.r0[i] = this.r[i] = T.r * (type === 0 ? rr(.94, 1.1) : 1); this.y[i] = this.r[i]; this.vx[i] = -T.sp; this.vy[i] = 0;
     this.hp[i] = this.mhp[i] = T.hp * rr(.8, 1.2) * this.toughN; { const k = TYK[type]; if (!this.foe[k]) this.foeSee(k); } this.lane[i] = lane; this.zo[i] = rr(-.42, .42) / LANES; this.z[i] = (lane + .5) / LANES + this.zo[i];
     this.ct[i] = this.life[i] = this.fl[i] = this.tum[i] = this.burn[i] = this.bd[i] = this.hit[i] = this.rot[i] = 0; this.ph[i] = rand(); this.drv[i] = rr(.72, 1.22); this.sp[i] = T.sp * rr(.8, 1.25); this.im[i] = 1 / T.m; this.ax[i] = this.x[i]; this.ay[i] = this.y[i]; this.avx[i] = this.avy[i] = this.hs[i] = this.ant[i] = this.lu[i] = 0; this.an[i] = 255; this.tp[i] = 0;
-    this.slT[i] = this.slK[i] = this.et[i] = this.mad[i] = this.es[i] = this.dn[i] = 0; this.eye[i] = 0; this.dz[i] = this.by[i] = this.why[i] = this.rg[i] = this.mi[i] = this.fr[i] = this.dro[i] = 0; this.type[i] = type; this.st[i] = 0; this.kd[i] = 0; this.vr[i] = (rand() * 8) | 0; this.con[i] = 0; this.slow[i] = 1; this.id[i] = ++this.uid; return i;
+    this.slT[i] = this.slK[i] = this.et[i] = this.mad[i] = this.es[i] = this.dn[i] = 0; this.eye[i] = 0; this.dz[i] = this.by[i] = this.why[i] = this.rg[i] = this.mi[i] = this.fr[i] = this.dro[i] = 0; this.type[i] = type; this.st[i] = 0; this.kd[i] = 0; this.bt[i] = 0; this.vr[i] = (rand() * 8) | 0; this.con[i] = 0; this.slow[i] = 1; this.id[i] = ++this.uid; return i;
   }
   del(i) { if (this.rg[i]) this.freed.push(this.rg[i] - 1); const j = --this.n; if (i !== j) { for (const a of this.cols) a[i] = a[j]; this.px[i] = this.px[j]; this.py[i] = this.py[j]; this.cell[i] = this.cell[j]; } }        // px、py 不在 cols 里，也得跟着挪：漏了的话补位的那只会瞬移到这具尸体那儿
   sx(i) { return this.x[i] + this.z[i] * SHX; } sy(i) { return this.y[i] + this.z[i] * SHY + (this.type[i] > 9 ? (this.es[i] >= 4 ? 14 : (.43 + .27 * Math.sin(this.t * 3.1 + i)) * this.tall(i) / this.gk()) * this.gk() : 0); }
@@ -130,7 +130,7 @@ export class Sim {
   }
   // 过了一昼夜，后勤这边要结的账（离线也用）
   cycEnd(won) { const was = this.siN; this.setNight(); this.wxDay(); this.scoutDay(); this.ratDay(won); this.siteDay(); if (this.siN > was) { this.subUp = this.siN; this.emit('sub', { i: this.siN }); this.skNew(was, this.siN); } }
-  // 城墙耐久：重甲、撞墙的、巨尸、Boss 到了墙根往下砸，砸穿就丢；墙越高越结实，天亮修好
+  // 城墙耐久：重甲、撞墙的、巨尸、Boss 到了墙根往下砸，疾行者、巨汉也砸（elite.js 的 bashStep），砸穿就丢；墙越高越结实，天亮修好
   batter(v) { if (this.lastT > 0) return; this.dent = Math.min(1, this.dent + v / (1 + .1 * this.wall) * (this.topFx('林地', 'wallhp') ? .83 : 1)); }
   lose() { if (this.phase === 'lost') return; if (this.intro) { this.over = this.dent = 0; return; } this.bossGone('lost'); this.phase = 'lost'; this.left = this.foesLeft; this.pt = 0; this.losses++; this.queue.length = 0; this.emit('lost', { left: this.left, dent: this.dent >= 1 }); }
   spawnStep(dt) {
@@ -248,7 +248,7 @@ export class Sim {
   }
   // 人多的时候每四分之三秒按格子重新排一次队：挨着站的数据也挨着放，算的、画的都顺着读，不用满内存跳着找
   resort() {
-    const n = this.n; this.B.sort(n); const el = this.el, m = this.B.scan(n, 0); el.length = 0; for (let k = 0; k < m; k++) el.push(this.odd[k]);        // 号都变了，高级丧尸的名单也得重记
+    const n = this.n, o = this.ord; for (const a of this.own) { const t = a.slice(0, n); for (let i = 0; i < n; i++) a[i] = t[o[i]]; } this.B.sort(n); const el = this.el, m = this.B.scan(n, 0); el.length = 0; for (let k = 0; k < m; k++) el.push(this.odd[k]);        // 号都变了，高级丧尸的名单也得重记
   }
   statStep(dt) {
     const { top, wallH, tops, out, odd } = this, hs = [], m = this.B.stat(this.n, dt, wallH, (rand() * 2 ** 31) | 0); tops.length = 0; for (let k = 0; k < m; k++) tops.push(odd[k]);        // 每只都过一遍的那段：tools/wasm/phys.py 的 stat

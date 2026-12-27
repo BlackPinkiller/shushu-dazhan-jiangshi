@@ -1,6 +1,6 @@
 // 丧尸怎么画：站着的、倒着的是一整张，缺胳膊少腿的和布娃娃是一块块拼的。人多的时候时间全花在这儿，所以：
 // 拼好的样子存下来（parts 算、R.many 往外搬），同一格、同样断法的都用同一份；躺稳了的布娃娃也只算一次；屏幕外的、埋严实的不画。
-import { SHX, SHY, HEAD, clamp } from './base.js'; import { NP, cuts, keepOf } from './body.js'; import * as Art from './art.js';
+import { SHX, SHY, HEAD, clamp } from './base.js'; import { NP, cuts, keepOf } from './body.js'; import * as Art from './art.js'; import { BASH } from './elite.js';
 const FULL = [0, 0, 1, 1, 0, 0, 1, 1], fr1 = v => v - Math.floor(v), D26 = 26, UP = -2.625, LO = 3.125, ST = 12, PMAX = 20;        // ST：一块存几个数 [图里的四个边, x, y, 宽, 高, 转多少, 红, 绿, 蓝]
 const ESC = { 2: 1.95, 3: 1.28, 4: 1.25, 5: 1.2, 6: 1.15, 7: 1.2, 8: 1.25 }; const KSC = { 2: 1.12, 5: 1.32, 7: 2.05, 11: 1.86, 12: 1.42, 13: 1.42 }; export const scSz = (ty, r0, kd = 0) => KSC[kd] || ESC[ty] || r0 / 8 * 1.1;
 let O, k = 0; const put = (r, x, y, w, h, a, cr, cg, cb) => { const o = k++ * ST, t = r.t; if (t) { const c = Math.cos(a), s = Math.sin(a), u = t[4] * w, v = t[5] * h; x += c * u - s * v; y += s * u + c * v; w *= t[6]; h *= t[7]; r = t; } O[o] = r[0]; O[o + 1] = r[1]; O[o + 2] = r[2]; O[o + 3] = r[3]; O[o + 4] = x; O[o + 5] = y; O[o + 6] = w; O[o + 7] = h; O[o + 8] = a; O[o + 9] = cr; O[o + 10] = cg; O[o + 11] = cb; };
@@ -26,6 +26,8 @@ export class Horde {
   // 这会儿该是哪一格
   pick(i, dep) {
     const s = this.sim, ty = s.type[i], A = Art.ANIM; let ro = 0;
+    // 砸墙：抬手往后仰一点，砸下去整个人往前扑，再慢慢直起来。bt 是这一下还剩多久（elite.js 的 bashStep）
+    if (s.bt[i] > 0) { const b = s.bt[i], [T, H] = BASH[ty], D = .13, up = clamp((T - b) / (T - H - D)), dn = clamp((H + D - b) / D), bk = clamp(1 - b / H), k = dn * (1 - bk * bk * (3 - 2 * bk)); this.f = dn < .35 ? up < .22 && bk === 0 ? 0 : A.claw[0] + (s.id[i] + (b * 5 | 0) & 3) : bk > .75 ? 0 : 4; ro = -.15 * up * (1 - dn) + .3 * k; this.px = this.lazy ? 0 : (2.5 * up * (1 - dn) - 3.5 * k) * this.sc(i); s.an[i] = 2; s.ant[i] = s.t; this.ro = s.dro[i] + (ro - s.dro[i]) * .55; return; }
     // 高级的绝活：嚎、吐、举手；攀爬者四条腿窜、贴着墙爬
     if (ty > 3) { const e = s.es[i]; if (ty === 6 && s.isKin(i)) { if (e === 1) { this.f = 32 + ((s.y[i] / 6.5 | 0) & 3); this.ro = 0; } else { this.f = (fr1(s.ph[i] * 1.1) * 8) | 0; this.ro = s.dro[i] * .8; } return; } if (e === 1 && ty !== 6) { this.f = ty === 7 ? 32 + clamp((1.7 - s.et[i]) * 2.4 | 0, 0, 3) : 32 + (this.T * (ty === 5 ? 11 : 6) & 3); this.ro = 0; return; } }
     const x = s.x[i], l = s.lane[i], id = s.id[i], P = s.ph[i];
@@ -58,7 +60,7 @@ export class Horde {
       }
       R.many(out, this.cnt[g], bx + ox, by + oy, 1, 0, 1, cr, cg, cb, al, fog); sx = G.p[o + 4] + ox; sy = G.p[o + 5] + oy; if (kd === 1 && !(m & 1 ^ 1)) this.hat(G.p[o] + ox, G.p[o + 1] + oy, G.p[o + 2] + ox, G.p[o + 3] + oy, sc, cr, cg, cb, al, fog);
     } else {
-      let f, ro; if (st && s.an[i] >= 10 && s.an[i] < 200 && s.t - s.ant[i] > 2.6 && s.fl[i] <= 0) { f = s.fr[i]; ro = s.dro[i]; this.bodies.air = false; } else if ((st || s.fl[i] > 0 || s.tum[i] > 0 || s.an[i] >= 10 && s.an[i] < 200) && this.bodies.down(s, i, dep)) { f = this.bodies.f; ro = this.bodies.ro; } else { this.pick(i, dep); f = this.f; ro = this.ro; } if (kd === 2 && f >= 1000) f = st ? 30 + (id & 1) : (mi & 24) === 24 ? 26 : 32; s.fr[i] = f; s.dro[i] = ro; const m0 = f >= 1000 && (mi & 24) === 24 && !st ? mi & ~24 : mi; sx = X0;
+      let f, ro; this.px = 0; if (st && s.an[i] >= 10 && s.an[i] < 200 && s.t - s.ant[i] > 2.6 && s.fl[i] <= 0) { f = s.fr[i]; ro = s.dro[i]; this.bodies.air = false; } else if ((st || s.fl[i] > 0 || s.tum[i] > 0 || s.an[i] >= 10 && s.an[i] < 200) && this.bodies.down(s, i, dep)) { f = this.bodies.f; ro = this.bodies.ro; } else { this.pick(i, dep); f = this.f; ro = this.ro; } if (kd === 2 && f >= 1000) f = st ? 30 + (id & 1) : (mi & 24) === 24 ? 26 : 32; s.fr[i] = f; s.dro[i] = ro; const m0 = f >= 1000 && (mi & 24) === 24 && !st ? mi & ~24 : mi; sx = X0 + this.px;
       // 站着的绕着胯转，倒着的绕着落点转；飞在天上的原点在身子中间
       const by = s.ay[i] - (st ? s.r[i] : s.r0[i]) + oy, air = f >= 1000 && this.bodies.air && s.an[i] >= 10, y1 = air ? s.ay[i] + oy + 2 : by;
       if (m0 & 63 || EZ && !EZ.d && f >= 1000) {

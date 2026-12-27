@@ -1,6 +1,6 @@
 // 高级丧尸：重甲、尖啸者、攀爬者、喷酸者、唤尸者、尸球、巨尸。普通丧尸管数量，难在这几种。挂在 Sim 上用。
 // 什么时候来看 EL：first 第几夜头一回来，p0 从哪一步起越来越多，n 头一回几只，g 每走一步多几只，max 最多
-import { SUB } from './stage.js'; import { eliteOf, eliteN } from './sim.js'; import { hourOf, subOf } from './stage.js'; import { KDN } from './foe2.js'; import { pace, LANES, SHX, SHY, WD, TYPES, GU, rand, rr, clamp } from './base.js';
+import { SUB } from './stage.js'; import { eliteOf, eliteN, TU } from './sim.js'; import { hourOf, subOf } from './stage.js'; import { KDN } from './foe2.js'; import { pace, LANES, SHX, SHY, WD, TYPES, GU, LEG, LEGF, rand, rr, clamp } from './base.js';
 // 每种丧尸第几夜头一回来：照 stage.js 里二十七小段排的
 export const FN = {}; for (const q of SUB) for (const [k] of q.foe) FN[k] = q.n0; FN.giant = SUB[10].n1; Object.assign(FN, { bird: FN.crow });
 export const EL = {
@@ -28,6 +28,8 @@ export const elitePlan = (N, tH, T) => {
 };
 // 高级丧尸越往后越结实（普通的一直是 100 血）
 export const tough = p => { const u = Math.max(0, p - 1.6); return 1.25 + .95 * u + .25 * u * u; };
+// 砸一下多久、最后多少秒是砸下去以后收手（horde.js 照着摆动作）
+export const BASH = { 1: [1.25, .34], 2: [2, .5] };
 const HOLD = { 5: 330, 7: 390, 8: 350 };       // 站在多远的地方不往前走
 const ty_ = (S, i) => S.type[i] === 12 ? .11 : .07;
 export const Elite = {
@@ -41,7 +43,7 @@ export const Elite = {
   eliteStep(dt) {
     this.rockStep(dt);
     const el = this.el, m = this.B.scan(this.n, dt), od = this.odd; el.length = 0; for (let k = 0; k < m; k++) el.push(od[k]);
-    if (this.phase !== 'night') return;
+    if (this.phase !== 'night') return; this.bashStep(dt);
     for (const i of el) {
       if (this.type[i] === 4 && !this.st[i] && this.x[i] < 44 && this.fl[i] <= 0 && this.tum[i] <= 0) { this.batter(.012 * dt); if (rand() < dt / 1.6) this.emit('pound', { x: 8, y: this.y[i] + 18, z: this.z[i] }); }
       if (this.st[i]) continue; const ty = this.type[i]; if (ty === 9) { this.rot[i] += this.vx[i] / 34 * dt; if (this.x[i] < 66) this.burstBall(i, 1); continue; }
@@ -50,6 +52,13 @@ export const Elite = {
       else if (this.et[i] <= 0) { if (this.x[i] < (ty === 7 ? 760 : 880)) { this.es[i] = 1; this.dn[i] = 0; this.et[i] = 1.7; } else this.et[i] = 1; }
     }
     for (let k = this.acid.length - 1; k >= 0; k--) { const A = this.acid[k]; if ((A.t += dt) < A.T) continue; this.acid.splice(k, 1); const s = this.slots[A.i]; this.emit('acid', { x: s.x + 6, y: this.wallH + s.y + 12, z: s.z }); this.wound(s, rr(24, 44), rr(1, 1.8)); }
+  },
+  // 疾行者、巨汉挤到墙根就抡胳膊砸墙（12-27 她点的：“让它们砸墙，疾行者、巨汉到墙根砸墙，普通小丧尸照旧”）。墙根就那么宽，一条道上挤得下三只疾行者，或者一只巨汉加一只疾行者，后头的够不着
+  bashStep(dt) {
+    if (this.tick & 3) return; const { type, x, y, r, st, bt, lane, kd, mi } = this, d = dt * 4, room = this.room ||= new Uint8Array(LANES), W = this.bashW ||= [], K = 1 / (1 + TU.ba[2] * this.wall ** 2); room.fill(0); W.length = 0;
+    for (let i = 0; i < this.n; i++) { const ty = type[i]; if (ty !== 1 && ty !== 2) continue; const was = bt[i] > 0; if (st[i] || x[i] > r[i] + (was ? 16 : 9) || x[i] < 0 || kd[i] && (ty === 1 || kd[i] > 4) || this.tp[i] || this.fl[i] > 0 || this.tum[i] > 0 || (mi[i] & (LEG | LEGF)) === (LEG | LEGF) || this.topAt(lane[i], x[i]) - y[i] > r[i] * 3) { bt[i] = 0; continue; } if (was) room[lane[i]] += ty; else W.push(i); }
+    for (const i of W) { const ty = type[i], l = lane[i]; if (room[l] + ty <= 3) { room[l] += ty; bt[i] = BASH[ty][0] * rr(.6, 1); } else bt[i] = 0; }
+    for (let i = 0; i < this.n; i++) if (bt[i] > 0) { const ty = type[i], [T, H] = BASH[ty], b = bt[i], c = bt[i] = b - d; if (b > H && c <= H) { this.batter(TU.ba[ty - 1] * K); if (ty === 2 || rand() < .4) this.emit('pound', { x: 6, y: y[i] + r[i] * .8, z: this.z[i], p: ty }); } if (c <= 0) bt[i] = T * rr(.85, 1.2); }
   },
   do5(i) { this.emit('howl', { x: this.x[i], y: this.y[i] + 24, z: this.z[i] }); const x = this.x[i], z = this.z[i]; for (let j = 0; j < this.n; j++) if (!this.st[j] && Math.abs(this.x[j] - x) < 270 && Math.abs(this.z[j] - z) < .6) this.mad[j] = 5.5; this.scare(); },
   do7(i) { if (this.smokeK && rand() < .5) return; const L = this.slots.filter(s => s.r && s.row !== 'back' && !(s.K.fx?.hide && rand() < .8)); if (!L.length) return; const s = L[(rand() * L.length) | 0]; this.acid.push({ i: s.i, x0: this.x[i] - 10, y0: this.y[i] + 22, z0: this.z[i], x1: s.x + 4, y1: this.wallH + s.y + 16, z1: s.z, t: 0, T: rr(.95, 1.2) }); this.emit('spit', { x: this.x[i], y: this.y[i], z: this.z[i] }); },
