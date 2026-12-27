@@ -10,6 +10,16 @@ export const CL = {
 };
 const SHOT = new Set(['w1897', 'm1014', 'aa12', 'ks23']), BYL = { rifle: 'rifle', smg: 'smg', lmg: 'lmg', hmg: 'hmg', gren: 'gren', fire: 'fire', snipe: 'snip', aa: 'aa', aamg: 'aa', ig: 'mort', mortar: 'mort', pistol: 'pistol' };
 for (const id in GUN) { const g = GUN[id]; g.cl = SHOT.has(id) ? 'shot' : g.L.row === 'front' && g.kind === 'hmg' ? 'hmg' : BYL[g.line]; }
+// 三段射程（12-27 她定的）：路从墙根到尽头分三等份。h 每段里打得准多少，d 威力剩多少，段和段的交界处平滑过去。没列的（火炮、投掷、喷火、高炮）看各自的射程，不按段打折
+const BD = {
+  pistol: { n: '近程', h: [1, .45, .2], d: [1, .6, .35] }, shot: { n: '近程', h: [1, .7, .4], d: [1.1, .55, .3] }, smg: { n: '中近程', h: [1, .85, .32], d: [1.1, .85, .42] },
+  rifle: { n: '远程', h: [1, 1, 1], d: [1, 1, 1] }, lmg: { n: '远程', h: [1, 1, .85], d: [1, 1, 1] }, hmg: { n: '远程', h: [1, 1, .95], d: [1, 1, 1] }, snip: { n: '超远程', h: [.85, 1, 1], d: [1, 1, 1] },
+};
+for (const id in GUN) GUN[id].bd = BD[GUN[id].cl] || null;
+// u：离墙多远，整条路算 3
+export const fallK = (T, u) => { const i = u < 0 ? 0 : u > 2.999 ? 2 : u | 0, d = u - i; return i < 2 && d > .84 ? T[i] + (T[i + 1] - T[i]) * (d - .84) / .32 : i && d < .16 ? T[i - 1] + (T[i] - T[i - 1]) * (d + .16) / .32 : T[i]; };
+// 写给人看的射程：[叫法, [近, 中, 远] 各剩几成]。打不到那么远的段是 0
+export const reach = id => { const G = GUN[id]; if (!G) return ['全程', [1, 1, 1]]; const B = G.bd, r = Math.max(G.rng || 0, ...G.ammo.map(a => a.rng || 0)) || 9999, c = [0, 1, 2].map(i => Math.max(0, Math.min(1, (r - i * 700) / 700)) * (B ? B.h[i] * B.d[i] : 1)); return [B ? B.n : r < 750 ? '近程' : r < 1450 ? '中近程' : '远程', c.map(v => Math.min(1, v))]; };
 export const clsOf = id => GUN[id]?.cl || (SUP[id] ? 'sup' : 'pistol'), heavy = id => !!CL[clsOf(id)].hv, nameOf = id => (GUN[id] || SUP[id] || GUN.c96).name, jobOf = id => CL[clsOf(id)].job, shellGun = id => ['aa', 'mort', 'sup'].includes(clsOf(id));
 // 第几小时前后到手。图纸独有的那几件排在同类里靠后
 const LATE = { fg42: 48, an94: 82, aa12: 86, ks23: 62, bar: 55, m45: 44, carlg: 72, livens: 58, lahti: 60, pj11: 94, nap12: 30, ontos: 78, amos: 95, bertha: 60, karl: 80, gustav: 92 };

@@ -1,5 +1,5 @@
 // 库存：材料、武器（一件一件有品质和耐久）、装备和换枪、弹药。挂在 Sim 上用
-import { GUN, SLOTS } from './arms.js'; import { SUP } from './support.js'; import { POWER } from './power.js'; import { rand, clamp } from './base.js';
+import { GUN, SLOTS } from './arms.js'; import { SUP } from './support.js'; import { POWER, VOLLEY } from './power.js'; import { rand, clamp } from './base.js';
 import { RKEY, CAP0, CL, clsOf, heavy, needLv, atOf, jobOf, shellGun, nameOf, QWEAR, QACC, twOk } from './goods.js'; import { SEAT } from './rats.js'; import { LAB } from './lab.js';
 const DEP = [1, 2.5, 7, 18, 45];        // 仓库几级，材料能放几倍
 // 一把枪打满一夜用掉几份弹药（弹药箱里数的份，不是颗）：打得快的一颗算得少，越新的枪越费
@@ -26,7 +26,9 @@ export const Stock = {
   freeIt(f) { const use = new Set(); for (const r of [...this.rats, this.me]) { use.add(r.gun); use.add(r.side); } return this.inv.filter(q => q.hp > 0 && !use.has(q.u) && !q.fx && (typeof f === 'function' ? f(q) : q.g === f)); },
   ownN(id) { return this.inv.filter(q => q.g === id && q.hp > 0).length; }, brokeN(id) { return this.inv.filter(q => q.g === id && q.hp <= 0).length; },
   // 这件枪在这只手里值多少：威力、练没练过、品质
-  pw1(id, k = 0) { const P = POWER[id]; return P ? (P[k]?.[1] ?? P[0]?.[1] ?? 1) : clsOf(id) === 'pistol' ? 1 : 2; },
+  // 写给人看的每分钟杀伤：枪炮取已经解锁的弹药里最高的（给了 k 就只看那一种），支援是一次杀伤摊到冷却时间里
+  perMin(id, k = -1) { const V = VOLLEY[id], P = POWER[id]; return V ? V[0] * 60 / this.cdOf(id) : !P ? 0 : k >= 0 ? P[k]?.[1] || 0 : Math.max(...P.map((q, i) => this.amHas(id, i) ? q[1] : 0)); },
+  pw1(id, k = 0) { const P = clsOf(id) === 'pistol' ? null : POWER[id]; return P ? (P[k]?.[1] ?? P[0]?.[1] ?? 1) : clsOf(id) === 'pistol' ? 1 : 2; },
   worthIt(r, it) { return this.pw1(it.g) * Math.max(.2, 1 - .11 * Math.max(0, needLv(it.g) - this.lvOf(r, jobOf(it.g)))) * (1 + QACC[it.q]) * (.6 + .4 * Math.min(1, it.hp / 50)); },
   seatFits(k, id) { const c = clsOf(id); return k === '机枪位' ? c === 'hmg' : k === '防空位' ? c === 'aa' : k === '后排' ? c === 'mort' : !heavy(id); },
   bestFor(r, k) { let b = null, bs = 0; for (const it of this.freeIt(q => this.seatFits(k, q.g) && clsOf(q.g) !== 'pistol')) { const c = clsOf(it.g); let v = this.worthIt(r, it); if (!heavy(it.g)) { if (r.job && jobOf(it.g) === r.job) v *= 1.5; if (c === 'fire' || c === 'gren') v *= .55 + .45 * (this.lvOf(r, jobOf(it.g)) > 1); } if (it.u === r.fav) v *= 3; if (v > bs) { bs = v; b = it; } } return b; },

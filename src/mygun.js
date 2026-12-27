@@ -3,12 +3,12 @@
 // my 跟墙头的岗位长得一样（i 是 -1），枪口、弹道、穿透、画法都直接用岗位那一套；sc 画大一点，不然在塔顶上看不清
 import { SHX, SHY, LANES, rand, rr, clamp } from './base.js';
 import { GUN } from './arms.js';
-import { K0 } from './rats.js'; 
+import { K0 } from './rats.js';
 const Z = 1.44, HI = .95;       // Z 塔顶后沿；HI 枪口最高能转到哪
 export const MyGun = {
   myInit() { this.my = { i: -1, g: 'c96', G: GUN.c96, am: 0, type: 'pistol', mag: 10, rl: 0, row: 'tower', sc: 1.35, x: 1 - Z * SHX, y: 108, z: Z, dir: 1, aim: -.2, aimT: -.2, K: { ...K0 }, kills: 0, rec: 0, heat: 0, cd: 0, bn: 0, on: 0, tx: 0, ty: 0 }; },
   // 塔顶拿的就是指挥官手里那件
-  mySync() { const s = this.my, r = this.me, g = this.gid(r); if (s.g !== g) { s.g = g; s.G = GUN[g]; s.type = GUN[g].line; s.mag = GUN[g].mag || 1; s.rl = 0; s.bn = 0; s.fire = 0; } s.am = GUN[g].ammo[r.am] && r.amg === g ? r.am : 0; s.it = this.itm(r.gun); s.K = this.kOf(r, g); s.K.acc = Math.max(0, s.K.acc); },
+  mySync() { const s = this.my, r = this.me, g = this.gid(r); if (s.g !== g) { s.g = g; s.G = GUN[g]; s.type = GUN[g].line; s.mag = GUN[g].mag || 1; s.rl = 0; s.jam = 0; s.bn = 0; s.fire = 0; } s.am = GUN[g].ammo[r.am] && r.amg === g ? r.am : 0; s.it = this.itm(r.gun); s.K = this.kOf(r, g); s.K.acc = Math.max(0, s.K.acc); },
   // 准星在 (tx, ty) 时枪口该朝哪；够不着（塔后面、城墙顶上）就是 null
   myAim(tx, ty) { const x = 36, y = this.wallH + this.my.y + Z * SHY + 26, a = Math.atan2(ty - y, tx - x), up = (ty - this.wallH) / SHY; return tx < -4 || a > HI || up > 0 && tx < up * SHX + 10 ? null : Math.max(-1.52, tx < x + 6 ? -1.52 : a); },        // 能探出身子往墙根打
   // 手动的时候能不能从这儿开始打：城墙上、塔后面留给点鼠鼠和拖画面，别处都行。墙根、贴着墙往上爬的都算，紧贴墙面才是界
@@ -22,13 +22,13 @@ export const MyGun = {
     const Y = clamp(ty, 3, hi), up = (Y - this.wallH) / SHY; return [Math.max(X, 4, up > 0 ? up * SHX + 12 : 0), Y, 0];
   },
   myStep(dt) { if (this.mute0) return;
-    const s = this.my; if (this.gid(this.me) !== s.g || (s.kT = (s.kT || 0) - dt) < 0) { s.kT = 1; this.mySync(); } const G = s.G, rain = this.rain > 0; s.rec *= .82; s.cd -= dt; if (s.rl > 0) s.rl -= dt * this.rlK2(s); if (s.heat > 0) s.heat = Math.max(0, s.heat - dt * .16);
+    const s = this.my; if (this.gid(this.me) !== s.g || (s.kT = (s.kT || 0) - dt) < 0) { s.kT = 1; this.mySync(); } const G = s.G, rain = this.rain > 0; s.rec *= .82; s.cd -= dt; if (s.jam > 0) s.jam -= dt; else if (s.rl > 0) s.rl -= dt * this.rlK2(s); if (s.heat > 0) s.heat = Math.max(0, s.heat - dt * .16);
     let x = s.tx, y = s.ty, go = s.on; if (this.myAuto) { const p = this.myFind(dt); go = 0; if (p) { [x, y] = p; go = 1; } else x = -1e4; }
     let sky = 0, a = null; const hand = !this.myAuto; if (this.phase !== 'lost') { if (hand) { [x, y, sky] = this.mySpot(x, y); a = Math.max(-1.52, Math.atan2(y - this.wallH - s.y - Z * SHY - 26, Math.max(1, x - 36))); } else a = this.myAim(x, y); }
     // 点一下也要打出一发：枪口还没转到，记着，转到了再打
     if (hand) { if (s.on && !s.was) s.q = .4; s.was = s.on; if (s.q > 0) { s.q -= dt; go = 1; } } else s.q = 0;
     s.aimT = a ?? -.2; const d = s.aimT - s.aim; s.aim += hand ? clamp(d * .45, -dt * 14, dt * 14) : clamp(d * .3, -dt * 7, dt * 7); if (!go || a === null || Math.abs(d) > (hand ? .25 : .12)) { if (s.cd < 0) s.cd = 0; s.fire = 0; return; }
-    if (s.rl > 0) { s.fire = 0; return; } s.fire = 1; const rof = G.mag < 2 && G.rpm < 60 ? 60 / G.rpm / this.rlK2(s) : 60 / G.rpm * (G.id === 'c96' && hand ? .45 : 1); let g = 0; while (s.cd <= 0 && g++ < 6) { if (s.mag <= 0) { s.dry = !this.feed(s); if (s.dry) { s.cd = 1; s.fire = 0; return; } s.mag = G.mag || 1; if (G.mag > 1) { s.rl = G.rl; s.fire = 0; this.emit('reload', { i: -1 }); return; } } s.mag--; s.cd += rof / (rain ? 2 : 1); s.bn++; s.rec = 1; s.q = 0; s.heat = Math.min(1, s.heat + .0035); const A = G.ammo[s.am]; if (A.W && !A.dep || G.kind === 'lob' || A.fire) this.myLob(s, G, A, x, y); else { this.byMe = 1; this.myShot(s, G, A, x, y, hand, sky); this.byMe = 0; } }
+    if (s.rl > 0 || s.jam > 0) { s.fire = 0; if (s.cd < 0) s.cd = 0; return; } s.fire = 1; const rof = G.mag < 2 && G.rpm < 60 ? 60 / G.rpm / this.rlK2(s) : 60 / G.rpm * (G.id === 'c96' && hand ? .45 : 1); let g = 0; while (s.cd <= 0 && g++ < 6) { if (s.mag <= 0) { s.dry = !this.feed(s); if (s.dry) { s.cd = 1; s.fire = 0; return; } s.mag = G.mag || 1; if (G.mag > 1) { s.rl = G.rl; s.fire = 0; this.emit('reload', { i: -1 }); return; } } s.mag--; s.cd += rof / (rain ? 2 : 1); s.bn++; s.rec = 1; s.q = 0; s.heat = Math.min(1, s.heat + .0035); const A = G.ammo[s.am]; this.wp = s.g; if (A.W && !A.dep || G.kind === 'lob' || A.fire) this.myLob(s, G, A, x, y); else { this.byMe = 1; this.myShot(s, G, A, x, y, hand, sky); this.byMe = 0; } this.wp = ''; }
   },
   rlK2(s) { return Math.max(.3, 1 + s.K.rl + (this.vol > 0 ? .5 : 0)); },
   // 榴弹、炮弹：从枪口飞过去，路上有挡着的就在它身上炸
@@ -46,7 +46,7 @@ export const MyGun = {
   // 准星正压着的先打；没压着，就找这条弹道快落地那一段挨得最近的：指在它身后、身前一点、高低差一排都算打中。自动的不给这份宽让，不然前几夜它一挺就打空了
   // 位置用画出来的（ax、ay），不用物理里的，不然看着压住了其实没压住
   myShot(s, G, A, tx, ty, hand, sky) {
-    const P = this.muzzle(s), x0 = P.x + P.z * SHX, y0 = P.y + P.z * SHY, e = (this.myAuto ? 2.5 : 1) * (2 + Math.hypot(tx - x0, ty - y0) * .006) * (1 - .25 * Math.min(1, s.K.acc)) * (G.id === 'c96' ? 1.5 : 1), X = tx + rr(-e, e), Y = ty + rr(-e, e), fx = (x1, y1, h = -1, hx = x1, hy = y1, th = 0, hz) => this.emit('shot', { i: -1, g: G.id, x0, y0, x1, y1, h, hx, hy, p: A.dep, m: 0, th, hz });
+    const P = this.muzzle(s), x0 = P.x + P.z * SHX, y0 = P.y + P.z * SHY, e = (this.myAuto ? 2.5 : 1) / Math.max(.3, this.band(s, G, tx - clamp(ty / SHY, 0, 1) * SHX)) * (2 + Math.hypot(tx - x0, ty - y0) * .006) * (1 - .25 * Math.min(1, s.K.acc)) * (G.id === 'c96' ? 1.5 : 1), X = tx + rr(-e, e), Y = ty + rr(-e, e), fx = (x1, y1, h = -1, hx = x1, hy = y1, th = 0, hz) => this.emit('shot', { i: -1, g: G.id, x0, y0, x1, y1, h, hx, hy, p: A.dep, m: 0, th, hz });
     const L = Math.hypot(X - x0, Y - y0) || 1, ux = (X - x0) / L, uy = (Y - y0) / L; let B = null, bb = 1;
     for (const b of this.air()) { if (b.st >= 8) continue; const dx = b.x + b.z * SHX - x0, dy = b.y + b.z * SHY - y0, k = dx * ux + dy * uy, big = b.king ? 60 : b.v || b.hz ? 20 : 12, q = (sky ? Math.abs(dx * uy - dy * ux) / (big + 9) : Math.hypot(dx - ux * L, dy - uy * L) / big) + (k < 0 ? 9 : 0); if (q < bb) { bb = q; B = b; } }
     if (B) { const k = Math.hypot(B.x + B.z * SHX - x0, B.y + B.z * SHY - y0); fx(x0 + ux * k, y0 + uy * k, B.hz ? 1 : 4); this.birdHurt(B, A.dep / 13, 'hmg'); return; }

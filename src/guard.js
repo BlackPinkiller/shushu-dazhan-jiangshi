@@ -1,0 +1,6 @@
+// 画面卡住的保护（12-27 她：“画面卡住不动的BUG…UI能动, 但是画面不动”）：一帧分成几段跑，哪一段出错就跳过哪一段，别的照走；出的错在屏幕上方显示一条，截图就看得到是哪儿
+const N = {}; let bar, T = 0;
+const where = e => String(e?.stack || '').split('\n').map(s => /at (?:async |new )?([\w$.<>]+ )?\(?(?:.*\/)?([\w-]+)\.js[^:]*:(\d+:\d+)/.exec(s)).filter(Boolean).slice(0, 3).map(m => `${m[1] || ''}${m[2]}:${m[3]}`).join('　');
+export const note = (t, d = '', stay = 0) => { if (typeof document === 'undefined') return; if (!bar) { bar = document.createElement('div'); bar.id = 'oops'; document.body.append(bar); bar.onclick = e => { if (e.target.dataset.r) location.reload(); else if (e.target.tagName === 'BUTTON') bar.classList.remove('on'); }; }
+  bar.innerHTML = '<p><b></b><small></small></p><button data-r="1">重新载入</button><button>关闭</button>'; bar.querySelector('b').textContent = t; bar.querySelector('small').textContent = d; bar.classList.add('on'); clearTimeout(T); if (!stay) T = setTimeout(() => bar.classList.remove('on'), 15000); };
+export const safe = (k, f, fix) => { try { f(); N[k] = 0; return true; } catch (e) { const n = N[k] = (N[k] || 0) + 1; if (n === 1 || n % 600 === 0) { console.error(k, e); note(`${k}出错：${e?.message || e}`, where(e)); } try { fix?.(n); } catch { } return false; } };

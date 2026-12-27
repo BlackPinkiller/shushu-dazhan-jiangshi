@@ -26,6 +26,7 @@ export const Road = {
   draw(dt, n) {
     if ((acc += dt) < .1) return; acc = 0; const full = this.full(), L = G.cam.left0, k = W / full, X = x => (x - L) * k; g.clearRect(0, 0, W, H); g.fillStyle = '#17120fdd'; g.fillRect(0, 0, W, H); g.fillStyle = '#5d5140'; g.fillRect(0, H - 5, W, 1.5);
     hist.fill(0); for (let i = 0; i < n; i++) if (!S.st[i]) { const b = (X(S.x[i] + 45) / 4) | 0; if (b >= 0 && b < BIN) hist[b]++; } g.fillStyle = '#c9452f'; for (let b = 0; b < BIN; b++) if (hist[b]) { const h = Math.min(H - 8, 2 + 4.2 * Math.log(1 + hist[b])); g.fillRect(b * 4, H - 5 - h, 3.4, h); }
+    g.fillStyle = '#f1e4c43a'; for (const q of [1, 2]) g.fillRect(X(S.spawnX * q / 3 + 45) - .75, 4, 1.5, H - 9);        // 近、中、远三段的分界
     const wx = X(0); g.fillStyle = '#a58a5e'; g.fillRect(X(-300), H - 5 - 5 - 9 * Math.min(1, S.wall / 12), wx - X(-300), 5 + 9 * Math.min(1, S.wall / 12)); g.fillStyle = '#ffb14a'; for (const i of S.el) if (i < n && !S.st[i] && S.type[i] < 9) g.fillRect(X(S.x[i] + 45) - 1.2, 3, 2.4, 4);
     const b = S.boss; if (b) { let x = null; if (b.bird) x = b.bird.x; else { const i = S.el.find(j => S.id[j] === b.id); if (i !== undefined) x = S.x[i]; } if (x !== null) { g.fillStyle = '#ff5a3c'; const q = Math.min(W - 5, X(x + 45)); g.beginPath(); g.moveTo(q, 12); g.lineTo(q - 5, 3); g.lineTo(q + 5, 3); g.fill(); } }
     g.strokeStyle = '#f1e4c4'; g.lineWidth = 1.5; g.strokeRect(this.x * k + .75, .75, G.cam.vw * k - 1.5, H - 1.5);

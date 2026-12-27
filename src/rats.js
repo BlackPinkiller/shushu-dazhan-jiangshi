@@ -103,7 +103,7 @@ export const Rats = {
   crossed(s, i) { const j = this.nextTo(s)?.ti ?? -1; return j >= 0 && Math.abs(this.x[j] - this.x[i]) < 60 && Math.abs(this.z[j] - this.z[i]) < .22; },
   precOf(s, i = -1) { return clamp(.5 + .53 * (i < 0 ? s.K.acc : this.accK(s, i)), .15, .98); },
   // 爆头率 = 精准 × 这种枪的系数，封顶不动
-  hsOf(s, i = -1) { const l = clsOf(s.g), q = HSK[l]; if (!q) return 0; const near = (l === 'smg' || l === 'shot') && i >= 0 && (this.x[i] < 260 || this.y[i] > this.wallH * .6); return Math.min(near ? .5 : l === 'snip' ? .5 : .25, this.precOf(s, i) * q * (near ? 2.4 : 1) + s.K.hs + (i >= 0 && this.type[i] > 3 ? (s.K.fx?.hsE || 0) + (this.tagT > 0 ? .1 : 0) + (this.weakK || 0) : 0)); },
+  hsOf(s, i = -1) { const l = clsOf(s.g), q = HSK[l]; if (!q) return 0; const near = (l === 'smg' || l === 'shot') && i >= 0 && (this.x[i] < 260 || this.y[i] > this.wallH * .6); return Math.min(near ? .5 : l === 'snip' ? .5 : .25, this.precOf(s, i) * q * (near ? 2.4 : 1) * (s.hk ?? 1) + s.K.hs + (i >= 0 && this.type[i] > 3 ? (s.K.fx?.hsE || 0) + (this.tagT > 0 ? .1 : 0) + (this.weakK || 0) : 0)); },
   // ---- 挨打 ----
   hpOf(r) { return r.hp ?? 100; },
   wound(s, d, pin, c = '') { if (!s.r || this.god) return; if (s.act === 'stand') return; s.pin = Math.max(s.pin, pin); const q = s.lds[0] && rand() < .3, r = q ? s.lds[0] : s.r, f = this.fx(r); if (c === 'fire' && f.nofire) return; d *= (1 - (q ? f.tough || 0 : s.K.tough)) * (70 / this.att(r)[2]) * (this.sectOn && Math.abs(s.z - this.sectOn) < .3 ? .8 : 1); r.hp = Math.max(0, this.hpOf(r) - d); s.hitT = this.t; if (c) r.hc = c; if (r.hp > 0) return; if (f.last && !q && !s.lastT) { s.lastT = f.last; r.hp = 1; return; } if (s.lastT > 0) { r.hp = 1; return; }
