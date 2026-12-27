@@ -27,10 +27,12 @@ export const SITE = [[365, 330, 'L'], [330, 640, 'L'], [1360, 430, 'L'], [1300, 
 export const BEDN = [0, 8, 24, 56, 120], OPEN = [0, 2, 4, 8, 14], FORD = [0, 1, 2, 3, 4, 5, 8, 10, 12, 9, 11, 13, 6, 7];        // 菜地几级开几块、先开哪块
 // 城墙第几级：什么材料、多少活、从第几小段起
 const WC = l => { const w = l ? Math.round(46 * 1.56 ** l) : 30, o = { wood: w }; if (l > 2) o.part = Math.round(20 * 1.62 ** (l - 2)); if (l > 5) o.build = Math.round(12 * 1.5 ** (l - 6)); return o; }, WT = [20, 90, 240, 480, 900, 1500, 2400, 3600, 4800, 6000, 7200, 9000], WSI = [0, 3, 5, 6, 8, 10, 12, 14, 17, 20, 22, 24];
-// 菜：几夜熟、一块地收几份、春夏秋冬（0 不长、1 能种、2 丰收）、做成什么、吃了有什么用
+// 菜：几夜熟、一块地收几份食材、春夏秋冬（0 不长、1 能种、2 丰收）、做成什么、吃了有什么用
 export const CROP = {
   potato: { n: '土豆', t: 2, y: 9, s: [1, 1, 2, 0], dish: '烤土豆', d: '生命恢复 +30%', k: { hp: .3 } }, carrot: { n: '胡萝卜', t: 1.6, y: 6, s: [2, 1, 2, 1], dish: '炖胡萝卜', d: '精准 +4%', k: { acc: .04 } }, wheat: { n: '小麦', t: 2, y: 9, s: [1, 2, 1, 0], dish: '面包', d: '士气 +5', k: { mor: 5 } }, pea: { n: '豌豆', t: 2, y: 8, s: [2, 1, 1, 0], dish: '豌豆炖肉', d: '换弹速度 +5%', k: { rl: .05 } },
-  cabbage: { n: '白菜', t: 2, y: 8, s: [1, 0, 2, 1], dish: '白菜炖肉', d: '疲劳恢复 +20%', k: { en: .2 } }, tomato: { n: '番茄', t: 2.4, y: 9, s: [0, 2, 1, 0], dish: '番茄炒蛋', d: '精准 +3%，士气 +3', k: { acc: .03, mor: 3 } }, corn: { n: '玉米', t: 3, y: 14, s: [0, 2, 1, 0], dish: '煮玉米', d: '生命恢复 +20%，士气 +3', k: { hp: .2, mor: 3 } }, shroom: { n: '蘑菇', t: 2, y: 7, s: [1, 0, 1, 1], dish: '蘑菇鸡汤', d: '伤势恢复 +25%', k: { heal: .25 } }, berry: { n: '草莓', t: 3, y: 7, s: [2, 1, 0, 0], dish: '草莓', d: '士气 +8', k: { mor: 8 } }, pumpkin: { n: '南瓜', t: 4, y: 20, s: [0, 1, 2, 0], dish: '南瓜浓汤', d: '生命恢复 +50%', k: { hp: .5 } } };
+  cabbage: { n: '白菜', t: 2, y: 8, s: [1, 0, 2, 1], dish: '白菜炖肉', d: '疲劳恢复 +20%', k: { en: .2 } }, tomato: { n: '番茄', t: 2.4, y: 9, s: [0, 2, 1, 0], dish: '番茄炒蛋', w: { tomato: .8, egg: .2 }, d: '精准 +3%，士气 +3', k: { acc: .03, mor: 3 } }, corn: { n: '玉米', t: 3, y: 14, s: [0, 2, 1, 0], dish: '煮玉米', d: '生命恢复 +20%，士气 +3', k: { hp: .2, mor: 3 } }, shroom: { n: '蘑菇', t: 2, y: 7, s: [1, 0, 1, 1], dish: '蘑菇鸡汤', d: '伤势恢复 +25%', k: { heal: .25 } }, berry: { n: '草莓', t: 3, y: 7, s: [2, 1, 0, 0], dish: '草莓', d: '士气 +8', k: { mor: 8 } }, pumpkin: { n: '南瓜', t: 4, y: 20, s: [0, 1, 2, 0], dish: '南瓜浓汤', d: '生命恢复 +50%', k: { hp: .5 } } };
+// 一份菜用哪几样食材：没写的就是它自己。鸡蛋是鸡舍下的，不能种
+export const mixOf = c => CROP[c].w || { [c]: 1 }, ingN = c => c === 'egg' ? '鸡蛋' : CROP[c].n;
 export const SEEDSI = { potato: 3, carrot: 3, wheat: 5, cabbage: 6, pea: 7, tomato: 9, corn: 11, shroom: 12, berry: 13, pumpkin: 15 };
 const near = (a, b) => a && b && Math.hypot(a.x - b.x, (a.y - b.y) * 1.6) < 460;
 const TOWN = [4, 40, 100, 150];
@@ -55,7 +57,7 @@ export const Site = {
   canMore(k) { const b = BLD[k].of; if (!b) return true; const K = KIN[b]; return this.bLv(b) && K.slice(0, K.indexOf(k)).every(q => this.bLv(q) || this.upOf(q)); },
   // 拆掉多造的那几座，腾出空地：材料退一半。鼠窝拆了住不下就不让拆
   razeWhy(k) { if (!BLD[k]?.of) return '无法拆除'; if (this.upOf(k)) return '建造中'; if (BLD[k].of === 'beds' && this.rats.length > this.beds - BEDN[this.bLv(k)]) return '床位不足'; return ''; },
-  raze(k) { if (this.razeWhy(k)) return null; const g = {}; for (let l = 0; l < this.bLv(k); l++) for (const q in BLD[k].c[l]) g[q] = (g[q] || 0) + BLD[k].c[l][q] * .5; for (const q in g) this.add1(q, g[q] = Math.round(g[q])); delete this.b[k]; delete this.at_[k]; for (const s of ['工坊', '研究所', '林地', '训练场', '医务室']) { const L = this.seated(s).sort((a, b) => this.lvOf(a, SEAT[s][1]) - this.lvOf(b, SEAT[s][1])); for (let n = L.length - this.seatCap(s), i = 0; i < n; i++) this.free(L[i]); } this.sync(); return g; },
+  raze(k) { if (this.razeWhy(k)) return null; const g = {}; for (let l = 0; l < this.bLv(k); l++) for (const q in BLD[k].c[l]) g[q] = (g[q] || 0) + BLD[k].c[l][q] * .5; for (const q in g) this.add1(q, g[q] = Math.round(g[q])); delete this.b[k]; delete this.at_[k]; for (const s of ['工坊', '研究所', '林地', '训练场', '医务室', '伙房']) { const L = this.seated(s).sort((a, b) => this.lvOf(a, SEAT[s][1]) - this.lvOf(b, SEAT[s][1])); for (let n = L.length - this.seatCap(s), i = 0; i < n; i++) this.free(L[i]); } this.sync(); return g; },
   // 开工：第一级要说摆在哪；L 派谁去，至少一只（12-27 她说“没鼠建造不了东西, 至少需要一只鼠”）；盖到一半一只都不剩就停着
   build(k, i, L = []) { const w = this.upWhy(k) || (L.some(id => { const r = this.ratOf(id); return r && !r.hurt && !r.out && !r.rt; }) ? '' : '需要至少 1 只鼠鼠'); if (w) return w; const n = this.nextOf(k), D = BLD[k]; if (D && !D.fix && !this.bLv(k)) { if (!this.fitsAt(k, i)) return '无法放置'; this.at_[k] = i; } this.pay(n.c); const u = { k, lv: n.lv, w: n.t, left: n.t, c: n.c, cr: [] }; this.ups.push(u); this.crew(u, L); this.emit('site', { k }); return ''; },
   // 换工人、加人、撤人：中途随时
@@ -81,21 +83,40 @@ export const Site = {
   get openN() { return OPEN[this.bLv('farm')]; }, plotOn(i) { return FORD.indexOf(i) < this.openN; }, get seeds() { return Object.keys(CROP).filter(c => this.si >= SEEDSI[c]); },
   fitOf(c, n = this.night) { const v = CROP[c].s[seasonOf(n)]; return v || (this.topFx('菜地', 'glass') ? 1 : 0); },
   plant(i, c) { const p = this.plots[i]; if (!p || !this.plotOn(i) || c && (!this.seeds.includes(c) || !this.fitOf(c))) return false; if (p.c === c) return false; p.c = c; p.g = 0; p.w = c; return true; },
-  pickCrop() { let b = '', bs = -1e9; for (const c of this.seeds) { const f = this.fitOf(c); if (!f) continue; const v = f * 3 - (this.larder[c] || 0) * .5 - 2 * this.plots.filter(p => p.c === c).length + rand(); if (v > bs) { bs = v; b = c; } } return b; },
+  pickCrop() { let b = '', bs = -1e9; for (const c of this.seeds) { const f = this.fitOf(c); if (!f) continue; const v = f * 3 - (this.larder[c] || 0) / this.larCap * 8 - 2 * this.plots.filter(p => p.c === c).length + rand(); if (v > bs) { bs = v; b = c; } } return b; },
   growSpd(c) { const L = this.seated('菜地'); return (.55 + Math.min(1.1, this.units('菜地') / Math.max(2, this.openN) * 1.6)) * (1 + this.topFx('菜地', 'grow')) * (this.season === SPR ? 1.25 : 1) * (this.wet > 0 ? this.topFx('菜地', 'rain') ? 1.3 : 1.1 : 1); },
   yieldOf(c) { return CROP[c].y * (this.fitOf(c) > 1 ? 1.4 : 1) * (this.season === AUT ? 1.2 : 1) * (1 + .05 * this.seated('菜地').reduce((a, r) => Math.max(a, this.lvOf(r, '种植')), 0)) * (1 + this.topFx('菜地', 'yld') + this.topFx('菜地', 'rot') + this.topFx('菜地', 'mix') + this.topFx('菜地', 'hq') + this.topFx('菜地', 'extra') * .25); },
   farmStep(dt) { if (!this.openN || this.season === undefined) return; const g = this.growSpd() * dt / this.cycL; for (let i = 0; i < 14; i++) { const p = this.plots[i]; if (!this.plotOn(i)) continue; if (!p.c) { if (this.auto.plant || this.topFx('菜地', 'auto')) p.c = p.w && this.fitOf(p.w) ? p.w : this.pickCrop(); if (p.c) p.g = 0; continue; } if (!this.fitOf(p.c)) { p.c = ''; continue; } p.g += g / CROP[p.c].t; if (p.g >= 1) this.reap1(i); } },
-  reap1(i) { const p = this.plots[i], c = p.c, v = this.yieldOf(c); this.add1('food', v); this.larder[c] = Math.min(30, (this.larder[c] || 0) + v / 3); this.cropN = (this.cropN || 0) + 1; if (this.topFx('菜地', 'seed')) this.add1('seed', .5); p.g = 0; if (!(this.auto.plant || this.topFx('菜地', 'auto'))) p.c = p.w || c; this.emit('crop', { i, c, n: Math.round(v) }); },
+  reap1(i) { const p = this.plots[i], c = p.c, v = this.yieldOf(c); this.larIn(c, v); this.cropN = (this.cropN || 0) + 1; if (this.topFx('菜地', 'seed')) this.add1('seed', .5); p.g = 0; if (!(this.auto.plant || this.topFx('菜地', 'auto'))) p.c = p.w || c; this.emit('crop', { i, c, n: Math.round(v) }); },
   // ---- 伙房 ----
-  dishK(k) { let v = 0; const m = 1 + .06 * this.seated('伙房').reduce((a, r) => Math.max(a, this.lvOf(r, '烹饪')), 0) + this.topFx('伙房', 'sig'); for (const c of [this.dish, this.dish2]) if (c && CROP[c]) v += (CROP[c].k[k] || 0) * m; return v; }, dishFx(k) { return this.topFx('伙房', k); },
+  // 收的菜先算食材（larder），伙房做成菜才算口粮（12-27 她定的）。天黑前做一回、吃一顿：主菜先够在家的吃，剩下的手脚拿存得最多的做成口粮存着，小队也从那儿带。
+  // 没厨师、做不过来，口粮又没了，就直接吃食材，两份顶一份，也没有菜的加成
+  get larCap() { return Math.round(60 * this.depK); }, get larSum() { let v = 0; for (const c in this.larder) v += this.larder[c]; return v; },
+  larIn(c, n) { if (n > 0) this.larder[c] = Math.max(this.larder[c] || 0, Math.min(this.larCap, (this.larder[c] || 0) + n)); },
+  // cookN 一天最多做几份（没练过的一只 7 份，厨艺 4 级 17 份，10 级 30 份：厨艺比别的岗位更顶用，不然中期光做饭就占掉三四只，小队出不了门），cookK 一份食材做出几份：看手艺最好的那只
+  get cookLv() { return this.seated('伙房').reduce((a, r) => Math.max(a, this.lvOf(r, '烹饪')), 0); }, get cookK() { return 1 + .04 * this.cookLv + this.topFx('伙房', 'save'); },
+  get cookN() { return this.seated('伙房').length ? this.seated('伙房').reduce((a, r) => { const l = this.lvOf(r, '烹饪'); return a + this.unit(r, '伙房') * 7 * (1 + .35 * l) / (1 + .18 * l); }, 0) * (1 + this.topFx('伙房', 'team')) + this.topFx('伙房', 'pot') : 0; },
+  dishK(k) { let v = 0; const m = (1 + .06 * this.cookLv + this.topFx('伙房', 'sig')) * (this.dishP ?? 1); for (const c of [this.dish, this.dish2]) if (c && CROP[c]) v += (CROP[c].k[k] || 0) * m; return v; }, dishFx(k) { return this.topFx('伙房', k); },
   eatN() { return this.rats.reduce((a, r) => a + (r.out ? 0 : 1 + (this.fx(r).eat > .3 ? .5 : 0)), 0) * (this.bLv('smoke') ? .85 : 1) * (1 - this.topFx('伙房', 'meat') * .5); },
-  // 开饭：天黑前。有伙房的先做一道菜
-  // 伙房做什么：点过的排最前，再挑存得最多的；一道至少得够做一顿（dishMin），做一顿用掉 dishUse
-  get dishMin() { return Math.min(1.2, this.rats.length / 7 * .5); }, get dishUse() { return this.rats.length / 7 * .6 / (1 + .15 * this.seated('伙房').length); },
-  menu() { return Object.keys(this.larder).filter(c => this.larder[c] > 0 && this.larder[c] >= this.dishMin).sort((a, b) => (b === this.dishW) - (a === this.dishW) || this.larder[b] - this.larder[a]).slice(0, this.topFx('伙房', 'two') ? 2 : 1); },
-  eat() { const n = this.eatN(), have = this.res.food; this.res.food = Math.max(0, have - n); this.hungry = have < n && this.rats.length ? 1 : 0; const L = this.seated('伙房'); this.dish = this.dish2 = ''; if (L.length && !this.hungry) { for (const [k, c] of this.menu().entries()) { this.larder[c] = Math.max(0, this.larder[c] - this.dishUse); if (k) this.dish2 = c; else this.dish = c; } } this.emit('eat', { n: Math.round(n), hungry: this.hungry, dish: this.dish }); this.sync(); },
+  // 做什么：点过的排最前，再挑能做得最多的；一道至少得够半顿。dishCan 是现有的食材够做几份
+  dishCan(c) { const w = mixOf(c); let v = Infinity; for (const q in w) v = Math.min(v, (this.larder[q] || 0) / w[q]); return v * this.cookK; }, get dishMin() { return Math.max(1, Math.min(this.eatN(), this.cookN || Infinity) * .5); },
+  menu() { return Object.keys(CROP).filter(c => this.dishCan(c) >= this.dishMin).sort((a, b) => (b === this.dishW) - (a === this.dishW) || this.dishCan(b) - this.dishCan(a)).slice(0, this.topFx('伙房', 'two') ? 2 : 1); },
+  // 今晚怎么做：M 主菜，U 各用掉多少食材，n 一共几份，k 主菜够几成鼠鼠吃（菜的加成照它打折）。界面上看的和真做的都从这儿来
+  // 存的口粮够吃三天以后，每样食材留一顿的量，好让她换着点
+  cookPlan() {
+    const need = this.eatN(), K = this.cookK, cap = Math.min(this.cookN, Math.max(0, this.capR('food') - this.res.food + need)), M = cap > 0 ? this.menu() : [], U = {}, left = c => this.larder[c] - (U[c] || 0); let n = 0;
+    for (const c of M) { const v = Math.min(need / M.length, cap - n, this.dishCan(c)), w = mixOf(c); for (const q in w) U[q] = (U[q] || 0) + v / K * w[q]; n += v; } const k = need > 0 ? Math.min(1, n / need) : 0, keep = this.res.food > need * 3 ? need / K : 0;
+    if (cap > n) for (const c of Object.keys(this.larder).sort((a, b) => (a === this.dishW) - (b === this.dishW) || left(b) - left(a))) { const v = Math.min(cap - n, (left(c) - keep) * K); if (v > 1e-6) { U[c] = (U[c] || 0) + v / K; n += v; } } return { M, U, n, k };
+  },
+  // hungry 差几成没吃上，士气照着掉
+  eat() {
+    const n = this.eatN(), P = this.cookPlan(), was = this.rawN || 0; let have = this.res.food + P.n, raw = 0; for (const c in P.U) this.larder[c] = Math.max(0, this.larder[c] - P.U[c]);
+    if (have < n) for (const c of Object.keys(this.larder).sort((a, b) => this.larder[b] - this.larder[a])) { const v = Math.min(this.larder[c], (n - have) * 2); if (v > 1e-6) { this.larder[c] -= v; raw += v; have += v / 2; } }
+    this.res.food = Math.max(0, have - n); this.got.food = (this.got.food || 0) + P.n; this.hungry = n > 0 && have < n - .05 ? 1 - have / n : 0; this.rawN = raw; this.dish = P.M[0] || ''; this.dish2 = P.M[1] || ''; this.dishP = P.k;
+    this.emit('eat', { n: Math.round(n), hungry: this.hungry, dish: this.dish, raw: raw > 0 && !was }); this.sync();
+  },
   // 天亮前后的零碎：鸡、烧炭、草药……
-  siteDay() { const F = (s, k) => this.topFx(s, k); this.add1('food', this.hens * 1.5 + F('菜地', 'egg') * 3 + F('菜地', 'shroom') * 5 + F('菜地', 'pump') * 6 + F('伙房', 'pot')); if (F('菜地', 'herb')) this.add1('med', .4); if (F('林地', 'coal')) this.add1('fuel', .5); if (F('林地', 'over')) this.add1('wood', this.woodSpd * this.cycL * .3); this.comeDay(); this.folkDay(); this.gearDay(); },
+  siteDay() { const F = (s, k) => this.topFx(s, k); this.larIn('egg', this.hens + F('菜地', 'egg') * 3); this.larIn('shroom', F('菜地', 'shroom') * 5); this.larIn('pumpkin', F('菜地', 'pump') * 7.5); if (F('菜地', 'herb')) this.add1('med', .4); if (F('林地', 'coal')) this.add1('fuel', .5); if (F('林地', 'over')) this.add1('wood', this.woodSpd * this.cycL * .3); this.comeDay(); this.folkDay(); this.gearDay(); },
   // ---- 城墙后面的小营地 ----
   // 12-27 她要回来的：“每天都有从村庄逃难的普通鼠鼠,不是我可以操纵的鼠鼠,这样更像一个真实的世界”。每天来一到三只，也有接着往别处走的，几百夜以后稳在一百来只；只是背景，不吃粮、不占床
   // 人口算上自己的鼠鼠，四级各要几只在 TOWN；换图在 main.js 的 campArt

@@ -9,7 +9,7 @@ export const nightAmmo = id => USE[clsOf(id)] * (1 + atOf(id)) ** .42;
 const perMag = id => { const G = GUN[id]; if (G.kind === 'fire') return nightAmmo(id) * Math.min(1, (G.on + G.off) / 50); const m = Math.max(1, G.mag || 1), t = m * 60 / Math.max(1, G.rpm || 60) * (G.bst > 1 ? 1.6 : 1) + (G.rl || 0); return nightAmmo(id) * Math.min(1, t / 50); }, PM = {};
 export const Stock = {
   stockInit() { this.res = Object.fromEntries(RKEY.map(k => [k, 0])); this.res.wood = 12; this.res.food = 36; this.inv = []; this.iuid = 0; this.done = new Set(['c96']); this.amk = {}; this.frag = {}; this.auto = { learn: 0, rot: 1, ammo: 1, fix: 1, plant: 1, gear: 1 }; this.made = {}; this.madeN = 0; this.got = {}; },
-  capR(k) { return Math.round(CAP0[k] * this.kin('depot').reduce((a, q) => a + DEP[this.bLv(q)] - 1, 1)); },
+  get depK() { return this.kin('depot').reduce((a, q) => a + DEP[this.bLv(q)] - 1, 1); }, capR(k) { return Math.round(CAP0[k] * this.depK); },
   // 进账：放不下的就丢了，返回真放进去多少
   add1(k, n) { if (!(n > 0)) return 0; const c = this.capR(k), v = Math.min(n, Math.max(0, c - this.res[k])); this.res[k] += v; this.got[k] = (this.got[k] || 0) + v; return v; },
   can(c) { for (const k in c) if (this.res[k] < c[k]) return false; return true; }, lackOf(c) { return Object.keys(c).find(k => this.res[k] < c[k]) || ''; },

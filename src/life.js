@@ -25,7 +25,7 @@ export class Life {
       case '研究所': if (h('lab')) fr('lab', 5, ['read', 'teach', 'listen', 'read', 'look']); break;
       case '训练场': if (h('board')) { add('board', 10, -3, 0, 0, 'teach', 9); for (const [a, b] of [[-28, 4], [-56, 6], [-84, 3], [-42, -18], [-70, -16]]) add('board', a, b, 10, 0, 'listen'); } break;
       case '医务室': if (h('med')) { const n = this.beds().length; this.beds().forEach((q, i) => i < Math.min(n, S.sick().length) && o.push([q[0] - 23, q[1] - 5, 0, 0, r.lv > 4 ? 'chart' : 'bind', 3])); fr('med', 4, ['chart', 'look', 'read']); } break;
-      case '伙房': for (const [u, v, l] of [[-34, -9, 0], [52, -12, 0], [-92, -16, 1], [-64, -34, 0], [22, -40, 1]]) o.push([...at(STOVEAT[0] + u, STOVEAT[1] + v), 0, l, 'stir', 1]); break;
+      case '伙房': for (const [u, v, l, act] of [[-34, -9, 0], [52, -12, 0], [-92, -16, 1], [-64, -34, 0], [22, -40, 1], [-22, -64, 0, 'wash'], [84, -46, 1, 'wash'], [-108, -58, 0, 'eat']]) o.push([...at(STOVEAT[0] + u, STOVEAT[1] + v), 0, l, act || 'stir', 1]); break;
       case '菜地': { const N = S.openN; for (let i = 0; i < N; i++) { const [u, v] = PLOTS[FORD[i]]; o.push([...at(u + rr(-28, 28), v - 33), 0, R() < .5, R() < .55 ? 'till' : 'pour', 1]); } break; }
       case '林地': for (const [x, y, l] of TREE) o.push([x, y, 0, l < 0, 'chop', x < -1700 ? 3 : 1]); if (h('saw')) { add('saw', -36, -6, 0, 0, 'knock', 1.4); add('saw', 36, -8, 0, 1, 'knock', 1.4); } break;
     }
