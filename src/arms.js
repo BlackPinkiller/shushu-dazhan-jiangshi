@@ -172,7 +172,7 @@ export const SEE = [0, 560, 600, 640, 860, 1500];
 
 // 墙头二十七个位置：前排十四、中排六、后排五、哨塔二。only、who：谁的岗位；night：第几夜开。先开中间的，两头的慢慢加
 const F = [80, 58, 36, 25, 16, 6, 1, 9, 1, 3, 1, 12, 4, 20].map((night, i) => ({ z: +(-1.24 + .16 * i).toFixed(2), row: 'front', night }));
-export const SLOTS = [...F, ...[[-1.02, 68], [-.65, 30], [-.28, 14], [.09, 1], [.46, 5], [.83, 22]].map(([z, night]) => ({ z, y: 21, row: 'mid', night })), ...[[-1.08, 92], [-.62, 42], [-.16, 10], [.30, 1], [.76, 18]].map(([z, night]) => ({ z, row: 'back', night })), ...[[1.0, 8], [1.27, 50]].map(([z, night]) => ({ z, y: 98, row: 'tower', night }))];
+export const SLOTS = [...F, ...[[-1.02, 68], [-.65, 30], [-.28, 14], [.09, 1], [.46, 5], [.83, 22]].map(([z, night]) => ({ z, y: 21, row: 'mid', night })), ...[[-1.08, 92], [-.62, 42], [-.16, 10], [.30, 1], [.76, 18]].map(([z, night]) => ({ z, row: 'back', night })), ...[[1.0, 8], [1.27, 50]].map(([z, night]) => ({ z, y: 98, row: 'tower', night })), ...Array.from({ length: 12 }, (_, i) => ({ z: +(-1.0 + .16 * i).toFixed(2), row: 'front', night: 1, mil: 1 }))];        // 末尾十二个是集结铃叫上来的站的，在前排后头（bell.js）
 
 export const START = { 6: 'gew98', 8: 'vickers', 10: 'gew98', 17: 'pdr2', 23: 'stokes' };
 // 以前十八个位置的序号换成现在的

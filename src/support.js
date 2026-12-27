@@ -4,7 +4,8 @@
 import { GU, rand, rr, clamp, LANES, SHX, SHY } from './base.js';
 export const SK_MAX = 3;       // 技能一回带三个；支援装备不占位置，有一件能用的就能叫
 // 单个的技能：第几小段会、用一次花什么材料
-export const SKSI = { log: 2, rally: 4, flare: 6, drum: 7, lure: 9, glare: 10, hose: 12, rapid: 14, dozer: 18 }, SKC = { log: { wood: 6 }, drum: { fuel: 2 }, flare: { part: 4 }, lure: { part: 3 }, dozer: { fuel: 4 } };
+// 守夜技能跟着城墙开：第几级开哪样，再高两级强一档
+export const SKW = { log: 1, rally: 2, flare: 3, drum: 4, lure: 5, glare: 6, hose: 7, rapid: 8, dozer: 9 }, SKC = { log: { wood: 6 }, drum: { fuel: 2 }, flare: { part: 4 }, lure: { part: 3 }, dozer: { fuel: 4 } };
 const S = (id, rank, year, name, btn, cal, rate, note, o) => ({ id, rank, year, name, full: name, btn, cal, rate, note, ...o });
 const LINES5 = {
   field: { name: '野战炮', desc: '齐射，冷却时间短', up: ['弹药', '炮弹'], items: [
@@ -60,9 +61,9 @@ export const AIMTXT = k => k === 'air' ? '到达时间 −10%，扫射更集中'
 
 const LK = Object.keys(LINES5), GR = 230; export const SUPL = LK;        // GR：炮艇机压住多大一片，十米出头（真的有四五十米，场上没那么宽）
 export const Support = {
-hasSk(k) { return SKILLS[k].items ? !!this.sup[k] : this.siN >= SKSI[k]; },
+hasSk(k) { return SKILLS[k].items ? !!this.sup[k] : this.wall >= SKW[k]; },
   // 升级：0 弹药看有几件、1 训练看火炮手练到几级、2 校射看品质
-  mod(k, w) { if (!SKILLS[k].items) return Math.min(3, Math.max(0, (this.siN - SKSI[k]) / 5 | 0)); const id = this.sup[k]; if (!id) return 0; return w === 0 ? Math.min(5, this.ownN(id) - 1) : w === 1 ? this.trainN() : Math.min(5, this.supIt(k)?.q ?? 1); },
+  mod(k, w) { if (!SKILLS[k].items) return Math.min(3, Math.max(0, (this.wall - SKW[k]) / 2 | 0)); const id = this.sup[k]; if (!id) return 0; return w === 0 ? Math.min(5, this.ownN(id) - 1) : w === 1 ? this.trainN() : Math.min(5, this.supIt(k)?.q ?? 1); },
   trainN() { return Math.min(5, this.rats.reduce((a, r) => Math.max(a, this.lvOf(r, '火炮')), 0) / 2 | 0); },
   // 一件支援眼下真正的冷却：基础 × 1.7，再算训练
   cdOf(id) { return +(SUP[id].cd * TRAIN[this.trainN()] * 1.7 * (this.dual4 ? .8 : 1)).toFixed(1); },
@@ -73,8 +74,8 @@ hasSk(k) { return SKILLS[k].items ? !!this.sup[k] : this.siN >= SKSI[k]; },
   // 叫一次用几份炮弹
   supShell(k) { const id = this.sup[k]; return id ? Math.round((3 + SUP[id].rank * 2.2) * (SKILLS[k].items && k === 'air' ? .6 : 1)) : 0; }, supFuel(k) { return k === 'air' ? 1 : 0; },
   sk(k) { const K = SKILLS[k], q = K.items ? SUP[this.sup[k]] || K.items[0] : null, o = { ...K, ...q, key: k }, a = this.mod(k, 0), u = o.up, rq = 1 - (this.meK?.supq || 0) - (this.bLv('radio') ? .1 : 0); o.cd = K.items ? this.cdOf(q.id) : +(o.cd * TRAIN[this.mod(k, 1)]).toFixed(1); if (u.n) o.n = u.n[a]; if (u.T) o.T = u.T[a]; o.tight = 1 - .1 * this.mod(k, 2); if (K.items) { o.sx = (o.sx || 0) * o.tight; o.wait = (o.wait || 0) * (1 - .05 * this.mod(k, 2)) * rq; for (let i = 0; i < a; i++) if (u.n && u.n[i + 1] === u.n[i]) o.wait *= .92; } return o; },
-  // 新一小段解锁的技能：有空位就装上
-  skNew(a, b) { for (const k in SKSI) if (SKSI[k] > a && SKSI[k] <= b) { this.deckIn(k); this.emit('sknew', { k, on: this.deck.includes(k) }); } },
+  // 城墙升一级解锁的技能：有空位就装上
+  skNew(a, b) { for (const k in SKW) if (SKW[k] > a && SKW[k] <= b) { this.deckIn(k); this.emit('sknew', { k, on: this.deck.includes(k) }); } },
   deckIn(k) { if (!SKILLS[k].items && !this.deck.includes(k) && this.deck.length < SK_MAX) this.deck.push(k); },
   deckTog(k) { const i = this.deck.indexOf(k); if (i >= 0) { this.deck.splice(i, 1); return true; } if (this.deck.length >= SK_MAX || SKILLS[k].items || !this.hasSk(k)) return false; this.deck.push(k); return true; },
   // 叫不了是缺什么

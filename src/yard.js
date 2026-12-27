@@ -23,7 +23,7 @@ export class Yard {
   isO(i) { return FORD.indexOf(i) < this.sim.openN; }
   nextP() { const S = this.sim, l = S.bLv('farm'); return FORD.slice(OPEN[l], OPEN[l + 1] || 0); }
   // 菜地的木牌插在下一级要开的地上；升满了、正在升就收起来
-  sign() { const S = this.sim, n = S.nextOf('farm'); if (!n || S.upOf('farm') || S.si < n.si) return null; const c = i => at(PLOTS[i][0] - 8, PLOTS[i][1]), O = FORD.slice(0, Math.max(1, S.openN)).map(c), mx = O.reduce((a, v) => a + v[0], 0) / O.length, my = O.reduce((a, v) => a + v[1], 0) / O.length, q = this.nextP().map(c).sort((a, b) => Math.hypot(a[0] - mx, (a[1] - my) * 1.6) - Math.hypot(b[0] - mx, (b[1] - my) * 1.6))[0]; return q && [q[0], q[1] - 15]; }
+  sign() { const S = this.sim, n = S.nextOf('farm'); if (!n || S.upOf('farm') ) return null; const c = i => at(PLOTS[i][0] - 8, PLOTS[i][1]), O = FORD.slice(0, Math.max(1, S.openN)).map(c), mx = O.reduce((a, v) => a + v[0], 0) / O.length, my = O.reduce((a, v) => a + v[1], 0) / O.length, q = this.nextP().map(c).sort((a, b) => Math.hypot(a[0] - mx, (a[1] - my) * 1.6) - Math.hypot(b[0] - mx, (b[1] - my) * 1.6))[0]; return q && [q[0], q[1] - 15]; }
   fr(c, T) { return c.act === 's' ? `x.cooks${(T * 3 + c.n) % 3 | 0}` : `x.cookw${((c.wk % 1) * 8) | 0}`; }
   // 开饭：伙房的一只一排，从梯子上来，挨着送。nt：夜里送饭上墙，去一两只，不坐下来吃
   serve(mates, nt = 0) {
@@ -52,7 +52,7 @@ export class Yard {
   // 灶上、篝火冒的烟
   smoke(dt, part, vis) { this.part = part; const S = this.sim; if (!vis || (this.sm -= dt) > 0) return; this.sm = .22; const l = this.stoveLv, [x, y] = at(...STOVEAT); if (l >= 0 && (S.phase !== 'night' || l > 2)) { const [a, b] = SMOKE[l]; part({ k: 'sm', x: x + a, y: y + b * RK * 1.6, vx: rr(-6, 2), vy: rr(14, 26), life: rr(1.8, 3.2), s: rr(5, 9), gr: 9, a: .26, f: (R() * 4) | 0 }); } for (const h of this.hearths) if (R() < .5) part({ k: 'sm', x: h[0] + rr(-3, 3), y: h[1] + 20, vx: rr(-6, 3), vy: rr(14, 24), life: rr(1.6, 2.8), s: rr(3, 6), gr: 8, a: .2, f: (R() * 4) | 0 }); const p = S.bLv('smoke') && this.pos('smoke'); if (p && R() < .7) part({ k: 'sm', x: p[0] + 14, y: p[1] + 92, vx: rr(-6, 3), vy: rr(10, 20), life: rr(2, 3.4), s: rr(5, 8), gr: 9, a: .26, f: (R() * 4) | 0 }); }
   // 灶台有几级：人越多灶越大。没有伙房的时候是个小土灶
-  get stoveLv() { const S = this.sim; return S.si < 1 ? -1 : S.seated('伙房').length ? clamp(S.bMax('beds') - 1, 1, 3) : 0; }
+  get stoveLv() { const S = this.sim; return !S.bLv('beds') ? -1 : S.seated('伙房').length ? clamp(S.bMax('beds') - 1, 1, 3) : 0; }
   // 底图是整片草地；开到哪块就把哪块田画上去：木框落在草上的影子 → 田 → 田里的光影。推车跟着头一块，稻草人站在第八、第十块之间
   ground(T, C, fogc, R_, sw) { const S2 = R_.spr, J = this.gj; if (!J) return; const u = this.sim.upOf('farm'), A = J.p.map((_, i) => +this.isO(i)); if (u) this.nextP().forEach((i, k, L) => { A[i] = clamp((1 - u.left / u.w) * L.length - k, 0, 1); }); if (!A.some(a => a > 0)) return;
     const at_ = b => [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2, b[2] - b[0], b[3] - b[1], 0], all = f => { J.p.forEach((q, i) => A[i] > 0 && f(q.uv, q.b, A[i])); for (const [q, a] of [[J.cart, A[0]], [J.crow, Math.min(A[8], A[10])]]) if (a > 0) f(q.uv, q.b, a); }, k = [sw[0], sw[1]];

@@ -20,7 +20,7 @@ export const Stock = {
   // ---- 一件件的武器 ----
   itm(u) { return u ? this.inv.find(q => q.u === u) || null : null; },
   itNew(g, q = 1, o = {}) { const it = { u: ++this.iuid, g, q, hp: 100, ...o }; this.inv.push(it); return it; },
-  gid(r) { return this.itm(r.gun)?.g || 'c96'; }, sid(r) { return this.itm(r.side)?.g || 'c96'; },
+  gid(r) { return r.mg || this.itm(r.gun)?.g || 'c96'; }, sid(r) { return this.itm(r.side)?.g || 'c96'; },
   holder(u) { return this.rats.find(r => r.gun === u || r.side === u) || (this.me.gun === u || this.me.side === u ? this.me : null); },
   sqHas(u) { return this.sqs?.some(q => q.st === 'out' && q.items?.includes(u)); },
   freeIt(f) { const use = new Set(); for (const r of [...this.rats, this.me]) { use.add(r.gun); use.add(r.side); } return this.inv.filter(q => q.hp > 0 && !use.has(q.u) && !q.fx && (typeof f === 'function' ? f(q) : q.g === f)); },
@@ -44,7 +44,7 @@ export const Stock = {
   // 天亮：空着手的去库里拿，好的换差的
   gearDay() { if (!this.auto.gear) return; for (const r of this.rats) if (!r.hurt && !r.out && !r.lock && (this.onWall(r) || r.at === '探索队') && r.at !== '装填手') { const b = this.bestFor(r, r.at); if (!b) continue; const it = this.itm(r.gun); if (!it || !this.seatFits(r.at, it.g) || this.worthIt(r, b) > this.worthIt(r, it) * 1.25) { if (it && !heavy(it.g) && heavy(b.g)) r.side = r.gun; r.gun = b.u; r.am = this.bestAm(r); } } this.sync(); },
   // 架上这把枪；keep 是临时换手，不动别的
-  arm(s, id, am = 0, keep = 0) { const g = GUN[id]; s.g = id; s.G = g; s.type = g.line; s.am = g.ammo[am] ? am : 0; if (!keep) { s.x = s.row === 'front' && !heavy(id) ? -38 : g.x; s.lt = heavy(id) ? 0 : 1; s.main = null; s.hot = 0; s.dry = 0; s.sp1 = 0; s.jam = 0; if (heavy(id)) { s.z = s.z0; s.zt = s.z0; } } this.idle(s); s.mag = g.mag || 0; },
+  arm(s, id, am = 0, keep = 0) { const g = GUN[id]; s.g = id; s.G = g; s.type = g.line; s.am = g.ammo[am] ? am : 0; if (!keep) { s.x = s.mil ? -58 : s.row === 'front' && !heavy(id) ? -38 : g.x; s.lt = heavy(id) || s.mil ? 0 : 1; s.main = null; s.hot = 0; s.dry = 0; s.sp1 = 0; s.jam = 0; if (heavy(id)) { s.z = s.z0; s.zt = s.z0; } } this.idle(s); s.mag = g.mag || 0; },
   idle(s) { Object.assign(s, { cd: 1, aim: -.2, aimT: -.2, rec: 0, cyc: 1, on: 0, heat: 0, pin: 0, dir: 1, tid: -1, ti: -1, tb: null, rl: 0, bn: 0, ft: 0, gc: null, tk: 0, wt: 0, tg: null, nb: 0, act: '', actT: 0 }); if (s.G) s.mag = s.G.mag || 0; },
   // ---- 弹药 ----
   amHas(id, k) { return !k || (this.amk[id] || []).includes(k); }, amN(id) { return this.res[shellGun(id) ? 'shell' : 'ammo']; },

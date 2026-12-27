@@ -13,7 +13,8 @@ export const Sky = {
     // 踩踏图：四分之一秒传一次
     if ((tr -= dt) <= 0) { tr = .25; const T = sim.trod; if (sim.trodV || had || !u8) { u8 = u8 || new Uint8Array(T.length); for (let i = 0; i < T.length; i++) u8[i] = T[i] * 255; R.trod(u8); had = sim.trodV; } }
     for (let i = later.length - 1; i >= 0; i--) if ((later[i][0] -= dt) <= 0) { snd.thunder(later[i][1]); later.splice(i, 1); }
-    if (on) { const [, r, , w] = this.v; snd.level('rain', r * .17); snd.level('gale', clamp((w - .05) * .55) + this.v[4] * .035); }
+    // 小雨多是雨点，雨越大雨幕越厚
+    if (on) { const [, r, , w] = this.v, q = Math.min(1, r * 2.2) * (.02 + .026 * r); snd.level('rain', q); snd.level('pour', r ** 2.2 * .062); snd.level('gale', clamp((w - .05) * .44) + this.v[4] * .06); }
   },
   // 远处一道闪电，隔一会儿才听见雷；劈在跟前的马上就响
   flash(e) { this.fl = Math.max(this.fl, e.k); this.bo = [e.x, 300, e.k * 1.1, -1 - Math.random() * 40]; later.push([.5 + 2 * Math.random(), .35 + .5 * e.k]); },

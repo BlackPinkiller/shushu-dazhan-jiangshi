@@ -80,11 +80,14 @@ export function burst(sr, k, hz, m = 18) { const P = sr / hz, n = m * P | 0, d =
 // 首尾接得上的一段：尾巴化到开头去
 function seam(d, k) { const n = d.length - k, o = new Float32Array(n); for (let i = 0; i < n; i++) o[i] = d[i]; for (let i = 0; i < k; i++) { const u = i / k; o[i] = d[i] * Math.sqrt(u) + d[n + i] * Math.sqrt(1 - u); } return o; }
 const even = d => { let q = 0; for (const x of d) q += x * x; q = .16 / Math.sqrt(q / d.length); return d.map(x => x * q); };
-// 雨：一层匀的沙沙声，上头落着近近远远的雨点。雨点只用一小撮噪声，不带音高——带音高、往上滑的水滴叠起来就是溪水冒泡，听着一直在流水（12-27 她听出来的）
-export function downpour() {
-  const sr = 24000, n = sr * 9, d = new Float32Array(n); let a = 0, b = 0, c = 0, e = 0; for (let i = 0; i < n; i++) { const w = N(); a += (w - a) * .4; b += (a - b) * .17; c += (w - c) * .05; e += (N() - e) * .0004; d[i] = ((a - b) * .4 + c * .09) * (1 + cl(e * 9, -.25, .25)); }
-  for (let k = 0; k < 9000; k++) { const o = (R() * (n - 700)) | 0, near = R() ** 9, l = rr(5, 16) + 46 * near, g = .1 + .75 * near, f = rr(.13, .5) * (1 - .45 * near), h = rr(.03, .1); let z = 0, y = 0, q = g; for (let i = 0; q > g * .02; i++) { z += (N() - z) * f; y += (z - y) * h; d[o + i] += (z - y) * q * Math.min(1, (i + 1) / 3); q *= Math.exp(-1 / l); } }
-  return even(seam(d, sr * 1.2 | 0));
+// 雨分两层，各放各的（sky.js 按雨多大配）：k = 0 雨点，k = 1 雨幕。12-27 她说原来那条“跟噪音一样”：一千到八千赫兹一样多、响度几乎不动，就是白噪声
+// 雨点落在三种地方：土和叶子上闷而短，铁皮棚上沉一点、长一点，水洼里轻而亮；大多很轻，偶尔一颗近的；一阵密一阵疏。雨点只用噪声，不带音高——带音高、往上滑的叠起来就是溪水（12-27 她听出来“一直有流水的声音”）
+export function downpour(k = 0) {
+  const sr = 24000, n = sr * 13, d = new Float32Array(n), slow = (T, v) => { const m = Math.ceil(n / sr / T) + 3, e = Array.from({ length: m }, () => N()); return i => { const p = i / sr / T, q = p | 0, u = p - q, w = u * u * (3 - 2 * u); return 1 + v * (e[q] + (e[q + 1] - e[q]) * w); }; }, e1 = slow(1.9, .42), e2 = slow(.55, .22);
+  if (k) { const e3 = slow(1.3, .3), h = pole(150, sr); let a = 0, b = 0, c = 0, p0 = 0, p1 = 0, p2 = 0; for (let i = 0; i < n; i++) { const w = N(); p0 = .99765 * p0 + w * .099; p1 = .963 * p1 + w * .2965; p2 = .57 * p2 + w * 1.0527; const f = .17 * e3(i); a += ((p0 + p1 + p2 + w * .185) - a) * f; b += (a - b) * f * 1.5; c += (b - c) * h; d[i] = (b - c) * e1(i) * e2(i); } return even(seam(d, sr * 1.6 | 0)); }
+  const drop = (o, f, h, l, g) => { const a1 = pole(f, sr), a2 = pole(h, sr); let a = 0, b = 0, c = 0, q = g; const up = Math.max(4, l * .06); for (let i = 0; q > g * .015 && o + i < n; i++) { a += (N() - a) * a1; b += (a - b) * a1; c += (b - c) * a2; d[o + i] += (b - c) * q * Math.min(1, i / up); q *= Math.exp(-1 / l); } }, T = n / sr;
+  for (let i = 0; i < 480 * T; i++) { const o = R() * (n - 900) | 0; if (R() * 1.6 > e1(o) * e2(o)) continue; const g = .1 + .55 * R() ** 5, t = R(); if (t < .62) drop(o, rr(700, 1700), 160, sr * rr(.002, .006), g * 1.5); else if (t < .9) drop(o, rr(1500, 3200), 500, sr * rr(.0015, .004), g * .55); else drop(o, rr(420, 900), 110, sr * rr(.010, .024), g * 1.5); }
+  return even(seam(d, sr * 1.6 | 0));
 }
 export function gust() { const sr = 24000, n = sr * 9, d = new Float32Array(n); let a = 0, b = 0, c = 0; for (let i = 0; i < n; i++) { const t = i / sr, w = R() * 2 - 1, e = .5 + .3 * Math.sin(t * .9) + .2 * Math.sin(t * 2.3 + 1), f = .03 + .035 * e; a += (w - a) * f; b += (a - b) * f; c += (b - c) * .004; d[i] = (b - c) * (.35 + e); } return even(seam(d, sr * 1.4 | 0)); }
 // 一段火声。底子是压得很低的呼呼声，一阵大一阵小；中间是火苗扑动；再稀稀拉拉几下闷的噼啪（一阵一阵来，大多很轻）。两千赫兹往上比底子低二十几分贝，再多就是刺耳的沙沙声

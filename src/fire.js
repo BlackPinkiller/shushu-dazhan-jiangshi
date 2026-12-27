@@ -17,9 +17,9 @@ export const waveR = W => 3 * Math.cbrt(W) * M, fragR = N => Math.min(30 * M, Ma
 export const WIREW = 30, wireN = l => l < 5 ? 1 : l < 10 ? 2 : l < 15 ? 3 : 4;
 const WIRE = Array.from({ length: 20 }, (_, i) => ({ n: `铁丝网 ${i + 1} 级`, k: wireN(i + 1), slow: +(.36 - .18 * (i / 19) ** .85).toFixed(3), dps: Math.round(8 + 14 * (i / 19) ** 1.4) }));
 export const FIELD = {
-  wire: { name: '铁丝网', desc: '使经过的丧尸减速，并造成持续伤害', cost: 14, unlock: 3, up: l => 1.2 * 1.36 ** (l - 1), lv: WIRE, more: l => l < 15 ? `升到 ${l < 5 ? 5 : l < 10 ? 10 : 15} 级增加到 ${wireN(l) + 1} 道` : '', line: s => `${s.k} 道，减速 ${Math.round(100 - s.slow * 100)}%，每秒伤害 ${s.dps}` },
-  mine: { name: '地雷', desc: '丧尸经过时引爆，自动补充', cost: 26, unlock: 9, lv: [{ n: 'S 型反步兵跳雷', W: .18, N: 360, cd: 11 }, { n: 'M16 反步兵跳雷', W: .52, N: 560, cd: 10 }, { n: 'M18A1 “阔剑”地雷', W: .68, N: 1000, cd: 8 }], line: s => `${s.n}：装药 ${Math.round(s.W * 1000)} 克，${s.cd} 秒补充一次` },
-  trench: { name: '燃烧壕', desc: '尸潮到来时点燃，持续灼烧经过的丧尸', cost: 60, unlock: 15, lv: [{ n: '废机油燃烧壕', dps: 18, p: .1 }, { n: '柴油燃烧壕', dps: 24, p: .2 }, { n: '凝固汽油燃烧壕', dps: 32, p: .4 }], line: s => `${s.n}：每秒伤害 ${s.dps}` },
+  wire: { name: '铁丝网', desc: '使经过的丧尸减速，并造成持续伤害', cost: 14, unlock: 2, up: l => 1.2 * 1.36 ** (l - 1), lv: WIRE, more: l => l < 15 ? `升到 ${l < 5 ? 5 : l < 10 ? 10 : 15} 级增加到 ${wireN(l) + 1} 道` : '', line: s => `${s.k} 道，减速 ${Math.round(100 - s.slow * 100)}%，每秒伤害 ${s.dps}` },
+  mine: { name: '地雷', desc: '丧尸经过时引爆，自动补充', cost: 26, unlock: 5, lv: [{ n: 'S 型反步兵跳雷', W: .18, N: 360, cd: 11 }, { n: 'M16 反步兵跳雷', W: .52, N: 560, cd: 10 }, { n: 'M18A1 “阔剑”地雷', W: .68, N: 1000, cd: 8 }], line: s => `${s.n}：装药 ${Math.round(s.W * 1000)} 克，${s.cd} 秒补充一次` },
+  trench: { name: '燃烧壕', desc: '尸潮到来时点燃，持续灼烧经过的丧尸', cost: 60, unlock: 8, lv: [{ n: '废机油燃烧壕', dps: 18, p: .1 }, { n: '柴油燃烧壕', dps: 24, p: .2 }, { n: '凝固汽油燃烧壕', dps: 32, p: .4 }], line: s => `${s.n}：每秒伤害 ${s.dps}` },
 };
 const FCOST = [1, 5, 18], FPOS = [1, 1.8, 3, 4.6, 6.4];
 export const Fire = {
@@ -320,7 +320,7 @@ export const Fire = {
   // ---------- 场上的东西 ----------
   fst(s, up = 0) { const L = FIELD[s.type].lv; return L[Math.min(L.length - 1, s.lv - 1 + up)]; },
   fCost(s, type) { const W = FIELD[type || s.type]; return s.type && s.lv >= W.lv.length ? 1e99 : Math.round(W.cost * (!s.type ? 1 : W.up ? W.up(s.lv) : FCOST[s.lv]) * FPOS[s.i]); },
-  fldOpen(s) { return this.siN >= s.si; }, fldWhy(type) { return this.siN < FIELD[type].unlock ? '未解锁' : ''; }, fldC(s, type) { const v = this.fCost(s, type), t = type || s.type; return v > 1e90 ? null : t === 'wire' ? { part: v } : t === 'mine' ? { part: v, ammo: v * 2 } : { fuel: Math.ceil(v / 14), wood: v }; },
+  fldOpen(s) { return this.wall >= s.w; }, fldWhy(type) { return this.wall < FIELD[type].unlock ? '未解锁' : ''; }, fldC(s, type) { const v = this.fCost(s, type), t = type || s.type; return v > 1e90 ? null : t === 'wire' ? { part: v } : t === 'mine' ? { part: v, ammo: v * 2 } : { fuel: Math.ceil(v / 14), wood: v }; },
   buyField(s, type) { const c = this.fldC(s, type); if (!c || !this.fldOpen(s) || !s.type && this.fldWhy(type) || !this.can(c)) return false; this.pay(c); if (!s.type) { s.type = type; s.lv = 1; s.armed = 1; } else s.lv++; this.emit('build', { x: s.x, z: .3, y: 0, i: -1 }); return true; },
   fieldStep(dt) {
     // 炸断的路面：坑里的爬不出来、绊倒，旁边的贴着两边挤过去
