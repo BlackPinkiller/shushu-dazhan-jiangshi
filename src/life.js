@@ -16,7 +16,7 @@ const hasRoom = (s,k) => s.bLv(k) && (!s.upOf(k) || s.upOf(k).mod) && s.spotOf(k
 // 工地上各站哪儿（舞台上的像素，离地基中心多少）：左边敲、右边敲、来回运料、上脚手架
 const JOB = [[-104, 40, 1], [108, 44, -1], [18, 60, 1], [-52, 40, 1]], FRONT = [[-96, 52, 1], [34, 60, -1], [-34, 60, 1], [98, 52, -1], [0, 70, 1], [-140, 44, 1], [140, 46, -1]], TREE = [[438, 166, 1], [500, 164, -1], [1540, 560, 1], [1606, 556, -1], [392, 172, 1], [540, 172, -1]].map(p => [...toW(p[0], p[1]), p[2]]), WALLGATE = toW(1700, 316);
 export class Life {
-  constructor(sim, yard) { this.sim = sim; this.yard = yard; this.L = []; this.K = []; }
+  constructor(sim, yard) { this.sim = sim; this.yard = yard; this.L = []; this.K = []; this.departing = []; }
   // 一处盖好的房子：离它多少的地方在画面哪儿。a、b 是搭景时的平面坐标
   by(k, a, b, up = 0) { const p = this.yard.pos(k), z = 1.2 * ZK(k); return [p[0] + (a + .391 * b) * z, p[1] + .826 * b * z, up * z]; }
   front(k, i) { const p = this.yard.pos(k), f = FRONT[i % FRONT.length], z = BLD[k].S === 'M' ? .72 : 1; return [p[0] + f[0] * z / PXU, p[1] - f[1] * z / PXU, 0, f[2] < 0]; }
@@ -171,7 +171,26 @@ export class Life {
     if (f.haul === 2) { const [x, y] = this.yard.pos(u.k) || [f.x, f.y]; f.full = !f.full; f.box = f.full; if (!f.full) this.yard.dust(f.x, f.y, 3, 12, .6); f.q = f.full ? [[x + 14, y - 46]] : [[x + (x < -1600 ? 172 : -172), y - 56]]; return; }
     f.act = f.sp[4]; f.dir = f.sp[3] ? -1 : 1; if (f.act === 'knock') { const D = BLD[u.k], p = 1 - u.left / u.w; if (!u.compact && f.ix === 3 && D?.S === 'L' && p > .18) { f.on = u; f.up = 48; } const n = (f.wk % .8) > .44; if (n && !f.hit) { f.hit = 1; if (R() < .5) this.yard.dust(f.x + 16 * f.dir, f.y + 14 + f.up, 1, 3, .35); } else if (!n) f.hit = 0; }
   }
+  // 从原位置沿营地小路去城门。离开营地视图后也要走完，切回来不再重新生成。
+  toGate(ids) {
+    for (let i = this.L.length - 1; i >= 0; i--) {
+      const f = this.L[i];
+      if (!ids.includes(f.id)) continue;
+      this.L.splice(i,1);
+      if (this.off && f.role !== f.r.bk1 || f.hide || !f.walk && f.act === 'in') continue;
+      const q = route(f.x,f.y,...WALLGATE);
+      let length = 0, x = f.x, y = f.y;
+      for (const [a,b] of q) { length += Math.hypot(a-x,b-y); x = a; y = b; }
+      Object.assign(f,{q,walk:1,up:0,on:0,box:0,uniform:null,sp:null,u:null,pace:Math.max(115,length/8)});
+      this.departing.push(f);
+    }
+  }
   step(dt, on) {
+    for (let i = this.departing.length - 1; i >= 0; i--) {
+      const f = this.departing[i];
+      this.walk(f,dt);
+      if (!f.q.length || !f.r.out || !this.sim.truckT) this.departing.splice(i,1);
+    }
     if (!on) { this.off = 1; return; } const W = this.who(), M = new Map(W.map(q => [q[0].id, q])), first = this.off || !this.L.length, night = this.sim.phase !== 'day'; if (this.off) this.L.length = 0; this.off = 0; if (night !== this.nt) { this.nt = night; for (const f of this.L) if (!f.q.length && f.role !== '工地') f.t = Math.min(f.t, rr(.5, 9)); }
     const rescan = (this.scan=(this.scan||0)-dt)<=0;
     if(rescan) this.scan=.45;
@@ -198,7 +217,7 @@ export class Life {
     }
     this.kids(dt); for (const f of this.L) { if (f.q.length) this.walk(f, dt); else if (f.role === '工地' && f.u) this.work(f, dt); else { f.wk += dt; if ((f.t -= dt) <= 0) this.next(f, M.get(f.id)[0], 0); } }
   }
-  walk(f, dt) { const [x, y] = f.q[0]; if (x === 'box' || x === 'drop') { f.box = x === 'box' ? 1 : 0; f.q.shift(); if (!f.q.length) this.sit(f); return; } const a = x - f.x, b = y - f.y, d = Math.hypot(a, b), st = (f.box ? 58 : f.u ? 84 + (f.haul ? 0 : Math.min(120, d * .55)) : 66) * dt;        // 去工地是跑过去的，离得远跑得快
+  walk(f, dt) { const [x, y] = f.q[0]; if (x === 'box' || x === 'drop') { f.box = x === 'box' ? 1 : 0; f.q.shift(); if (!f.q.length) this.sit(f); return; } const a = x - f.x, b = y - f.y, d = Math.hypot(a, b), st = (f.pace || (f.box ? 58 : f.u ? 84 + (f.haul ? 0 : Math.min(120, d * .55)) : 66)) * dt;        // 去工地是跑过去的，离得远跑得快
     f.walk = 1; f.up = 0; f.on = 0; if (d <= st + .2) { f.x = x; f.y = y; f.q.shift(); if (!f.q.length) { f.walk = 0; if (f.role !== '工地' && f.sp) this.sit(f); } } else { f.x += a * st / d; f.y += b * st / d; if (Math.abs(a) > 2) f.dir = a < 0 ? -1 : 1; f.wk += st / 26; } }
   // 鼠崽：鼠窝二级以后有两三只，追着跑，跑一阵停下来喘口气。天黑了回屋
   kids(dt) {
@@ -209,7 +228,7 @@ export class Life {
   // 要画的：{ n 哪一格, x, y, up 抬多高, fl 朝左, c 毛色, k 多大, on 在哪处脚手架上 }。点点和奶油用他们自己的图
   list() {
     const o = []; for (const k of this.K) o.push({ n: k.run ? 'x.run' + (((k.wk % 1) * 8) | 0) : 'x.idle' + ((k.wk * 3 | 0) % 4), x: k.x, y: k.y, up: 0, fl: k.dir < 0, c: k.c, k: .66 });
-    for (const f of this.L) { if (f.hide || !f.walk && f.act === 'in') continue; const w = f.r.core || 'x', fl = f.dir < 0; let n = f.walk ? (f.box ? 'x.lca' : f.uniform || w + '.walk') + (((f.wk % 1) * 8) | 0) : (FR[f.act] || FR.idle)(f.wk, f.sd); if (w !== 'x' && !f.walk) n = n.replace(/^x\.(nap|wash|look|idle|dine)/, w + '.$1'); if (w !== 'x' && fl) { const m = n.match(/^(\w+\.(?:walk|run|nap|idle))(\d)$/); if (m) n = m[1] + 'L' + m[2]; } o.push({ n, x: f.x, y: f.y, up: f.up || 0, fl, c: n.startsWith('x.') ? f.r.coat : -1, on: f.on || 0, id: f.id }); }
+    for (const f of this.departing.length ? this.L.concat(this.departing) : this.L) { if (f.hide || !f.walk && f.act === 'in') continue; const w = f.r.core || 'x', fl = f.dir < 0; let n = f.walk ? (f.box ? 'x.lca' : f.uniform || w + '.walk') + (((f.wk % 1) * 8) | 0) : (FR[f.act] || FR.idle)(f.wk, f.sd); if (w !== 'x' && !f.walk) n = n.replace(/^x\.(nap|wash|look|idle|dine)/, w + '.$1'); if (w !== 'x' && fl) { const m = n.match(/^(\w+\.(?:walk|run|nap|idle))(\d)$/); if (m) n = m[1] + 'L' + m[2]; } o.push({ n, x: f.x, y: f.y, up: f.up || 0, fl, c: n.startsWith('x.') ? f.r.coat : -1, on: f.on || 0, id: f.id }); }
     return o;
   }
 }

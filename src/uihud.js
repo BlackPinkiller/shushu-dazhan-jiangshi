@@ -133,7 +133,7 @@ const sgNear = P => { const b = $('.sgn', P.e), x = G.mouse && G.mouse[0]; cls(b
 const TOG = [['塔顶武器', '手动：鼠标瞄准，按住左键射击', () => S.myAuto, () => { S.myAuto = S.myAuto ? 0 : 1; if (S.intro) S.intro.set = 1; }, '自动', '手动'], ['探照灯', '自动照向高级丧尸', () => G.lamp !== 'off', () => { G.lamp = G.lamp === 'off' ? 'auto' : 'off'; }, '自动', '关闭'], ['鼠鼠技能', '手动：点击头顶图标释放', () => S.auto.act, () => { S.auto.act = S.auto.act ? 0 : 1; }, '自动', '手动'], ['守夜方式', '推进：守住后进入下一夜|驻守：重复当前夜晚，零件 −20%', () => S.adv, () => { S.adv = S.adv ? 0 : 1; }, '推进', '驻守']];
 const togH = L => L.map(i => `<button data-g="${i}" data-t="txt:${TOG[i][0]}|${TOG[i][1]}" data-s="r"><span class="sw_">${im('sw1', 'a')}${im('sw0', 'z')}</span><span>${TOG[i][0]}<b></b></span></button>`).join(''), togUp = P => $$('.tog button', P.e).forEach(b => { const t = TOG[b.dataset.g], on = !!t[2](); cls(b, 'off', !on); txt($('b', b), on ? t[4] : t[5]); b.style.display = +b.dataset.g === 2 && !S.rats.some(r => S.act(r)) && !S.act(S.me) || +b.dataset.g === 1 && !S.truck ? 'none' : ''; });
 Hud.chapter = stage => Talk.chapter(stage);
-Hud.frame = dt => { Talk.frame(dt,headAt,sayT>0); cls(document.body, 'intro', !!S.intro); guide(dt); if (!hud() || G.paused) cross(null);
+Hud.frame = dt => { Talk.frame(dt,sayT>0); cls(document.body, 'intro', !!S.intro); guide(dt); if (!hud() || G.paused) cross(null);
   if (morning && (cur !== morning.page || S.phase !== 'day' || performance.now() >= morning.until)) {
     morning.old.inert = false;
     morning = null;

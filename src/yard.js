@@ -33,8 +33,31 @@ export class Yard {
     for (let i = 0; i < n; i++) { const q = []; L.forEach((l, j) => { if (j % n === i) q.push(l); }); if (!q.length) continue; const c = { x: LADDER[0], z: LADDER[1], dy: -DEEP, h: 0, q: [], dir: 1, wk: R(), act: 'w', wait: i * Math.min(.9, 5 / n), coat: own[i].coat, id: own[i].id, n: i, sp: 0 }; let p = [LADDER[0], LADDER[1]], len = 0; const go = to => { for (const w of way(p, to)) { len += Math.hypot(w[0] - p[0], (w[1] - p[1]) * SHY); c.q.push({ x: w[0], z: w[1] }); p = w; } };
       c.q.push({ climb: 1 }); for (const [x, S2] of q) { for (let j = 0; j < S2.length; j += 2) { const a = S2[j], b = S2[j + 1] || a; go([x, (a.z + b.z) / 2]); c.q.push({ give: [a.i, b.i] }); } } go(LADDER); c.q.push({ climb: -1 }); const stops = c.q.filter(o => o.give).length; c.sp = clamp(len / Math.max(5, 17 - i * .9 - stops * .75), 60, 175); this.cooks.push(c); }
   }
-  // 天黑了还没下去的：直接走
-  clear() { for (const c of this.cooks) { c.q.length = 0; c.q.push({ x: LADDER[0], z: LADDER[1] }, { climb: -1 }); c.sp = 190; } }
+  clear(crew = this.cooks) {
+    for (const c of crew) {
+      c.q = [{x:LADDER[0],z:LADDER[1]}, {climb:-1}];
+      c.sp = 190;
+      c.wait = 0;
+    }
+  }
+  gatherTruck(all) {
+    const S = this.sim, ids = S.truckL;
+    if (!S.truckT) return;
+    const wall = all.filter(m => ids.includes(m.actorId) && m.act !== 'gone');
+    const cooks = this.cooks.filter(c => ids.includes(c.id));
+    this.clear(cooks);
+    this.life.toGate(ids.filter(id => !wall.some(m => m.actorId === id) && !cooks.some(c => c.id === id)));
+    this.gathering = wall;
+    this.waitAtGate();
+  }
+  waitAtGate() {
+    const S = this.sim;
+    // 记录出门时的剩余时间，只从拆卸动画里借用集合时间，读档后继续同一段路。
+    S.truckExit = Math.max(0,S.truckT - .35);
+    if (!S.truckT || !this.life.departing.length &&
+        !this.gathering.some(m => m.act !== 'gone' && S.truckL.includes(m.actorId)) &&
+        !this.cooks.some(c => S.truckL.includes(c.id))) this.gathering = null;
+  }
   step(dt, mates, vis) {
     this.t += dt; const S = this.sim, A = this.cooks;
     for (let i = A.length - 1; i >= 0; i--) { const c = A[i], q = c.q[0]; if (c.wait > 0) { c.wait -= dt; continue; } if (!q) { A.splice(i, 1); continue; } c.h += (floorY(c.x, c.z) - c.h) * Math.min(1, dt * 14);
@@ -44,6 +67,7 @@ export class Yard {
     // 奶油吃完自己那碗，去找炊事员再要
     { const m = mates.find(m => m.who === 'ny' && m.act !== 'gone'), c = m && A.find(c => !(c.dy < 0) && c.q.length > 3); if (m && m.more && c && m.act !== 'dine' && !m.q.some(q => q.do === 'dine') && S.phase === 'day' && S.dayLen - S.pt > 9) { m.more = 0; m.q.length = 0; m.sp = 92; m.go(clamp(c.x + (c.x < -120 ? 18 : -18), -276, -34), clamp(c.z, -1.2, .96), { do: 'dine', t: rr(3, 4.5) }); m.go(...m.post(S.slots[m.i]), { do: 'nap', t: 99 }); } }
     this.life.step(dt, vis);
+    if (this.gathering) this.waitAtGate();
     // 鸡：啄两口、走两步
     const n = Math.min(12, S.hens); while (this.hens.length > n) this.hens.pop(); while (this.hens.length < n) { let u, v; do { u = rr(-1482, -1344); v = rr(-58, 0); } while (!inPen(u, v)); this.hens.push({ u, v, c: this.hens.length * 7 % 3, t: rr(0, 3), dir: R() < .5 ? -1 : 1, st: 0, k: 0 }); }
     if (S.phase === 'day' || S.phase === 'dawn') for (const h of this.hens) { h.t -= dt; h.k += dt; if (h.st === 1) { const u = h.u + h.vu * dt, v = h.v + h.vv * dt; if (inPen(u, v)) { h.u = u; h.v = v; } else h.t = 0; } if (h.t <= 0) { h.st = (R() * 3) | 0; h.t = rr(.8, 2.6); if (h.st === 1) { const a = rr(0, 6.28); h.vu = Math.cos(a) * 16; h.vv = Math.sin(a) * 9; h.dir = h.vu < 0 ? -1 : 1; } } }

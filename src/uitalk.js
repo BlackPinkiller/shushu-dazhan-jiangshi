@@ -1,25 +1,35 @@
 import { $, el, S, G, R, st, face, cur, bdOn, menuOn, scr, clamp, OX, OY, PG } from './uikit.js';
+import { SHX, SHY } from './base.js';
 import { chapter, chatter } from './dialogue.js';
 
 let box, current, pending, gap = 6, turn = 0;
 const recent = [];
 const available = r => r && !r.hurt && !r.out && !r.rt;
 const safe = ([x,y]) => x>145-OX && x<1455+OX && y>(x<415 ? 300 : 208)-OY && y<755+OY;
-function locate(r,headAt) {
-  if (cur==='camp') {
+// 跨场景按地图方向，同场景按镜头投影。只有气泡能完整放下时才跟随头顶。
+function locate(r) {
+  const wall = G.all.find(m=>m.actorId===r.id && m.act!=='gone') || G.yard.cooks.find(c=>c.id===r.id);
+  const onWall = wall || S.slots.some(s=>s.r===r || s.lds.includes(r));
+  if (cur==='camp' && onWall) return {right:true};
+  if (cur!=='camp' && !onWall) return {right:false};
+  let p, visible;
+  if (onWall) {
+    if (!wall) return {right:false};
+    p = scr(wall.x + wall.z*SHX, S.wallH + wall.h + wall.dy + wall.z*SHY + 55);
+    visible = wall.dy>=0 && !(wall.wait>0);
+  } else {
     const f = G.yard.life.L.find(q=>q.r===r);
-    if (!f || f.hide || !f.walk && ['in','nap','sick'].includes(f.act)) return;
-    return scr(f.x,f.y+(f.up || 0)+42);
+    if (!f) return {right:false};
+    p = scr(f.x,f.y+(f.up || 0)+42);
+    visible = !f.hide && (f.walk || !['in','nap','sick'].includes(f.act));
   }
-  const s = S.slots.find(q=>q.r===r && G.mates[q.i]?.rat(q)===r);
-  const m = s && G.mates[s.i];
-  if (m && !m.old && m.dy>=0 && m.act==='post') return headAt(s,55);
+  return {point:visible && safe(p) ? p : null, right:p[0]>800};
 }
-function ambient(headAt) {
+function ambient() {
   const battle = cur==='night';
   if (cur!=='camp' && (!battle || !S.alive)) return;
   const people = battle ? S.slots : G.yard.life.L;
-  const speakers = people.filter(f=>available(f.r) && f.r!==S.me && !f.walk && safe(locate(f.r,headAt) || []));
+  const speakers = people.filter(f=>available(f.r) && f.r!==S.me && !f.walk && locate(f.r).point);
   if (!speakers.length) return;
   const a = speakers[turn++ % speakers.length];
   const b = !battle && speakers.find(q=>q!==a && Math.hypot(q.x-a.x,q.y-a.y)<145);
@@ -27,7 +37,7 @@ function ambient(headAt) {
   if (!lines.length) return;
   recent.push(...lines.map(l=>l.text));
   if (recent.length>8) recent.splice(0,recent.length-8);
-  return {lines,view:cur,battle};
+  return {lines,ambient:true,battle};
 }
 function hide() {
   if (box) box.hidden = true;
@@ -38,11 +48,11 @@ export const Talk = {
     current = null;
     hide();
   },
-  frame(dt,headAt,busy) {
+  frame(dt,busy) {
     if (!G.started || S.intro || !['camp','day','night'].includes(cur) || bdOn() || menuOn() ||
         PG.camp?.shelfOpen || document.body.matches('.dragging,.dim_') || G.staffView || busy) {
       hide();
-      if (current?.view) current = null;
+      if (current?.ambient) current = null;
       return;
     }
     if (G.paused) return hide();
@@ -61,14 +71,12 @@ export const Talk = {
     }
     if (!current) {
       if ((gap -= dt)>0) return;
-      current = ambient(headAt);
+      current = ambient();
       gap = current ? (cur==='night' ? 14 : 19) + Math.random()*9 : 3;
       if (!current) return;
     }
     const line = current.lines[0], r = R(line.id);
-    const p = available(r) && locate(r,headAt);
-    const close = p && safe(p);
-    if (!available(r) || current.farewell && !S.visitor(line.id) || current.view && (cur!==current.view || !close || current.battle && !S.alive)) {
+    if (!available(r) || current.farewell && !S.visitor(line.id) || current.battle && !S.alive) {
       current = null;
       hide();
       return;
@@ -83,10 +91,12 @@ export const Talk = {
       box.getAnimations().forEach(a=>a.cancel());
       box.animate([{opacity:0},{opacity:1}],{duration:185});
     }
+    const {point:p,right} = locate(r);
     box.hidden = false;
-    box.classList.toggle('relay',!close);
-    box.style.left = (close ? clamp(p[0],178-OX,1422+OX) : 800)+'px';
-    box.style.top = (close ? p[1] : 722+OY)+'px';
+    box.classList.toggle('relay',!p);
+    box.classList.toggle('right',!p && right);
+    box.style.left = p ? clamp(p[0],178-OX,1422+OX)+'px' : '';
+    box.style.top = p ? p[1]+'px' : '';
     if ((current.left -= dt)<=0) {
       hide();
       current.lines.shift();

@@ -114,9 +114,13 @@ width:1600px;height:900px;position:fixed;left:50%;top:50%;transform-origin:0 0;c
 .ratTalk p{position:relative;margin:0 0 12px;padding:9px 17px 10px;line-height:1.42;font:600 17px/1.42 var(--zh);color:#372b20;text-shadow:0 1px #fff;border-radius:26px 23px 26px 22px / 55% 52% 48% 46%;background:linear-gradient(#fffef9db,#fdf9ed9c),var(--sheetp) center/154% 175%;border:1.8px solid #544536;box-shadow:inset 0 -2px 3px #81684322,inset 0 2px #fffdf6}
 .ratTalk p:after{content:"";position:absolute;left:calc(50% - 14px);top:calc(100% - 2px);width:24px;height:17px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 17'%3E%3Cpath d='M2 2Q11 13 22 15Q16 9 18 2' fill='%23fbf6e8' stroke='%23544536' stroke-width='1.65' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
 .ratTalk>span{display:none}
-.ratTalk.relay:not([hidden]){display:flex;max-width:468px;gap:22px;align-items:center}
+.ratTalk.relay:not([hidden]){display:flex;max-width:404px;gap:22px;align-items:center;left:calc(24px - var(--ox));top:calc(640px + var(--oy)*.5);transform:translateY(-50%)}
+[data-pg=day] .ratTalk.relay:not([hidden]){top:calc(678px + var(--oy))}
+[data-pg=night] .ratTalk.relay:not([hidden]){top:calc(528px + var(--oy)*.5)}
+.ratTalk.relay.right:not([hidden]){left:auto;right:calc(24px - var(--ox));flex-direction:row-reverse}
 .ratTalk.relay p{margin:0;padding:12px 21px;font-size:19px}
 .ratTalk.relay p:after{top:calc(50% - 7px);left:-19px;transform:rotate(90deg)}
+.ratTalk.relay.right p:after{left:auto;right:-19px;transform:scaleX(-1) rotate(90deg)}
 .ratTalk.relay>span{display:grid;place-items:center;gap:3px;font-size:16px;color:#fff5da;text-shadow:0 2px 3px #1a1209,0 0 4px #1a1209;white-space:nowrap}
 .ratTalk.relay .fc{width:56px;height:56px;box-shadow:0 0 0 2px #f6eed9,0 3px 4px #170c08aa}
 .sqd{position:absolute;z-index:6;transform:translate(-50%,-100%);display:flex;pointer-events:none}.sqd img{width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 40% 26%,#8a8462,#3f4030 78%);box-shadow:0 0 0 2.5px #f4ecd2,0 5px 9px #0008;margin-left:-13px}.sqd::after{content:"";position:absolute;left:50%;bottom:-10px;border:6px solid transparent;border-top-color:#f4ecd2}
