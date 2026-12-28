@@ -108,17 +108,19 @@ export const initMap = () => {
   for (const v of ['click', 'pointerdown']) tray.addEventListener(v, e => { if (!pack) e.stopPropagation(); }, true);        // 正在收起的编队面板不接点击
   const open = k => { if (!S.placeOn(k)) return P.spot(k); if (S.sqMax < 1) return toast('探索尚未开放'); $('.mp', P.e).style.transform = ''; pl = k; pack = null; [tray, jr, endb].forEach(e => e.classList.remove('on')); if (q_().st === 'out' || q_().res) { const j = S.sqs.slice(0, S.sqMax).findIndex(q => q.st === 'home' && !q.res); if (j >= 0) { si = j; tabs(); } } const L = PLACE[k], [x, y] = XY(AT[k]), rk = danger(k), out = S.sqs.find(q => q.st === 'out' && q.pl === k), w = q_().res ? '查看战报' : q_().st === 'out' ? '小队在外' : ''; $$('.pin', P.e).forEach(p => p.classList.toggle('on', p.dataset.k === k)); note.style.left = clamp(x + (x > 1000 ? -360 : 48), 100, 1250) + 'px'; note.style.top = clamp(y - 150, 90, 520) + 'px'; note.innerHTML = `<h3>${S.nameP(k)}</h3>${seen(k).length ? `<div class="bias">${seen(k).map(([q, v]) => { const f = S.knowLv(k) > 2; return `<div data-t="txt:${GN[q]}${f ? '|' + (v > .4 ? '大量' : v > .2 ? '较多' : '少量') : ''}">${im(PIC[q], '', `height:${f ? 24 + v * 60 : 44}px`)}${GN[q]}</div>`; }).join('')}</div>` : row('物资', '不详')}${S.kn[k] > 0 || view(k) ? `<div class="rk" data-t="txt:危险度|${DGR[rk]}">${[1, 2, 3, 4, 5].map(i => im('i_skull', i > rk ? 'f' : '')).join('')}</div>` : row('危险度', '不详')}${land(k)}${view(k)}${row('探索度', KNOW[S.knowLv(k)])}${S.stk[k] && S.kn[k] > 0 ? row('剩余物资', stkN(k)) : ''}${L.lock && S.kn[k] > 0 ? `<p class="lkd">${im('c_lock')}上锁库房<small>需要撬棍或工匠</small></p>` : ''}<footer><button class="btn" ${q_().st === 'out' && !out ? 'disabled' : ''}>${out ? '查看小队' : w || '编队'}</button></footer>`; hintOff(); note.classList.add('on'); $('.btn', note).onclick = () => { if (out) { si = out.i; tabs(); watch(); } else if (q_().res) report(); else prep(); }; rings(); };
   const prep = () => { const q = q_(), ot = S.sqs[1 - si]; note.classList.remove('on'); ids = q.ids.filter(i => { const r = R(i); return r && !r.hurt && !r.out && !r.rt; }).slice(0, S.sqCap()); if (!ids.length) ids = S.sqAuto().filter(i => !(ot.st === 'out' && ot.ids.includes(i))); if (!ids.length) ids = S.rats.filter(r => can1(r) && !S.onWall(r) && !(ot.st === 'out' && ot.ids.includes(r.id))).sort((a, b) => lvOf(b.id, '步兵') - lvOf(a.id, '步兵')).slice(0, 2).map(r => r.id);        // 都有活干，先从后勤里挑两只
-    if (!ids.length) return toast('没有可以出发的鼠鼠'); pack = { stay: 2, cart: q.cart || 'none', spirit: q.spirit || 'plan', kit: {} }; if (!S.cartOn(pack.cart)) pack.cart = 'none'; setupPlan(); auto(); tray.classList.add('on'); lift_ = clamp(Math.max(557, XY(AT[pl])[1]) - 470, 0, 340); $('.mp', P.e).style.transform = `translateY(${-lift_}px)`; rings(); };
-  const auto = (teamChanged = true) => {
-    const r = S.packFor(ids, pl, pack.cart, pack.set ? pack.stay : undefined);
-    pack.kit = { food: 0, ammo: 0, med: 0, tent: 0, pick: 0, rope: 0, flare: 0, boom: 0, ...r.kit };
-    if (!pack.set) pack.stay = r.stay;
-    if (teamChanged) tr();
+    if (!ids.length) return toast('没有可以出发的鼠鼠'); pack = { cart: q.cart || 'none', spirit: q.spirit || 'plan' }; if (!S.cartOn(pack.cart)) pack.cart = 'none'; setupPlan(); autoPack(); tray.classList.add('on'); lift_ = clamp(Math.max(557, XY(AT[pl])[1]) - 470, 0, 340); $('.mp', P.e).style.transform = `translateY(${-lift_}px)`; rings(); };
+  // 编队时只做一次推荐。之后只有玩家点「自动配置」才改写整份行装。
+  const autoPack = () => {
+    const {stay,kit:items} = S.packFor(ids, pl, pack.cart);
+    pack.stay = stay;
+    pack.kit = items;
     $$('.kt', kit).forEach(updateItem);
-    updatePlan(); rings();
-  }, gp = $('.gunp', tray);
+    teamChanged();
+  };
+  const teamChanged = () => { tr(); updatePlan(); rings(); };
+  const gp = $('.gunp', tray);
   // 有备用的枪才换得上；换下来的放回武器库
-  const gunPick = (i, at) => { const r = R(i), pwG = g => S.gunFit(r, bestIt(r, g)?.u || 0, pl), now = heavy(S.gid(r)) ? S.sid(r) : S.gid(r), L = [...new Set(S.freeIt(q => !heavy(q.g) && clsOf(q.g) !== 'fire').map(q => q.g))].sort((a, b) => pwG(b) - pwG(a)).slice(0, 7), A = [now, ...L.filter(g => g !== now), ...(now === 'c96' ? [] : ['c96'])]; gp.innerHTML = `<header>${face(i)}<b>${r.n}</b></header>` + A.map(g => { const on = g === now, j = jobOf(g); return `<button data-g="${g}" data-t="gun:${g}" data-s="r" class="${on ? 'on' : ''}">${im(picOf(g))}<span><b>${nameOf(g)}</b><small>${j} ${lvOf(i, j)} 级　${kgOf(g)} 公斤　${on ? '已装备' : g === 'c96' ? '初始武器' : '备用 ' + S.freeIt(g).length}</small></span></button>`; }).join(''); gp.style.left = clamp(at - 60, 96, 700) + 'px'; gp.classList.add('on'); $$('button', gp).forEach(b => b.onclick = e => { e.stopPropagation(); const g = b.dataset.g; if (g !== now) { const side = heavy(S.gid(r)) ? 1 : 0; if (g === 'c96') S.unequip(r, side); else S.equip(r, bestIt(r, g)?.u, side); } gp.classList.remove('on'); auto(); }); };
+  const gunPick = (i, at) => { const r = R(i), pwG = g => S.gunFit(r, bestIt(r, g)?.u || 0, pl), now = heavy(S.gid(r)) ? S.sid(r) : S.gid(r), L = [...new Set(S.freeIt(q => !heavy(q.g) && clsOf(q.g) !== 'fire').map(q => q.g))].sort((a, b) => pwG(b) - pwG(a)).slice(0, 7), A = [now, ...L.filter(g => g !== now), ...(now === 'c96' ? [] : ['c96'])]; gp.innerHTML = `<header>${face(i)}<b>${r.n}</b></header>` + A.map(g => { const on = g === now, j = jobOf(g); return `<button data-g="${g}" data-t="gun:${g}" data-s="r" class="${on ? 'on' : ''}">${im(picOf(g))}<span><b>${nameOf(g)}</b><small>${j} ${lvOf(i, j)} 级　${kgOf(g)} 公斤　${on ? '已装备' : g === 'c96' ? '初始武器' : '备用 ' + S.freeIt(g).length}</small></span></button>`; }).join(''); gp.style.left = clamp(at - 60, 96, 700) + 'px'; gp.classList.add('on'); $$('button', gp).forEach(b => b.onclick = e => { e.stopPropagation(); const g = b.dataset.g; if (g !== now) { const side = heavy(S.gid(r)) ? 1 : 0; if (g === 'c96') S.unequip(r, side); else S.equip(r, bestIt(r, g)?.u, side); } gp.classList.remove('on'); teamChanged(); }); };
   pop(gp, () => gp.classList.remove('on'), t => t.closest('.g'));
   const foodList = food => rewardEntries(food).map(([c, v]) => dishName(c) + ' ' + rewardQty(v));
   const kitTip = k => {
@@ -145,7 +147,8 @@ export const initMap = () => {
     if (!pack || !item || !d) return;
     const k = item.dataset.k, n = pack.kit[k] || 0, top = stk(k);
     if (d > 0 && n >= top) { shakeE(item); return toast(`${KIT[k].n}：材料不足`); }
-    pack.kit[k] = clamp(n + d * (k === 'food' ? Q().length : 1), 0, top);
+    const step = k === 'food' ? Q().length : 1;
+    pack.kit[k] = d > 0 ? Math.min(n + step, top) : Math.max(0, n - step);
     updateItem(item);
     updatePlan();
     if (k === 'food') rings();
@@ -153,10 +156,10 @@ export const initMap = () => {
   const tr = () => { const T = Q(), n = T.length, boss = T.filter(m => m.job === 'lead').sort((a, b) => b.sc - a.sc)[0], cap = S.sqCap(), W = Math.min(122, 520 / (n - 1 + (n < cap ? 1 : 0) || 1));
     $('.sq', tray).classList.toggle('den', n > 6); $('.sq', tray).innerHTML = T.map((m, k) => `<div class="mb" data-i="${m.id}" style="left:${k * W}px;width:${W}px;z-index:${20 - k};--h:${Math.round(tallOf(R(m.id)) * .5)}px">${bodyOf(m.id, .5, W / 2, 0, 'm', 1)}<div class="hd4">${JN[m.job] ? `<em>${m.job === 'lead' && m !== boss ? '侦察' : JN[m.job]}</em>` : ''}<button class="rm" data-i="${m.id}" data-t="txt:移出小队">×</button></div><button class="g" data-i="${m.id}" data-t="rat:${m.id}"><b>${m.n}</b><u>${nameOf(m.g)}</u></button></div>`).join('') + (n < cap ? `<button class="mb add" style="left:${n * W + 8}px;width:${Math.min(92, W * .8)}px" data-t="txt:添加队员">+</button>` : '');
     const key = () => T.some(m => m.sc) ? T.some(m => m.job === 'med') ? T.some(m => m.job === 'eng') ? '步兵' : '工匠' : '医疗' : '侦察';
-    $$('.rm', tray).forEach(b => b.onclick = () => out(+b.dataset.i)); $$('.mb[data-i]', tray).forEach(b => b.onpointerdown = e => lift(e, b)); $$('.g', tray).forEach((b, k) => b.onclick = () => gunPick(+b.dataset.i, 100 + k * W)); const ad = $('.add', tray); if (ad) ad.onclick = () => pickRat('添加队员', key(), i => { ids.push(i); auto(); }, [...ids, ME]);
+    $$('.rm', tray).forEach(b => b.onclick = () => out(+b.dataset.i)); $$('.mb[data-i]', tray).forEach(b => b.onpointerdown = e => lift(e, b)); $$('.g', tray).forEach((b, k) => b.onclick = () => gunPick(+b.dataset.i, 100 + k * W)); const ad = $('.add', tray); if (ad) ad.onclick = () => pickRat('添加队员', key(), i => { ids.push(i); teamChanged(); }, [...ids, ME]);
   };
   // 移出小队：点叉，或者把鼠提起来，松在编队面板上头那片
-  const zone = $('.rmz', P.e), out = i => { if (ids.length < 2) return toast('至少需要 1 只'); hintOff(); ids = ids.filter(q => q !== i); auto(); return 1; };
+  const zone = $('.rmz', P.e), out = i => { if (ids.length < 2) return toast('至少需要 1 只'); hintOff(); ids = ids.filter(q => q !== i); teamChanged(); return 1; };
   const lift = (e, b) => { if (e.button || e.target.closest('.rm')) return; const id = +b.dataset.i, x0 = e.clientX, y0 = e.clientY, less = ids.length < 2; let g = null, r, over = 0; const mv = q => { if (!g) { if (Math.hypot(q.clientX - x0, q.clientY - y0) < 9) return; hintOff(); gp.classList.remove('on'); r = rc($('.m', b)); g = el('div', 'held', `<img src="${$('.m', b).src}" style="height:${r.h}px">`); st.append(g); b.classList.add('up'); document.body.classList.add('dragging'); zone.className = 'rmz on' + (less ? ' no' : ''); } const [x, y] = pt(q); g.style.transform = `translate(${x}px,${y}px)`; over = y < 540; zone.classList.toggle('lit', over); $('b', zone).textContent = less ? '至少需要 1 只' : over ? '松开移出小队' : '移出小队'; };
     const up = async q => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); if (!g) return; document.body.classList.remove('dragging'); zone.className = 'rmz'; const eat = c => { c.stopPropagation(); c.preventDefault(); }; addEventListener('click', eat, true); setTimeout(() => removeEventListener('click', eat, true), 40); const [x, y] = pt(q), h = g.innerHTML; g.remove(); const a = { x: x - r.w / 2, y: y - 20, w: r.w, h: r.h }; if (over && !less && q.type === 'pointerup') { fly(h, a, { x: x - r.w / 2, y: y - 150, w: r.w * .5, h: r.h * .5 }, 240); out(id); toast(`${NM(id)} 移出小队`); } else { await fly(h, a, r, 200); b.classList.remove('up'); } };
     addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up); };
@@ -175,7 +178,7 @@ export const initMap = () => {
     $$('.step button', panel).forEach(b => b.onclick = () => {
       const stay = clamp(pack.stay + +b.dataset.s, 1, 5);
       if (stay === pack.stay) return;
-      pack.stay = stay; pack.set = 1; auto(false);
+      pack.stay = stay; updatePlan(); rings();
     });
     $$('[data-o]', panel).forEach(b => b.onclick = () => {
       if (pack.spirit === b.dataset.o) return;
@@ -183,13 +186,13 @@ export const initMap = () => {
     });
     $$('[data-c]', panel).forEach(b => b.onclick = () => {
       if (pack.cart === b.dataset.c) return;
-      pack.cart = b.dataset.c; auto(false);
+      pack.cart = b.dataset.c; updatePlan();
     });
     $('.btn', panel).onclick = leave;
     $('.b2', panel).onclick = () => {
       const team = S.sqAuto(S.sqCap(), 1, pl).filter(i => !(S.sqs[1 - si].st === 'out' && S.sqs[1 - si].ids.includes(i)));
       if (team.length) ids = team;
-      pack.set = 0; auto();
+      autoPack();
     };
   };
   const setValue = (selector, value, color) => {
