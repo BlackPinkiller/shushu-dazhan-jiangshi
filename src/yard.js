@@ -2,9 +2,9 @@
 // 规则在 site.js，底图是 tools/scene/yard.py 渲的，房子和脚手架在 art/site life med，菜、灶台、鸡在 art/farm。院子里的鼠鼠怎么走动在 life.js
 import { clamp, rnd } from './core.js';
 import { SHY, SHX, RK } from './base.js';
-import { BLD, FORD, OPEN, baseOf } from './site.js'; import { lay, POSTS } from './path.js';
+import { BLD, ZK, FORD, OPEN, baseOf } from './site.js'; import { lay, POSTS } from './path.js';
 import { floorY, LADDER, DEEP, way } from './crew.js';
-import { at, PXU, PLOTS, STOVEAT, SPOT, ZK } from './lot.js'; import { Life } from './life.js';
+import { at, PXU, PLOTS, STOVEAT, placedAt } from './lot.js'; import { Life } from './life.js';
 const R = Math.random, rr = (a, b) => a + (b - a) * R();
 const PEN = [[-1482, 0], [-1478, -44], [-1420, -58], [-1348, -54], [-1344, 0]], inPen = (u, v) => { let c = false; for (let i = 0, j = PEN.length - 1; i < PEN.length; j = i++) { const [a, b] = PEN[i], [p, q] = PEN[j]; if ((b > v) !== (q > v) && u < (p - a) * (v - b) / (q - b) + a) c = !c; } return c; };
 const SMOKE = { 0: [20, 44], 1: [-18, 96], 2: [14, 70], 3: [30, 92] };
@@ -18,7 +18,7 @@ export class Yard {
   // 一张房子图，按这个大小缩放好
   pic(farm, n, z = 1) { const k = n + z; if (this.C[k]) return this.C[k]; const A = farm[SHEET[n] || (n[1] === 'k' && n[0] === 'p' || n[0] === 'd' && n[1] === 't' ? 'life' : 'site')], f = A?.f[n]; if (!f) return null; const q = f.slice(); q.o = f.o.map(v => v * 1.2 * z); q.t = A.t; q.A = A; return this.C[k] = q; }
   // 盖好的各在哪（画面坐标）
-  pos(k) { const i = this.sim.at_[k]; return i === undefined ? null : SPOT[i]; }
+  pos(k) { return placedAt(this.sim, k); }
   get hearths() { return this.sim.kin('fire').map(k => { const p = this.pos(k); return [p[0] + 2, p[1] + 4]; }); }
   isO(i) { return FORD.indexOf(i) < this.sim.openN; }
   nextP() { const S = this.sim, l = S.bLv('farm'); return FORD.slice(OPEN[l], OPEN[l + 1] || 0); }
@@ -68,7 +68,7 @@ export class Yard {
     // 小路：盖好的、正在盖的都通上。新铺的一块块冒出来
     this.lanes(farm, S2, to, L); { const f = this.pic(farm, 'post', .833); if (f) for (const p of this.posts) if (!p.bg && this.t > p.t0) L.push([p.y, () => { const s = 1 - (1 - clamp((this.t - p.t0) * 2.6)) ** 2, [ox, oy, w, h] = f.o; to(f.t); S2(f, p.x + (w / 2 - ox) * (p.fl ? -1 : 1), p.y + (oy - h / 2) * s, w, h * s, 0, k, k, k, 1, 0, p.fl); }]); }
     // 房子
-    for (const b in S.at_) { const [x, y] = SPOT[S.at_[b]], u = S.upOf(b), lv = S.bLv(b), D = BLD[b], z = ZK(b), hot = o.hot === b ? 1.2 : 1; if (!u && !lv) continue; const n = D.im[(u ? u.lv : lv) - 1].slice(2); { const f = this.pic(farm, n, z); if (f) cov.push([f, x, y]); }
+    for (const b in S.at_) { const [x, y] = this.pos(b), u = S.upOf(b), lv = S.bLv(b), D = BLD[b], z = ZK(b), hot = o.hot === b ? 1.2 : 1; if (!u && !lv) continue; const n = D.im[(u ? u.lv : lv) - 1].slice(2); { const f = this.pic(farm, n, z); if (f) cov.push([f, x, y]); }
       if (!u) { const f = this.pic(farm, n, z); if (!f) continue; const e = [y, () => { spr(f, x, y, hot); lit.push([f, x, y]); const q = baseOf(b); if (q === 'depot' || q === 'saw') this.extra(farm, q, lv, x, y, spr); }]; if (D.flat) e[0] = 1e4 + y; else e[0] += 10; L.push(e); if (D.roof) for (const [m, dy] of ROOF) L.push([y + dy, () => { const f = this.pic(farm, m, z); spr(f, x, y, hot); lit.push([f, x, y]); }]); continue; }
       L.push([y + 10, () => this.raise(farm, u, D, n, lv, x, y, z, spr, to, S2, who, hot)]); }
     for (const q of this.life.list()) if (!q.on) L.push([q.y, () => who(q)]);
@@ -80,7 +80,7 @@ export class Yard {
   }
   // 小路：底下一层踩实的土，上头一块块木板
   lanes(farm, S2, to, L) {
-    const S = this.sim, K = Object.keys(S.at_).filter(b => S.bLv(b) || S.upOf(b)).map(b => S.at_[b]).sort((a, b) => a - b), key = K.join(); if (key !== this.lk) { const old = this.lp && new Set(this.lp.map(q => q.k)); this.lk = key; this.lp = lay(K); let n = 0; for (const q of this.lp) q.t0 = old && !old.has(q.k) ? this.t + .5 + n++ * .035 : -9;
+    const S = this.sim, K = Object.keys(S.at_).filter(b => S.bLv(b) || S.upOf(b)).map(b => S.at_[b]).sort((a, b) => a - b), key = K.join() + JSON.stringify(S.lotXY); if (key !== this.lk) { const old = this.lp && new Set(this.lp.map(q => q.k)); this.lk = key; this.lp = lay(K, S.lotXY); let n = 0; for (const q of this.lp) q.t0 = old && !old.has(q.k) ? this.t + .5 + n++ * .035 : -9;
       for (const p of this.posts) { let d = 1e9, b = null; for (const q of this.lp) { const e = Math.hypot(q.x - p.x, (q.y - p.y) * 1.3); if (e < d) { d = e; b = q; } } if (d < 90 && b && !p.bg) p.fl = b.x < p.x - 2; if (!p.k) { const on = d < 46; if (!on) p.t0 = 1e9; else if (p.t0 > 1e8) p.t0 = b.t0 < 0 ? -9 : b.t0 + .5; } } } if (!this.lp.length) return;
     L.push([3e4, () => { const D = [0, 1, 2, 3].map(i => this.pic(farm, 'dt' + i, 1)); if (!D[0]) return; to(D[0].t); const T = this.t, one = (f, x, y, s, a) => { const [ox, oy, w, h] = f.o; S2(f, x + (w / 2 - ox) * s, y + (oy - h / 2) * s, w * s, h * s, 0, 1, 1, 1, a); };
       for (let i = 0; i < this.lp.length; i += 3) { const q = this.lp[i], a = clamp((T - q.t0) * 3); if (a > 0) one(D[i / 3 & 3], q.x, q.y, .62, .9 * a); }

@@ -18,13 +18,29 @@ export const route = (x, y, X_, Y_) => { if (Math.hypot(x - X_, y - Y_) < 90) re
 // 这些空地上有房子：铺哪些路。返回一块块木板 { x, y, 朝哪(0–15), 哪种, 第几块 }，从房子往外数，刚铺的一块块冒出来
 const rnd = k => { const s = Math.sin(k * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); }, BAKED = new Set(E.filter(e => e[2]).map(([a, b]) => a * 99 + b).concat(E.filter(e => e[2]).map(([a, b]) => b * 99 + a)));
 export const PSTEP = 9.4;
-export const lay = sites => {
-  const S = new Map(), key = (a, b) => a < b ? a * 99 + b : b * 99 + a; for (const i of sites) { const w = walk(doorOf(i), HUB); for (let k = 1; k < w.length; k++) if (!BAKED.has(w[k - 1] * 99 + w[k])) S.set(key(w[k - 1], w[k]), [w[k - 1], w[k]]); }
+export const lay = (sites, positions = {}) => {
+  // 房子为了避开屋檐挪动时，将支路末端接到实际门口。
+  const nodes = NODE.slice();
+  for (const i of sites) if (positions[i]) {
+    const [x, y] = DOOR[i], p = positions[i], s = SITE[i];
+    nodes[doorOf(i)] = toW(p.x + x - s.x, p.y + y - s.y);
+  }
+  const S = new Map(), key = (a, b) => a < b ? a * 99 + b : b * 99 + a;
+  for (const i of sites) {
+    const d = doorOf(i);
+    let j = DOOR[i][2];
+    // 旧营地重排后，远离原路口的建筑就近接入，不横穿整座营地。
+    if (dist(nodes[d], NODE[d]) > 85) {
+      for (let a = 0; a < n0; a++) if (dist(nodes[d], NODE[a]) < dist(nodes[d], NODE[j])) j = a;
+    }
+    const w = [d, ...walk(j, HUB)];
+    for (let k = 1; k < w.length; k++) if (!BAKED.has(w[k - 1] * 99 + w[k])) S.set(key(w[k - 1], w[k]), [w[k - 1], w[k]]);
+  }
   const deg = new Map(), at = new Map(); for (const [a, b] of S.values()) for (const [p, q] of [[a, b], [b, a]]) { deg.set(p, (deg.get(p) || 0) + 1); at.set(p, [...(at.get(p) || []), q]); } const o = [];
   // 拐弯的地方抹圆：两边各让出一截，中间走弧线
-  const cut = 24, toward = (p, q, d) => { const a = NODE[p], b = NODE[q], l = Math.hypot(b[0] - a[0], b[1] - a[1]), t = Math.min(.5, d / l); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }, put = (P, id) => { let acc = PSTEP * .5, n = 0; for (let k = 1; k < P.length; k++) { const [ax, ay] = P[k - 1], [bx, by] = P[k], du = (bx - ax) - .391 * (by - ay) / .826, dv = (by - ay) / .826, l = Math.hypot(du, dv); while (acc < l) { const t = acc / l, r = rnd(id * 53 + n * 7.3), r2 = rnd(id * 31 + n * 3.1), th = Math.atan2(dv, du) + Math.PI / 2 + (r - .5) * .16; o.push({ x: ax + (bx - ax) * t + (r2 - .5) * 1.6, y: ay + (by - ay) * t + (r - .5) * 1.2, d: ((Math.round(th / Math.PI * 16) % 16) + 16) % 16, v: r2 * 3 | 0, gone: rnd(id * 17 + n * 5.7) < .07, k: id * 1000 + n }); n++; acc += PSTEP; } acc -= l; } };
-  for (const [k, [a, b]] of S) put([deg.get(a) === 2 ? toward(a, b, cut) : NODE[a], deg.get(b) === 2 ? toward(b, a, cut) : NODE[b]], k);
-  for (const [p, q] of at) if (q.length === 2) { const A = toward(p, q[0], cut), B = toward(p, q[1], cut), C = NODE[p], P = []; for (let t = 0; t <= 1.001; t += .125) P.push([A[0] * (1 - t) ** 2 + 2 * C[0] * t * (1 - t) + B[0] * t * t, A[1] * (1 - t) ** 2 + 2 * C[1] * t * (1 - t) + B[1] * t * t]); put(P, 9900 + p); }
+  const cut = 24, toward = (p, q, d) => { const a = nodes[p], b = nodes[q], l = Math.hypot(b[0] - a[0], b[1] - a[1]), t = Math.min(.5, d / l); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }, put = (P, id) => { let acc = PSTEP * .5, n = 0; for (let k = 1; k < P.length; k++) { const [ax, ay] = P[k - 1], [bx, by] = P[k], du = (bx - ax) - .391 * (by - ay) / .826, dv = (by - ay) / .826, l = Math.hypot(du, dv); while (acc < l) { const t = acc / l, r = rnd(id * 53 + n * 7.3), r2 = rnd(id * 31 + n * 3.1), th = Math.atan2(dv, du) + Math.PI / 2 + (r - .5) * .16; o.push({ x: ax + (bx - ax) * t + (r2 - .5) * 1.6, y: ay + (by - ay) * t + (r - .5) * 1.2, d: ((Math.round(th / Math.PI * 16) % 16) + 16) % 16, v: r2 * 3 | 0, gone: rnd(id * 17 + n * 5.7) < .07, k: id * 1000 + n }); n++; acc += PSTEP; } acc -= l; } };
+  for (const [k, [a, b]] of S) put([deg.get(a) === 2 ? toward(a, b, cut) : nodes[a], deg.get(b) === 2 ? toward(b, a, cut) : nodes[b]], k);
+  for (const [p, q] of at) if (q.length === 2) { const A = toward(p, q[0], cut), B = toward(p, q[1], cut), C = nodes[p], P = []; for (let t = 0; t <= 1.001; t += .125) P.push([A[0] * (1 - t) ** 2 + 2 * C[0] * t * (1 - t) + B[0] * t * t, A[1] * (1 - t) ** 2 + 2 * C[1] * t * (1 - t) + B[1] * t * t]); put(P, 9900 + p); }
   return o;
 };
 // 路灯：头五根画在底图上（yard.py 的 lamp），一直有；后头的（life.py 的 post）立在小路边上，路铺到跟前才有。第三个写 1 的挨着底图画好的路，也一直有

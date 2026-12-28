@@ -1,6 +1,6 @@
 // 后院里的鼠鼠：不在墙上、没出远门的都在这儿。派去盖房的跑到工地抡锤子、上脚手架、运料；种地的锄地浇水；砍树的砍一阵扛回来；造枪的在工坊跟前敲；没活的吃饭、烤火、打牌、看书、打盹。
 // 只管样子，不碰数值。加一样活动：FR 里写用哪几格，spots() 里写在哪儿；画在 tools/paint/camp.py 的 DAILY
-import { BLD, FORD } from './site.js'; import { at, toW, PLOTS, STOVEAT, SPOT, ZK, PXU } from './lot.js'; import { NODE, route } from './path.js'; import { WIN } from './weather.js';
+import { BLD, ZK, FORD } from './site.js'; import { at, toW, PLOTS, STOVEAT, PXU } from './lot.js'; import { NODE, route } from './path.js'; import { WIN } from './weather.js';
 const R = Math.random, rr = (a, b) => a + (b - a) * R(), one = L => L[(R() * L.length) | 0], cyc = (n, s, k) => t => n + ((t * s) | 0) % k, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const FR = {
   eat: cyc('x.dine', 5, 4), read: t => 'x.lrd' + (t % 6 < 3 ? 0 : t % 6 < 5.6 ? 1 : 2), teach: t => 'x.ltc' + [0, 1, 0, 2][(t * .8 | 0) % 4], listen: (t, s) => 'x.lls' + (s > .72 && t % 7 < 1.6 ? 2 : (t * .5 + s * 5 | 0) % 3 === 1 ? 1 : 0),
@@ -65,12 +65,12 @@ export class Life {
   toSite(f, u, now) {
     const S = this.sim, i = u.cr.indexOf(f.id); f.u = u; f.ix = i; f.act = 'idle'; f.t = 1e9; if (u.k === 'wall') { f.haul = 1; f.full = 0; const p = toW(1240, 330 + 10 * i); if (now) { [f.x, f.y] = p; } f.q = now ? [] : route(f.x, f.y, ...p); f.sp = [p[0], p[1], 0, 0, 'wall', 1]; return; }
     f.haul = i === 2 ? 2 : 0; let p, l = 0; if (u.k === 'farm') { const N = this.yard.nextP(), [a, b] = PLOTS[N[i % N.length]]; p = at(a + (i > 1 ? 20 : -14), b); l = i & 1; f.sp = [p[0], p[1], 0, l, 'till', 1]; f.haul = 0; }
-    else { const [x, y] = SPOT[S.at_[u.k]], D = BLD[u.k], j = JOB[i], z = D.S === 'M' ? .72 : 1; p = [x + j[0] * z / PXU, y - j[1] * z / PXU]; f.sp = [p[0], p[1], 0, j[2] < 0, 'knock', 1]; } if (now) { f.x = p[0]; f.y = p[1]; f.q = []; } else f.q = route(f.x, f.y, ...p);
+    else { const [x, y] = this.yard.pos(u.k), D = BLD[u.k], j = JOB[i], z = D.S === 'M' ? .72 : 1; p = [x + j[0] * z / PXU, y - j[1] * z / PXU]; f.sp = [p[0], p[1], 0, j[2] < 0, 'knock', 1]; } if (now) { f.x = p[0]; f.y = p[1]; f.q = []; } else f.q = route(f.x, f.y, ...p);
   }
   work(f, dt) {
     const u = f.u, S = this.sim; f.wk += dt; f.on = 0; f.up = 0;
     if (f.haul === 1) { f.full = !f.full; f.box = f.full; f.q = f.full ? [[...WALLGATE]] : route(f.x, f.y, toW(1240, 330)[0] + rr(-20, 20), toW(1240, 330)[1]); return; }
-    if (f.haul === 2) { const [x, y] = SPOT[S.at_[u.k]] || [f.x, f.y]; f.full = !f.full; f.box = f.full; if (!f.full) this.yard.dust(f.x, f.y, 3, 12, .6); f.q = f.full ? [[x + 14, y - 46]] : [[x + (x < -1600 ? 172 : -172), y - 56]]; return; }
+    if (f.haul === 2) { const [x, y] = this.yard.pos(u.k) || [f.x, f.y]; f.full = !f.full; f.box = f.full; if (!f.full) this.yard.dust(f.x, f.y, 3, 12, .6); f.q = f.full ? [[x + 14, y - 46]] : [[x + (x < -1600 ? 172 : -172), y - 56]]; return; }
     f.act = f.sp[4]; f.dir = f.sp[3] ? -1 : 1; if (f.act === 'knock') { const D = BLD[u.k], p = 1 - u.left / u.w; if (f.ix === 3 && D?.S === 'L' && p > .18) { f.on = u; f.up = 48; } const n = (f.wk % .8) > .44; if (n && !f.hit) { f.hit = 1; if (R() < .5) this.yard.dust(f.x + 16 * f.dir, f.y + 14 + f.up, 1, 3, .35); } else if (!n) f.hit = 0; }
   }
   step(dt, on) {

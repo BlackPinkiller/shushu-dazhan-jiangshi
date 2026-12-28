@@ -4,6 +4,17 @@ width:1600px;height:900px;position:absolute;left:50%;top:50%;transform-origin:0 
 #st button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}#st button:focus-visible{outline:2px solid var(--lamp);outline-offset:3px;border-radius:6px}#st img{display:block;-webkit-user-drag:none;user-drag:none}
 .n{font-family:var(--num),var(--zh);font-weight:600;font-variant-numeric:tabular-nums}.k{font-family:var(--kai)}
 .pg{position:absolute;inset:0;visibility:hidden;opacity:0}.pg.on{visibility:visible;opacity:1}.bg{position:absolute;inset:0;width:1600px;height:900px}
+/* 天亮时保留原地的菜单、路牌、暂停和守夜方式，战斗控件先退场。 */
+@keyframes dawn-out{from{opacity:1;visibility:visible}to{opacity:0;visibility:hidden}}
+@keyframes dawn-sky{from{opacity:0}to{opacity:1}}
+@keyframes dawn-in{from{opacity:0;translate:0 var(--rise);visibility:hidden}to{opacity:1;translate:0 0;visibility:visible}}
+#st.morning #p-night[inert]{animation:dawn-out .28s ease-in-out both}
+#st.morning #p-night[inert]>:is(.shade,.tr,.sgn,.spd),#st.morning #p-night[inert] .tog [data-g="3"]{visibility:hidden}
+#st.morning #p-camp.on:not(.nt) .an_{display:block;animation:dawn-out .38s ease-out both}
+#st.morning .pg.on .ad_{animation:dawn-sky .46s ease-in-out both}
+#st.morning #p-day.on .goal{--rise:-8px;animation:dawn-in .44s .15s ease-out both}
+#st.morning #p-day.on :is(.dock,.sun){--rise:13px;animation:dawn-in .52s .16s cubic-bezier(.2,.68,.22,1) both}
+#st.morning .over{animation:dawn-sky .42s .08s ease-out both}
 .btn{display:inline-flex!important;align-items:center;justify-content:center;height:48px;padding:0 28px!important;border:0 solid!important;border-image:var(--tiny) 40 fill/14px stretch!important;color:#22160a!important;font-weight:700!important;font-size:19px!important;letter-spacing:1px;text-shadow:0 1px 0 #fff6;filter:drop-shadow(0 4px 5px #0009);transition:transform .08s,filter .15s;white-space:nowrap}.btn:hover{filter:drop-shadow(0 6px 8px #0009) brightness(1.1)}.btn:active{transform:translateY(2px);filter:drop-shadow(0 1px 2px #0009)}.btn[disabled]{filter:grayscale(.85) brightness(.55);color:#fff!important;text-shadow:0 1px 2px #000;pointer-events:none}.b2{display:inline-flex!important;align-items:center;justify-content:center;height:40px;padding:0 20px!important;border:0 solid!important;border-image:var(--ting) 40 fill/12px stretch!important;color:#f1ecdc!important;font-size:16.5px!important;font-weight:600!important;text-shadow:0 1px 2px #000c;filter:drop-shadow(0 3px 4px #0008);white-space:nowrap;transition:.12s}.b2:hover{filter:drop-shadow(0 4px 5px #0009) brightness(1.18)}.b2:active{transform:translateY(1px)}
 .w{color:#ff9d7d!important}.u{color:#ffd27a!important}.q0{color:#c9c0ac}.q1{color:#e9e0c4}.q2{color:#a9cf8f}.q3{color:#8fc3e6}.q4{color:#ffc560}
 .tape{display:block;position:relative;height:12px;background:linear-gradient(#0009,#0005);border-radius:2px;box-shadow:inset 0 1px 2px #000c}.tape::before{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--p);min-width:2px;background:var(--tapes) 0 0/auto 100%;border-right:3px solid #8d8f8a;box-shadow:1px 1px 3px #0009}
