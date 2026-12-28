@@ -1,7 +1,7 @@
 // 营地页：镜头挪到后院，直接在实景上点房子、点地；上面的目标、天色条、路牌跟城墙那边是同一套（uihud.js 的 Hud.top）；架子上拖一样下来摆到空地上，选谁去盖；工地随时点开换工人
 import { moraleOverview, $, $$, el, S, G, SZ, im, R, NM, ME, face, page, PG, cur, pop, toast, hintAt, hintOff, pt, scr, clamp, num, tim, eatTx, row, costs, resBar, lackOf, lackTx, PIC, GN, have, pickRat, gain, crewBox, put, bdAt, bdOff, bdOn, lvOf, go, refresh, hooks, shakeE, OX, OY, SW } from './uikit.js';
 import { GRADE, GRADES, TASTE, DISH, STAPLES, DRY_YIELD, dishName, dishPoints } from './meals.js';
-import { BLD, SITE, KIN, CROP, FORD, OPEN, baseOf, mixOf, ingN } from './site.js'; import { SEAT, moraleNeed } from './rats.js'; import { at, fromAt, toW, SPOT, PLOTS, ZK, PXU, STOVEAT } from './lot.js'; import { Hud } from './uihud.js'; import { snd } from './audio.js'; import { SUB } from './stage.js';
+import { BLD, SITE, KIN, CROP, FORD, OPEN, baseOf, mixOf, ingN } from './site.js'; import { SEAT, moraleNeed } from './rats.js'; import { at, plotAt, SPOT, PLOTS, ZK, PXU, KIT, COOP, inR, buildSpot, onSpot, spotRadius } from './lot.js'; import { Hud } from './uihud.js'; import { snd } from './audio.js'; import { SUB } from './stage.js';
 export const initCamp = () => {
   const P = page('camp', `<div class="shade t"></div><svg class="ovl" viewBox="0 0 1600 900"></svg><div class="tms"></div>${Hud.top()}<div class="rs"></div><button class="tg">${im('i_hammer')}<b>建造</b></button><div class="shelf"><button class="lnk cl">收起</button><div class="its"></div></div>`, 1), shelfE = $('.shelf', P.e), ovl = $('.ovl', P.e), tms = $('.tms', P.e);
   const JOBOF = { shop: '工坊', lab: '研究所', med: '医务室', board: '训练场', saw: '林地' }, imOf = (k, l) => BLD[k].im[Math.max(0, l - 1)], nmOf = k => k === 'wall' ? '城墙' : BLD[k].n;
@@ -9,8 +9,24 @@ export const initCamp = () => {
   /* ---------- 画面坐标 ---------- */
   const W = e => G.toWorld(e.clientX, e.clientY), box = (x0, y0, x1, y1) => { const a = scr(x0, y1), b = scr(x1, y0); return { x: a[0], y: a[1], w: b[0] - a[0], h: b[1] - a[1] }; };
   const rectOf = k => { const f = G.yard.pic(G.farm, imOf(k, S.upOf(k)?.lv || S.bLv(k)).slice(2), ZK(k)), p = G.yard.pos(k); if (!f || !p) return null; const [ox, oy, w, h] = f.o; const up = BLD[k].roof ? G.yard.pic(G.farm, 'ftop', ZK(k)).o[1] : 0; return [p[0] - ox + w * .12, p[1] + oy - h * .9, p[0] - ox + w * .88, Math.max(p[1] + oy, p[1] + up)]; };
-  const KIT = [...toW(950, 250), ...toW(1295, 30)], COOP = [...toW(665, 270), ...toW(785, 105)], inR = (r, x, y) => r && x > r[0] && x < r[2] && y > r[1] && y < r[3];
-  const hit = (x, y) => { const L = Object.keys(S.at_).filter(k => S.bLv(k) || S.upOf(k)).sort((a, b) => G.yard.pos(a)[1] - G.yard.pos(b)[1]); for (const k of L) if (inR(rectOf(k), x, y)) return { t: 'b', k }; const g = G.yard.sign(); if (g && Math.abs(x - g[0]) < 34 && y > g[1] - 12 && y < g[1] + 56) return { t: 'b', k: 'farm', sign: 1 }; const [u, v] = fromAt(x, y), i = PLOTS.findIndex(([a, b]) => Math.abs(u - a) < 47 && Math.abs(v - b) < 30); if (i >= 0 && G.yard.isO(i)) return { t: 'p', i }; if (i >= 0 && S.upOf('farm') && G.yard.nextP().includes(i)) return { t: 'b', k: 'farm' }; if (inR(COOP, x, y) && S.bLv('farm')) return { t: 'h' }; if (inR(KIT, x, y) && S.bLv('beds')) return { t: 'k' }; return null; };
+
+  const hit = (x, y) => {
+    if (inR(KIT, x, y) && S.bLv('beds')) return { t: 'k' };
+    if (inR(COOP, x, y) && S.bLv('farm')) return { t: 'h' };
+    const g = G.yard.sign();
+    if (g && Math.abs(x - g[0]) < 34 && y > g[1] - 12 && y < g[1] + 56) return { t: 'b', k: 'farm', sign: 1 };
+    const i = plotAt(x, y);
+    if (i >= 0 && G.yard.isO(i)) return { t: 'p', i };
+    if (i >= 0 && S.upOf('farm') && G.yard.nextP().includes(i)) return { t: 'b', k: 'farm' };
+    // 房子挨得近时，前排屋顶图片的透明边会盖住后排门口。优先点中脚下的地块。
+    const L = Object.keys(S.at_).filter(k => S.bLv(k) || S.upOf(k)).sort((a, b) => G.yard.pos(a)[1] - G.yard.pos(b)[1]);
+    let front = null;
+    for (const k of L) if (inR(rectOf(k), x, y)) {
+      if (onSpot(S.at_[k], x, y)) return { t: 'b', k };
+      front ??= k;
+    }
+    return front ? { t: 'b', k: front } : null;
+  };
   /* ---------- 小窗 ---------- */
   const near = (r, w) => { const q = box(...r); bdAt(q.x + q.w / 2 > 800 ? q.x - w / 2 - 26 : q.x + q.w + w / 2 + 26, q.y - 40); };
   const lvs = (k, lv) => k === 'farm' ? `<div class="lv fm">${OPEN.slice(1).map((n, i) => `<div class="${i > lv ? 'f' : ''} ${i === lv - 1 ? 'c' : ''}" data-t="txt:${i + 1} 级|地块：${n}"><span style="--n:${Math.min(4, Math.ceil(n / 2))}">${'<i></i>'.repeat(n)}</span></div>`).join('')}</div>` : `<div class="lv">${BLD[k].im.map((m, i) => `<div class="${i > lv ? 'f' : ''} ${i === lv - 1 ? 'c' : ''}" data-t="txt:${i + 1} 级　${BLD[k].L[i]}|${BLD[k].d[i]}">${im(m)}</div>`).join('')}</div>`;
@@ -175,7 +191,7 @@ export const initCamp = () => {
   const drop = quit => { const d = drag, i = d.i; endD(); drag = null; document.body.classList.remove('dragging'); if (quit || i < 0) { if (!d.mv && cur === 'camp') shelf(true); if (!quit) toast(SITE.some((s, j) => S.fitsAt(d.k, j)) ? '此处无法建造' : noRoom(d.k)); return; } if (d.mv) { if (S.move(d.k, i)) { snd.thud?.(200); G.yard.dust(...SPOT[i], 16, 60); } return; } ask(d.k, i); };
   const ask = (k, i) => { const n = S.nextOf(k), g = el('img', 'gh pv'); g.src = im(imOf(k, 1)).match(/src="([^"]*)"/)[1]; P.e.append(g); pv = { k, i, g }; const q = scr(...SPOT[i]); setG(g, k, 1, ...q); bdAt(q[0] > 800 ? q[0] - 440 : q[0] + 440, q[1] - 230); open_ = null; crewBox(put, { title: BLD[k].n, sub: baseOf(k) === 'beds' && BLD[k].of && S.nestN(k, 1) ? `建成后加入 ${S.nestN(k, 1)} 只鼠鼠` : '建造', co: n.c, sec: n.t, lv: 1, go: L => { const p = pv; if (start(k, i, L)) { p?.g.remove(); G.yard.dust(...SPOT[i], 12, 60); } } }); };
   const place = (k, lv, mv, e0) => { endD(); const P0 = e0 ? [e0.clientX, e0.clientY] : null; ghost = el('img', 'gh'); ghost.src = im(imOf(k, lv)).match(/src="([^"]*)"/)[1]; P.e.append(ghost); drag = { k, lv, mv, i: -1, moved: 0 }; document.body.classList.add('dragging'); hintOff(); let armed = !e0; const g = ghost;
-    const mvF = q => { if (!drag) return; if (P0 && !drag.moved) { if (Math.hypot(q.clientX - P0[0], q.clientY - P0[1]) < 14) return; drag.moved = 1; if (up) shelf(false); } const [x, y] = pt(q); let b = -1, d = 230; SITE.forEach((s, i) => { if (!S.fitsAt(k, i)) return; const [a, c] = scr(...SPOT[i]), e = Math.hypot(a - x, (c - y) * 1.5) / zoom(); if (e < d) { d = e; b = i; } }); drag.i = b; const c = b >= 0 ? scr(...SPOT[b]) : [x, y]; setG(g, k, lv, ...c); g.style.opacity = b >= 0 ? .95 : .6; drag.x = q; };
+    const mvF = q => { if (!drag) return; if (P0 && !drag.moved) { if (Math.hypot(q.clientX - P0[0], q.clientY - P0[1]) < 14) return; drag.moved = 1; if (up) shelf(false); } const [x, y] = pt(q), b = buildSpot(S, k, ...W(q)); drag.i = b; const c = b >= 0 ? scr(...SPOT[b]) : [x, y]; setG(g, k, lv, ...c); g.style.opacity = b >= 0 ? .95 : .6; drag.x = q; };
     const upF = q => { if (!drag) return; if (!armed) { armed = true; if (!drag.moved) { shelf(false); mvF(q); return toast('选择空地'); } } if (q.target.closest && q.target.closest('.rail')) return drop(true); mvF(q); skip = performance.now(); drop(); }; if (e0) { const [x, y] = pt(e0); setG(g, k, lv, x, y); } else { const p = scr(...G.yard.pos(k)); setG(g, k, lv, ...p); setTimeout(() => armed = true, 0); } addEventListener('pointermove', mvF); addEventListener('pointerup', upF, true); endD = () => { removeEventListener('pointermove', mvF); removeEventListener('pointerup', upF, true); g.remove(); endD = () => {}; }; };
   /* ---------- 鼠标 ---------- */
   const tapAt = q => { clearTimeout(ht); if (!q) return; hintOff(); if (q.t === 'b') { S.upOf(q.k) ? site(q.k) : info(q.k); } else if (q.t === 'p') crops(q.i); else if (q.t === 'k') kitchen(); };
@@ -203,7 +219,7 @@ export const initCamp = () => {
     const A = S.ups, key = A.map(u => u.k + u.lv + ':' + u.cr).join(); if (tms.dataset.k !== key) { tms.dataset.k = key; tms.innerHTML = A.map(u => `<button class="tm" data-k="${u.k}"><span class="cr">${u.cr.length ? u.cr.map(i => face(i)).join('') : '<i class="e">+</i>'}</span><p><b>${nmOf(u.k)}${u.lv > 1 ? ` ${u.lv} 级` : ''}</b><span class="n"></span></p><span class="tp">${im('c_tapec')}<i class="tape"></i></span></button>`).join(''); $$('.tm', tms).forEach(b => b.onclick = () => { hintOff(); site(b.dataset.k); }); }
     let wn = 0; A.forEach((u, i) => { const e = tms.children[i]; let x, y; if (u.k === 'wall') { x = 1440; y = 196 + 96 * wn++; } else if (u.k === 'farm') { const N = G.yard.nextP(); [x, y] = scr(...at(PLOTS[N[0]][0], PLOTS[N[0]][1] + 40)); } else { const p = G.yard.pos(u.k), r = rectOf(u.k); if (!p) return; [x, y] = scr(p[0], Math.max(r ? r[3] * .5 + r[1] * .5 : 0, p[1] + (BLD[u.k].S === 'L' ? u.lv > 1 ? 150 : 102 : 70))); } x = clamp(x, 190, 1500 + OX); y = Math.max(y, (x < 400 - OX ? 262 : 196) - OY);        // 别压着上头的目标、天色条、材料
       const t = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; if (e.t_ !== t) e.style.transform = e.t_ = t; const p = ((1 - u.left / u.w) * 100).toFixed(1); if (e.p_ !== p) { e.p_ = p; $('.tape', e).style.setProperty('--p', p + '%'); } { const s = $('p span', e), t = u.cr.length ? tim(S.upT(u)) : '缺少鼠鼠'; if (s.textContent !== t) { s.textContent = t; e.classList.toggle('lk', !u.cr.length); } } });
-    let o = ''; if (drag) SITE.forEach((s, i) => { if (!S.fitsAt(drag.k, i)) return; const [x, y] = scr(...SPOT[i]), r = (s.S === 'L' ? 128 : 92) * zoom(); o += `<ellipse class="${drag.i === i ? 'on' : ''}" cx="${x.toFixed(1)}" cy="${(y - 3).toFixed(1)}" rx="${r}" ry="${r / 2}"/>`; }); else if (hot && hot.t === 'p') o = poly(hot.i, ''); else if (hot && hot.k === 'farm' && !S.upOf('farm')) o = G.yard.nextP().map(i => poly(i, 'nx')).join(''); if (o !== osig) { osig = o; ovl.innerHTML = o; }
+    let o = ''; if (drag) SITE.forEach((s, i) => { if (!S.fitsAt(drag.k, i)) return; const [x, y] = scr(...SPOT[i]), r = spotRadius(i) * zoom(); o += `<ellipse class="${drag.i === i ? 'on' : ''}" cx="${x.toFixed(1)}" cy="${(y - 3).toFixed(1)}" rx="${r}" ry="${r / 2}"/>`; }); else if (hot && hot.t === 'p') o = poly(hot.i, ''); else if (hot && hot.k === 'farm' && !S.upOf('farm')) o = G.yard.nextP().map(i => poly(i, 'nx')).join(''); if (o !== osig) { osig = o; ovl.innerHTML = o; }
     if (pv) setG(pv.g, pv.k, 1, ...scr(...SPOT[pv.i]));
   };
   P.in = () => { sig = ''; slow = 0; res(); items(); }; P.out = () => { clearTimeout(ht); if (drag) { drag.mv = 1; drop(true); } if (pv) { pv.g.remove(); pv = null; } bdOff(); shelf(false); hot = null; hk = ''; G.canvas.style.cursor = ''; if (G.yard) G.yard.hot = ''; ovl.innerHTML = osig = ''; };
