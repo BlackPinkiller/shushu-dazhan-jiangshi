@@ -17,10 +17,10 @@ export const Shop = {
   // 一批弹药、一批炮弹：零件、几份
   batch(k) { const B = BATCH[k], f = .5 + .5 * Math.min(1, this.hourN / 1.2); return { part: Math.max(1, Math.round(B[0] * f)), n: Math.round(B[1] * (1 + this.kin('ammo').reduce((a, q) => a + .3 + (k === 'ammo' ? .15 * this.modOn('case', q) : .2 * this.modOn('powder', q)), 0) + (this.by2(this.workshop, 'ammo') ? .1 : 0)) * (this.topFx('工坊', 'bulk') || 1)), work: B[0] * 5 }; },
   fixCost(it) { return Math.max(1, Math.ceil((100 - it.hp) / 100 * (this.modOn('bench', this.workshop) ? .75 : 1) * costOf(it.g).part * (heavy(it.g) ? .42 : .34))); },
-  // 废车上拆下的机匣第一次需要除锈。维修台仍省零件和工时，往后按普通损坏维修。
+  // 损坏程度和维修台影响用料和工时，取整后最多耗费新造一件的一半工时。
   fixWork(it) {
     const work = this.fixCost(it) * 9 * (1 + atOf(it.g) / 60);
-    return (work + (it.seized ? 210 : 0)) / (1 + this.topFx('工坊', 'fix'));
+    return Math.min(work, workOf(it.g) / 2) / (1 + this.topFx('工坊', 'fix'));
   },
   // 下单。g 是哪把枪，造弹的时候是 ammo（弹药）或者 shell（炮弹）；n 几件（弹药几批）；front 插到最前面
   order(k, o, front = 0) {
@@ -37,7 +37,7 @@ export const Shop = {
   jobDone(j) {
     if (j.k === 'gun') { const q = this.rollQ(), L = this.seated('工坊').sort((a, b) => this.lvOf(b, '工匠') - this.lvOf(a, '工匠')), r = L[0], it = this.itNew(j.g, q, q > 3 ? { by: r?.n || '', sp: ['barrel', 'scope', 'rust', 'light'][(rand() * 4) | 0] } : q > 2 && r && this.has(r, 'barrel') ? { sp: 'barrel' } : {}); this.made[j.g] = (this.made[j.g] || 0) + 1; if (SUP[j.g]) this.supGet(j.g); this.emit('made', { id: j.g, q, u: it.u }); this.handOut(it); }
     else if (j.k === 'ammo') { this.add1(j.g, j.q); if (j.g === 'ammo') this.milestones.ammo = 1; this.emit('madeA', { id: j.g, n: j.q }); }
-    else { const it = this.itm(j.u); if (it) { const was = it.hp <= 0; it.hp = 100; delete it.seized; it.fx = 0; if (was && SUP[it.g]) this.supGet(it.g); if (this.topFx('研究所', 'rev')) this.labGift(.6); this.emit('fixed', { id: it.g, u: it.u }); if (was) this.handOut(it); } }
+    else { const it = this.itm(j.u); if (it) { const was = it.hp <= 0; it.hp = 100; it.fx = 0; if (was && SUP[it.g]) this.supGet(it.g); if (this.topFx('研究所', 'rev')) this.labGift(.6); this.emit('fixed', { id: it.g, u: it.u }); if (was) this.handOut(it); } }
   },
   // 新到手的：墙上谁空着手、谁拿的差，就给谁
   handOut(it) { if (!this.auto.gear || SUP[it.g]) return; const L = this.rats.filter(r => !r.hurt && !r.out && !r.lock && this.onWall(r) && r.at !== '装填手' && this.seatFits(r.at, it.g)); let b = null, bs = .2; for (const r of L) { const n = this.itm(r.gun), v = this.worthIt(r, it) / Math.max(.4, n && this.seatFits(r.at, n.g) ? this.worthIt(r, n) : .5) - 1; if (v > bs) { bs = v; b = r; } } if (b) { const n = this.itm(b.gun); if (n && heavy(it.g) && !heavy(n.g)) b.side = b.gun; b.gun = it.u; b.am = 0; this.sync(); } },

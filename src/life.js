@@ -12,7 +12,7 @@ const FR = {
 const RING = NODE.slice(0, 14);
 const workplace = {工坊:'shop',研究所:'lab',医务室:'med',训练场:'board',林地:'saw',探索队:'radio'};
 const workWalk = {医务室:'x.nurw',菜地:'x.farmw',伙房:'x.cookw'};
-const hasRoom = (s,k) => s.bLv(k) && !s.upOf(k) && s.spotOf(k);
+const hasRoom = (s,k) => s.bLv(k) && (!s.upOf(k) || s.upOf(k).mod) && s.spotOf(k);
 // 工地上各站哪儿（舞台上的像素，离地基中心多少）：左边敲、右边敲、来回运料、上脚手架
 const JOB = [[-104, 40, 1], [108, 44, -1], [18, 60, 1], [-52, 40, 1]], FRONT = [[-96, 52, 1], [34, 60, -1], [-34, 60, 1], [98, 52, -1], [0, 70, 1], [-140, 44, 1], [140, 46, -1]], TREE = [[438, 166, 1], [500, 164, -1], [1540, 560, 1], [1606, 556, -1], [392, 172, 1], [540, 172, -1]].map(p => [...toW(p[0], p[1]), p[2]]), WALLGATE = toW(1700, 316);
 export class Life {
@@ -158,7 +158,7 @@ export class Life {
   // 去工地：头一只左边敲，第二只右边，第三只来回运料，第四只上脚手架；菜地就锄地；城墙和塔是往墙那边搬料
   toSite(f, u, now) {
     const S = this.sim, i = u.cr.indexOf(f.id); f.u = u; f.ix = i; f.act = 'idle'; f.t = 1e9; if (u.k === 'wall') { f.haul = 1; f.full = 0; const p = toW(1240, 330 + 10 * i); if (now) { [f.x, f.y] = p; } f.q = now ? [] : route(f.x, f.y, ...p); f.sp = [p[0], p[1], 0, 0, 'wall', 1]; return; }
-    f.haul = i === 2 ? 2 : 0; let p, l = 0; if (u.k === 'farm') { const N = this.yard.nextP(), [a, b] = PLOTS[N[i % N.length]]; p = at(a + (i > 1 ? 20 : -14), b); l = i & 1; f.sp = [p[0], p[1], 0, l, 'till', 1]; f.haul = 0; }
+    f.haul = i === 2 ? 2 : 0; let p, l = 0; if (u.k === 'farm') { const N = this.yard.workPlots(), [a, b] = PLOTS[N[i % N.length]]; p = at(a + (i > 1 ? 20 : -14), b); l = i & 1; f.sp = [p[0], p[1], 0, l, 'till', 1]; f.haul = 0; }
     else { const [x, y] = this.yard.pos(u.k), D = BLD[u.k], j = JOB[i], z = D.S === 'M' ? .72 : 1; p = [x + j[0] * z / PXU, y - j[1] * z / PXU]; f.sp = [p[0], p[1], 0, j[2] < 0, 'knock', 1]; } if (now) { f.x = p[0]; f.y = p[1]; f.q = []; } else f.q = route(f.x, f.y, ...p);
   }
   work(f, dt) {

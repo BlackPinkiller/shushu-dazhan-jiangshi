@@ -125,8 +125,23 @@ export const Site = {
       for (const j of this.jobs) if (j.site === sib) j.site = k;
       this.b[k] = this.b[sib]; if (this.at_[sib] !== undefined) this.at_[k] = this.at_[sib]; delete this.b[sib]; delete this.at_[sib]; const u = this.upOf(sib); if (u) u.k = k; }        // 拆的是头一座：别的那座顶上来，好多地方只认头一座
     for (const s of ['工坊', '研究所', '林地', '训练场', '医务室', '伙房', '据点']) { const L = this.seated(s).sort((a, b) => this.lvOf(a, SEAT[s][1]) - this.lvOf(b, SEAT[s][1])); for (let n = L.length - this.seatCap(s), i = 0; i < n; i++) this.free(L[i]); } this.sync(); return g; },
+  canBuild(r) {
+    return !!r && !r.me && !r.hurt && !r.out && !r.rt && !r.lock &&
+      (!(this.phase === 'night' || this.dusk) || !this.onWall(r));
+  },
+  builders(L) { return [...new Set(L)].filter(id => this.canBuild(this.ratOf(id))).slice(0,4); },
+  beginWork(work, L) {
+    const ids = this.builders(L);
+    if (!ids.length) return false;
+    this.pay(work.c);
+    const u = { ...work, left:work.w, cr:[] };
+    this.ups.push(u);
+    this.crew(u, ids);
+    this.emit('site', { k:u.k });
+    return true;
+  },
   // 开工：第一级要说摆在哪；L 派谁去，至少一只（12-27 她说“没鼠建造不了东西, 至少需要一只鼠”）；盖到一半一只都不剩就停着
-  build(k, i, L = []) { const w = this.upWhy(k) || (L.some(id => { const r = this.ratOf(id); return r && !r.hurt && !r.out && !r.rt; }) ? '' : '需要至少 1 只鼠鼠'); if (w) return w; const n = this.nextOf(k), D = BLD[k]; let compact = false; if (D && !D.fix) {
+  build(k, i, L = []) { const w = this.upWhy(k) || (this.builders(L).length ? '' : '需要至少 1 只鼠鼠'); if (w) return w; const n = this.nextOf(k), D = BLD[k]; let compact = false; if (D && !D.fix) {
       if (this.bLv(k) && i != null && typeof i !== 'number') return '已建造';
       if (!this.bLv(k) && typeof i === 'string') {
         if (!this.annexHosts(k).includes(i)) return '无法扩建';
@@ -141,15 +156,17 @@ export const Site = {
         this.lotXY[this.at_[k]] = p;
       }
     }
-    this.pay(n.c); const u = { k, lv: n.lv, w: n.t, left: n.t, c: n.c, cr: [] }; if (compact || this.attached[k]) u.compact = true; this.ups.push(u); this.crew(u, L); this.emit('site', { k }); return ''; },
+    this.beginWork({ k, lv:n.lv, w:n.t, c:n.c, compact:compact || !!this.attached[k] }, L); return ''; },
   // 换工人、加人、撤人：中途随时
-  crew(u, L) { L = L.slice(0, 4); for (const id of u.cr) if (!L.includes(id)) this.offSite(this.ratOf(id)); for (const id of L) { const r = this.ratOf(id); if (!r || r.hurt || r.out || r.rt) continue; for (const o of this.ups) if (o !== u) o.cr = o.cr.filter(q => q !== id); if (r.at !== '工地') { const was = r.at; r.at = '工地'; r.bk0 = was; r.bk = ''; if (SEAT[was][0] === '墙上' && heavy(this.gid(r))) { r.gun = r.side; r.side = 0; } } } u.cr = L.filter(id => this.ratOf(id)?.at === '工地'); this.sync(); },
+  crew(u, L) { if (!this.ups.includes(u)) return; L = this.builders(L); for (const id of u.cr) if (!L.includes(id)) this.offSite(this.ratOf(id)); for (const id of L) { const r = this.ratOf(id); if (!r || r.hurt || r.out || r.rt) continue; for (const o of this.ups) if (o !== u) o.cr = o.cr.filter(q => q !== id); if (r.at !== '工地') { const was = r.at; r.at = '工地'; r.bk0 = was; r.bk = ''; if (SEAT[was][0] === '墙上' && heavy(this.gid(r))) { r.gun = r.side; r.side = 0; } } } u.cr = L.filter(id => this.ratOf(id)?.at === '工地'); this.sync(); },
   offSite(r) { if (!r || r.at !== '工地') return; const k = r.bk0; r.bk0 = ''; if (k && k !== '工地' && this.seated(k).length < this.seatCap(k)) { r.at = k; this.stow(r, k); } else r.at = '休息'; },
   // 盖得多快：手艺最好的打头，后来的一只比一只帮得少
   upSpd(u, plan) { const L = u.cr.map(id => this.ratOf(id)).filter(r => r && (plan || r.at === '工地')).map(r => (1 + .06 * Math.max(this.lvOf(r, '工匠'), this.lvOf(r, '伐木'))) * (1 + this.has(r, 'bld') + (this.has(r, 'spd') > 0 ? .1 : 0)) * (this.has(r, 'carp') && u.lv < 3 ? 2 : 1) * (this.tired(r) ? .85 : 1) * (1 + moraleOf(r).speed)).sort((a, b) => b - a); let v = L.reduce((a, q, i) => a + q * [1, .3, .2, .15][i], 0); if (!L.length) return 0; if (this.rats.length < 5) v += .6; return v * (this.wet > .3 ? .88 : 1); },
   upT(u) { const v = this.upSpd(u); return v > 0 ? u.left / v : Infinity; },
-  upStep(dt) { for (const u of [...this.ups]) { u.left -= this.upSpd(u) * dt; if (u.left > 0) continue; this.ups.splice(this.ups.indexOf(u), 1); if (u.k === 'wall') { this.wall = u.lv; this.skNew(u.lv - 1, u.lv); this.emit('wall', { lv: u.lv }); } else this.b[u.k] = u.lv; const C = u.cr.map(id => this.ratOf(id)); u.cr = []; for (const r of C) this.offSite(r); if (this.attached[u.k]) this.annexPlan[this.attached[u.k]] = baseOf(u.k);
-    this.emit('built', { k: u.k, lv: u.lv }); if (u.k === 'fire' && !this.welcomed) {
+  upStep(dt) { for (const u of [...this.ups]) { u.left -= this.upSpd(u) * dt; if (u.left > 0) continue; this.ups.splice(this.ups.indexOf(u), 1); if (u.k === 'wall') { this.wall = u.lv; this.skNew(u.lv - 1, u.lv); this.emit('wall', { lv: u.lv }); } else if (u.mod) this.finishMod(u); else this.b[u.k] = u.lv; const C = u.cr.map(id => this.ratOf(id)); u.cr = []; for (const r of C) this.offSite(r); if (this.attached[u.k]) this.annexPlan[this.attached[u.k]] = baseOf(u.k);
+    if (u.mod) this.emit('refitted', { k:u.k, mod:u.mod });
+    else this.emit('built', { k: u.k, lv: u.lv });
+    if (!u.mod && u.k === 'fire' && !this.welcomed) {
       this.welcomed = 1;
       this.invite();
     }

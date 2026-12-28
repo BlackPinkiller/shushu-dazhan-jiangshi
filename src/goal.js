@@ -99,5 +99,5 @@ export const Goal = {
   truckStep(dt) { if (!(this.truckT > 0)) return;
     // 极短白天也要在黄昏前回防。保留卡车事件的往返步态和拆卸进度。
     const pace = this.phase === 'day' && !this.quiet ? Math.max(1,this.truckT / Math.max(dt,this.dayLen - this.pt - 4.5)) : 1;
-    if ((this.truckT -= dt * pace) > 1e-8) return; this.truckT = 0; this.truck = 1; for (const id of this.truckL) { const r = this.ratOf(id); if (r) { r.out = 0; r.at = r.bk1 || '休息'; } } this.done.add('vickers'); delete this.frag.vickers; const it = this.itNew('vickers', 1, { hp: 0, seized: true }); this.add1('part', 24); this.add1('ammo', 260); if (this.bMax('fire') && this.guests.length < this.guestLimit && !this.hiredN && !this.guests.length) this.invite(); this.sync(); this.emit('truckHome', { u: it.u }); },
+    if ((this.truckT -= dt * pace) > 1e-8) return; this.truckT = 0; this.truck = 1; for (const id of this.truckL) { const r = this.ratOf(id); if (r) { r.out = 0; r.at = r.bk1 || '休息'; } } this.done.add('vickers'); delete this.frag.vickers; const it = this.itNew('vickers', 1, { hp: 0 }); this.add1('part', 24); this.add1('ammo', 260); if (this.bMax('fire') && this.guests.length < this.guestLimit && !this.hiredN && !this.guests.length) this.invite(); this.sync(); this.emit('truckHome', { u: it.u }); },
 };

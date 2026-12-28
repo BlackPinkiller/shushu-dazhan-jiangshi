@@ -10,7 +10,7 @@ for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
 const masks = new Map();
 export function occupies(s, k, x, y) {
   const u = s.upOf(k), p = s.spotOf(k);
-  const mask = footprint(k, u?.lv || s.bLv(k) || 1, !!u, u?.compact);
+  const mask = footprint(k, u?.lv || s.bLv(k) || 1, !!u && !u.mod, u?.compact);
   const [a, b] = toW(p.x, p.y);
   const col = Math.floor((x - a) * PXU / STEP), row = Math.floor((b - y) * PXU / STEP);
   for (let i = 0; i < mask.length; i += 3) {
@@ -115,13 +115,13 @@ const cache = new WeakMap();
 function current(s, skip, reserve = false) {
   return Object.entries(s.at_).filter(([k]) => k !== skip).map(([k, i]) => {
     const u = s.upOf(k), lv = u?.lv || s.bLv(k) || 1;
-    let mask = reserve ? reserved(k) : footprint(k, lv, !!u, u?.compact);
+    let mask = reserve ? reserved(k) : footprint(k, lv, !!u && !u.mod, u?.compact);
     if (reserve && u && !u.compact) mask = mask.concat(footprint(k, lv, true));
     return { k, i, ...s.spotOf(k), mask };
   });
 }
 function cached(s, k) {
-  const sig = JSON.stringify([s.landLevel, s.at_, s.lotXY, s.attached, s.b, s.ups.map(u => [u.k, u.lv, u.compact])]);
+  const sig = JSON.stringify([s.landLevel, s.at_, s.lotXY, s.attached, s.b, s.ups.map(u => [u.k, u.lv, u.compact, u.mod])]);
   let c = cache.get(s);
   if (c?.sig !== sig) {
     c = { sig, spots: new Map() };
@@ -329,7 +329,7 @@ export function settleCamp(s) {
     const valid = Number.isFinite(p?.x) && Number.isFinite(p?.y);
     const src = valid ? p : SITE[i];
     const x = Math.round(src.x / STEP) * STEP, y = Math.round(src.y / STEP) * STEP;
-    const b = {k,i,x,y,mask:footprint(k,u?.lv || s.bLv(k) || 1,!!u,u?.compact)};
+    const b = {k,i,x,y,mask:footprint(k,u?.lv || s.bLv(k) || 1,!!u && !u.mod,u?.compact)};
     if (valid && usable(x,y) && field(s, placed)(b.mask,x,y)) placed.push(b);
     else pending.push(b);
   }

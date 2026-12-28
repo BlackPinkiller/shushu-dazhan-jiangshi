@@ -22,6 +22,7 @@ export class Yard {
   get hearths() { return this.sim.kin('fire').map(k => { const p = this.pos(k); return [p[0] + 2, p[1] + 4]; }); }
   isO(i) { return FORD.indexOf(i) < this.sim.openN; }
   nextP() { const S = this.sim, l = S.bLv('farm'); return FORD.slice(OPEN[l], OPEN[l + 1] || 0); }
+  workPlots() { return this.sim.upOf('farm')?.mod ? FORD.slice(0,this.sim.openN) : this.nextP(); }
   // 菜地的木牌插在下一级要开的地上；升满了、正在升就收起来
   sign() { const S = this.sim, n = S.nextOf('farm'); if (!n || S.upOf('farm') ) return null; const c = i => at(PLOTS[i][0] - 8, PLOTS[i][1]), O = FORD.slice(0, Math.max(1, S.openN)).map(c), mx = O.reduce((a, v) => a + v[0], 0) / O.length, my = O.reduce((a, v) => a + v[1], 0) / O.length, q = this.nextP().map(c).sort((a, b) => Math.hypot(a[0] - mx, (a[1] - my) * 1.6) - Math.hypot(b[0] - mx, (b[1] - my) * 1.6))[0]; return q && [q[0], q[1] - 15]; }
   fr(c, T) { return c.act === 's' ? `x.cooks${(T * 3 + c.n) % 3 | 0}` : `x.cookw${((c.wk % 1) * 8) | 0}`; }
@@ -54,7 +55,7 @@ export class Yard {
   // 灶台有几级：人越多灶越大。没有伙房的时候是个小土灶
   get stoveLv() { const S = this.sim; return !S.bLv('beds') ? -1 : S.seated('伙房').length ? clamp(S.bMax('beds') - 1, 1, 3) : 0; }
   // 底图是整片草地；开到哪块就把哪块田画上去：木框落在草上的影子 → 田 → 田里的光影。推车跟着头一块，稻草人站在第八、第十块之间
-  ground(T, C, fogc, R_, sw) { const S2 = R_.spr, J = this.gj; if (!J) return; const u = this.sim.upOf('farm'), A = J.p.map((_, i) => +this.isO(i)); if (u) this.nextP().forEach((i, k, L) => { A[i] = clamp((1 - u.left / u.w) * L.length - k, 0, 1); }); if (!A.some(a => a > 0)) return;
+  ground(T, C, fogc, R_, sw) { const S2 = R_.spr, J = this.gj; if (!J) return; const u = this.sim.upOf('farm'), A = J.p.map((_, i) => +this.isO(i)); if (u && !u.mod) this.nextP().forEach((i, k, L) => { A[i] = clamp((1 - u.left / u.w) * L.length - k, 0, 1); }); if (!A.some(a => a > 0)) return;
     const at_ = b => [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2, b[2] - b[0], b[3] - b[1], 0], all = f => { J.p.forEach((q, i) => A[i] > 0 && f(q.uv, q.b, A[i])); for (const [q, a] of [[J.cart, A[0]], [J.crow, Math.min(A[8], A[10])]]) if (a > 0) f(q.uv, q.b, a); }, k = [sw[0], sw[1]];
     J.p.forEach((q, i) => A[i] > 0 && S2(J.x.uv, ...at_(q.b.map((v, j) => v + J.x.d[j])), ...k, 0, A[i])); R_.flush(T.yard_g_s, C, fogc); all((uv, b, a) => S2(uv, ...at_(b), .94, .94, .96, a)); R_.flush(T.yard_g, C, fogc, T.yard_g_n); all((uv, b, a) => S2(uv, ...at_(b), ...k, 0, a)); R_.flush(T.yard_g_s, C, fogc); }
   // 画：o = { S 画一张, to 换贴图, rat 画一只鼠, cast 投影子, rats, farm, nl, T }。按远近排好一次画完，返回亮着灯的房子
@@ -69,7 +70,7 @@ export class Yard {
     this.lanes(farm, S2, to, L); { const f = this.pic(farm, 'post', .833); if (f) for (const p of this.posts) if (!p.bg && this.t > p.t0) L.push([p.y, () => { const s = 1 - (1 - clamp((this.t - p.t0) * 2.6)) ** 2, [ox, oy, w, h] = f.o; to(f.t); S2(f, p.x + (w / 2 - ox) * (p.fl ? -1 : 1), p.y + (oy - h / 2) * s, w, h * s, 0, k, k, k, 1, 0, p.fl); }]); }
     // 房子
     for (const b in S.at_) { const [x, y] = this.pos(b), u = S.upOf(b), lv = S.bLv(b), D = BLD[b], z = ZK(b), hot = o.hot === b ? 1.2 : 1; if (!u && !lv) continue; const n = D.im[(u ? u.lv : lv) - 1].slice(2); { const f = this.pic(farm, n, z); if (f) cov.push([f, x, y]); }
-      if (!u) { const f = this.pic(farm, n, z); if (!f) continue; const e = [y, () => { spr(f, x, y, hot); lit.push([f, x, y]); const q = baseOf(b); if (q === 'depot' || q === 'saw') this.extra(farm, q, lv, x, y, spr); }]; if (D.flat) e[0] = 1e4 + y; else e[0] += 10; L.push(e); if (D.roof) for (const [m, dy] of ROOF) L.push([y + dy, () => { const f = this.pic(farm, m, z); spr(f, x, y, hot); lit.push([f, x, y]); }]); continue; }
+      if (!u || u.mod) { const f = this.pic(farm, n, z); if (!f) continue; const e = [y, () => { spr(f, x, y, hot); lit.push([f, x, y]); const q = baseOf(b); if (q === 'depot' || q === 'saw') this.extra(farm, q, lv, x, y, spr); }]; if (D.flat) e[0] = 1e4 + y; else e[0] += 10; L.push(e); if (D.roof) for (const [m, dy] of ROOF) L.push([y + dy, () => { const f = this.pic(farm, m, z); spr(f, x, y, hot); lit.push([f, x, y]); }]); continue; }
       L.push([y + 10, () => this.raise(farm, u, D, n, lv, x, y, z, spr, to, S2, who, hot)]); }
     for (const q of this.life.list()) if (!q.on) L.push([q.y, () => who(q)]);
     if (S.phase !== 'night') for (const h of this.hens) { const [x, y] = at(h.u, h.v), n = h.st === 1 ? (h.k * 7 & 1) : h.st === 2 ? ((h.k * 3) % 1 < .5 ? 3 : 2) : 2; L.push([y, () => put(`hen${h.c}${n}`, x, y, 1, h.dir < 0)]); }

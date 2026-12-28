@@ -15,7 +15,7 @@ export function recruitLevel(grade, p = rand()) {
   return 1 + START_LEVEL[grade].findIndex(end => p < end);
 }
 export const gradeText = r => r.core ? '老友' : GRADES[r.grade || 0];
-export const gradeEffect = r => r.grade ? '初始属性 +' + r.grade + '，经验 +' + r.grade * 5 + '%' : '各职业均可升至满级';
+export const gradeEffect = r => r.grade ? '初始属性 +' + r.grade + '，经验 +' + r.grade * 5 + '%' : '初始属性无加成';
 
 const WANT = [[0, 1], [.05, 3], [.12, 5], [.22, 7], [.35, 9], [.5, 10], [1.05, 12], [1.9, 14], [2.9, 16], [6, 18], [12, 23], [17, 26]];
 for (let h = 23; h < 125; h += 6) WANT.push([h, Math.round(26 + (h - 17) * .85)]);

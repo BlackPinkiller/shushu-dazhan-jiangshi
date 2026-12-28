@@ -1,5 +1,5 @@
-import { namePlate, $, $$, S, G, PG, put, bdAt, bdOff, bodyOf, im, face, costs, toast, refresh, hintOff, tim } from './uikit.js';
-import { TEMP } from './rats.js';
+import { namePlate, $, $$, S, G, PG, put, crewBox, bdAt, bdOff, bodyOf, im, face, costs, toast, refresh, hintOff, tim } from './uikit.js';
+import { TEMP, talentName, talentTier } from './rats.js';
 import { baseOf, BLD, ANNEX } from './site.js';
 import { PLANS } from './retrofit.js';
 import { gradeEffect } from './visitors.js';
@@ -12,7 +12,7 @@ export function buildingName(k) {
 export function modLink(k) {
   if (!S.bLv(k)) return '';
   const open = PLANS[baseOf(k)].filter(p => p.lv <= S.bLv(k)).length;
-  return `<button class="mod-link">改造 <b class="n">${(S.mods[k] || []).filter(Boolean).length}/${open}</b></button>`;
+  return `<button class="mod-link">${im('i_retrofit')}改造 <b class="n">${(S.mods[k] || []).filter(Boolean).length}/${open}</b></button>`;
 }
 function changed() { hintOff(); snd.buy?.(); refresh(); G.save?.(); }
 
@@ -74,7 +74,7 @@ export function improvements(k, back, index) {
       <div class="plans ${choices.length===1 ? 'single' : ''}">${papers}</div>
       <div class="contract">${locked ? '<span>' + slot.lv + ' 级开放</span>' : fitted ?
         slot.annex ? '<button class="b2 inspect">'+(S.upOf(child)?'查看工地':'查看附房')+'</button>' : '<span>已安装</span>' :
-        `<div class="cost">${price ? costs(price) : ''}</div><button class="btn apply" disabled>${slot.annex?'扩建':'安装'}</button>`}</div>
+        `<div class="cost">${price ? costs(price) + '<em>' + tim(S.modTime(slot.options[0].id)) + '</em>' : ''}</div><button class="btn apply" disabled>${slot.annex?'扩建':'安装'}</button>`}</div>
     </div>`);
   $('.return', bd).onclick = back;
   for (const b of $$('[data-node]', bd)) b.onclick = () => improvements(k,back,+b.dataset.node);
@@ -90,7 +90,8 @@ export function improvements(k, back, index) {
     }
     if (slot.annex) {
       if (!S.annexHosts(selected).includes(k)) return improvements(k,back,active);
-      $('.cost',bd).innerHTML=costs(S.nextOf(selected).c);
+      const n=S.nextOf(selected);
+      $('.cost',bd).innerHTML=costs(n.c)+'<em>'+tim(n.t)+'</em>';
     }
     apply.disabled = false;
   };
@@ -99,10 +100,15 @@ export function improvements(k, back, index) {
     if (slot.annex) return PG.camp.annex(selected,k);
     const w = S.modWhy(selected,k);
     if (w) return toast(w);
-    if (!S.install(selected,k)) return;
-    changed(); improvements(k,back,active);
-    $('.proposal.stamped',bd).animate([{ top:'-8px', opacity:.6 },{ top:'0px', opacity:1 }],{duration:180,easing:'ease-out'});
-    $('.socket.current',bd).animate([{transform:'scale(1.16)'},{transform:'scale(1)'}],{duration:300});
+    bdAt(800,210);
+    crewBox(put, {
+      title: buildingName(k), sub: S.modName(selected), btn: '开始改造',
+      co: price, sec:S.modTime(selected), lv,
+      go: ids => {
+        if (!S.install(selected,k,ids)) return toast(S.modWhy(selected,k) || '请重新选择工人');
+        bdOff(); snd.build?.(); refresh(); G.save?.();
+      }
+    });
   };
 }
 
@@ -111,8 +117,8 @@ export function visitorCard(id, back) {
   if (!r) return back();
   const w = S.hireWhy(id);
   const job = r.job ? (r.sci ? '科学家' : r.job) + ' ' + r.lv + ' 级' : '新手';
-  const traits = r.tr.filter(t => TEMP[t]).map(t => `<div><b>${TEMP[t][0]}</b><p>${TEMP[t][1]}</p></div>`).join('');
-  const bd = put(466, `<h3>${namePlate(r)}<button class="lnk return">访客名单</button></h3>
+  const traits = r.tr.filter(t => TEMP[t]).map(t => `<div><b data-talent="${talentTier(t)}">${TEMP[t][0]}</b><small>${talentName(t)}</small><p>${TEMP[t][1]}</p></div>`).join('');
+  const bd = put(466, `<h3>${namePlate(r)}<button class="lnk return">访客列表</button></h3>
     <div class="calling" data-list="${visitorKey()}"><div class="portrait">${bodyOf(id,.325,102,124,'')}</div>
     <div><b>${job}</b>${r.stay===1?'<strong>明早离开</strong>':''}<p>${gradeEffect(r)}</p></div></div>
     <div class="guestTr">${traits}</div><footer><button class="btn take" ${w?'disabled':''}>${w || '招募'}</button>
@@ -133,7 +139,7 @@ export const visitorKey = () => [S.beds, S.rats.length, S.guestLimit, ...S.guest
 export function visitors(back) {
   bdAt(800, 160);
   const list = S.guests.map(r => {
-    const tags = r.tr.map(t => TEMP[t] ? `<span data-t="txt:${TEMP[t][0]}|${TEMP[t][1]}">${TEMP[t][0]}</span>` : '').join('');
+    const tags = r.tr.map(t => TEMP[t] ? `<span data-talent="${talentTier(t)}" data-t="txt:${TEMP[t][0]}|${talentName(t)}|${TEMP[t][1]}">${TEMP[t][0]}</span>` : '').join('');
     const job = r.job ? (r.sci ? '科学家' : r.job) + ' ' + r.lv + ' 级' : '新手';
     const w = S.hireWhy(r.id);
     return `<section class="${r.stay===1?'leaving':''}"><button data-profile="${r.id}" data-t="rat:${r.id}">${face(r.id)}</button>
@@ -142,7 +148,7 @@ export function visitors(back) {
       <button class="btn" data-hire="${r.id}" ${w ? 'disabled' : ''}>${w || '招募'}</button>
       ${r.core ? '' : `<button class="sendoff" data-release="${r.id}">送别</button>`}</section>`;
   }).join('');
-  const bd = put(560, `<h3>篝火访客<small>床位 ${S.rats.length} / ${S.beds}</small><button class="lnk return">返回</button></h3>
+  const bd = put(560, `<h3>访客列表<small>床位 ${S.rats.length} / ${S.beds}</small><button class="lnk return">返回</button></h3>
     <div class="guests" data-list="${visitorKey()}">${list || '<p>还没有访客</p>'}</div>
     ${S.guests.length < S.guestLimit ? '<p class="r">下一位访客<b class="arrival"></b></p>' : ''}`);
   arrivals();

@@ -32,7 +32,7 @@ export const PLANS = {
   ammo: [pair(1,['powder','装药机','炮弹增产基础产量的 20%'],['case','弹壳回收','子弹增产基础产量的 15%'])],
   table: [pair(1,['tea','热茶炉','在此用餐者夜间休息恢复 +35%'],['boxed','早餐摊','在此用餐者白天精力恢复 +8%'])]
 };
-const lookup = Object.fromEntries(Object.entries(PLANS).flatMap(([k,L]) => L.flatMap((p,i) => p.options.map(a => [a.id, { k, i, lv:p.lv }]))));
+const lookup = Object.fromEntries(Object.entries(PLANS).flatMap(([k,L]) => L.flatMap((p,i) => p.options.map(a => [a.id, { k, i, n:a.n, lv:p.lv }]))));
 export const Retrofit = {
   modOn(id, k = lookup[id]?.k) {
     const p = lookup[id];
@@ -52,21 +52,21 @@ export const Retrofit = {
     const p = lookup[id];
     return { wood: [18,90,280][p.i], part: [6,42,170][p.i] };
   },
+  modName(id) { return lookup[id].n; },
+  modTime(id) { return [45,150,420][lookup[id].i]; },
   modWhy(id, k = lookup[id]?.k) {
     const p = lookup[id];
     if (!p || k?.split('_')[0] !== p.k || this.bLv(k) < p.lv) return '等级不足';
     if (this.upOf(k)) return '施工中';
     if (this.modOn(id, k)) return '已安装';
     if (this.mods[k]?.[p.i]) return '已定型';
-    if (this.phase !== 'day' || this.dusk) return '白天改造';
+    if (this.upOf(this.annexOf(k)) || this.upOf(this.attached[k])) return '附房施工中';
+    if (this.ups.length >= 3) return '最多同时建造 3 处';
     return this.can(this.modPrice(id, k)) ? '' : '材料不足';
   },
-  install(id, k = lookup[id]?.k) {
+  install(id, k = lookup[id]?.k, crew = []) {
     if (this.modWhy(id, k)) return false;
-    const { i } = lookup[id];
-    this.pay(this.modPrice(id, k));
-    (this.mods[k] ||= [])[i] = id;
-    this.sync();
-    return true;
+    return this.beginWork({k, lv:this.bLv(k), mod:id, w:this.modTime(id), c:this.modPrice(id), compact:true}, crew);
   },
+  finishMod(u) { (this.mods[u.k] ||= [])[lookup[u.mod].i] = u.mod; },
 };

@@ -1,3 +1,4 @@
+import { resource, preload } from './assets.js';
 import { CROP } from './site.js'; import { clamp, lerp, sstep, TAU, rnd } from './core.js';
 import { Road } from './road.js'; import { Debug } from './debug.js';
 import { WK } from './base.js'; import { Sim, FIRST, LANES, SHX, SHY, DT, wallHOf, MAX, RK, WD, GUN, SKILLS, WIREW, fmt } from './sim.js';
@@ -28,18 +29,17 @@ const chutes = [], flares = []; let chG = 0, brT0 = 0, bellT = 9, danger = 0, au
 const sxy = (x, y, z) => { dep.z = z; return [x + z * SHX, y + z * SHY]; };
 
 async function boot() {
-  const tm = game.tm = [], mark = n => tm.push([n, Math.round(performance.now())]); mark('开始'); const D = VILLAGE.dir, SN = ['land', 'land_n', 'land_c', 'land_h', 'land_w', 'land_v', 'land_p', 'land_e', 'fore', 'wall_top', 'wall_top_n', 'wall_top_e', 'wall_face', 'wall_face_n', 'trench', 'land_ns', 'land_ps', 'wall_top_s', 'wall_face_s', 'west', 'west_n', 'west_e', 'west_s', 'west_m', 'yard', 'yard_n', 'yard_e', 'yard_s', 'yard_g', 'yard_g_n', 'yard_g_s', 'land_m', 'land_v_m', 'land_h_m', 'land_p_m', 'fore_m', 'wall_top_m', 'wall_face_m', 'yard_m', 'yard_g_m']; const kit = loadKit(PK ? async u => URL.createObjectURL(await PK.blob(u)) : async u => new URL(u, document.baseURI).href, json, !touch); await LD.step(.2, '读取图像');
+  const tm = game.tm = [], mark = n => tm.push([n, Math.round(performance.now())]); mark('开始'); const D = VILLAGE.dir, SN = ['land', 'land_n', 'land_c', 'land_h', 'land_w', 'land_v', 'land_p', 'land_e', 'fore', 'wall_top', 'wall_top_n', 'wall_top_e', 'wall_face', 'wall_face_n', 'trench', 'land_ns', 'land_ps', 'wall_top_s', 'wall_face_s', 'west', 'west_n', 'west_e', 'west_s', 'west_m', 'yard', 'yard_n', 'yard_e', 'yard_s', 'yard_g', 'yard_g_n', 'yard_g_s', 'land_m', 'land_v_m', 'land_h_m', 'land_p_m', 'fore_m', 'wall_top_m', 'wall_face_m', 'yard_m', 'yard_g_m']; const kit = preload(loadKit(async u => PK || u.startsWith('art/ui/k_') ? URL.createObjectURL(await blobOf(u)) : new URL(u, document.baseURI).href, json, !touch)); await LD.step(.2, '读取图像');
   if (!touch) snd.start();        // 手机上等点开始再创建音频上下文
  
   R = makeGL(canvas);
   // 手机也并行下载压缩图片，等实际用到时才解码。单文件版已经有全部图片。
   const read = (u, raw) => {
     if (touch) {
-      const compressed = PK ? null : blobOf(u).catch(() => null);
-      return async () => one(img(u, raw, await compressed));
+      const compressed = PK ? () => null : preload(blobOf(u));
+      return async () => one(img(u, raw, await compressed()));
     }
-    const p = one(img(u, raw));
-    return () => p;
+    return preload(one(img(u, raw)));
   };
   const names = ['boss', 'zomb', 'elite', 'support', 'rats', 'units', 'flame', 'blast', 'foe2', 'boss2'];
   const metadata = Promise.all([...names.map(n => one(json('art/' + n + '.json'))), one(json(D + 'scene.json'))]);
@@ -69,11 +69,11 @@ async function boot() {
   await campArt(sim.townLv); Sky.set(sim); await LD.step(.83); wantAll(); { const L = Object.values(packs); let k = 0; await Promise.all(L.map(async p => { await p; LD.set(.83 + .06 * ++k / L.length); })); } await LD.step(.89); yard = game.yard = new Yard(sim); yard.gj = await json(D + 'yard_g.json'); yard.fed = m => { const [x, y] = sxy(m.x, sim.wallH + m.h + 56, m.z); Hud.plus(x, y); }; game.farm = farm; game.scene = scene;
   for (let i = 0; i < sim.slots.length; i++) { const m = new Mate(i); const p = m.post(sim.slots[i]); m.x = p[0]; m.z = p[1]; m.h = sim.slots[i].y; m.seat(sim.slots[i]); if (!sim.slots[i].r) { m.act = 'gone'; m.q.push({ do: 'gone', t: 1e9 }); } game.mates.push(m); }
   for (const s of sim.slots) for (const j of [0, 1]) { const m = new Hand(s.i, j), p = m.post(s); m.x = p[0]; m.z = p[1]; m.h = s.y; m.seat(s); if (!s.lds[j]) { m.act = 'gone'; m.q.push({ do: 'gone', t: 1e9 }); } game.hands.push(m); } game.all = [...game.mates, ...game.hands];
-  cam.p = clamp((sim.wallH - 112) / (27 * 12)); resize(); addEventListener('resize', resize); await LD.step(.92, '准备界面'); await kit; initKit(game); initHud(); initRats(); await LD.step(.95); initShop(); initLab(); initMap(); initCamp(); initMenu({ save, reset, debug: () => Debug.toggle() }); go('day'); { const a = $('#again'), b = $('#go'); b.textContent = game.saved ? '继续游戏' : '开始游戏'; a.hidden = !game.saved; b.onclick = start; a.onclick = () => { if (a.dataset.s) return reset(); a.dataset.s = 1; a.textContent = '确认删除存档并重新开始'; }; } Road.init(game, wheelScene, fromCamp => go(fromCamp ? wallOf() : 'camp')); Debug.init(game, { key: KEY, save, load: s => { localStorage.setItem(KEY, s); game.dead = 1; location.reload(); } }); ready = true; mark('好了'); await LD.step(1); setTimeout(() => $('#load').remove(), 700); document.body.classList.add('ready'); game.fade = 0;
+  cam.p = clamp((sim.wallH - 112) / (27 * 12)); resize(); addEventListener('resize', resize); await LD.step(.92, '准备界面'); await kit(); initKit(game); initHud(); initRats(); await LD.step(.95); initShop(); initLab(); initMap(); initCamp(); initMenu({ save, reset, debug: () => Debug.toggle() }); go('day'); { const a = $('#again'), b = $('#go'); b.textContent = game.saved ? '继续游戏' : '开始游戏'; a.hidden = !game.saved; b.onclick = start; a.onclick = () => { if (a.dataset.s) return reset(); a.dataset.s = 1; a.textContent = '确认删除存档并重新开始'; }; } Road.init(game, wheelScene, fromCamp => go(fromCamp ? wallOf() : 'camp')); Debug.init(game, { key: KEY, save, load: s => { localStorage.setItem(KEY, s); game.dead = 1; location.reload(); } }); ready = true; mark('好了'); await LD.step(1); setTimeout(() => $('#load').remove(), 700); document.body.classList.add('ready'); game.fade = 0;
   view(0); Title.init(game); if (Q.has('play')) { start(); Title.end(); } requestAnimationFrame(loop);
 }
 const PK = globalThis.PK, LD = globalThis.LD; let got = 0;        // PK 是打包以后拆图的（index.html）
-const json = async u => PK ? PK.json(u) : (await fetch(u)).json(), blobOf = async u => PK ? PK.blob(u) : (await fetch(u)).blob(), one = async p => { const r = await p; if (!ready) LD.set(.2 + .28 * Math.min(1, ++got / 46)); return r; };
+const json = async u => PK ? PK.json(u) : resource(u, 'json'), blobOf = async u => PK ? PK.blob(u) : resource(u, 'blob'), one = async p => { const r = await p; if (!ready) LD.set(.2 + .28 * Math.min(1, ++got / 46)); return r; };
 async function img(u, raw, downloaded) {
   const b = downloaded ?? await blobOf(u);
   if (typeof createImageBitmap === 'function') {
@@ -213,6 +213,7 @@ function onEvents() {
     else if (e.t === 'strafe') { const [x0, y0] = sxy(e.x0, e.y0, e.z0), [x, y] = sxy(e.x, e.y, e.z); part({ k: 'tr', x: x0, y: y0, x1: x, y1: y, life: .07, s: e.mg ? 1.6 : 3 }); if (e.mg) FX.impact(x, y, 0, 0, 2600, '12.7×99'); }
     else if (e.t === 'leave') { scene.march(sim.sqs[e.i], sim, true); snd.gate(); refresh(); save(); } else if (e.t === 'recall') { save(); } else if (e.t === 'home') { scene.march(sim.sqs[e.i], sim, false); snd.whistle(); Hud.say(`小队 ${e.i + 1} 返回`, '', 3, 'sun_'); refresh(); save(); }
     else if (e.t === 'made') { snd.done(); const q = sim.itm(e.u); toast(`制造完成：${nameOf(e.id)}${q && q.q ? `　<span class="q${q.q}">${QN[q.q]}</span>` : ''}${q && GUN[q.g] ? '　已存入武器库' : ''}`); refresh(); } else if (e.t === 'madeA') refresh(); else if (e.t === 'fixed') { toast(`维修完成：${nameOf(e.id)}`); refresh(); }
+    else if (e.t === 'refitted') { snd.done(); toast(`${PAGE.camp.nm(e.k)}装好了${sim.modName(e.mod)}`); refresh(); save(); }
     else if (e.t === 'built') { const p = yard.pos(e.k); if (p) yard.dust(p[0], p[1], 22, 80, 1.3); snd.done(); toast(`${PAGE.camp.nm(e.k)}${e.lv > 1 ? ` 升到 ${e.lv} 级` : ' 建造完成'}`); refresh(); save(); } else if (e.t === 'site') refresh();
     else if (e.t === 'folk') scene.refIn(Math.random() * 16 | 0, 1);
     else if (e.t === 'town') { campArt(e.lv, 1); toast(`小营地升到 ${e.lv} 级`); }

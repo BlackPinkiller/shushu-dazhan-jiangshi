@@ -1,5 +1,5 @@
 // 存档。12-26 大改以后另起一份，旧档不读（她说“存档不用适配, 这波是大改”）。只存后勤和进度，战场不存：回来从白天开始
-import { GUN } from './arms.js'; import { SUP } from './support.js'; import { shellGun, twOk, RL } from './goods.js'; import { BLD } from './site.js'; import { nightLen } from './stage.js'; import { partNight } from './sim.js';
+import { GUN } from './arms.js'; import { SUP } from './support.js'; import { atOf, shellGun, twOk, RL } from './goods.js'; import { BLD } from './site.js'; import { nightLen } from './stage.js'; import { partNight } from './sim.js';
 import { SLEN } from './weather.js';
 import { dietGrade } from './meals.js';
 import { existingLand } from './placement.js';
@@ -12,6 +12,17 @@ export const Save = {
     return o; },
   load(d) {
     for (const k of KEYS) if (d[k] !== undefined && k !== 'wx') this[k] = d[k]; this.done = new Set(d.done); if (this.truck) this.done.add('vickers');        /* 12-27 有几个钟头卡车上不带图纸，那时候存的补上 */ d.f?.forEach((q, i) => { if (this.fslots[i]) { this.fslots[i].type = q[0]; this.fslots[i].lv = q[1]; } }); d.sk?.forEach((v, i) => { if (this.slots[i]) this.slots[i].kills = v; }); this._c = null; this.inv = this.inv.filter(q => GUN[q.g] || SUP[q.g]); for (const u of this.ups) if (!BLD[u.k] && u.k !== 'wall') this.ups = this.ups.filter(q => q !== u);
+    // 旧卡车机枪维修单撤掉除锈加时，保留原下单时的工匠加成和已经完成的工时。
+    for (const it of this.inv) if (it.seized) {
+      const j = this.jobs.find(j => j.k === 'fix' && j.u === it.u);
+      if (j) {
+        const normal = j.c.part * 9 * (1 + atOf(it.g) / 60);
+        const extra = j.w * 210 / (normal + 210);
+        j.w -= extra;
+        j.left = Math.max(0, j.left - extra);
+      }
+      delete it.seized;
+    }
     // 旧档里的口粮全是干粮。旧的指定菜有货时继续做，空白菜单默认自动。
     this.lotXY = { ...d.lotXY };
     this.guideV = d.guideV || 1;

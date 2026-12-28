@@ -29,7 +29,23 @@ export const TEMP = {
   owl: REST ? ['夜猫子', '守夜不容易疲劳', { owl: .5 }] : ['夜猫子', '夜间换弹速度 +5%', { rl: .05 }], shy: ['胆小', '前排精准降低，爆头率 +5%', { acc: -.08, hs: .05 }], bold: ['胆大', '不受尖啸影响', { calm: 1 }], keen: ['眼尖', '精准提高', { acc: .06 }], quick: ['手快', '换弹、工作速度 +8%', { rl: .08, spd: .08 }], tough: ['皮实', '受到的伤害 −25%', { tough: .25 }],
   glut: ['贪吃', '吃得多，生命值恢复快', { eat: .5, heal: .3 }], lazy: REST ? ['懒散', '工作速度 −8%，疲劳恢复快', { spd: -.08, rest: .4 }] : ['懒散', '工作速度 −8%，生命值恢复快', { spd: -.08, heal: .3 }], hard: ['勤快', '工作速度 +12%', { spd: .12 }], pal: ['合群', '旁边有鼠鼠时精准提高', { pal: .06 }], lone: ['独来独往', '旁边没有鼠鼠时精准提高', { lone: .1 }], neat: ['细心', '武器耐久下降减慢', { rust: .25 }],
   hasty: ['急性子', '射速 +8%，精准降低', { rof: .08, acc: -.05 }], calm: ['慢性子', '精准提高，射速 −5%', { acc: .09, rof: -.05 }], nose: ['好奇', '探索时物资 +8%', { loot: .08 }], study: ['好学', '经验 +15%', { xp: .15 }] };
-const KEYS = Object.keys(TEMP);
+// 性格保留取舍，适用面窄的专长进中档，跨岗位或收益较高的专长进高档。
+const TALENTS = [
+  ['discipline','shy','bold','glut','lazy','pal','lone','hasty','calm'],
+  ['spray','relief','relay','litShot','owl','keen','neat','nose'],
+  ['thrifty','finish','quick','tough','hard','study']
+];
+const tiers = Object.fromEntries(TALENTS.flatMap((group,i) => group.map(t => [t,i])));
+export const talentTier = id => tiers[id];
+export const talentName = id => ['基础','进阶','高级'][tiers[id]] + '天赋';
+const conflicts = [['spray','discipline'],['spray','thrifty'],['pal','lone'],['shy','bold'],['lazy','hard'],['hasty','calm']];
+export function rollTalents(grade) {
+  const first = grade === 3 ? 2 : grade ? 1 : 0;
+  const second = grade < 2 ? 0 : rand() < (grade === 2 ? .35 : .25) ? 2 : 1;
+  const a = pickOf(TALENTS[first]);
+  const b = pickOf(TALENTS[second].filter(t => t !== a && !conflicts.some(pair => pair.includes(t) && pair.includes(a))));
+  return [a,b];
+}
 // 点点和奶油：头两只来的。样子是照他们自己画的，岗位、职业跟别的鼠鼠一样由她安排
 export const CORE = { dd: { n: '点点', px: { 重机枪: .2 }, tr: ['bold', 'keen'] }, ny: { n: '奶油', px: { 火炮: .2 }, tr: ['glut', 'pal'] } };
 export const K0 = { sniper: 0, rl: 0, rof: 0, acc: 0, spr: 0, rng: 0, dark: 0, mov: 0, elite: 0, air: 0, save: 0, on: 0, wide: 0, mob: 0, pile: 0, slow: 0, calm: 0, first: 0, tough: 0, hs: 0, nerve: 5, pen: 0, jam: 1, heat: 0, cool: 0, side: 0, ldk: 1, gap: 0 };
@@ -66,7 +82,13 @@ export const Rats = {
   ratOf(id) { return id === -1 ? this.me : this.rats.find(r => r.id === id) || null; },
   name1() { const u = new Set([...this.rats, ...this.guests].map(r => r.n)), L = NAMES.filter(n => !u.has(n)); return L.length ? pickOf(L) : pickOf(NAMES) + ((rand() * 90 + 10) | 0); },
   // 来一只：job、h 以前干过什么、干了几个小时
-  ratNew(job = '', h = 0, o = {}) { const a = pickOf(KEYS), b = pickOf(KEYS.filter(k => k !== a && !(TEMP[k][2].spray && (TEMP[a][2].discipline || TEMP[a][2].thrifty) || TEMP[a][2].spray && (TEMP[k][2].discipline || TEMP[k][2].thrifty)) && !(a === 'pal' && k === 'lone') && !(a === 'lone' && k === 'pal') && !(a === 'shy' && k === 'bold') && !(a === 'bold' && k === 'shy') && !(a === 'lazy' && k === 'hard') && !(a === 'hard' && k === 'lazy') && !(a === 'hasty' && k === 'calm') && !(a === 'calm' && k === 'hasty'))); const r = { grade: o.core || o.mil ? 0 : (o.grade ?? rollGrade()), id: ++this.ruid, n: this.name1(), coat: (rand() * COATN) | 0, px: job ? { [job]: h } : {}, sk: [], tr: [a, b], at: '休息', gun: 0, side: 0, en: 100, hp: 100, hurt: 0, kills: 0, day: this.night, ...o }; this.regrade(r); r.mor ??= moraleNeed(r); return r; },
+  ratNew(job = '', h = 0, o = {}) {
+    const grade = o.core || o.mil ? 0 : (o.grade ?? rollGrade());
+    const r = { id: ++this.ruid, n: this.name1(), coat: (rand() * COATN) | 0, px: job ? { [job]: h } : {},
+      sk: [], at: '休息', gun: 0, side: 0, en: 100, hp: 100, hurt: 0, kills: 0, day: this.night,
+      ...o, grade, tr: o.tr ?? rollTalents(grade) };
+    this.regrade(r); r.mor ??= moraleNeed(r); return r;
+  },
   arrival(job, o = {}, rescued = false) {
     const grade = o.grade ?? rollGrade();
     const lv = recruitLevel(grade, rescued ? Math.max(rand(),rand()) : rand());
