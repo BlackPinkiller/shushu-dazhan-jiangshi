@@ -13,6 +13,57 @@ const HOLD = { brood: [470, 300, 92], tower: [400, 260, 92], digm: [200, 200, 20
 const RUN = [1, 1.3, 1.55], QUICK = [1, .82, .66];        // 三段各走多快、平时出招隔多久
 export const BossAct = {
   bossOf(i) { const b = this.boss; return b && !b.bird && b.id === this.id[i] ? b : null; },
+  // 喷火烧死的尸群能把火带到首领脚下，霰弹打碎着火的丧尸也能引燃。
+  // 火势在各喷火手之间共用，离开火场、转阶段都会熄灭。
+  kindleBoss(i, scatter) {
+    const b = this.boss;
+    if (!b?.in || b.bird || b.hide || b.roar > 0 || this.type[i] >= 9 || this.onDeck(i)) return;
+    const s = this.slots[this.by[i] - 1];
+    if (s?.G?.cl !== 'fire') return;
+    const j = this.el.find(j => this.id[j] === b.id && !this.st[j]);
+    if (j === undefined || this.clad(j)) return;
+    const reach = s.K.fx?.hot ? 165 : 125;
+    const dx = this.x[j]-this.x[i], dz = (this.z[j]-this.z[i])*170;
+    if (dx*dx + dz*dz > reach*reach) return;
+    const h = b.hearth ||= { fuel:0, spent:0, tick:0 };
+    if (h.spent>=b.mhp*.07-.001) return;
+    h.fuel = Math.min(8,h.fuel + (scatter ? 1.3 : .8));
+    h.x = this.x[j]; h.z = this.z[j]; h.by = this.by[i]; h.g = s.g;
+  },
+  bossHeat(i,b,dt) {
+    const h = b.hearth;
+    if (!h || h.fuel <= 0) return;
+    if (b.hide || this.clad(i) || Math.hypot(this.x[i]-h.x,(this.z[i]-h.z)*170)>125) {
+      h.fuel = 0;
+      return;
+    }
+    h.fuel = Math.max(0,h.fuel-dt);
+    if ((h.tick -= dt)>0 || h.fuel<1 || b.roar>0) return;
+    h.tick = .5;
+    const d = Math.min(48*h.fuel, b.mhp*.004, (b.mhp*.07-h.spent)/(b.sta>0 ? 1.5 : 1));
+    if (d<=0) return;
+    const wp = this.wp;
+    this.wp = h.g;
+    const damage = this.bossTake(b,this.hp[i],d,'fire');
+    this.wp = wp;
+    h.spent += damage;
+    this.hp[i] -= damage;
+    this.hit[i] = 1;
+    if (h.spent>=b.mhp*.07-.001) h.fuel=0;
+    if (this.hp[i]<=0) {
+      this.by[i] = h.by;
+      this.kill(i,'fire',1);
+      return true;
+    }
+  },
+  // 冲击只能帮助打断蓄力，不能替代主伤害。霰弹和各炮组共享额度。
+  bossShock(b, amount) {
+    const c = b.ch;
+    if (!c || !(amount>0)) return;
+    const used = c.shock || 0;
+    c.shock = Math.min(c.need*.42, used+amount);
+    c.got += c.shock-used;
+  },
   // 正在吼、在蓄力、被打断了：站着不动，平时的招也不出
   bossBusy(b) { return b.roar > 0 || b.sta > 0 || !!b.ch; },
   bossRun(b) { return b.rush > 0 ? 3.4 : RUN[b.ph]; }, bossQ2(i) { const b = this.bossOf(i); return b ? QUICK[b.ph] : 1; },
@@ -32,7 +83,7 @@ export const BossAct = {
   bossCore(i, b, dt) {
     const p = this.bossAt3(i, b), hp = b.hp, H = HEAVY[BKEY[b.k]]; if (b.rush > 0 && (b.rush -= dt) <= 0) b.rush = 0;
     if (!b.in && (b.bird ? p.x < 420 : p.x < Math.min(1000, this.viewR - 90) || p.x < b.hold + 70)) { b.in = 1; this.bossRoar(i, b, 1); }
-    if (b.ph < 2 && hp <= gateOf(b.k)[b.ph] * b.mhp + 1) { b.ph++; b.bigT = Math.min(b.bigT, 5); this.bossRoar(i, b); }
+    if (b.ph < 2 && hp <= gateOf(b.k)[b.ph] * b.mhp + 1) { b.ph++; b.hearth = null; b.bigT = Math.min(b.bigT, 5); this.bossRoar(i, b); }
     if (!b.bird) { const s = 44 * this.gk(); if (b.fx === undefined) b.fx = p.x; if (Math.abs(p.x - b.fx) > s) { b.fx = p.x; if (!b.hide) this.emit('bstep', { x: p.x, z: p.z }); } }
     if (HOLD[BKEY[b.k]]) { b.hold = HOLD[BKEY[b.k]][b.ph]; if (p.x < 125 && !this.bossBusy(b) && (b.claw = (b.claw ?? 1.5) - dt) <= 0) { b.claw = rr(2.8, 3.8); b.hitT = .75; this.bossSlam(p.z, 3, 14, 26, .07); } }
     if (b.hitT > 0) b.hitT -= dt; if (b.roar > 0) { b.roar -= dt; return true; } if (b.sta > 0) { b.sta -= dt; return true; }

@@ -541,6 +541,14 @@ function render(dt) {
   // 碎块跟丧尸一起按远近画
   // 地上的火：一排一排，低的一片打底，中间窜几条高的。站着的丧尸挡在前头，看得见人影
   const fires = () => { const o = [];
+    const h = sim.boss?.hearth;
+    if (h && h.fuel>=1 && !sim.boss.hide && h.spent<sim.boss.mhp*.07) {
+      const scale = .5 + h.fuel/10;
+      o.push({z:h.z, f:()=>{
+        const [x,y] = sxy(h.x,0,h.z);
+        for (let i=-1;i<=1;i++) fire('a0',T*11+i*3+6,x+i*23,y-2,36*scale,(i?42:58)*scale,1,i>0,.05*i,.06*h.z,1);
+      }});
+    }
     for (const P of sim.pools) { const e = Math.min(1, P.t * 3, (P.T - P.t) / 1.8), rows = 7; if (e <= 0) continue; const sd = P.x * 7 | 0;
       for (let r = 0; r < rows; r++) { const dz = ((r + .5) / rows * 2 - 1), z = P.z + dz * P.r / 170 * .94; if (z < 0 || z > 1) continue; const half = P.r * Math.sqrt(1 - dz * dz * .9), l = clamp((z * LANES) | 0, 0, LANES - 1); o.push({ z, f: () => { const n = Math.max(1, Math.round(half * 2 / 46)), put = (x, set, k, w, h, fl, dy = 0, lum = 1) => { if (x > 4) { const [X0, Y0] = sxy(x, Math.max(0, sim.topAt(l, x) - 32), z); fire(set, k, X0, Y0 - 2 + dy, w, h, 1, fl, .07 * Math.sin(T * 1.3 + x), .06 * z, lum); } };
         for (let k = 0; k < n; k++) { const q = rnd(sd + r * 31 + k * 7), g = rnd(sd + r * 17 + k * 23 + 5), c = (k + .5) * 2 / n - 1, m = (.55 + .6 * g) * (1 - .45 * c * c); if (g < .3) continue; put(P.x + c * half + (q - .5) * 26, 'b', T * 10 + q * 20 + k * 6, 72 * (.6 + .5 * q) * e, 25 * m * e * (.94 + .1 * Math.sin(T * 6 + k + r)), k + r & 1, (g - .5) * 15, .82 + .2 * q); }

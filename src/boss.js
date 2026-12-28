@@ -29,7 +29,11 @@ export const Boss = {
   bossStep(dt) {
     if (this.phase !== 'night') return; if (!this.bossUp && this.bossQ.length && this.pt >= this.plan.tH - 9) { this.bossUp = true; this.spawnBoss(this.bossQ[0]); }
     this.hurlStep(dt);
-    const b = this.boss; if (!b) return; if (b.bird) { b.hp = Math.max(0, b.bird.hp); if (b.hp > 0) this.bossCore(-1, b, dt); return; } const i = this.el.find(j => this.id[j] === b.id && !this.st[j]); if (i === undefined) return; b.hp = Math.max(0, this.hp[i]); this.fl[i] = this.tum[i] = 0; if (b.ram) this.bossRam(i, b);
+    const b = this.boss; if (!b) return; if (b.bird) { b.hp = Math.max(0, b.bird.hp); if (b.hp > 0) this.bossCore(-1, b, dt); return; } const i = this.el.find(j => this.id[j] === b.id && !this.st[j]); if (i === undefined) return;
+    this.fl[i] = this.tum[i] = 0;
+    if (b.ram) this.bossRam(i, b);
+    if (b.hearth && this.bossHeat(i,b,dt)) return;
+    b.hp = Math.max(0,this.hp[i]);
     if (b.k === 2 && !this.vr[i] && b.ph > 0) { this.vr[i] = 1; this.emit('gbreak', { x: this.x[i], y: this.y[i], z: this.z[i] }); } if (this.bossCore(i, b, dt)) return;
     if (b.id2) this.boss2Step(i, b, dt); else if (b.k === 0) this.butchStep(i, dt); else if (b.k === 3) this.broodStep(i, dt);
   },

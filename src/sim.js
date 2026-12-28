@@ -95,6 +95,9 @@ export class Sim {
   inL(L, x, y) { if ((L.off || this.dark > 0) && L.hot <= 0) return false; const dx = x - L.x, dy = (y - L.y) * 1.25, r = L.r * (L.hot > 0 ? 1.75 : 1); return dx * dx + dy * dy < r * r; }
   topAt(l, x) { const c = ((x + 620) / COLW) | 0; return c < 0 || c >= NCOL ? 0 : this.top[l * NCOL + c]; }
   kill(i, c, burnt) {
+    if (this.boss && !this.st[i] && (burnt || (this.burn[i]>0 && c==='smg' && GUN[this.wp]?.cl==='shot'))) {
+      this.kindleBoss(i,!burnt);
+    }
     if (this.st[i]) return; const ty = this.type[i], T = TYPES[ty], sun = c === 'sun'; if (this.byMe && this.meK?.lead && (ty > 3 || KD[this.kd[i]]?.el)) { if (!(this.accT > 0)) this.emit('lead', {}); this.accT = 10; }
     this.st[i] = 1; this.ct[i] = 0; this.why[i] = WHY[c] || 1; this.life[i] = this.mi[i] === 255 ? .01 : sun ? rr(.5, 1.3) : this.burn[i] > 0 ? rr(2, 3.4) : rr(6, 10); if (ty === 2) this.life[i] *= 1.2; if (ty === 9 && !sun) { this.st[i] = 0; this.burstBall(i, 0); } if (ty > 9) { this.life[i] = 1.8; this.im[i] = 1 / 400; this.emit(sun ? 'gflee' : 'gdie', { x: this.x[i], y: this.y[i], z: this.z[i], ty }); if (sun) { this.life[i] = 1.8; if (this.boss && this.id[i] === this.boss.id) this.bossGone('sun'); } else if (this.boss && this.id[i] === this.boss.id) this.bossDown(this.x[i], this.y[i], this.z[i]); if (ty === 13 && !sun) for (let q = 0; q < 46 && this.n < this.cap - 300; q++) { const a = rr(0, 6.28), d = Math.sqrt(rand()) * 60, j = this.add(0, this.x[i] + Math.cos(a) * d, clamp((this.z[i] * LANES + rr(-2.6, 2.6)) | 0, 0, LANES - 1)); if (j < 0) break; this.y[j] = this.ay[j] = 60 + Math.sin(a) * d * .8; this.vx[j] = rr(-260, 160); this.vy[j] = rr(0, 220); this.fl[j] = .3; this.tum[j] = GU + rr(.2, 1); } } this.im[i] *= 1.6;
     if (!sun) this.foeDie(this.kd[i] ? KDK[this.kd[i]] : TYK[ty]); const p = T.pay ** .7 * this.partK * (sun ? .4 : 1); this.add1('part', p); this.earned = (this.earned || 0) + p; this.kills++; const f = burnt && this.by[i] ? this.slots[this.by[i] - 1] : null; if (f && f.G) { f.kills++; if (f.K.fx?.refuel) f.ft = Math.max(0, f.ft - .12); c = 'fire'; } if (!sun) { const w = f && f.G ? f.g : this.wp; if (w) this.gunK[w] = (this.gunK[w] || 0) + 1; } if (this.kd[i] && !sun) this.kdDie(i, this.kd[i], c);
@@ -259,7 +262,17 @@ export class Sim {
     let s = this.slots[this.tp[i] - 2]; if (!s) { let d = 1e9, k = 0; const any = this.slots.some(q => q.r && q.row === 'front'); for (const q of this.slots) { if (!q.r || any && q.row !== 'front' || q.row === 'tower') continue; const e = Math.hypot(q.x + 12 - this.x[i], (q.z - this.z[i]) * SHY) + (q.x > this.x[i] ? 40 : 0); if (e < d) { d = e; k = q.i; s = q; } } if (!s) return -this.sp[i] * .5; this.tp[i] = k + 2; this.lane[i] = clamp((s.z * LANES) | 0, 0, LANES - 1); }
     if (!s.r) { this.tp[i] = 1; return 0; } const dx = s.x + 15 - this.x[i]; if (Math.abs(dx) < 9) { const defend = this.defendSlot(s, i); this.wound(s, (this.type[i] === 6 ? 16 : 7) * dt, defend ? 0 : .35); this.hp[i] -= this.mhp[i] * dt / 7; if (this.hp[i] <= 0) this.kill(i, 'melee'); return 0; } return Math.sign(dx) * this.sp[i] * .8;
   }
-  flak(X, Y, R, d) { this.emit('flak', { x: X, y: Y, R }); for (const b of this.air()) { if (b.st >= 8) continue; const e = Math.hypot(b.x + b.z * SHX - X, b.y + b.z * SHY - Y) - (b.king ? 60 : b.v || b.hz ? 16 : 6); if (e < R) this.birdHurt(b, d * (1 - .5 * Math.max(0, e) / R)); } }
+  flak(X, Y, R, d, charge=0) {
+    this.emit('flak', { x: X, y: Y, R });
+    for (const b of this.air()) {
+      if (b.st >= 8) continue;
+      const e = Math.hypot(b.x + b.z * SHX - X, b.y + b.z * SHY - Y) - (b.king ? 60 : b.v || b.hz ? 16 : 6);
+      if (e >= R) continue;
+      // 炸心打在大型目标身上才结算装药。警戒、近炸与精准均不放大这部分。
+      const core = b.king && e<=0 ? Math.min(1800,2100*charge**.85) : 0;
+      this.birdHurt(b, core + d * (1 - .5 * Math.max(0, e) / R));
+    }
+  }
   birdHurt(b, d, c = 'aa') { if (!(d > 0)) return; if (b.hz) return this.hurlHurt(b, d, c); if (b.st >= 8) return; if (b.king && this.boss?.bird === b) d = this.bossTake(this.boss, b.hp, d); b.hp -= d; b.hit = 1; if (b.hp > 0) return; if (b.king) this.bossDown(b.x, b.y, b.z); else if (b.v && b.load >= 0) this.dropOne(b, 0); this.foeDie(b.king ? 'king' : b.gas ? 'float' : b.v ? 'vult' : 'crow'); b.st = 8; b.vx *= .5; b.vy = 60; b.a = rr(-9, 9); this.add1('part', (b.v ? 9 : 2.5) * this.partK); this.kills++; if (this.wp) this.gunK[this.wp] = (this.gunK[this.wp] || 0) + 1; if (c === 'aa' && this.crashK) this.bang(b.x, Math.max(10, b.y - 60), b.z, .3, 300, 'aa'); this.emit('bdie', { x: b.x, y: b.y, z: b.z, v: b.v }); }
   // 场上有诱饵：近的往那儿挤，挤到跟前就围着打转
   lureV(i, m) { const v = this.sp[i] * this.slow[i] * m; for (const L of this.lures) { const d = L.x - this.x[i]; if (Math.abs(d) < 330 && Math.abs(this.z[i] - L.z) < .75) { if (rand() < .02) { const t = clamp((L.z * LANES) | 0, 0, LANES - 1); this.lane[i] += Math.sign(t - this.lane[i]); } return Math.abs(d) < 14 ? 0 : Math.sign(d) * v; } } return -v; }
@@ -278,12 +291,22 @@ export class Sim {
     const odd = this.odd; for (let w = this.B.walk(this.n, this.tick, night ? 1 : 0, lost ? 1 : 0, LU || this.frz ? 1 : 0) - 1; w >= 0; w--) {
       const i = odd[w], ty = type[i]; if (hit[i] > 0) hit[i] -= dt * 5; if (fl[i] > 0) { fl[i] -= dt; if (!st[i]) tum[i] = Math.max(tum[i], GU + .45 + id[i] % 8 * .1); }
       if (tum[i] > 0 && (fl[i] <= 0 && (con[i] || y[i] < r[i] + 6) || st[i])) tum[i] -= dt;      // 没落地之前不算时间：飞着、瘫着、正在爬起来的都不使劲
-      if (burn[i] > 0) { burn[i] -= dt; if (!st[i]) { this.hp[i] -= this.bd[i] * dt; if (this.hp[i] <= 0) this.kill(i, 'fire', 1); else burn[i] = Math.max(burn[i], .4); } }
+      if (burn[i] > 0) {
+        burn[i] -= dt;
+        if (!st[i]) {
+          const b = type[i]>9 && this.bossOf(i);
+          const d = this.bd[i]*dt;
+          this.hp[i] -= b ? (b.hide || this.clad(i) ? 0 : this.bossTake(b,this.hp[i],d,'fire')) : d;
+          if (this.hp[i] <= 0) this.kill(i, 'fire', 1);
+          else burn[i] = Math.max(burn[i], .4);
+        }
+      }
       if (st[i]) { const c = (ct[i] += dt); if (x[i] < 0 && !lost && life[i] - c > .7) life[i] = c + .7; const L = life[i]; if (c >= L) { this.del(i); continue; } if (!(id[i] + this.tick & 3)) r[i] = r0[i] * (1 - .72 * c / L * Math.sqrt(Math.sqrt(c / L))); }
       else if (x[i] + z[i] * SHX > SX) this.kill(i, 'sun');
       let sl = slow[i]; const dead = st[i];
       if (!dead) { let on = false; if (NL) { const X = this.sx(i), Y = this.sy(i); for (let k = 0; k < NL; k++) { const L = LT[k], a = X - L[0], b = (Y - L[1]) * 1.25; if (a * a + b * b < L[2]) { on = true; break; } } } if (on) { eye[i] += dt; if (eye[i] < DAZE) { sl = Math.min(sl, ty === 2 || ty > 8 ? .75 : .42); dz[i] = 1; } else dz[i] = 0; } else { dz[i] = 0; if (eye[i] > 0) eye[i] -= dt * .5; } }
       if (slT[i] > 0) { slT[i] -= dt; sl = Math.min(sl, slK[i]); }
+      if (burn[i]>0 && type[i]<9 && this.by[i]) sl = Math.min(sl,this.slots[this.by[i]-1]?.K?.fx?.hot || 1);
       const top = tp[i]; km[i] = top ? 2 : 0; let A = 0, vX = vx[i], vY = vy[i];
       if (this.frz && !dead) vX *= .8;
       else if (!dead && top === CLB) { if (fl[i] > 0 || x[i] > 60) tp[i] = 0; else { this.climbStep(i, dt); vx[i] = (px[i] - x[i]) / dt; vy[i] = (py[i] - y[i]) / dt; km[i] = 1; cell[i] = lane[i] * NC + (NY - 1) * NX + 1 + (id[i] % 180); continue; } }

@@ -120,7 +120,13 @@ export const Fire = {
         else if(c==='aa' && !['flak36','s60'].includes(this.wp)) d*=pl ? .32 : blast==='core' ? 1.45 : .8;
         else d*=pl?(blast==='core'?1.4:.45):(blast==='core'?2.6:1.2);
       } else if (BLAST.has(c)) d *= pl ? 2 : 3; else if (pl && c !== 'at') { d *= this.ap ? .3 : .04; if (rand() < .3) this.emit('ping', { x: this.x[i], y: this.y[i] + rr(20, this.tall(i) * .8), z: this.z[i] }); } else if (!this.ap && ty !== 11) d *= .3; ix = iy = 0; } else if (ty === 9) { if (BLAST.has(c)) d *= 2; ix *= .1; iy = 0; } }
-    if (ty > 9 && this.boss?.id === this.id[i]) d = this.bossTake(this.boss, this.hp[i], d, c); this.hp[i] -= Math.min(d, 1e6); this.hit[i] = 1; this.vx[i] += ix * this.im[i]; this.vy[i] += iy * this.im[i];
+    if (ty > 9 && this.boss?.id === this.id[i]) {
+      const b = this.boss;
+      d = this.bossTake(b, this.hp[i], d, c);
+      if (b.ch && (c==='ig' || c==='mortar')) this.bossShock(b,d*1.5);
+      if (b.ch && c==='smg' && GUN[this.wp]?.cl==='shot' && this.x[i]<290) this.bossShock(b,d*5);
+    }
+    this.hp[i] -= Math.min(d, 1e6); this.hit[i] = 1; this.vx[i] += ix * this.im[i]; this.vy[i] += iy * this.im[i];
     if (ty !== 3 && ty < 9) this.sever(i, d, c); if (this.exK && ty > 3 && ty < 9 && this.hp[i] < this.mhp[i] * .2 && c === 'hmg') this.hp[i] = -1; if (this.hp[i] > 0) { if (d > 30 && this.im[i] > .5 && ty !== 6 && rand() < .5) this.tum[i] = Math.max(this.tum[i], GU + rr(.2, .7)); return false; }
     this.kill(i, c); return true;
   },
@@ -350,7 +356,12 @@ export const Fire = {
         if (!s.gc) { s.on = 0; s.cd = .16; s.aimT = .2; this.topUp(s, G); return; }
         i = s.gc.i; s.gx = this.x[i]; s.gz = this.z[i]; s.gy = this.mid(i);
       } else {
-        if (s.K.fx?.cross && rand() < .8) i = this.mateT(s, see);
+        if (G.cl==='shot' && this.boss?.ch && !this.boss.bird) {
+          const j = this.el.find(j=>this.id[j]===this.boss.id);
+          if (j!==undefined && !this.st[j] && !this.boss.hide && this.x[j]<290 &&
+              this.groundOK(s,j) && this.sees(j,see)) i=j;
+        }
+        if (i<0 && s.K.fx?.cross && rand() < .8) i = this.mateT(s, see);
         if (i < 0 || !this.groundOK(s, i)) {
           this.apNow = A.ap;
           i = G.line === 'snipe' ? this.bigOne(s) : this.pick(see, fireLimit(this, G, A, s.K), G.rpm > 700 ? 22 : 40, s.bn % G.bst ? s.nx : 0, s.K.mob ? 1 : 0, s);
@@ -398,7 +409,18 @@ export const Fire = {
         fly = path.time; arc = path.drop / 4; y1 -= path.miss;
       }
       if (tr) this.emit('shot', { i: s.i, g: G.id, x0, y0, x1, y1, h, hx, hy, p: A.dep || 0, m: A.mark ? 1 : 0, th, hz, fly, arc, trace, sh:A.shot ? 1 : 0 }); };        // h：打到什么（见 mat），-1 没打到东西、0 地上、4 鸟。th：1 穿过头一只、2 从最后一只身上也穿出去了
-    if (b) { const X = b.x + b.z * SHX, Y = b.y + b.z * SHY, k = (A.air || 1) * (1 + s.K.air) * (this.warnT > 0 ? 1.35 : 1); if (aa && (A.W || A.N)) { const jx = rr(-26, 26) / k, jy = rr(-22, 22) / k; this.airRound(s,G,A,b,fx,{x:b.x+jx, y:b.y+jy, blast:(waveR(A.W)+10+A.N*.05)*Math.sqrt(k), damage:95*k}); } else if (rand() < (b.hz ? .16 : aa || A.shot ? .3 : .16) * k) { this.airRound(s,G,A,b,fx,{damage:A.dep/13*(A.shot ? 3 : 1)}); } else fx(X + rr(-24, 24), Y + rr(-20, 20)); return; }
+    if (b) {
+      const X = b.x + b.z * SHX, Y = b.y + b.z * SHY;
+      const k = (A.air || 1) * (1 + s.K.air) * (this.warnT > 0 ? 1.35 : 1);
+      if (aa && (A.W || A.N)) {
+        const jx = rr(-26,26)/k, jy = rr(-22,22)/k;
+        const blast = (waveR(A.W)+10+A.N*.05)*Math.sqrt(k)*(s.K.fx?.prox ? 1.25 : 1);
+        this.airRound(s,G,A,b,fx,{x:b.x+jx,y:b.y+jy,blast,damage:95*k});
+      } else if (rand() < (b.hz ? .16 : aa || A.shot ? .3 : .16) * k) {
+        this.airRound(s,G,A,b,fx,{damage:A.dep/13*(A.shot ? 3 : 1)});
+      } else fx(X + rr(-24, 24), Y + rr(-20, 20));
+      return;
+    }
     if (aa) { const x = s.gx, l = clamp((s.gz * LANES) | 0, 0, LANES - 1); if (A.dep) {
         if(G.line==='aa' && i>=0 && this.type[i]>=2 && this.groundOK(s,i))
           return this.round(s,G,A,i,fx,{explosive:!!(A.W||A.N)});

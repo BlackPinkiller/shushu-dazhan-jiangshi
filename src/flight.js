@@ -54,7 +54,7 @@ export const Flight = {
         const b = q.air, X = x + z * SHX, Y = y + z * SHY;
         const previous = this.wp;
         this.wp = G.id;
-        if (q.blast) this.flak(X,Y,q.blast,q.damage);
+        if (q.blast) this.flak(X,Y,q.blast,q.damage,A.W);
         else if (!(b.st >= 8) && this.air().includes(b) &&
           Math.hypot(b.x + b.z * SHX - X, b.y + b.z * SHY - Y) <= (b.king ? 65 : b.hz ? 32 : 26)) {
           if (b.king && s.i < 0) this.bossPoke(-1,G,b);
