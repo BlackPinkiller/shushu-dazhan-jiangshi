@@ -1,5 +1,5 @@
 // 探索页：战术地图、选地点、编队装补给、路上走到哪了、战报。一趟按夜走，出门以后夜夜都有新的一段
-import { $, $$, el, S, SZ, AS, im, R, NM, ME, face, bodyOf, tallOf, page, PG, go, cur, pop, toast, hintOff, rc, pt, clamp, num, have, PIC, GN, TIPS, row, pickRat, lvOf, picOf, hooks, fly, shakeE, st, CN, bestIt, refresh, can1 } from './uikit.js';
+import { $, $$, el, S, SZ, AS, im, R, NM, ME, face, bodyOf, tallOf, page, PG, go, cur, pop, toast, hintOff, rc, pt, clamp, rewardEntries, rewardQty, have, PIC, GN, TIPS, row, pickRat, lvOf, picOf, hooks, fly, shakeE, st, CN, bestIt, refresh, can1 } from './uikit.js';
 import { dishName } from './meals.js';
 import { PLACE, KIT, SPIRIT, CART, CARTS, KITC, KNOW, SURE, RICH, sureOf, richOf, guess, load, room, legs } from './scout.js'; import { nameOf, clsOf, jobOf, heavy } from './goods.js'; import { kgOf } from './squad.js'; import { snd } from './audio.js';
 const GL = { dock: 'M32 24V45M32 24a3.500 3.500 0 1 0-.1 0M25 29h14M20 36c1 6 6 9 12 9s11-3 12-9M20 36l-2 4M44 36l2 4', range: 'M32 21a11.500 11.500 0 1 0 .1 0M32 27a5.500 5.500 0 1 0 .1 0M32 16v6M32 43v6M15 32.500h6M43 32.500h6', field: 'M32 19c2 0 2.500 2 2.500 4v5l10 7v3l-10-3v6l3.500 3v2l-6-1.500-6 1.500v-2l3.500-3v-6l-10 3v-3l10-7v-5c0-2 .5-4 2.500-4z', lab: 'M28 20h8M29.500 20v9L21 42.500c-1 2 0 3 2 3h18c2 0 3-1 2-3L34.500 29v-9M25.500 37h13', village: 'M19 42V32l7-6 7 6v10zM33 33l5-4 6 5v8h-11M24 42v-6h4v6', farm: 'M20 42V29l12-8 12 8v13zM26 42V32h12v10M26 32l12 10M38 32 26 42', gas: 'M23 43V22h12v21zM26 26h6v5h-6zM35 31h3v7a2.4 2.4 0 0 0 4.6 0V28l-4-4M21 43h16', market: 'M18 23h4.500l4 13.500h13l3.500-9.500H24.500M28.500 41.500a1.700 1.700 0 1 0 .1 0M38 41.500a1.700 1.700 0 1 0 .1 0', post: 'M27 43l2.500-14h5L37 43M28 37h8M25 29h14l-1.500-7h-11zM32 22v-5l6 2-6 2', police: 'M32 20l11 4v8c0 6-5 10-11 12-6-2-11-6-11-12v-8zM32 26l1.800 3.800 4 .5-3 2.800.8 4-3.600-2-3.600 2 .8-4-3-2.800 4-.5z', store: 'M22 43l12-13M29 25l9 9 4-4-6-3-3-6zM42 43 31 31M22 22l6 6M20 25l5-5', clinic: 'M28.500 21h7v7.500H43v7h-7.500V43h-7v-7.500H21v-7h7.500z', school: 'M32 26c-4-3-8-3.500-12-2.500V40c4-1 8-.5 12 2.500 4-3 8-3.500 12-2.500V23.500c-4-1-8-.5-12 2.500zM32 26v16.500M23.500 29c2 0 4 .3 5.500 1M23.500 34c2 0 4 .3 5.500 1M40.500 29c-2 0-4 .3-5.500 1', rail: 'M26 44l3.500-24M38 44l-3.500-24M23.500 39h17M25 32h14M27 25.500h10', quarry: 'M22 43 39 26M27 21c6-1 14 5 16 16-4-6-10-11-16-16zM36 23l6 6', depot: 'M20 28h24v14H20zM20 33h24M28 28v-5h8v5M30 33v4h4v-4' };
@@ -20,15 +20,41 @@ export function journalLines(log, team, pl, key) {
       case 'recall': add('收到召回命令，带上东西往回走。', 'gd'); break;
       case 'arrive': add(uq('ar', [`看见${P0}了。${A}先摸过去绕了一圈，回来比了个手势。`, `到${P0}，天还没黑。大家趴在沟里看了一刻钟才动。`, `${P0}到了，外头停着几辆烧空的车。`])); break;
       case 'sneak': add(uq('sn', [`路上有一群，${A}打手势让大家趴下，等它们过去。`, '绕开了一群丧尸，多走了一公里。', '听见前面有动静，贴着树篱过去的，没开枪。', '桥底下蹲着几只，从上头轻轻走过去的。', `${A}闻着味儿不对，换了条路。`])); break;
-      case 'road': add(uq('rd', [`半路撞上一群，打了一阵，放倒 ${k} 只。`, `${A}踩响了一个铁桶，惊动了路边的，打死 ${k} 只才脱身。`, `拐弯碰了个正着，放倒 ${k} 只，没恋战。`, `后头一直有东西跟着，掉头打了一仗，放倒 ${k} 只。`])); if (e.pick) add(uq('pr', [`路边翻倒的车里还有${pc}，捎上了。`, `打完在沟里捡到${pc}。`, `${A}顺手从一辆车上卸下${pc}。`])); break;
-      case 'search': { const sp = spotN(pl), L = [...new Set([...(e.loot || []).map(q => uq('l' + q, LOOT[q])), pc])].filter(Boolean).slice(0, 4), h = e.hv || e.miss || hoard; const f = L.length ? `翻出${L.join('、')}。` : h ? '' : '翻了半天，什么也没有。'; add((e.quiet ? uq('sq', [`${sp}里没动静，`, `摸进${sp}，没惊动谁，`, `${A}打头进了${sp}，`, `${sp}里乱糟糟的，`, `${sp}里黑漆漆的，打着手电找，`]) : uq('sf', [`${sp}里有东西，打了一阵，放倒 ${k} 只，`, `${sp}里堵着一屋子，放倒 ${k} 只，`, `刚进${sp}就响了枪，放倒 ${k} 只，`, `清${sp}花了半个钟头，放倒 ${k} 只，`])).replace(/，$/, f ? '，' : '。') + f);
+      case 'road':
+        add(k > 0 ? uq('rd', [`半路撞上一群，打了一阵，放倒 ${k} 只。`, `${A}踩响了一个铁桶，惊动了路边的，打死 ${k} 只才脱身。`, `拐弯碰了个正着，放倒 ${k} 只，没恋战。`, `后头一直有东西跟着，掉头打了一仗，放倒 ${k} 只。`]) :
+          uq('rd0', [`半路撞上一群，${A}招呼大家钻进路边的沟，绕了过去。`, '后头有丧尸追着，拐了几道弯才甩掉。']));
+        if (e.pick) add(uq('pr', [`路边翻倒的车里还有${pc}，捎上了。`, `在沟里捡到${pc}。`, `${A}顺手从一辆车上卸下${pc}。`]));
+        break;
+      case 'search': { const sp = spotN(pl), L = [...new Set([...(e.loot || []).map(q => uq('l' + q, LOOT[q])), pc])].filter(Boolean).slice(0, 4), h = e.hv || e.miss || hoard;
+        const f = L.length ? `翻出${L.join('、')}。` : h ? '' : '翻了半天，什么也没有。';
+        const start = e.quiet ? uq('sq', [`${sp}里没动静，`, `摸进${sp}，没惊动谁，`, `${A}打头进了${sp}，`, `${sp}里乱糟糟的，`, `${sp}里黑漆漆的，打着手电找，`]) :
+          k > 0 ? uq('sf', [`${sp}里有东西，打了一阵，放倒 ${k} 只，`, `${sp}里堵着一屋子，放倒 ${k} 只，`, `刚进${sp}就响了枪，放倒 ${k} 只，`, `清${sp}花了半个钟头，放倒 ${k} 只，`]) :
+          uq('sf0', [`趁丧尸被引开，搜了搜${sp}，`, `${sp}那边有动静，${A}赶紧翻了一圈，`]);
+        add(start.replace(/，$/, f ? '，' : '。') + f);
         if (hoard) add(`${uq('bg' + hoard, HOARD[hoard] || ['找到一大批物资'])}，来回搬了好几趟。`, 'au');
         if (e.hv || e.miss) { const h = e.hv || e.miss, H = HV[h.of] || HV.light; add(h.t === 'bp' ? `柜子里压着一卷图纸，${B}展开看，是${H[0]}的。` : h.t === 'whole' ? `最里头盖着一块油布，底下是一${H[2]}${H[0]}，好的。` : `角落里躺着一${H[2]}${H[0]}，${pk_(BRK).replace('枪管', H[2] === '门' ? '炮管' : '枪管')}。`, 'au'); if (e.miss) add('太沉，装不下，做了个记号。', 'bad'); else if (h.t !== 'bp') add(h.of === 'light' ? `${A}背上了。` : `${A}和${B}一前一后抬了出来。`); } if (e.who === 1) add(uq('wh', [`楼上躲着一只鼠，饿得站不稳，跟着一起走了。`, '柜子后面缩着一只鼠，听见说话声才敢出来，跟着一起走了。']), 'gd'); break; }
-      case 'push': { const sp = spotN(pl); add(uq('pu', [`${sp}里太多了，放倒 ${k} 只还在往外涌，退了出来。`, `${sp}没进得去，堵在门口打了 ${k} 只，换个地方。`, `${sp}的楼梯让它们占着，打掉 ${k} 只，不值当，撤。`]), 'bad'); if (pc) add(`退出来的时候顺走了${pc}。`); break; }
-      case 'raid': add(uq('ra', [`半夜营地被摸了，${A}先开的枪，守到天亮，打死 ${k} 只。`, `后半夜来了一拨，围着火堆打，放倒 ${k} 只。`]), 'bad'); if (pc) add(`天亮在外头捡到${pc}。`); break; case 'rest': add(`${typeof e.who === 'string' ? e.who : A}在帐篷里躺了一夜，能走了。`); break;
+      case 'push': {
+        const sp = spotN(pl);
+        add(k > 0 ? uq('pu', [`${sp}里太多了，放倒 ${k} 只还在往外涌，退了出来。`, `${sp}没进得去，堵在门口打了 ${k} 只，换个地方。`, `${sp}的楼梯让它们占着，打掉 ${k} 只，不值当，撤。`]) :
+          uq('pu0', [`去${sp}的路被丧尸堵死了，只好往回退。`, `刚靠近${sp}，丧尸就围了上来。${A}喊了声撤。`, `${sp}那边试了两回都没能挤过去，换个地方。`]), 'bad');
+        if (pc) add(`退出来的时候顺走了${pc}。`);
+        break;
+      }
+      case 'raid':
+        add(k > 0 ? uq('ra', [`半夜营地被摸了，${A}先开的枪，守到天亮，打死 ${k} 只。`, `后半夜来了一拨，围着火堆打，放倒 ${k} 只。`]) :
+          uq('ra0', ['半夜有丧尸摸到营地边上，只好连夜换了地方。', '火堆引来了丧尸，赶紧踩灭了火，摸黑躲到天亮。']), 'bad');
+        if (pc) add(`天亮在外头捡到${pc}。`);
+        break;
+      case 'rest': add(`${typeof e.who === 'string' ? e.who : A}在帐篷里躺了一夜，能走了。`); break;
       case 'hungry': add(e.h > 1 ? uq('hu', ['又是空着肚子走的一夜，都没力气说话。', '挖了几把野菜煮汤。', '还是没吃的，走一会儿歇一会儿。']) : '口粮没了，勒紧裤带接着走。', 'bad'); break; case 'turn': add(e.why === 'food' ? '口粮见底，没到地方就掉头了。' : '伤了好几只，没到地方就掉头了。', 'bad'); break;
       case 'leave': add({ hurt: '伤员走不快，不搜了，往回走。', ammo: '弹匣快空了，往回走。', food: '口粮只够回去的，走。', full: '背包都满了，回家。', hard: '里头太多，打不进去，往回走。' }[e.why] || '往回走。'); break;
-      case 'rout': add(uq('ro', [`被围住了，放倒 ${k} 只，扔了${e.drop > .45 ? '一半东西' : '些东西'}才冲出来。`, `前后都是丧尸，打掉 ${k} 只撕开一道口子，背包丢了${e.drop > .45 ? '一半' : '两个'}。`, `被追了几百米，放倒 ${k} 只，跑的时候${e.drop > .45 ? '东西掉了一半' : '掉了些东西'}。`, `退路给堵了，打光两个弹匣，放倒 ${k} 只才冲出来，东西没全带上。`]) + (e.lost ? `跑散了，${e.lost}没跟上。` : ''), 'bad'); break; }
+      case 'rout': {
+        const escape = k > 0 ? uq('ro', [`被围住了，放倒 ${k} 只，扔了${e.drop > .45 ? '一半东西' : '些东西'}才冲出来。`, `前后都是丧尸，打掉 ${k} 只撕开一道口子，背包丢了${e.drop > .45 ? '一半' : '两个'}。`, `被追了几百米，放倒 ${k} 只，跑的时候${e.drop > .45 ? '东西掉了一半' : '掉了些东西'}。`, `退路给堵了，打光两个弹匣，放倒 ${k} 只才冲出来，东西没全带上。`]) :
+          uq('ro0', ['眼看就要被围住，趁街口还有条缝，赶紧挤了出去。', '退路被堵了，翻过两道矮墙才甩掉它们。']);
+        add(escape + (e.lost ? `跑散了，${e.lost}没跟上。` : ''), 'bad');
+        break;
+      }
+    }
     // 打仗的零碎：照明弹、炸药、重型是谁放倒的、谁打得最多、弹打光了
     if (!giants && hoard && e.hb && e.hg) add(`${e.hb}用${nameOf(e.hg)}打倒了巨汉。`);
     else if (giants) add(uq(inn ? 'bg' : 'bo', [`${inn ? '里头有' : '冲出来'}${giants > 1 ? CN[Math.min(10, giants)].replace('二', '两') + '只' : '一只'}巨汉，${e.hb || A}端着${nameOf(e.hg)}打倒的。`, `${inn ? '巨汉撞塌了半堵墙' : '巨汉撞翻了一辆车'}，${e.hb || A}的${nameOf(e.hg)}没停，打到它不动为止。`, `${e.hb || A}盯着巨汉的脑袋打，${nameOf(e.hg)}换了好几回弹。`])); else if (e.by && e.bg && k > 14 && rn() < .4) add(uq('by', [`多半是${e.by}那把${nameOf(e.bg)}打的。`, `${e.by}守在前头，${nameOf(e.bg)}枪管都烫手了。`, `${e.by}换弹的时候，别的几只在旁边顶着。`])); if (e.dry) add(uq('dr', ['弹打光了，都掏出了手枪。', '最后一箱弹也空了，靠手枪顶着。']), 'bad');
@@ -87,7 +113,7 @@ export const initMap = () => {
   // 有备用的枪才换得上；换下来的放回武器库
   const gunPick = (i, at) => { const r = R(i), pwG = g => S.gunFit(r, bestIt(r, g)?.u || 0, pl), now = heavy(S.gid(r)) ? S.sid(r) : S.gid(r), L = [...new Set(S.freeIt(q => !heavy(q.g) && clsOf(q.g) !== 'fire').map(q => q.g))].sort((a, b) => pwG(b) - pwG(a)).slice(0, 7), A = [now, ...L.filter(g => g !== now), ...(now === 'c96' ? [] : ['c96'])]; gp.innerHTML = `<header>${face(i)}<b>${r.n}</b></header>` + A.map(g => { const on = g === now, j = jobOf(g); return `<button data-g="${g}" data-t="gun:${g}" data-s="r" class="${on ? 'on' : ''}">${im(picOf(g))}<span><b>${nameOf(g)}</b><small>${j} ${lvOf(i, j)} 级　${kgOf(g)} 公斤　${on ? '已装备' : g === 'c96' ? '初始武器' : '备用 ' + S.freeIt(g).length}</small></span></button>`; }).join(''); gp.style.left = clamp(at - 60, 96, 700) + 'px'; gp.classList.add('on'); $$('button', gp).forEach(b => b.onclick = e => { e.stopPropagation(); const g = b.dataset.g; if (g !== now) { const side = heavy(S.gid(r)) ? 1 : 0; if (g === 'c96') S.unequip(r, side); else S.equip(r, bestIt(r, g)?.u, side); } gp.classList.remove('on'); auto(); }); };
   pop(gp, () => gp.classList.remove('on'), t => t.closest('.g'));
-  const foodList = food => Object.entries(food || {}).map(([c, v]) => dishName(c) + (v < .005 ? '不足 0.01' : ' ×' + +v.toFixed(2)));
+  const foodList = food => rewardEntries(food).map(([c, v]) => dishName(c) + ' ' + rewardQty(v));
   const kitTip = k => {
     if (k === 'food') {
       const list = foodList(S.foodPack(pack.kit.food || 0));
@@ -171,7 +197,12 @@ export const initMap = () => {
   const END = { recall: '已召回', lost: '队员失踪', break: '撤退', early: '提前返回', ok: '探索完成' };
   const report = () => { const G = q_().res; if (!G) return; recall.hidden = true; note.classList.remove('on'); tray.classList.remove('on'); const ln = journalLines(G.log, G.team.map(t => t[1]), G.pl, (G.c0 || 0) + si * 977 + 3); const returned = foodList(G.returned);
     if (returned.length) ln.push(['剩余口粮 ' + returned.join('、'), 'gd', 'store']);
-    if (G.hens) ln.push([`谷仓后头还有${G.hens > 1 ? '两只' : '一只'}母鸡，装进背包带走，叫了一路。`, 'gd', 'find']); ln.push([{ ok: '都回来了。', recall: '小队已按命令回营。', early: '没搜完就回来了。', break: '跑回来了，丢了些东西。', lost: `回来了，少了${G.lost || '一只'}。` }[G.end], G.end === 'lost' || G.end === 'break' ? 'bad' : 'gd', 'home']); const L = Object.entries(G.got).sort((a, b) => b[1] - a[1]), bad = G.bad.map(b => b[0]).filter(n => n !== G.lost), card = () => { endb.innerHTML = `<h3>${END[G.end]}<small>${G.nights} 夜　击杀 ${G.kill}${bad.length ? `　受伤 ${bad.join('、')}` : ''}${G.clue ? `　线索：${S.nameP(G.clue)}` : ''}</small></h3><div class="ld">${L.map(([k, n]) => `<div data-t="res:${k}">${im(PIC[k])}${GN[k]}<b class="n"> ×${num(n)}</b></div>`).join('')}${(G.big || []).map(([k, n]) => `<div class="hv rr" data-t="res:${k}">${im(PIC[k])}<span>${GN[k]}<b class="n"> ×${num(n)}</b></span><small>大批</small></div>`).join('')}${G.hv.map(([t, id]) => `<div class="hv rr ${t === 'broke' ? 'brk' : ''}" data-t="gun:${id}">${im(t === 'bp' ? 'i_roll' : picOf(id))}${nameOf(id)}<small>${{ broke: '损坏', whole: '', bp: '图纸' }[t]}</small></div>`).join('')}${G.hens ? `<div class="hv" data-t="txt:母鸡|每日鸡蛋 +1">${im('f_egg')}母鸡<b class="n"> ×${G.hens}</b></div>` : ''}${G.who.map(([id, n, t]) => `<div class="hv ${t === 'sci' || t === 'doc' ? 'rr' : ''}" data-t="rat:${id}">${face(id)}${n}<small>${{ sci: '科学家', doc: '医生', back: '归队' }[t] || '新成员'}</small></div>`).join('')}${L.length || G.big?.length || G.hv.length || G.who.length || G.hens ? '' : '<div style="font-size:19px;align-self:center">没有获得物资</div>'}</div><div style="display:flex;gap:26px;align-items:center"><button class="btn">确定</button><button class="b2">再次出发</button></div>`; endb.classList.add('on'); const [a, b] = $$('button', endb), done = () => { q_().res = null; tabs(); }; a.onclick = () => { done(); rst(); }; b.onclick = () => { done(); endb.classList.remove('on'); jr.classList.remove('on'); pl = G.pl; prep(); }; };
+    if (G.hens) ln.push([`谷仓后头还有${G.hens > 1 ? '两只' : '一只'}母鸡，装进背包带走，叫了一路。`, 'gd', 'find']); ln.push([{ ok: '都回来了。', recall: '小队已按命令回营。', early: '没搜完就回来了。', break: '跑回来了，丢了些东西。', lost: `回来了，少了${G.lost || '一只'}。` }[G.end], G.end === 'lost' || G.end === 'break' ? 'bad' : 'gd', 'home']);
+    const L = rewardEntries(G.got).sort((a, b) => b[1] - a[1]), big = rewardEntries(G.big);
+    const bad = G.bad.map(b => b[0]).filter(n => n !== G.lost);
+    const card = () => {
+      endb.innerHTML = `<h3>${END[G.end]}<small>${G.nights} 夜${G.kill > 0 ? `　击杀 ${G.kill}` : ''}${bad.length ? `　受伤 ${bad.join('、')}` : ''}${G.clue ? `　线索：${S.nameP(G.clue)}` : ''}</small></h3><div class="ld">${L.map(([k, n]) => `<div data-t="res:${k}">${im(PIC[k])}${GN[k]}<b class="n"> ${rewardQty(n)}</b></div>`).join('')}${big.map(([k, n]) => `<div class="hv rr" data-t="res:${k}">${im(PIC[k])}<span>${GN[k]}<b class="n"> ${rewardQty(n)}</b></span><small>大批</small></div>`).join('')}${G.hv.map(([t, id]) => `<div class="hv rr ${t === 'broke' ? 'brk' : ''}" data-t="gun:${id}">${im(t === 'bp' ? 'i_roll' : picOf(id))}${nameOf(id)}<small>${{ broke: '损坏', whole: '', bp: '图纸' }[t]}</small></div>`).join('')}${G.hens ? `<div class="hv" data-t="txt:母鸡|每日鸡蛋 +1">${im('f_egg')}母鸡<b class="n"> ×${G.hens}</b></div>` : ''}${G.who.map(([id, n, t]) => `<div class="hv ${t === 'sci' || t === 'doc' ? 'rr' : ''}" data-t="rat:${id}">${face(id)}${n}<small>${{ sci: '科学家', doc: '医生', back: '归队' }[t] || '新成员'}</small></div>`).join('')}${L.length || big.length || G.hv.length || G.who.length || G.hens ? '' : '<div style="font-size:19px;align-self:center">没有获得物资</div>'}</div><div style="display:flex;gap:26px;align-items:center"><button class="btn">确定</button><button class="b2">再次出发</button></div>`;
+      endb.classList.add('on'); const [a, b] = $$('button', endb), done = () => { q_().res = null; tabs(); }; a.onclick = () => { done(); rst(); }; b.onclick = () => { done(); endb.classList.remove('on'); jr.classList.remove('on'); pl = G.pl; prep(); }; };
     endb.classList.remove('on'); const k = G, skip = $('.skip', jr); skip.textContent = '跳过'; let d = 0; const end = () => { if (d++) return; skip.textContent = '收起'; skip.onclick = rst; card(); }; skip.onclick = () => { clearTimeout(P.tm); jour(ln, k, $('h3', jr).innerHTML); $('.tx', jr).scrollTop = 1e6; end(); }; jour(ln, k, `${nq(q_())}<small>${G.nights} 夜</small>`, jk !== k).then(() => { if (jk === k && jr.classList.contains('on')) end(); }); };
   const along = (W, u) => { const Pt = W.map(XY), D = [0]; for (let i = 1; i < Pt.length; i++) D.push(D[i - 1] + Math.hypot(Pt[i][0] - Pt[i - 1][0], Pt[i][1] - Pt[i - 1][1])); const d = clamp(u, 0, 1) * D[D.length - 1]; let i = D.findIndex(v => v >= d); if (i < 1) i = 1; const t = (d - D[i - 1]) / (D[i] - D[i - 1] || 1); return [Pt[i - 1][0] + (Pt[i][0] - Pt[i - 1][0]) * t, Pt[i - 1][1] + (Pt[i][1] - Pt[i - 1][1]) * t]; };
   // 地图上的小队：按夜数走到哪一段，几张脸挤在一起

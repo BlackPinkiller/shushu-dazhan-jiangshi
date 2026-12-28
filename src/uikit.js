@@ -30,6 +30,10 @@ export const bgx = n => `<div class="bgx">${['', 'u', 'd', 'l', 'r'].map(k => im
 // ---- 材料 ----
 export const PIC = { wood: 'i_wood', food: 'i_food', part: 'i_part', ammo: 'i_ammo', shell: 'i_shell', med: 'i_med', seed: 'i_seeds', fuel: 'i_fuel', book: 'i_book', build: 'i_brick' }, GN = RES;
 export const have = k => Math.floor(S.amountOf(k) + 1e-6), num = v => v >= 1e5 ? fmt(v) : Math.round(v).toLocaleString();
+// 仓库快满时可能只收得下零头。过滤空项和浮点误差，保留实际入库量。
+export const rewardEntries = items => (Array.isArray(items) ? items : Object.entries(items || {})).filter(([, n]) => n > 1e-8);
+export const rewardQty = (n, sign = '×') => n < .005 ? '不足 0.01' : sign + (n >= 1e5 ? fmt(n) : Number(n.toFixed(2)).toLocaleString());
+export const rewardText = items => rewardEntries(items).filter(([k]) => GN[k]).map(([k, n]) => `${GN[k]} ${rewardQty(n, '+')}`).join('　');
 const WHENCE = { wood: '来源：伐木、探索', food: '来源：伙房、探索', part: '来源：击杀丧尸、探索', ammo: '来源：工坊、探索', shell: '来源：工坊、探索', med: '来源：探索', seed: '来源：探索', book: '来源：探索', fuel: '来源：探索', build: '来源：探索' }, WHITHER = { wood: '用途：建造、制造', food: '用途：伙食、探索补给', part: '用途：制造、维修、升级建筑', ammo: '用途：所有枪械（手枪除外）、探索补给', shell: '用途：防空炮、火炮、支援', med: '用途：治疗、探索补给', seed: '用途：种植', book: '用途：研究高级项目', fuel: '用途：卡车、燃烧桶、飞机支援', build: '用途：升级建筑、重武器' };
 // 弹药：墙上这些武器打一夜用多少、够打几夜。食物：在家的鼠鼠一天做多少、吃多少，现有成菜和干粮够吃几天
 export const eatTx = () => { const v = S.eatN(); return v % 1 > .05 && v < 100 ? v.toFixed(1) : num(v); };

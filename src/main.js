@@ -9,7 +9,7 @@ import { BOSS, bossAt } from './boss.js'; import { Bodies, NP } from './body.js'
 import { Title } from './title.js'; import { Scene } from './scene.js'; import { Sky } from './sky.js'; import { WX } from './weather.js'; import { Yard } from './yard.js'; import { EDGE, CAMV } from './lot.js'; import { AIMS } from './muzzle.js';
 import { VILLAGE } from './map.js';
 import { snd } from './audio.js'; import { safe, note } from './guard.js';
-import { AS, loadKit, initKit, fit, go, cur, menu, menuOn, toast, refresh, PG as PAGE, DOCK, back, DG, POP, tim, num, GN, dockOn, wallOf, bdOn } from './uikit.js';
+import { AS, loadKit, initKit, fit, go, cur, menu, menuOn, toast, refresh, PG as PAGE, DOCK, back, DG, POP, tim, rewardText, dockOn, wallOf, bdOn } from './uikit.js';
 import { Hud, initHud, aim } from './uihud.js'; import { initRats } from './uirats.js'; import { initShop } from './uishop.js'; import { initLab } from './uilab.js'; import { initMap } from './uimap.js'; import { initCamp } from './uicamp.js'; import { initMenu } from './uimenu.js';
 import { nameOf, QN, heavy } from './goods.js'; import { SUB } from './stage.js'; import { FOES } from './foe.js'; import { seasonOf } from './weather.js';
 const Q = new URLSearchParams(location.search), $ = s => document.querySelector(s), rr = (a, b) => a + (b - a) * Math.random();
@@ -147,7 +147,7 @@ function away(at, o = gone(at)) {
     }
     if (cur === 'night') go('day');
   }
-  dayMark(); refresh(); campArt(sim.townLv); const g = Object.entries(o.got).filter(q => q[1] > 0 && GN[q[0]]).map(([k, v]) => `${GN[k]} +${num(v)}`), L = [g.join('　'), o.aid > 0 ? '缺粮时领到了接济干粮' : '', o.rats > 0 ? `新来 ${o.rats} 只鼠鼠` : '', o.done.length ? `研究完成：${o.done.map(k => sim.labName(k)).join('、')}` : '', o.made.length ? `制造完成：${o.made.map(nameOf).join('、')}` : ''].filter(Boolean); Hud.say(`离开 ${tim(o.t)}`, L.join('<br>'), 7, 'sun_'); save(); }
+  dayMark(); refresh(); campArt(sim.townLv); const L = [rewardText(o.got), o.aid > 0 ? '缺粮时领到了接济干粮' : '', o.rats > 0 ? `新来 ${o.rats} 只鼠鼠` : '', o.done.length ? `研究完成：${o.done.map(k => sim.labName(k)).join('、')}` : '', o.made.length ? `制造完成：${o.made.map(nameOf).join('、')}` : ''].filter(Boolean); Hud.say(`离开 ${tim(o.t)}`, L.join('<br>'), 7, 'sun_'); save(); }
 let res0 = null; const dayMark = () => { const now = { ...sim.res, food: sim.amountOf('food') }; if (res0) { game.inY = {}; for (const k in now) game.inY[k] = Math.max(0, now[k] - res0[k]); } res0 = now; };        // 一天多了多少，悬停在材料上看得到
 canvas.addEventListener('webglcontextlost', () => { save(); note('显卡连接中断，画面无法显示', '重新载入后恢复', 1); });
 let hid = 0;
@@ -201,7 +201,7 @@ function onEvents() {
     else if (e.t === 'bosshit') { snd.howl(1); cam.sh = Math.max(cam.sh, 11); }
     else if (e.t === 'bossbreak') { const k = sim.gk(), [x, y] = sxy(e.x - 10, e.y + (e.i === undefined ? 0 : 110 * k), e.z); snd.thud(700); snd.howl(); cam.sh = Math.max(cam.sh, 7); flash(x, y, 190, [1, .86, .6], 2.2, .16); part({ k: 'wv', x, y, life: .35, r: 170, w: 5 }); for (let i = 0; i < 14; i++) part({ k: 'ch', x: x + rr(-24, 24), y: y + rr(-20, 30), vx: rr(-190, 190), vy: rr(40, 260), g: 720, life: rr(.5, 1), s: rr(4, 9), r: rr(0, 6), vr: rr(-16, 16), fy: y - 110 * k }); plume(x, y, 16, 130); }
     else if (e.t === 'bstep') { const [x, y] = sxy(e.x, 2, e.z), u = clamp(1.15 - Math.abs(e.x - (cam.left + cam.vw * .45)) / 1300, .15, 1); snd.thud(320 * u); cam.sh = Math.max(cam.sh, 2.8 * u); for (let i = 0; i < 7; i++) part({ k: 'sm', x: x + rr(-30, 24), y: y + rr(-3, 6), vx: rr(-46, 46), vy: rr(6, 30), life: rr(.5, 1), s: rr(11, 22), gr: 26, a: .34, f: i & 3, dirt: 1 }); }
-    else if (e.t === 'bossdown') { const r = e.rat && sim.ratOf(e.rat); Hud.say(`击败${e.name}`, Object.entries(e.got).filter(q => GN[q[0]]).map(([k, v]) => `${GN[k]} +${num(v)}`).join('　') + (r ? `<br>${r.n} 加入` : ''), 6, 'sun_'); snd.done(); save(); }
+    else if (e.t === 'bossdown') { const r = e.rat && sim.ratOf(e.rat); Hud.say(`击败${e.name}`, [rewardText(e.got), r && `${r.n} 加入`].filter(Boolean).join('<br>'), 6, 'sun_'); snd.done(); save(); }
     else if (e.t === 'bossgone') Hud.say(`${e.name}撤退`, `剩余生命 ${Math.ceil(e.u * 100)}%，恢复后再次来袭`, 5, 'red');
     else if (e.t === 'gflee') { const [x, y] = sxy(e.x, e.y, e.z); for (let i = 0; i < 26; i++) part({ k: 'sm', x: x + rr(-70, 60), y: y + rr(0, 150), vx: rr(-20, 60), vy: rr(10, 60), life: rr(.9, 2), s: rr(20, 40), gr: 34, a: .5, f: i & 3, d: .5 }); }
     else if (e.t === 'gbreak') { const [x, y] = sxy(e.x, e.y, e.z), k = sim.gk(); snd.thud(700); snd.ping(); cam.sh = Math.max(cam.sh, 7); Hud.say('装甲已击碎', '', 2.6, 'sun_'); for (let i = 0; i < 44; i++) part({ k: 'ch', x: x + rr(-50, 40), y: y + rr(20, 170) * k, vx: rr(-220, 220), vy: rr(20, 320), g: 720, life: rr(.8, 1.6), s: rr(6, 20), r: rr(0, 6), vr: rr(-16, 16), fy: y - rr(0, 14) }); for (let i = 0; i < 26; i++) part({ k: 'em', x: x + rr(-40, 30), y: y + rr(40, 150) * k, vx: rr(-200, 200), vy: rr(0, 240), g: 500, life: rr(.2, .5), s: rr(1.4, 3) }); }

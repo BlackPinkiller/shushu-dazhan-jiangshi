@@ -109,7 +109,13 @@ richOf = (o, cap) => { const v = o.rich / Math.sqrt(Math.max(4, cap) / 4); retur
 const QT = { wood: 5, food: 2.6, part: 3.6, ammo: 22, shell: 4, med: 1, seed: 2, fuel: 2.2, book: 1.5, build: 5 }, BQ = { wood: 110, food: 105, part: 62, ammo: 420, shell: 48, med: 11, seed: 30, fuel: 26, book: 12, build: 62 }, qtK = h => 1 + .075 * h;
 const BIG = .011, bigK = n => cl(.15 + .11 * n, .15, 2);        // 搜一处撞见的几率；离上回几趟了：刚拿过的很难再有，太久没有慢慢变大
 export const bigOf = (G, L, h, loot = 0) => (G.big || []).map(([q, u]) => [q, Math.round(BQ[q] * u * qtK(h) * farK(L) * (1 + loot))]);
-export const haulOf = (G, L, h, loot = 0, st = 1) => { const o = {}; for (const q in G.got) o[q] = Math.max(1, Math.round(G.got[q] * QT[q] * qtK(h) * farK(L) * (1 + loot) * (.25 + .75 * st))); return o; };
+export const haulOf = (G, L, h, loot = 0, st = 1) => {
+  const o = {};
+  for (const q in G.got) {
+    if (G.got[q] > 0) o[q] = Math.max(1, Math.round(G.got[q] * QT[q] * qtK(h) * farK(L) * (1 + loot) * (.25 + .75 * st)));
+  }
+  return o;
+};
 const FULL = 20;        // 搜空了多少夜才又有东西
 export const CARTS = { none: {}, hand: { c: { wood: 40, part: 10 } }, mule: { eat: 3 }, truck: { fuel: 5 } }, KITC = { food: { food: 1 }, ammo: { ammo: 24 }, med: { med: 1 }, tent: { wood: 12 }, pick: { part: 3 }, rope: { wood: 4 }, flare: { part: 4 }, boom: { part: 5, fuel: 1 } }, KEEP = ['tent', 'pick', 'rope'];
 // 十二级重武器各排在第几小时；TT[i+1] 是第 i 级该拿齐的钟点
