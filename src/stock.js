@@ -13,7 +13,8 @@ const perMag = id => { const G = GUN[id]; if (G.kind === 'fire') return nightAmm
 const WALLK = { smg: .55, shot: .5 }, TEAMK = { lmg: .5, snip: .6, gren: .5, rifle: .8 };
 export const Stock = {
   stockInit() { this.res = Object.fromEntries(RKEY.map(k => [k, 0])); this.res.wood = 12; this.res.food = 36; this.inv = []; this.iuid = 0; this.done = new Set(['c96']); this.amk = {}; this.frag = {}; this.auto = { learn: 0, rot: 1, ammo: 1, fix: 1, plant: 1, cook: 1, dryReserve: 0, gear: 0 }; this.made = {}; this.madeN = 0; this.got = {}; },
-  get depK() { return this.kin('depot').reduce((a, q) => a + DEP[this.bLv(q)] - 1, 1); }, capR(k) { return Math.round(CAP0[k] * this.depK); },
+  get depK() { return this.kin('depot').reduce((a, q) => a + DEP[this.bLv(q)] - 1, 1); }, capR(k) { return Math.round(CAP0[k] * this.storageK(k)); },
+  storageK(k) { return this.depK + this.kin('depot').reduce((v, q) => v + (DEP[this.bLv(q)] - 1) * ((k === 'build' || k === 'fuel') && this.modOn('pack', q) ? .5 : k === 'food' && this.modOn('cold', q) ? .5 : (k === 'ammo' || k === 'shell') && this.modOn('stack', q) ? .5 : (k === 'wood' || k === 'part') && this.modOn('rack', q) ? .35 : 0), 0); },
   amountOf(k) { return k === 'food' ? this.res.food + this.dishSum : this.res[k]; },
   // 进账：放不下的就丢了，返回真放进去多少
   add1(k, n) { if (!(n > 0)) return 0; const c = this.capR(k), v = Math.min(n, Math.max(0, c - this.amountOf(k))); this.res[k] += v; this.got[k] = (this.got[k] || 0) + v; return v; },
@@ -60,7 +61,7 @@ export const Stock = {
   setAm(r, k) { const id = this.gid(r); if (!GUN[id].ammo[k] || !this.amHas(id, k)) return false; r.am = k; r.amg = id; this.sync(); return true; },
   // 装一次弹：扣库存，磨枪。没弹返回 false；特殊弹跟普通弹扣同一份
   feed(s) {
-    const id = s.g, it = s.it, r = s.r, K = s.K; if (clsOf(id) === 'pistol') return true; if (s.sp1) { s.am = s.sp0; s.sp1 = 0; } const v = (PM[id] ??= perMag(id)) * (1 - (K.save || 0) * .5) * (this.meK?.amall ? .9 : 1), k = shellGun(id) ? 'shell' : 'ammo', w = k === 'shell' && this.shellSave ? .9 : 1; if (this.res[k] < v * w) { s.dry = 1; return false; } this.res[k] -= v * w; s.dry = 0; this.usedA = (this.usedA || 0) + v;
+    const id = s.g, it = s.it, r = s.r, K = s.K; if (clsOf(id) === 'pistol') return true; if (s.sp1) { s.am = s.sp0; s.sp1 = 0; } const v = (PM[id] ??= perMag(id)) * (1 - (K.save || 0) * .5) * (K.fx?.thrifty ? .9 : 1) * (this.meK?.amall ? .9 : 1), k = shellGun(id) ? 'shell' : 'ammo', w = k === 'shell' && this.shellSave ? .9 : 1; if (this.res[k] < v * w) { s.dry = 1; return false; } this.res[k] -= v * w; s.dry = 0; this.usedA = (this.usedA || 0) + v;
     if (it) { this.wearGun(it, K.fx, v / nightAmmo(id)); if (rand() < (it.hp < 30 ? .12 : [.05, .025, .012, .006, .002][it.q]) * K.jam * (it.hp < 60 ? 1.6 : 1)) { s.jam = 2.2; this.emit('jam', { i: s.i }); } }
     if (K.lf?.spec && rand() < K.lf.spec) { const L = GUN[id].ammo.map((q, k) => k).filter(k => k && k !== s.am && !GUN[id].ammo[k].lum); if (L.length) { s.sp0 = s.am; s.am = L[(rand() * L.length) | 0]; s.sp1 = 1; } }        // 挑选弹药：这一匣是特种弹，打完换回来
     return true;

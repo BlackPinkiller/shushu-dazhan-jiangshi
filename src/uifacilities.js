@@ -1,0 +1,149 @@
+import { $, $$, S, G, put, bdAt, bdOff, bodyOf, im, face, costs, toast, refresh, hintOff, tim } from './uikit.js';
+import { TEMP } from './rats.js';
+import { baseOf, BLD } from './site.js';
+import { PLANS } from './retrofit.js';
+import { gradeText, gradeEffect } from './visitors.js';
+import { snd } from './audio.js';
+
+export function buildingName(k) {
+  const base = baseOf(k);
+  return BLD[k].n + (S.kin(base).length > 1 ? ' ' + (k.split('_')[1] || 1) : '');
+}
+export function modLink(k) {
+  if (!S.bLv(k)) return '';
+  const open = PLANS[baseOf(k)].filter(p => p.lv <= S.bLv(k)).length;
+  return `<button class="mod-link">改造 <b class="n">${(S.mods[k] || []).filter(Boolean).length}/${open}</b></button>`;
+}
+function changed() { hintOff(); snd.buy?.(); refresh(); G.save?.(); }
+
+const icons = {
+  awning:'s_beds', stove:'i_flare', listen:'s_radio', freight:'i_barrow', beacon:'i_comp', survey:'i_roll',
+  quiet:'s_beds', bunk:'s_beds2', watch:'i_tags', lamp:'i_flare',
+  saws:'s_saw', cart:'i_barrow', shed:'s_table', mill:'i_wood',
+  bench:'i_vise', press:'i_part', tools:'s_bench', belt:'s_shop3', rifling:'g_gew98', crane:'g_vickers',
+  chem:'i_shell', draft:'i_roll', archive:'i_book', desk:'s_lab2',
+  water:'i_drum', soil:'i_seeds', cover:'i_tentr', compost:'f_carrot',
+  rack:'i_wood', cold:'i_food', stack:'i_abox', pack:'i_fuel',
+  ward:'s_med0', aid:'i_med', surgery:'s_med2', cot:'s_med1',
+  drill:'g_gew98', class:'i_book', salt:'i_food', dried:'f_d_carrot',
+  powder:'i_shell', case:'i_ammo', tea:'s_table', boxed:'i_can'
+};
+const headers = { shop: ['工作台', '车间', '专线'], radio: ['通讯', '导航'], beds: ['铺位', '值夜'], saw: ['工具', '工棚'], farm: ['耕作', '季节'], med: ['门诊', '住院'], lab: ['设备', '协作'], depot: ['储藏', '货架'] };
+const sockets = { shop: ['i_vise','i_hammer','g_gew98'], radio: ['s_radio','i_comp'], beds: ['s_beds','i_tags'], saw: ['i_hammer','s_saw'], farm: ['i_seeds','f_carrot'], med: ['i_med','s_med0'], lab: ['i_vise','i_book'], depot: ['i_barrow','i_abox'] };
+export function improvements(k, back, index, swap = false) {
+  let selected = '';
+  const kind = baseOf(k), plans = PLANS[kind], lv = S.bLv(k);
+  const installed = i => plans[i].options.find(o => S.modOn(o.id, k));
+  const first = plans.findIndex((p,i) => p.lv <= lv && !installed(i));
+  const active = index ?? Math.max(0, first), slot = plans[active], chosen = installed(active);
+  const item = BLD[k].im[lv - 1] || 's_farm';
+  const n = plans.length;
+  const nodes = plans.map((p,i) => {
+    const mod = installed(i), locked = p.lv > lv;
+    const icon = locked ? 'c_lock' : mod ? icons[mod.id] : sockets[kind]?.[i] || 'i_hammer';
+    const title = mod?.n || headers[kind]?.[i] || '改造位';
+    return `<button class="socket ${active === i ? 'current' : ''} ${locked ? 'sealed' : ''}" data-node="${i}">
+      <span>${im(icon)}</span><b>${title}</b>${locked ? '<small>' + p.lv + ' 级</small>' : ''}
+    </button>`;
+  }).join('');
+  const locked = slot.lv > lv, fitted = chosen && !swap, price = S.modPrice(slot.options[0].id,k);
+  const choices = slot.options.filter(o => !fitted || o === chosen);
+  const papers = choices.map(o => `<button class="proposal ${o === chosen ? 'stamped' : ''} ${o.id === selected ? 'picked' : ''}" data-fit="${o.id}" aria-pressed="${o.id === selected}" ${locked || fitted ? 'disabled' : ''}>
+    ${im(icons[o.id])}<span><b>${o.n}</b><em>${o.d}</em></span></button>`).join('');
+  const lines = plans.map((p,i) => {
+    const y = 105 + (i - (n - 1) / 2) * 66;
+    const edge = kind === 'radio' ? 230 : 289;
+    return `<path d="M${edge} 105 H358 L395 ${y} H452" class="${active === i ? 'active' : ''}"/>`;
+  }).join('');
+  bdAt(800, 164);
+  const bd = put(762,`<h3>${buildingName(k)}<small>${lv} 级</small><button class="lnk return">返回</button></h3>
+    <div class="refit">
+      <div class="drawing">
+        <svg viewBox="0 0 690 210">${lines}<circle cx="${kind === 'radio' ? 230 : 289}" cy="105" r="5"/></svg>
+        ${im(item,'structure')}<div class="sockets">${nodes}</div>
+      </div>
+      <div class="plans ${fitted ? 'single' : ''}">${papers}</div>
+      <div class="contract">${locked ? '<span>' + slot.lv + ' 级开放</span>' : fitted ? '<button class="b2 change">改装</button>' :
+        `<div class="cost">${costs(price)}</div>${swap ? '<button class="lnk change">取消</button>' : ''}<button class="btn apply" disabled>${swap ? '更换' : '安装'}</button>`}</div>
+    </div>`);
+  $('.return', bd).onclick = back;
+  for (const b of $$('[data-node]', bd)) b.onclick = () => improvements(k,back,+b.dataset.node);
+  const change = $('.change',bd);
+  if (change) change.onclick = () => improvements(k,back,active,!swap);
+  const apply = $('.apply', bd);
+  if (!apply) return;
+  for (const b of $$('[data-fit]',bd)) b.onclick = () => {
+    if (b.dataset.fit === chosen?.id) return improvements(k,back,active);
+    selected = b.dataset.fit;
+    for (const el of $$('[data-fit]',bd)) {
+      el.classList.toggle('picked', el === b);
+      el.setAttribute('aria-pressed', String(el === b));
+    }
+    apply.disabled = false;
+  };
+  apply.onclick = () => {
+    if (!selected) return;
+    const w = S.modWhy(selected,k);
+    if (w) return toast(w);
+    if (!S.install(selected,k)) return;
+    changed(); improvements(k,back,active);
+    $('.proposal.stamped',bd).animate([{ transform:'translateY(-8px) rotate(-4deg)', opacity:.6 },{ transform:'rotate(-1.2deg)', opacity:1 }],{duration:180,easing:'ease-out'});
+    $('.socket.current',bd).animate([{transform:'scale(1.16)'},{transform:'scale(1)'}],{duration:300});
+  };
+}
+
+export function visitorCard(id, back) {
+  const r = S.visitor(id);
+  if (!r) return back();
+  const w = S.hireWhy(id);
+  const job = r.sci ? '科学家' : r.job ? r.job + ' ' + r.lv + ' 级' : '新手';
+  const traits = r.tr.filter(t => TEMP[t]).map(t => `<div><b>${TEMP[t][0]}</b><p>${TEMP[t][1]}</p></div>`).join('');
+  const bd = put(466, `<h3>${r.n}<small class="ratGrade q${1+(r.grade||0)}">${gradeText(r)}</small><button class="lnk return">访客名单</button></h3>
+    <div class="calling"><div class="portrait">${bodyOf(id,.325,102,124,'')}</div>
+    <div><b>${job}</b><p>${gradeEffect(r)}</p></div></div>
+    <div class="guestTr">${traits}</div><footer><button class="btn take" ${w?'disabled':''}>${w || '招募'}</button>
+    ${r.core ? '' : '<button class="lnk decline">送别</button>'}</footer>`);
+  $('.return',bd).onclick = back;
+  $('.take',bd).onclick = () => {
+    if (!S.recruit(id)) return toast(S.hireWhy(id));
+    changed(); bdOff();
+  };
+  const leave = $('.decline',bd);
+  if (leave) leave.onclick = () => {
+    if (!leave.dataset.y) {leave.dataset.y=1;leave.textContent='确认送别';return;}
+    if (S.farewell(id)) {changed(); bdOff();}
+  };
+}
+
+export const visitorKey = () => [S.beds, S.rats.length, ...S.guests.map(r => r.id)].join();
+export function visitors(back) {
+  bdAt(800, 160);
+  const list = S.guests.map(r => {
+    const tags = r.tr.map(t => TEMP[t] ? `<span data-t="txt:${TEMP[t][0]}|${TEMP[t][1]}">${TEMP[t][0]}</span>` : '').join('');
+    const job = r.sci ? '科学家' : r.job ? r.job + ' ' + r.lv + ' 级' : '新手';
+    const w = S.hireWhy(r.id);
+    return `<section><button data-profile="${r.id}" data-t="rat:${r.id}">${face(r.id)}</button>
+      <div><b>${r.n}</b><strong class="q${1 + (r.grade || 0)}" data-t="txt:${gradeText(r)}|${gradeEffect(r)}">${gradeText(r)}</strong>${job}
+      <p>${tags}</p></div>
+      <button class="btn" data-hire="${r.id}" ${w ? 'disabled' : ''}>${w || '招募'}</button>
+      ${r.core ? '' : `<button class="sendoff" data-release="${r.id}">送别</button>`}</section>`;
+  }).join('');
+  const bd = put(560, `<h3>篝火访客<small>床位 ${S.rats.length} / ${S.beds}</small><button class="lnk return">返回</button></h3>
+    <div class="guests" data-list="${visitorKey()}">${list || '<p>还没有访客</p>'}</div>
+    ${S.guests.length < S.guestLimit ? '<p class="r">下一位访客<b class="arrival"></b></p>' : ''}`);
+  arrivals();
+  for (const b of $$('[data-profile]',bd)) b.onclick = () => visitorCard(+b.dataset.profile, () => visitors(back));
+  $('.return', bd).onclick = back;
+  for (const b of $$('[data-hire]', bd)) b.onclick = () => {
+    if (!S.recruit(+b.dataset.hire)) return toast(S.hireWhy(+b.dataset.hire));
+    changed(); visitors(back);
+  };
+  for (const b of $$('[data-release]', bd)) b.onclick = () => {
+    if (!b.dataset.y) { b.dataset.y = 1; b.textContent = '确认'; return; }
+    if (S.farewell(+b.dataset.release)) { changed(); visitors(back); }
+  };
+}
+export function arrivals() {
+  const t = $('.bd .arrival');
+  if (t) t.textContent = '约 ' + tim(Math.max(1, S.visitWait * (1 - S.visitProgress)));
+}

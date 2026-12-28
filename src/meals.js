@@ -36,7 +36,7 @@ export const Meals = {
     this.larder = {}; this.dishes = {}; this.diet = { wall: -1, camp: -1 };
     this.dishW = ''; this.dishW2 = ''; this.hungry = this.rawN = 0;
   },
-  get larCap() { return Math.round(60 * this.depK); },
+  get larCap() { return Math.round(60 * this.storageK('food')); },
   get larSum() { return sum(this.larder); },
   get dishSum() { return sum(this.dishes); },
   // 手动做菜时暂时停用，切回自动后沿用玩家填的份数。
@@ -77,7 +77,7 @@ export const Meals = {
     return returned;
   },
   get cookLv() { return this.seated('伙房').reduce((a, r) => Math.max(a, this.lvOf(r, '烹饪')), 0); },
-  get cookK() { return 1 + .04 * this.cookLv + this.topFx('伙房', 'save'); },
+  get cookK() { return (1 + .04 * this.cookLv + this.topFx('伙房', 'save')); },
   get cookN() {
     const cooks = this.seated('伙房');
     return cooks.length ? cooks.reduce((a, r) => {
@@ -88,7 +88,7 @@ export const Meals = {
   dishFx(k) { return this.topFx('伙房', k); },
   dishK(r, k) { return r.meal?.fx[k] || 0; },
   needOf(r) { return r.out ? 0 : this.fx(r).eat > .3 ? 1.5 : 1; },
-  get portion() { return (this.bLv('smoke') ? .85 : 1) * (1 - this.dishFx('meat') * .5); },
+  get portion() { return (this.modOn('salt') ? .92 : 1) * (this.bLv('smoke') ? .85 : 1) * (1 - this.dishFx('meat') * .5); },
   eatN() { return this.rats.reduce((a, r) => a + this.needOf(r), 0) * this.portion; },
   dishCan(c, K = this.cookK, raw = this.larder) {
     if (c === 'dry') return STAPLES.reduce((n, q) => n + (raw[q] || 0), 0) * DRY_YIELD * K;

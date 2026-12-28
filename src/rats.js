@@ -2,7 +2,7 @@
 // 干什么就长什么的本事：r.px 是每个职业干了几个小时，最多的是主职业（到 10 级），第二多的是副职业（到 6 级，只加属性）。玩家可以指定主职业，自动时跟随经验最高的职业
 // 岗位在 r.at；墙上的四种岗位再由 sync 排到 arms.js 的位置（SLOTS）上，打仗的那一层只认 slots[].r、g、K、lds
 import { SLOTS, GUN } from './arms.js'; import { COATN } from './coats.js'; import { rand, rr, clamp, REST } from './base.js';
-import { BEDN } from './site.js'; import { CL, clsOf, jobOf, needLv, heavy, heatOf, QACC } from './goods.js'; import { JOBS, SKD, SLV, WAR } from './jobs.js'; import { subOf, hourOf } from './stage.js'; import { seasonOf, WIN } from './weather.js';
+import { BEDN } from './site.js'; import { Visitors, rollGrade } from './visitors.js'; import { CL, clsOf, jobOf, needLv, heavy, heatOf, QACC } from './goods.js'; import { JOBS, SKD, SLV, WAR } from './jobs.js'; import { subOf } from './stage.js'; import { seasonOf, WIN } from './weather.js';
 const NAMES = '花卷 板栗 芝麻 年糕 土豆 豆包 麻薯 小满 铁蛋 米粒 馒头 橡皮 纽扣 螺丝 扳手 火柴 铆钉 煎饼 麦子 高粱 榆钱 山楂 冬瓜 南瓜 萝卜 白菜 豆芽 蘑菇 木耳 海带 虾皮 鱼丸 汤圆 元宵 粽子 麻花 油条 豆腐 豆浆 酱油 陈醋 花椒 八角 桂皮 茴香 孜然 胡椒 肉松 锅巴 窝头 烧饼 麻团 米糕 蛋挞 布丁 果冻 曲奇 可可 拿铁 摩卡 墨水 铅笔 橡子 松果 石榴 柿子 杏仁 桃酥 雪糕 冰棍 毛线 棉花 绒球 围巾 手套 雨靴 闹钟 灯泡 电池 罐头 水壶 饭盒 小雨 大雪 立冬 谷雨 惊蛰 白露 霜降 小寒 阿福 阿旺 阿贵 老六 十七 初八 半夏 当归 陀螺 弹珠 风筝 口琴 竹竿 斗笠 蓑衣 灯笼 算盘 秤砣 门闩 井盖 磨盘 油灯 火钳 锅铲 擀面杖 搪瓷 帆布 麻绳 号角'.split(' ');
 // 岗位：[在哪儿, 练什么, 图标, 涨什么, 说明]。加一种岗位：这儿一行，seatCap 里给它几个位子
 export const SEAT = {
@@ -10,7 +10,6 @@ export const SEAT = {
   探索队: ['小队', '侦察', 'i_comp', '队伍侦察', '编入探索小队，跟队出发'], 林地: ['后勤', '伐木', 'i_wood', '木料产量', '砍树、锯木板'], 工坊: ['后勤', '工匠', 'i_vise', '生产速度', '制造武器、弹药，维修重武器'], 工地: ['后勤', '工匠', 'i_hammer', '建造速度', '建造、升级营地建筑'], 研究所: ['后勤', '研究', 'i_roll', '研究速度', '研究新图纸'],
   训练场: ['后勤', '步兵', 's_board', '经验', '带其他鼠鼠训练'], 菜地: ['后勤', '种植', 'f_carrot', '收成', '种植、收割'], 伙房: ['后勤', '烹饪', 'f_d_carrot', '备餐速度', '做菜、储存成菜、分餐'], 医务室: ['后勤', '医疗', 'i_med', '恢复速度', '治疗伤员'], 据点: ['后勤', '侦察', 'i_barrow', '物资产量', '驻守林场据点，运回木料、零件、建材。小队路程 −1 夜'], 休息: ['后勤', '', 's_beds', '', '精力恢复最快'] };
 // 墙有几级，各排能站几只
-const WANT = [[.05, 3], [.12, 5], [.22, 7], [.35, 9], [.5, 10], [1.05, 12], [1.9, 14], [2.9, 16], [6, 18], [12, 23], [17, 26]]; for (let h = 23; h < 125; h += 6) WANT.push([h, Math.round(26 + (h - 17) * .85)]);        // [第几小时, 几只]。开伙以后多出来的一两只是补给伙房的
 const CAPW = { 前排: [2, 3, 4, 5, 6, 7, 7, 8, 9, 10, 11, 12, 12], 机枪位: [1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 4], 后排: [0, 0, 1, 1, 2, 2, 3, 3, 3, 4, 4, 5, 5], 防空位: [0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 5, 6, 6] };
 // 墙上的位置先开哪几个。前排空出来的四个架重机枪；哨塔那两个给狙击手
 const ORD = { 机枪位: [8, 4, 12, 1], 防空位: [17, 18, 16, 19, 15, 14], 后排: [23, 22, 24, 21, 20], 前排: [6, 10, 2, 9, 5, 13, 0, 11, 3, 7], 塔: [25, 26] };
@@ -20,13 +19,20 @@ export const SP = Object.fromEntries(Object.entries(CL).map(([k, c]) => [k, c.jo
 export const XPH = [0, .02, .16, .5, 1.3, 2.8, 5.4, 9.5, 15.5, 24.5, 38], lvAt = h => { let l = 0; while (l < 10 && h >= XPH[l + 1]) l++; return l; };
 // 脾气：每只两条。k 里的键跟技能通用
 export const TEMP = {
+  discipline: ['扳机纪律', '手枪只打近段，冲锋枪和轻机枪等敌人进入中段再开火', { discipline: 1 }],
+  spray: ['泼水射手', '自动武器每轮连射从第 3 发起，追回三分之一远段命中损失', { spray: 1 }],
+  thrifty: ['惜弹如金', '弹药不足一成时收缩火力，换弹少耗 10%', { thrifty: 1, ammo: .1 }],
+  finish: ['补枪老手', '优先打残血目标，命中提高 12%', { finish: 1 }],
+  relief: ['交替掩护', '相邻队友换弹时保留余弹，掩护射击加快 15%', { relief: 1 }],
+  relay: ['火力交接', '优先接手靠墙目标，近距精准提高 10%', { relay: 1 }],
+  litShot: ['追光手', '对照亮的目标精准提高 15%', { litShot: 1 }],
   owl: REST ? ['夜猫子', '守夜不容易疲劳', { owl: .5 }] : ['夜猫子', '夜间换弹速度 +5%', { rl: .05 }], shy: ['胆小', '前排精准降低，爆头率 +5%', { acc: -.08, hs: .05 }], bold: ['胆大', '不受尖啸影响', { calm: 1 }], keen: ['眼尖', '精准提高', { acc: .06 }], quick: ['手快', '换弹、工作速度 +8%', { rl: .08, spd: .08 }], tough: ['皮实', '受到的伤害 −25%', { tough: .25 }],
   glut: ['贪吃', '吃得多，生命值恢复快', { eat: .5, heal: .3 }], lazy: REST ? ['懒散', '工作速度 −8%，疲劳恢复快', { spd: -.08, rest: .4 }] : ['懒散', '工作速度 −8%，生命值恢复快', { spd: -.08, heal: .3 }], hard: ['勤快', '工作速度 +12%', { spd: .12 }], pal: ['合群', '旁边有鼠鼠时精准提高', { pal: .06 }], lone: ['独来独往', '旁边没有鼠鼠时精准提高', { lone: .1 }], neat: ['细心', '武器耐久下降减慢', { rust: .25 }],
   hasty: ['急性子', '射速 +8%，精准降低', { rof: .08, acc: -.05 }], calm: ['慢性子', '精准提高，射速 −5%', { acc: .09, rof: -.05 }], nose: ['好奇', '探索时物资 +8%', { loot: .08 }], study: ['好学', '经验 +15%', { xp: .15 }] };
 const KEYS = Object.keys(TEMP);
 // 点点和奶油：头两只来的。样子是照他们自己画的，岗位、职业跟别的鼠鼠一样由她安排
 export const CORE = { dd: { n: '点点', px: { 重机枪: .2 }, tr: ['bold', 'keen'] }, ny: { n: '奶油', px: { 火炮: .2 }, tr: ['glut', 'pal'] } };
-export const K0 = { rl: 0, rof: 0, acc: 0, spr: 0, rng: 0, dark: 0, mov: 0, elite: 0, air: 0, save: 0, on: 0, wide: 0, mob: 0, pile: 0, slow: 0, calm: 0, first: 0, tough: 0, hs: 0, nerve: 5, pen: 0, jam: 1, heat: 0, cool: 0, side: 0, ldk: 1, gap: 0 };
+export const K0 = { sniper: 0, rl: 0, rof: 0, acc: 0, spr: 0, rng: 0, dark: 0, mov: 0, elite: 0, air: 0, save: 0, on: 0, wide: 0, mob: 0, pile: 0, slow: 0, calm: 0, first: 0, tough: 0, hs: 0, nerve: 5, pen: 0, jam: 1, heat: 0, cool: 0, side: 0, ldk: 1, gap: 0 };
 const FX = new WeakMap(), pickOf = L => L[(rand() * L.length) | 0], sum = (L, f) => L.reduce((a, b) => a + f(b), 0);
 export const fullLevel = (r, job) => Object.hasOwn(r.px, job) ? Math.max(1, lvAt(r.px[job])) : 0;
 // 一格一点。新手和开局两只老鼠能靠干粮达标，副职业不重复计入需求。
@@ -53,12 +59,16 @@ export const moraleScore = (r, meal) => {
   return Math.max(0, clamp(value, 0, cap) - (meal.lost || 0) - (meal.injuries || 0));
 };
 export const Rats = {
+  ...Visitors,
+  get ratWant() { return this.ratWantOf(); },
+  get guestLimit() { return this.guestLimitOf(); },
+  get visitWait() { return this.visitWaitOf(); },
   ratOf(id) { return id === -1 ? this.me : this.rats.find(r => r.id === id) || null; },
-  name1() { const u = new Set(this.rats.map(r => r.n)), L = NAMES.filter(n => !u.has(n)); return L.length ? pickOf(L) : pickOf(NAMES) + ((rand() * 90 + 10) | 0); },
+  name1() { const u = new Set([...this.rats, ...this.guests].map(r => r.n)), L = NAMES.filter(n => !u.has(n)); return L.length ? pickOf(L) : pickOf(NAMES) + ((rand() * 90 + 10) | 0); },
   // 来一只：job、h 以前干过什么、干了几个小时
-  ratNew(job = '', h = 0, o = {}) { const a = pickOf(KEYS), b = pickOf(KEYS.filter(k => k !== a && !(a === 'pal' && k === 'lone') && !(a === 'lone' && k === 'pal') && !(a === 'shy' && k === 'bold') && !(a === 'bold' && k === 'shy') && !(a === 'lazy' && k === 'hard') && !(a === 'hard' && k === 'lazy') && !(a === 'hasty' && k === 'calm') && !(a === 'calm' && k === 'hasty'))); const r = { id: ++this.ruid, n: this.name1(), coat: (rand() * COATN) | 0, px: job ? { [job]: h } : {}, sk: [], tr: [a, b], at: '休息', gun: 0, side: 0, en: 100, hp: 100, hurt: 0, kills: 0, day: this.night, ...o }; this.regrade(r); r.mor ??= moraleNeed(r); return r; },
+  ratNew(job = '', h = 0, o = {}) { const a = pickOf(KEYS), b = pickOf(KEYS.filter(k => k !== a && !(TEMP[k][2].spray && (TEMP[a][2].discipline || TEMP[a][2].thrifty) || TEMP[a][2].spray && (TEMP[k][2].discipline || TEMP[k][2].thrifty)) && !(a === 'pal' && k === 'lone') && !(a === 'lone' && k === 'pal') && !(a === 'shy' && k === 'bold') && !(a === 'bold' && k === 'shy') && !(a === 'lazy' && k === 'hard') && !(a === 'hard' && k === 'lazy') && !(a === 'hasty' && k === 'calm') && !(a === 'calm' && k === 'hasty'))); const r = { grade: o.core || o.mil ? 0 : rollGrade(), id: ++this.ruid, n: this.name1(), coat: (rand() * COATN) | 0, px: job ? { [job]: h } : {}, sk: [], tr: [a, b], at: '休息', gun: 0, side: 0, en: 100, hp: 100, hurt: 0, kills: 0, day: this.night, ...o }; this.regrade(r); r.mor ??= moraleNeed(r); return r; },
   coreNew(w) { const C = CORE[w]; return this.ratNew('', 0, { core: w, n: C.n, coat: COATN + (w === 'dd' ? 0 : 1), px: { ...C.px }, tr: [...C.tr] }); },
-  ratStart() { this.rats = []; this.ruid = 0; this.lvUp = []; this.me = { me: 1, id: -1, n: '指挥官', px: { 指挥官: 0 }, sk: [], tr: [], at: '塔顶', gun: 0, side: 0, en: 100, hp: 100, hurt: 0, kills: 0, day: 1, coat: 0, tw: 1 }; this.regrade(this.me); },
+  ratStart() { this.guests = []; this.visitProgress = this.hiredN = 0; this.guestJitter = 1; this.rats = []; this.ruid = 0; this.lvUp = []; this.me = { me: 1, id: -1, n: '指挥官', px: { 指挥官: 0 }, sk: [], tr: [], at: '塔顶', gun: 0, side: 0, en: 100, hp: 100, hurt: 0, kills: 0, day: 1, coat: 0, tw: 1 }; this.regrade(this.me); },
   join(r, road = 0) { this.rats.push(r); if (this.auto.learn) this.autoPick(r); this.emit('hired', { id: r.id, road }); return r; },        // road：自己从村子那边跑来的，画面上看得到他过来
   // ---- 职业 ----
   // 重新算主职业、副职业和等级；升了级返回 true
@@ -92,7 +102,7 @@ export const Rats = {
   },
   lvOf(r, job) { return r.me ? WAR.has(job) ? r.lv : 0 : r.job === job ? r.lv : r.job2 === job ? r.lv2 : 0; },
   // 属性：[精准或手艺, 换弹或速度, 体力]
-  att(r) { const j = (r.id + 40) * 7 % 5 - 2; return [50 + 4 * r.lv + j, 46 + 4 * r.lv - j, 58 + 3 * r.lv + j + this.topFx('医务室', 'hpall')]; },
+  att(r) { const j = (r.id + 40) * 7 % 5 - 2; return [50 + 4 * r.lv + j + (r.grade || 0), 46 + 4 * r.lv - j + (r.grade || 0), 58 + 3 * r.lv + j + (r.grade || 0) + this.topFx('医务室', 'hpall')]; },
   // 学过的技能和脾气合在一起
   fx(r) { let f = FX.get(r); if (f) return f; f = {}; const add = q => { for (const k in q) if (k !== 'act' && k !== 'cd') f[k] = (f[k] || 0) + q[k]; }; for (const n of r.sk) if (n && SKD[r.job + '.' + n]) add(SKD[r.job + '.' + n].k); for (const t of r.tr) if (TEMP[t]) add(TEMP[t][2]); FX.set(r, f); return f; },
   has(r, k) { return r ? this.fx(r)[k] || 0 : 0; },
@@ -104,7 +114,7 @@ export const Rats = {
   relearn(r, k) { if (r.hurt || r.out || r.rt || k >= r.sk.length) return false; r.sk.length = k; r.rt = 2; FX.delete(r); this.free(r); r.at = '训练场'; this.sync(); return true; },
   act(r) { for (const n of r.sk) { const q = SKD[r.job + '.' + n]; if (q?.k.act) return q; } return null; },
   // ---- 岗位 ----
-  seatCap(k) { const w = Math.min(12, this.wall); if (CAPW[k]) return CAPW[k][w]; const L = q => this.bLv(q); switch (k) { case '装填手': return this.seatCap('机枪位') + this.seatCap('防空位') + this.seatCap('后排');        /* 解锁几个重武器位就有几个，城墙不另外限（12-27 她定的） */ case '林地': return L('saw') ? 3 * this.kin('saw').length + (L('saw') > 1 ? 1 : 0) + (L('saw') > 2 ? 2 : 0) : 0; case '工坊': return this.bSum('shop') * 2; case '工地': return 8; case '研究所': return this.bSum('lab') * 2 + (this.sciN ? Math.min(4, this.sciN) : 0); case '训练场': return L('board') ? this.kin('board').length * 2 + (this.bMax('shop') > 2 ? 2 : 0) : 0; case '菜地': return [0, 2, 3, 4, 6][L('farm')]; case '伙房': return L('farm') ? Math.max(this.beds > 24 ? 4 : 3, Math.min(8, 3 + (this.beds / 24 | 0))) : 0; case '医务室': return this.bSum('med') * 2; case '据点': return this.bMax('depot') < 4 ? 0 : L('radio') < 2 ? 4 : 6; case '探索队': return this.sqMax * 9; } return 999; },
+  seatCap(k) { const w = Math.min(12, this.wall); if (CAPW[k]) return CAPW[k][w]; const L = q => this.bLv(q); switch (k) { case '装填手': return this.seatCap('机枪位') + this.seatCap('防空位') + this.seatCap('后排');        /* 解锁几个重武器位就有几个，城墙不另外限（12-27 她定的） */ case '林地': return L('saw') ? 3 * this.kin('saw').length + (L('saw') > 1 ? 1 : 0) + (L('saw') > 2 ? 2 : 0) : 0; case '工坊': return this.bSum('shop') * 2 + this.modCount('belt') * 2; case '工地': return 8; case '研究所': return this.bSum('lab') * 2 + (this.sciN ? Math.min(4, this.sciN) : 0); case '训练场': return L('board') ? this.kin('board').length * 2 + (this.bMax('shop') > 2 ? 2 : 0) : 0; case '菜地': return [0, 2, 3, 4, 6][L('farm')]; case '伙房': return L('farm') ? Math.max(this.beds > 24 ? 4 : 3, Math.min(8, 3 + (this.beds / 24 | 0))) : 0; case '医务室': return this.bSum('med') * 2; case '据点': return this.bMax('depot') < 4 ? 0 : L('radio') < 2 ? 4 : 6; case '探索队': return this.sqMax * 9; } return 999; },
   seated(k) { return this.rats.filter(r => r.at === k && !r.hurt && !r.rt); }, onWall(r) { return SEAT[r.at]?.[0] === '墙上' && !r.hurt && !r.out; },
   // 一只顶几只：等级、手快手慢、困不困、士气
   unit(r, k) { const f = this.fx(r); return (1 + .18 * this.lvOf(r, SEAT[k][1])) * (1 + (f.spd || 0)) * (this.tired(r) ? .85 : 1) * (1 + moraleOf(r).speed) * (r.sci && k === '研究所' ? 2.2 : 1); },
@@ -135,7 +145,7 @@ export const Rats = {
   manGun(S) { const M = this.tmp; if (!M) return; const r = this.ratOf(M.r), e = S[M.i]; if (this.phase === 'night' && r && r.at === '装填手' && !r.hurt && !e.r && this.itm(M.u)?.hp > 0 && !this.holder(M.u)) { e.r = r; e.du = M.u; e.tmp = 1; } else this.tmp = null; },
   // ---- 每只现在的加成：上岗、升级、换枪的时候重算 ----
   kOf(r, id, u = r.gun) {
-    const k = { ...K0 }, f = this.fx(r), [a, b] = this.att(r), l = this.lvOf(r, jobOf(id)), gap = Math.max(0, needLv(id) - l), it = this.itm(u); k.fx = f; k.gap = gap; k.acc = (a - 58) * .009 + (f.acc || 0) - .07 * gap + (it ? QACC[it.q] + (it.sp === 'barrel' ? .03 : 0) + (it.sp === 'scope' ? .04 : 0) - Math.max(0, 50 - it.hp) * .002 : 0) + .02 * Math.min(l, 6); k.rl = (b - 54) * .009 + (f.rl || 0) - .07 * gap + moraleOf(r).speed + this.dishK(r, 'rl'); k.rof = (f.rof || 0) + moraleOf(r).speed; k.acc += this.dishK(r, 'acc'); for (const q of ['spr', 'rng', 'air', 'save', 'on', 'wide', 'mob', 'pile', 'slow', 'calm', 'tough', 'hs', 'pen', 'side']) if (f[q]) k[q] += f[q]; k.spr += (a - 58) * .006 - .05 * gap; if (f.hp) k.tough += f.hp * .7; if (f.leg) k.leg = f.leg;
+    const k = { ...K0 }, f = this.fx(r), [a, b] = this.att(r), l = this.lvOf(r, jobOf(id)), gap = Math.max(0, needLv(id) - l), it = this.itm(u); k.fx = f; k.gap = gap; k.tower = !!r.me || this.slots[r.si]?.row === 'tower'; k.sniper = clsOf(id) === 'snip' ? clamp(l / 10) : 0; k.acc = (a - 58) * .009 + (f.acc || 0) - .07 * gap + (it ? QACC[it.q] + (it.sp === 'barrel' ? .03 : 0) + (it.sp === 'scope' ? .04 : 0) - Math.max(0, 50 - it.hp) * .002 : 0) + .02 * Math.min(l, 6); k.rl = (b - 54) * .009 + (f.rl || 0) - .07 * gap + moraleOf(r).speed + this.dishK(r, 'rl'); k.rof = (f.rof || 0) + moraleOf(r).speed; k.acc += this.dishK(r, 'acc'); for (const q of ['spr', 'rng', 'air', 'save', 'on', 'wide', 'mob', 'pile', 'slow', 'calm', 'tough', 'hs', 'pen', 'side']) if (f[q]) k[q] += f[q]; if (r.job === '狙击' && !k.tower) k.rng = 0; k.spr += (a - 58) * .006 - .05 * gap; if (f.hp) k.tough += f.hp * .7; if (f.leg) k.leg = f.leg;
     k.jam = 1 - Math.min(.8, f.jam || 0); k.heat = f.heat || 0; k.cool = f.cool || 0; if (this.tired(r)) { k.rl -= .15; k.rof -= .15; k.acc -= .06; } if (f.any && !heavy(id) && jobOf(id) !== '步兵') { k.acc += f.any; k.rl += f.any; } return k;
   },
   sideStats(s) {
@@ -152,14 +162,20 @@ export const Rats = {
   },
   rlK(s) { const k = s.K; return Math.max(.2, (1 + k.rl) * k.ldk * (this.rapid > 0 && (s.row === 'mid' || s.row === 'back') ? 2 : 1)); },
   rofK(s) { const k = s.K; return Math.max(.3, 1 + k.rof + (this.vol > 0 ? .5 : 0)); },
-  accK(s, i) { const k = s.K, f = k.fx || K0; let a = k.acc + (this.accT > 0 ? .1 : 0); if (f.far && this.x[i] > 480) a += f.far; if (f.cross && this.crossed(s, i)) a += f.cross; if (this.focT > 0) a += .3; if (this.sectOn && Math.abs(s.z - this.sectOn) < .3) a += .1; if (this.markT > 0 && Math.abs(this.x[i] - this.markX) < 70) a += .1; return Math.min(.93, a); },
+  accK(s, i) { const k = s.K, f = k.fx || K0; let a = k.acc + (this.accT > 0 ? .1 : 0); if (i >= 0) {
+      if (f.far && this.x[i] > this.spawnX * 2 / 3) a += f.far;
+      if (f.finish && this.hp[i] < .45 * this.mhp[i]) a += .12;
+      if (f.relay && this.x[i] < this.wallH * 1.75) a += .10;
+      if (f.litShot && (this.lumT || this.flash || this.lit(i))) a += .15;
+      if (s.G?.cl === 'snip' && !k.wx && this.wk.see < 1) a -= (1 - this.wk.see) * .6;
+    } if (f.cross && this.crossed(s, i)) a += f.cross; if (this.focT > 0) a += .3; if (this.sectOn && Math.abs(s.z - this.sectOn) < .3) a += .1; if (this.markT > 0 && Math.abs(this.x[i] - this.markX) < 70) a += .1; return Math.min(.93, a); },
   // 交叉火力：挑旁边步兵正打着的那只打；打的是同一只、或者紧挨着的，就更准
-  nextTo(s) { const L = this.slots.filter(o => o !== s && o.on && o.r && o.row === 'front' && o.ti >= 0 && o.ti < this.n && !this.st[o.ti] && !heavy(o.g)); let b = null, d = .6; for (const o of L) if (Math.abs(o.z - s.z) < d) { d = Math.abs(o.z - s.z); b = o; } return b; },
+  nextTo(s) { const L = this.slots.filter(o => o !== (s.origin || s) && o.on && o.r && o.row === 'front' && o.ti >= 0 && o.ti < this.n && !this.st[o.ti] && !heavy(o.g)); let b = null, d = .6; for (const o of L) if (Math.abs(o.z - s.z) < d) { d = Math.abs(o.z - s.z); b = o; } return b; },
   mateT(s, see) { const o = this.nextTo(s), t = o ? o.ti : -1; if (t < 0) return -1; if (this.type[t] > 3) return this.sees(t, see) && !(this.off(s, this.sx(t), this.sy(t)) > 0) ? t : -1; const near = i => i >= 0 && i < this.n && i !== t && !this.st[i] && Math.abs(this.x[i] - this.x[t]) < 56 && Math.abs(this.z[i] - this.z[t]) < .2 && this.sees(i, see) && !(this.off(s, this.sx(i), this.sy(i)) > 0); for (let k = 0; k < 60; k++) { const i = k < 24 ? t + (k & 1 ? -1 : 1) * (1 + (k >> 1)) : (rand() * this.n) | 0; if (near(i)) return i; } return -1; },
   crossed(s, i) { const j = this.nextTo(s)?.ti ?? -1; return j >= 0 && Math.abs(this.x[j] - this.x[i]) < 60 && Math.abs(this.z[j] - this.z[i]) < .22; },
   precOf(s, i = -1) { return clamp(.5 + .53 * (i < 0 ? s.K.acc : this.accK(s, i)), .15, .98); },
   // 爆头率 = 精准 × 这种枪的系数，封顶不动
-  hsOf(s, i = -1) { const l = clsOf(s.g), q = HSK[l]; if (!q) return 0; const near = (l === 'smg' || l === 'shot') && i >= 0 && (this.x[i] < 260 || this.y[i] > this.wallH * .6); return Math.min(near ? .5 : l === 'snip' ? .5 : .25, this.precOf(s, i) * q * (near ? 2.4 : 1) * (s.hk ?? 1) + s.K.hs + (i >= 0 && this.type[i] > 3 ? (s.K.fx?.hsE || 0) + (this.tagT > 0 ? .1 : 0) + (this.weakK || 0) : 0)); },
+  hsOf(s, i = -1) { const l = clsOf(s.g), q = HSK[l]; if (!q) return 0; const near = (l === 'smg' || l === 'shot') && i >= 0 && (this.x[i] < 260 || this.y[i] > this.wallH * .6); return Math.min(near ? .5 : l === 'snip' ? .5 : .25, this.precOf(s, i) * (l === 'snip' ? .31 + .31 * s.K.sniper : q) * (near ? 2.4 : 1) * (s.hk ?? 1) + s.K.hs + (i >= 0 && this.type[i] > 3 ? (s.K.fx?.hsE || 0) + (this.tagT > 0 ? .1 : 0) + (this.weakK || 0) : 0)); },
   // ---- 挨打 ----
   hpOf(r) { return r.hp ?? 100; },
   wound(s, d, pin, c = '') { if (!s.r || this.god) return; if (s.act === 'stand') return; s.pin = Math.max(s.pin, pin); const q = s.lds[0] && rand() < .3, r = q ? s.lds[0] : s.r, f = this.fx(r); if (c === 'fire' && f.nofire) return; d *= (1 - (q ? f.tough || 0 : s.K.tough)) * (70 / this.att(r)[2]) * (this.sectOn && Math.abs(s.z - this.sectOn) < .3 ? .8 : 1); r.hp = Math.max(0, this.hpOf(r) - d); s.hitT = this.t; if (c) r.hc = c; if (r.hp > 0) return; if (f.last && !q && !s.lastT) { s.lastT = f.last; r.hp = 1; return; } if (s.lastT > 0) { r.hp = 1; return; }
@@ -169,7 +185,17 @@ export const Rats = {
   scare() { for (const s of this.slots) if (s.r && !s.K.calm && !(this.rally > 0) && rand() < clamp(.49 - .035 * s.r.lv - moraleOf(s.r).speed, .04, .6)) s.pin = Math.max(s.pin, rr(1.5, 3)); },
   sick() { return this.rats.filter(r => r.hurt > 0).sort((a, b) => (b.pri || 0) - (a.pri || 0) || (b.sev || 0) - (a.sev || 0) || a.id - b.id); },
   // 一夜好几分：没床位一夜顶一夜；有床位的看医务室几级、几个护士、本事多大
-  healV(r, L = this.sick()) { const lv = this.bMax('med'), i = L.indexOf(r); if (!lv || i < 0 || i >= this.medN) return 1; const n = this.seated('医务室').length, per = this.topFx('医务室', 'beds') || 3; return (1 + [0, .25, .5, 1, 1.4][lv] + (n ? Math.min(1, n * per / Math.max(1, Math.min(L.length, 16))) * this.units('医务室') / n * .35 : 0)) * (1 + this.sumFx('医务室', 'heal') + this.topFx('菜地', 'ward') + (this.dishK(r, 'heal') || 0) + (this.has(r, 'heal'))) * (r.sev && this.topFx('医务室', 'sur') ? 2 : 1); },
+  quarters(r, patients) {
+    let i = (patients || this.rats).indexOf(r);
+    if (i < 0) return '';
+    for (const k of this.kin(patients ? 'med' : 'beds')) {
+      i -= patients ? [0, 2, 4, 8, 16][this.bLv(k)] + 3 * this.modOn('cot', k)
+        : BEDN[this.bLv(k)] + 3 * this.modOn('bunk', k);
+      if (i < 0) return k;
+    }
+    return '';
+  },
+  healV(r, L = this.sick()) { const site = this.quarters(r, L), lv = this.bLv(site), i = L.indexOf(r); if (!lv || i < 0 || i >= this.medN) return 1; const n = this.seated('医务室').length, per = this.topFx('医务室', 'beds') || 3; return (this.modOn('ward', site) ? 1.25 : !r.sev && this.modOn('aid', site) ? 1.45 : 1) * (r.sev && this.modOn('surgery', site) ? 1.4 : 1) * (1 + [0, .25, .5, 1, 1.4][lv] + (n ? Math.min(1, n * per / Math.max(1, Math.min(L.length, 16))) * this.units('医务室') / n * .35 : 0)) * (1 + this.sumFx('医务室', 'heal') + this.topFx('菜地', 'ward') + (this.dishK(r, 'heal') || 0) + (this.has(r, 'heal'))) * (r.sev && this.topFx('医务室', 'sur') ? 2 : 1); },
   restN(r) { return Math.max(1, Math.ceil((r.hurt - (r.heal || 0)) / this.healV(r) - 1e-6)); },
   // 天黑：记下每个位置打了多少，预装、冷枪、备滚木
   ratNight() { this.saved = 0; this.freeLog = this.topFx('林地', 'log'); for (const s of this.slots) { s.k0 = s.kills; const f = s.K?.fx || {}; s.cold = f.cold || 0; s.pre = s.K?.lf?.pre ? 1 : 0; s.n3 = 0; if (s.r) s.r.ac = 0; } this.me.ac = 0; this.gearDay(); },
@@ -194,16 +220,17 @@ export const Rats = {
     if (!this.tiredOn) return;
     const camp = this.restBonus() * (night ? 1 : this.daySupply()), snack = this.dishFx('snack') ? .5 : 1, feast = this.dishFx('feast');
     const cold = seasonOf(this.night) === WIN && !this.dishFx('warm') ? 3 : 0;
+    const table = this.kin('table');
     let ch = false;
-    for (const r of this.rats) {
+    for (const [i, r] of this.rats.entries()) {
       if (r.out) continue;
-      const tired = this.tired(r), f = this.fx(r);
+      const tired = this.tired(r), f = this.fx(r), bed = this.quarters(r), seat = table.length ? table[i % table.length] : null;
       let d;
-      if (!night) d = this.dayRecovery(r, camp);
-      else if (r.at === '休息' || r.hurt) d = 14 * camp * (1 + (f.rest || 0));
+      if (!night) d = this.dayRecovery(r, camp) * (this.modOn('quiet', bed) ? 1.12 : 1) * (this.modOn('boxed', seat) ? 1.08 : 1);
+      else if (r.at === '休息' || r.hurt) d = 14 * (1 + .35 * this.modOn('tea', seat)) * camp * (1 + (f.rest || 0));
       else if (feast) d = 0;
-      else if (this.onWall(r)) d = -(22 - (this.att(r)[2] - 64) / 7 + cold) * (1 - (f.owl || 0)) * snack;
-      else d = f.night ? 0 : -12 * snack;
+      else if (this.onWall(r)) d = -(this.modOn('watch', bed) ? .85 : 1) * (22 - (this.att(r)[2] - 64) / 7 + cold) * (1 - (f.owl || 0)) * snack;
+      else d = f.night ? 0 : -12 * snack * (this.modOn('lamp', bed) ? .75 : 1);
       // 开荒期离线吃饱才能少消耗。原本就疲劳的鼠仍靠白天恢复。
       const floor = night && protection && r.meal?.full >= .999 ? Math.min(r.en, TIRED * protection) : 0;
       r.en = clamp(r.en + d * k, floor, 100);
@@ -229,7 +256,7 @@ export const Rats = {
   gain(r, job, h) {
     if (!job || !(h > 0)) return false;
     const was = r.job, secondary = r.lv2;
-    r.px[job] = (r.px[job] || 0) + h;
+    r.px[job] = (r.px[job] || 0) + h * (1 + .05 * (r.grade || 0));
     const up = this.regrade(r);
     if (up || was !== r.job) {
       if (!r.me) r.mor = r.meal ? moraleScore(r, r.meal) : moraleNeed(r);
@@ -241,8 +268,8 @@ export const Rats = {
   },
   // 跑过 h 小时：各岗位长各自的本事。墙上的夜里才长，算双倍；训练场有老手带着快
   ratXP(h) {
-    const T = this.seated('训练场'), tb = T.length ? 1 + sum(T, t => .03 * t.lv) * (this.bLv('board') ? 1.5 : 1) : 1, all = 1 + this.topFx('研究所', 'xpall'), shop = 1 + this.topFx('工坊', 'teach');
-    for (const r of this.rats) { if (r.hurt || r.at === '休息') continue; const w = this.onWall(r); if (w && this.phase !== 'night') continue; const job = w && r.at !== '装填手' ? jobOf(this.gid(r)) : r.at === '训练场' ? r.job : r.out || r.at !== '探索队' ? SEAT[r.at][1] : ''; this.gain(r, job, h * (w ? 1.8 : 1) * tb * all * (1 + this.has(r, 'xp')) * (T.some(t => t.job === job && t !== r) ? 1.35 : 1) * (r.at === '工坊' ? shop : 1)); }
+    const T = this.seated('训练场'), tb = job => T.reduce((v, t, i) => v + .045 * t.lv * (this.modOn(WAR.has(job) ? 'drill' : 'class', this.workSite('board', i)) ? 2 : 1), 1), all = 1 + this.topFx('研究所', 'xpall'), shop = 1 + this.topFx('工坊', 'teach');
+    for (const r of this.rats) { if (r.hurt || r.at === '休息') continue; const w = this.onWall(r); if (w && this.phase !== 'night') continue; const job = w && r.at !== '装填手' ? jobOf(this.gid(r)) : r.at === '训练场' ? r.job : r.out || r.at !== '探索队' ? SEAT[r.at][1] : ''; this.gain(r, job, h * (w ? 1.8 : 1) * tb(job) * all * (1 + this.has(r, 'xp')) * (T.some(t => t.job === job && t !== r) ? 1.35 : 1) * (r.at === '工坊' ? shop : 1)); }
     if (this.phase === 'night') this.gain(this.me, '指挥官', h * 1.6 * all);
   },
   // ---- 士气 ----
@@ -276,22 +303,6 @@ export const Rats = {
     }
   },
   // 早上有没有新来的：床位够、有吃的，才有一点机会来一只，低概率（12-26 她定的）。想多要靠小队带回来
-  // 几率一夜一夜慢慢涨（12-27 她定的：“每一夜都会增加概率”，到阶段末是普通几率的上限，“过了这个时间没到数量就增加”；原来到数了一直 3%，过了槛又扎堆来）：WANT 两格之间算一个阶段，从平均的一半涨到一倍半；
-  // 过了哪一格还没到那个数，就从那一格的上限接着每夜再加一成，最多三成；来得比预想的多，几率跟着降一点，不会断
-  // 这时候大概该有几只。12-27 她玩到第 40 夜才 9 只：“组织不了探索队,也没有空余的拿着步枪的鼠鼠守城去”，前三小时提上来，到第 40 夜前后有 13 只上下，够一支小队、墙上还有拿步枪的，十几小时以后跟原来一样
-  get ratWant() { const h = this.hourN; if (!this.bLv('beds')) return 0; if (h >= WANT[WANT.length - 1][0]) return WANT[WANT.length - 1][1]; const i = WANT.findIndex(q => h < q[0]); if (!i) return WANT[0][1]; const [a, u] = WANT[i - 1], [b, v] = WANT[i]; return Math.round(u + (v - u) * (h - a) / (b - a)); },
-  // 盖好一座鼠窝、鼠窝升一级，听说有地方住就来几只：离该有的数差多少来多少，最多三只；差不多够了就不来，盖再多也不涨。路上来的自己带几天口粮
-  nestN(k, lv) { const n = this.rats.length + (this.comeN || 0); return clamp(Math.min(this.ratWant, this.beds + (this.bLv(k) >= lv ? 0 : BEDN[lv] - BEDN[this.bLv(k)])) - n, 0, 3); },
-  comeStep(dt) { if (this.comeN > 0 && (this.comeT -= dt) <= 0) { this.comeN--; this.comeT = 4.2; this.come({}, 1); this.add1('food', 8); this.sync(); } },
-  // 上面算的是这阵子平均多久来一只；落到某一夜，看上一只来了以后空了几夜，空一夜涨一点，来一只再从头涨。不会好几十夜没有，也不会连着来
-  comeQ(n) { const p = this.comeP(n); return Math.min(.45, 1.5 * p * p * this.comeK); },
-  comeP(n) {
-    const h = this.hourN, nt = Math.max(.01, hourOf(this.night + 1) - hourOf(this.night)), avg = i => { const [a, u] = i ? WANT[i - 1] : [0, 1], [b, v] = WANT[i]; return (v - u) * nt / (b - a); }, late = WANT.findIndex(q => q[0] <= h && q[1] > n); if (late >= 0) return Math.min(.3, 1.5 * avg(late) * (1 + .1 * (h - WANT[late][0]) / nt));
-    const i = WANT.findIndex(q => h < q[0]); if (i < 0) return .03; const [a, u] = i ? WANT[i - 1] : [0, 1], [b, v] = WANT[i], x = (h - a) / (b - a), more = n - u - (v - u) * (x + x * x) / 2; return Math.min(.3, avg(i) * (.5 + x) * (more > 0 ? .8 ** more : 1));
-  },
-  comeDay() {
-    const n = this.rats.length; this.comeK = n > (this.comeC || 0) ? 1 : (this.comeK || 0) + 1; this.comeC = n; if (!this.bLv('beds') || n >= this.beds || this.amountOf('food') + this.larSum / 2 < n * 1.5) return; if (rand() < this.comeQ(n)) { this.come({}, 1); this.add1('food', 8); }
-  },
   come(o = {}, road = 0) { const w = ['dd', 'ny'].find(w => !this.rats.some(r => r.core === w)); if (w) return this.join(this.coreNew(w), road); const J = Object.keys(JOBS).filter(j => j !== '指挥官'), h = this.hourN, lack = J.filter(j => !this.rats.some(r => r.job === j)); return this.join(this.ratNew(rand() < .55 && lack.length ? pickOf(lack) : pickOf(J), rand() < .35 ? .03 : Math.min(12, .1 + h * rr(.02, .16)), o), road); },
 };
 export const HSK = { rifle: .3, smg: .22, shot: .16, lmg: .2, hmg: .16, snip: .6, pistol: .18 };

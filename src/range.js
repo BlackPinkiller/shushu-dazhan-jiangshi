@@ -82,10 +82,32 @@ export function lobPath(s, height, x) {
 }
 
 export function maxRange(sim, G, A, K) {
-  if (G.line === 'snipe') return sim.viewR;
+  // 先算弹药能到的极限。塔上射程只扩大远端，不把狙击近距离惩罚一起推远。
+  if (G.line === 'snipe') return Math.min(sim.spawnX, sim.viewR * (1 + (K?.rng || 0)));
+  if (G.kind === 'fire') {
+    // 火流下落也能覆盖墙根，按高度扣除一部分水平射程。短管在高墙上仍有用。
+    const rise = sim.wallH / (sim.wallH + A.rng);
+    return A.rng * Math.sqrt(1 - rise * rise);
+  }
   const lob = G.cl === 'mort' || ['stick', 'rg', 'lob', 'tube'].includes(G.kind);
   const far = (A.rng || G.rng || (G.cl === 'aa' || lob ? 1e4 : 1900)) * (1 + (K?.rng || 0));
   return lob || G.cl === 'aa' || G.cl === 'hmg' ? Math.min(far, sim.viewR) : far;
+}
+
+export function throwMin(sim, G, A, K, height = 0) {
+  if (A.shot) return 0;
+  const safe = 46 * (1 - (K?.fx?.min || 0));
+  return G.kind === 'tube' ? Math.max(safe, (sim.wallH + height + 10) / Math.tan(.95) - 24) : safe;
+}
+
+// 精准受距离影响的枪可提前开火。节制射击只限制索敌，不会改变子弹的物理极限。
+export const effectiveBands = G => G.cl === 'pistol' ? 1 : G.cl === 'smg' || G.cl === 'lmg' ? 2 : 3;
+export function fireLimit(sim, G, A, K) {
+  const max = maxRange(sim, G, A, K);
+  const f = K?.fx;
+  if (!f?.discipline && !(f?.thrifty && sim.res.ammo < sim.capR('ammo') * .1)) return max;
+  const span = effectiveBands(G);
+  return Math.min(max, sim.spawnX * span / 3 * (1 + (K?.rng || 0)));
 }
 
 // 图示取同一条道、平地普通丧尸的躯干中心。实际瞄准逐只代入高度和横向距离。
@@ -102,12 +124,12 @@ export function groundRange(sim, G, A = G.ammo[0], K) {
     }
     near = hi;
   } else if (G.line === 'snipe') near = 10;
-  else if (G.kind === 'stick' || G.kind === 'rg' || G.kind === 'lob' || G.kind === 'tube') near = A.shot ? 0 : 46;
+  else if (G.kind === 'stick' || G.kind === 'rg' || G.kind === 'lob' || G.kind === 'tube') near = throwMin(sim, G, A, K, K?.tower ? 108 : 0);
   return { near, far };
 }
 
 export function rangeBands(sim, G, A, K) {
-  const { near, far } = groundRange(sim, G, A, K), width = sim.spawnX / 3;
+  const { near } = groundRange(sim, G, A, K), far = fireLimit(sim, G, A || G.ammo[0], K), width = sim.spawnX / 3;
   return [0, 1, 2].map(i => ({
     start: clamp(near / width - i), end: clamp(far / width - i),
     power: G.bd ? clamp(G.bd.h[i] * G.bd.d[i]) : 1,
