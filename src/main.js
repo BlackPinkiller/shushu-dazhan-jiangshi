@@ -147,7 +147,7 @@ function away(at, o = gone(at)) {
     }
     if (cur === 'night') go('day');
   }
-  dayMark(); refresh(); campArt(sim.townLv); const g = Object.entries(o.got).filter(q => q[1] > 0 && GN[q[0]]).map(([k, v]) => `${GN[k]} +${num(v)}`), L = [g.join('　'), o.rats > 0 ? `新来 ${o.rats} 只鼠鼠` : '', o.done.length ? `研究完成：${o.done.map(k => sim.labName(k)).join('、')}` : '', o.made.length ? `制造完成：${o.made.map(nameOf).join('、')}` : ''].filter(Boolean); Hud.say(`离开 ${tim(o.t)}`, L.join('<br>'), 7, 'sun_'); save(); }
+  dayMark(); refresh(); campArt(sim.townLv); const g = Object.entries(o.got).filter(q => q[1] > 0 && GN[q[0]]).map(([k, v]) => `${GN[k]} +${num(v)}`), L = [g.join('　'), o.aid > 0 ? '缺粮时领到了接济干粮' : '', o.rats > 0 ? `新来 ${o.rats} 只鼠鼠` : '', o.done.length ? `研究完成：${o.done.map(k => sim.labName(k)).join('、')}` : '', o.made.length ? `制造完成：${o.made.map(nameOf).join('、')}` : ''].filter(Boolean); Hud.say(`离开 ${tim(o.t)}`, L.join('<br>'), 7, 'sun_'); save(); }
 let res0 = null; const dayMark = () => { const now = { ...sim.res, food: sim.amountOf('food') }; if (res0) { game.inY = {}; for (const k in now) game.inY[k] = Math.max(0, now[k] - res0[k]); } res0 = now; };        // 一天多了多少，悬停在材料上看得到
 canvas.addEventListener('webglcontextlost', () => { save(); note('显卡连接中断，画面无法显示', '重新载入后恢复', 1); });
 let hid = 0;
@@ -164,7 +164,7 @@ document.addEventListener('visibilitychange', () => document.hidden ? suspend() 
 addEventListener('pagehide', suspend);
 addEventListener('pageshow', resume);
 const on = m => { const s = sim.slots[m.i]; return s.g && m.rat(s); }, onW = m => sim.slots[m.i].g || m.act !== 'gone';      // 这只在岗
-function start() { if (game.started) return; game.started = true; sim.twin = new Twin(sim.B); if (touch) { sim.capM = sim.cap = 4200; if (innerWidth < 1100) document.documentElement.requestFullscreen?.()?.catch(() => { }); } snd.start(); const fresh = !game.saved && !Q.has('play'); if (fresh) Title.hand(); else { if (!game.saved) sim.introSkip(); Title.go(); } if (!off) res0 = { ...sim.res, food: sim.amountOf('food') }; if (game.saved) { const b = gone(offAt); if (off && b) { off.t += b.t; off.rats += b.rats; off.done.push(...b.done); off.made = [...new Set([...off.made, ...b.made])]; for (const k in b.got) off.got[k] = (off.got[k] || 0) + b.got[k]; } setTimeout(() => away(0, off || b), Title.on ? 420 : 60); } document.body.classList.add('play'); $('#title').classList.add('off'); fit(); for (const m of game.all) if (on(m)) m.day(sim, game.mates); setInterval(() => { if (!document.hidden) save(); }, 5000);
+function start() { if (game.started) return; game.started = true; sim.twin = new Twin(sim.B); if (touch) { sim.capM = sim.cap = 4200; if (innerWidth < 1100) document.documentElement.requestFullscreen?.()?.catch(() => { }); } snd.start(); const fresh = !game.saved && !Q.has('play'); if (fresh) Title.hand(); else { if (!game.saved) sim.introSkip(); Title.go(); } if (!off) res0 = { ...sim.res, food: sim.amountOf('food') }; if (game.saved) { const b = gone(offAt); if (off && b) { off.t += b.t; off.rats += b.rats; off.aid += b.aid; off.done.push(...b.done); off.made = [...new Set([...off.made, ...b.made])]; for (const k in b.got) off.got[k] = (off.got[k] || 0) + b.got[k]; } setTimeout(() => away(0, off || b), Title.on ? 420 : 60); } document.body.classList.add('play'); $('#title').classList.add('off'); fit(); for (const m of game.all) if (on(m)) m.day(sim, game.mates); setInterval(() => { if (!document.hidden) save(); }, 5000);
 }
 
 // ---------- 事件 → 声音和特效 ----------

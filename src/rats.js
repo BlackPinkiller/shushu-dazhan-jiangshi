@@ -31,6 +31,7 @@ const FX = new WeakMap(), pickOf = L => L[(rand() * L.length) | 0], sum = (L, f)
 export const fullLevel = (r, job) => Object.hasOwn(r.px, job) ? Math.max(1, lvAt(r.px[job])) : 0;
 // 一格一点。新手和开局两只老鼠能靠干粮达标，副职业不重复计入需求。
 export const MOR_CAP = 12;
+const TIRED = 30;
 export const moraleNeed = r => r.me ? 0 : Math.max(2, r.lv || 0);
 export const moraleGap = r => r.me ? 0 : (r.mor ?? moraleNeed(r)) - moraleNeed(r);
 // 根据与个人需求的差距结算。指挥官不分餐，始终使用正常倍率。
@@ -111,7 +112,7 @@ export const Rats = {
   // 换岗位。满了就跟手艺最差的那只换（o 指定是谁）
   post(r, k, o) { if (r.me || r.hurt || r.out || r.rt || r.at === k) return false; const L = this.seated(k); if (L.length >= this.seatCap(k)) { if (!this.seatCap(k)) return false; const q = o || [...L].sort((a, b) => this.lvOf(a, SEAT[k][1]) - this.lvOf(b, SEAT[k][1]))[0]; if (q.out) return false; q.bk = q.sb = ''; q.sub = 0; q.at = '休息'; this.stow(q, '休息'); } r.bk = r.sb = ''; r.sub = 0; r.at = k; this.stow(r, k); this.sync(); return true; },
   free(r) { r.bk = r.sb = ''; r.sub = 0; r.si = undefined; r.at = '休息'; this.stow(r, '休息'); },
-  tired(r) { return !r.me && this.tiredOn && r.en < 30; }, get tiredOn() { return !!REST; },
+  tired(r) { return !r.me && this.tiredOn && r.en < TIRED; }, get tiredOn() { return !!REST; },
   // ---- 把鼠鼠排到墙上的位置 ----
   sync() {
     const S = this.slots, was = S.map(s => [s.du && !s.tmp ? null : s.r, s.lds[0]]), use = new Set(); for (const s of S) { s.r = null; s.du = s.tmp = s.hlp = 0; s.lds[0] = s.lds[1] = null; }
@@ -188,7 +189,7 @@ export const Rats = {
       * (1 + this.dishK(r, 'en')) * (1 + this.has(r, 'rest'));
   },
   restBonus() { return (1 + this.topFx('医务室', 'en')) * (this.bMax('beds') >= 3 ? 1.5 : 1); },
-  enTo(night, to) {
+  enTo(night, to, protection = 0) {
     const k = to - (this.enF || 0); if (k <= 0) return; this.enF = to;
     if (!this.tiredOn) return;
     const camp = this.restBonus() * (night ? 1 : this.daySupply()), snack = this.dishFx('snack') ? .5 : 1, feast = this.dishFx('feast');
@@ -203,14 +204,16 @@ export const Rats = {
       else if (feast) d = 0;
       else if (this.onWall(r)) d = -(22 - (this.att(r)[2] - 64) / 7 + cold) * (1 - (f.owl || 0)) * snack;
       else d = f.night ? 0 : -12 * snack;
-      r.en = clamp(r.en + d * k, 0, 100);
+      // 开荒期离线吃饱才能少消耗。原本就疲劳的鼠仍靠白天恢复。
+      const floor = night && protection && r.meal?.full >= .999 ? Math.min(r.en, TIRED * protection) : 0;
+      r.en = clamp(r.en + d * k, floor, 100);
       if (tired !== this.tired(r)) ch = true;
     }
     if (ch) this.tune();
   },
   // ---- 天亮 ----
-  ratDay(won) {
-    const h = this.cycH || .04; if (!this.enN) this.enDusk(); this.enTo(1, 1); this.enF = this.enN = 0;
+  ratDay(won, protection = 0) {
+    if (!this.enN) this.enDusk(); this.enTo(1, 1, protection); this.enF = this.enN = 0;
     if (!won) this.holdBack(); const med = this.res.med; for (const r of this.sick()) { const v = this.healV(r); if (r.sev && med > 0 && this.bLv('med') && this.res.med >= 1) { this.res.med -= rand() < this.topFx('医务室', 'med') ? 0 : 1; r.heal = (r.heal || 0) + .5; } r.heal = (r.heal || 0) + v; if (r.heal >= r.hurt - 1e-6) this.well(r); }
     for (const r of this.rats) { const w = this.onWall(r); if (!r.hurt) r.hp = Math.min(100, r.hp + 45 + 60 * (this.dishK(r, 'hp') || 0) + 30 * this.topFx('伙房', 'heal')); if (r.rt && !--r.rt) { r.rt = 0; r.at = '休息'; } if (w && won) r.nights = (r.nights || 0) + 1; }
     if (won) for (const s of this.slots) if (s.r) { const k = Math.max(0, s.kills - (s.k0 ?? s.kills)); s.r.kills += k; s.k0 = s.kills; } this.shiftDay(); this.morDay(won); if (this.auto.learn) for (const r of this.rats) if (this.canLearn(r)) this.autoPick(r); this.sync();

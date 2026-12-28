@@ -175,7 +175,7 @@ export const Meals = {
     return { M, U, made, n };
   },
   // 手动档先留菜，再按需求从高到低分。需求相同的，上一餐缺口大的优先。
-  serve(plan) {
+  serve(plan, aidLimit = 0) {
     const pool = { ...this.dishes, dry: this.res.food }, raw = { ...this.larder }, portion = this.portion;
     for (const [q, n] of Object.entries(plan.U)) raw[q] = Math.max(0, raw[q] - n);
     for (const [c, n] of Object.entries(plan.made)) pool[c] = (pool[c] || 0) + n;
@@ -194,6 +194,7 @@ export const Meals = {
     const saved = { dry: Math.min(pool.dry, this.dryReserve) };
     pool.dry -= saved.dry;
     const ingredients = Object.keys(raw).sort((a, b) => raw[b] - raw[a]);
+    let aid = 0;
     for (const d of diners) {
       if (d.left <= EPS) continue;
       if (d.grade >= 0) {
@@ -209,6 +210,13 @@ export const Meals = {
       for (const c of order) give(d, c, pool);
       if (d.left > EPS) give(d, 'dry', saved);
       if (d.left > EPS) for (const c of ingredients) give(d, c, raw, 2);
+      // 开荒时的离线接济只补当餐缺口，按普通干粮计士气，不留库存。
+      if (d.left > EPS && aidLimit > 0) {
+        const n = Math.min(d.left, d.need * aidLimit);
+        d.items.dry = (d.items.dry || 0) + n;
+        d.left -= n;
+        aid += n;
+      }
     }
     const boost = 1 + .06 * this.cookLv + this.dishFx('sig');
     for (const d of diners) {
@@ -216,7 +224,7 @@ export const Meals = {
       d.mor = moraleScore(d.r, d.meal);
     }
     const { dry, ...dishes } = pool;
-    return { diners, dry: dry + saved.dry, dishes, raw };
+    return { diners, dry: dry + saved.dry, dishes, raw, aid };
   },
   // 菜品的额外士气和调味按实际份额算，混餐只在最后取整一次。厨艺强化其他菜品效果。
   mealOf(items, need, camp, boost, spice) {
@@ -242,8 +250,8 @@ export const Meals = {
     for (const [k, v] of Object.entries(meal.fx || {})) if (k !== 'mor') r.meal.fx[k] = v;
     r.mor = moraleScore(r, r.meal);
   },
-  eat() {
-    const plan = this.cookPlan(), meal = this.serve(plan), was = this.rawN;
+  eat(aidLimit = 0) {
+    const plan = this.cookPlan(), meal = this.serve(plan, aidLimit), was = this.rawN;
     this.larder = meal.raw; this.res.food = meal.dry; this.dishes = meal.dishes;
     this.got.food = (this.got.food || 0) + plan.n;
     let need = 0, short = 0, raw = 0, low = 0;
@@ -256,5 +264,6 @@ export const Meals = {
     this.hungry = short > EPS ? short / need : 0; this.rawN = raw;
     this.emit('eat', { n: Math.round(need), hungry: this.hungry, raw: raw > 0 && !was, low });
     this.sync();
+    return meal.aid;
   },
 };

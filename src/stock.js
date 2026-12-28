@@ -4,6 +4,8 @@ import { RKEY, CAP0, CL, clsOf, heavy, needLv, atOf, jobOf, shellGun, nameOf, QW
 const DEP = [1, 2.5, 7, 18, 45];        // 仓库几级，材料能放几倍
 // 一把枪打满一夜用掉几份弹药（弹药箱里数的份，不是颗）：打得快的一颗算得少，越新的枪越费
 const USE = { pistol: 0, rifle: 9, smg: 9, shot: 9, lmg: 14, snip: 5, gren: 4, fire: 6, hmg: 26, aa: 1.4, mort: 1.4 };
+// 离线每夜扣的弹药比实战少。按同样时长对照，目标总磨损为实战的三至五成。
+const OFFLINE_WEAR = .65;
 export const nightAmmo = id => USE[clsOf(id)] * (1 + atOf(id)) ** .42;
 // 装满一次算几份：一夜大约真打 50 秒
 const perMag = id => { const G = GUN[id]; if (G.kind === 'fire') return nightAmmo(id) * Math.min(1, (G.on + G.off) / 50); const m = Math.max(1, G.mag || 1), t = m * 60 / Math.max(1, G.rpm || 60) * (G.bst > 1 ? 1.6 : 1) + (G.rl || 0); return nightAmmo(id) * Math.min(1, t / 50); }, PM = {};
@@ -59,12 +61,38 @@ export const Stock = {
   // 装一次弹：扣库存，磨枪。没弹返回 false；特殊弹跟普通弹扣同一份
   feed(s) {
     const id = s.g, it = s.it, r = s.r, K = s.K; if (clsOf(id) === 'pistol') return true; if (s.sp1) { s.am = s.sp0; s.sp1 = 0; } const v = (PM[id] ??= perMag(id)) * (1 - (K.save || 0) * .5) * (this.meK?.amall ? .9 : 1), k = shellGun(id) ? 'shell' : 'ammo', w = k === 'shell' && this.shellSave ? .9 : 1; if (this.res[k] < v * w) { s.dry = 1; return false; } this.res[k] -= v * w; s.dry = 0; this.usedA = (this.usedA || 0) + v;
-    if (it) { const rust = 1 - (K.fx?.rust || 0) - (it.sp === 'rust' ? .3 : 0); it.hp = Math.max(1, it.hp - 1.15 * v / nightAmmo(id) * QWEAR[it.q] * Math.max(.3, rust)); if (rand() < (it.hp < 30 ? .12 : [.05, .025, .012, .006, .002][it.q]) * K.jam * (it.hp < 60 ? 1.6 : 1)) { s.jam = 2.2; this.emit('jam', { i: s.i }); } }
+    if (it) { this.wearGun(it, K.fx, v / nightAmmo(id)); if (rand() < (it.hp < 30 ? .12 : [.05, .025, .012, .006, .002][it.q]) * K.jam * (it.hp < 60 ? 1.6 : 1)) { s.jam = 2.2; this.emit('jam', { i: s.i }); } }
     if (K.lf?.spec && rand() < K.lf.spec) { const L = GUN[id].ammo.map((q, k) => k).filter(k => k && k !== s.am && !GUN[id].ammo[k].lum); if (L.length) { s.sp0 = s.am; s.am = L[(rand() * L.length) | 0]; s.sp1 = 1; } }        // 挑选弹药：这一匣是特种弹，打完换回来
     return true;
   },
+  wearGun(it, fx, nights) {
+    const rust = 1 - (fx?.rust || 0) - (it.sp === 'rust' ? .3 : 0);
+    it.hp = Math.max(1, it.hp - 1.15 * nights * QWEAR[it.q] * Math.max(.3, rust));
+  },
   // 几夜的弹药够不够（自动补用）
-  needAmmo() { let a = 0, s = 0; for (const r of [...this.rats, this.me]) { if (!this.onWall(r) && !r.me || r.at === '装填手') continue; const id = this.gid(r), v = nightAmmo(id); if (shellGun(id)) s += v; else a += v; } return { ammo: a, shell: s }; },
+  needAmmo(guns) {
+    const need = { ammo: 0, shell: 0 };
+    for (const r of [...this.rats, this.me]) {
+      if ((!this.onWall(r) && !r.me) || r.at === '装填手') continue;
+      const id = this.gid(r), v = nightAmmo(id), k = shellGun(id) ? 'shell' : 'ammo';
+      need[k] += v;
+      if (guns && v > 0) guns.push({ r, k });
+    }
+    return need;
+  },
+  offlineAmmo() {
+    // 枪弹和炮弹各留一夜。只按实际耗弹比例磨损，缺弹不影响零件收益。
+    const guns = [], need = this.needAmmo(guns), used = {};
+    for (const k of ['ammo', 'shell']) {
+      const n = Math.min(need[k], Math.max(0, this.res[k] - need[k]));
+      this.res[k] -= n;
+      used[k] = need[k] ? n / need[k] : 0;
+    }
+    for (const { r, k } of guns) {
+      const it = this.itm(r.gun);
+      if (used[k] && it && !it.fx && it.hp > 0) this.wearGun(it, this.fx(r), OFFLINE_WEAR * used[k]);
+    }
+  },
   // 能用的：自带的，和研究过的特殊弹
   ammoOf(id) { return GUN[id].ammo.map((q, k) => ({ q, k, ok: this.amHas(id, k) })); },
 };
