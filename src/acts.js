@@ -9,6 +9,10 @@ export const Acts = {
   useAct(r, free = 0) {
     const q = this.actOf(r); if (!q || q.left > 0 && !free || this.phase !== 'night' || r.hurt || r.out) return false; const a = q.a, s = r.me ? this.my : this.slotOf(r), me = s && s.r === r; if (!r.me && !s && !['repair', 'jab', 'aidall'].includes(a)) return false;
     const C = () => this.cluster(60, 1200, 1400) || { x: 420, z: .5 }, B = (x, z, W, N, d = 0) => this.shells.push({ T: .9 + d, t: -d, x0: s.x, y0: this.wallH + 30, z0: s.z || .5, x1: x, z1: z, fx: { W, N }, c: 'gren', s: me ? s.i : -1, k: 1, big: W > 2 ? 1.6 : 1.1, act: 1 });
+    if (['triple','sweep','barr'].includes(a)) {
+      const cl=s?.G?.cl;
+      if (s?.main || !(a==='sweep' ? cl==='hmg' : cl==='mort' || a==='triple' && cl==='gren') || !this.hasRound(s)) return false;
+    }
     if (!free) r.ac = this.t + q.cd * (1 - (this.meK?.cdall || 0)); const set = o => { Object.assign(o, { act: a, actT: T[a] || 8 }); };
     switch (a) {
       case 'stand': case 'focus': case 'guer': case 'nohot': case 'sweep': case 'nofly': case 'sure': case 'reap': case 'barr': case 'precise': set(s); if (a === 'reap') { s.rl = 0; s.cd = Math.min(s.cd, .1); s.mag = Math.max(1, s.mag); } if (a === 'barr') { s.bx = clamp(C().x + 30, 170, this.viewR - 60); s.bq = 0; } if (a === 'nohot') s.hot = 0; if (a === 'nofly') { this.nfT = 20; for (const b of this.birds) if (!b.king && b.st < 5) b.st = 5; } if (a === 'focus') this.focT = 8; if (a === 'stand') { s.pin = 0; r.hp = 100; } if (a === 'focus' || a === 'nohot') s.mag = Math.max(s.mag, s.G.mag || 1); if (a === 'precise') { s.mag = Math.max(1, s.mag); s.rl = 0; s.actT = 6; } break;
@@ -18,7 +22,7 @@ export const Acts = {
       case 'haul': for (const o of this.slots) if (o.r && o.G?.ld) { o.rl = 0; o.mag = o.G.mag || 1; } break;
       case 'fireline': for (let i = 0; i < 5; i++) { this.pools.push({ x: 26, z: (i + .5) / 5, r: 46, t: 0, T: 8 * this.wk.fire, c: 'fire', by: s.i + 1 }); this.emit('pool', { x: 26, y: 0, z: (i + .5) / 5, r: 46 }); } break;
       case 'blaze': { let m = 0; for (let i = 0; i < this.n && m < 45; i++) if (!this.st[i] && this.burn[i] > 0 && rand() < .5) { m++; this.gasQ.push([this.x[i], this.y[i], this.z[i]]); } } break;
-      case 'triple': { const c = C(); for (let i = 0; i < 3; i++) B(c.x + rr(-50, 50), clamp(c.z + rr(-.2, .2), .05, .95), s.row === 'back' ? 4 : 1.6, s.row === 'back' ? 1800 : 700, i * .35); } break;
+      case 'triple': { const c = C(); for (let i = 0; i < 3 && this.expend(s); i++) B(c.x + rr(-50, 50), clamp(c.z + rr(-.2, .2), .05, .95), s.row === 'back' ? 4 : 1.6, s.row === 'back' ? 1800 : 700, i * .35); } break;
       case 'satchel': B(40, rr(.2, .8), 9, 2400); break; case 'crater': { const x = clamp(C().x, 230, 760); B(x, .5, 7, 1400); this.shells[this.shells.length - 1].fx.crater = 15; for (const z of [.2, .8]) B(x + rr(-20, 20), z, 3.5, 900, rr(.05, .15)); } break; case 'mines': for (let i = 0; i < 6; i++) B(120 + i * 70, rr(.1, .9), .9, 700, i * .12); break;
       case 'firewall': for (let i = 0; i < 6; i++) { this.pools.push({ x: 60, z: (i + .5) / 6, r: 42, t: 0, T: 11 * this.wk.fire, c: 'fire', by: s.i + 1 }); this.emit('pool', { x: 60, y: 0, z: (i + .5) / 6, r: 42 }); } break;
       case 'markall': this.tagT = T[a]; for (const i of this.el) if (!this.st[i]) this.hit[i] = 1; break; case 'allguns': this.vol = Math.max(this.vol, 10); this.rapid = Math.max(this.rapid, 8); break;
@@ -37,7 +41,7 @@ export const Acts = {
       while (s.bq <= 0) {
         s.bq += .4;
         const G = s.G, A = G.ammo[0], min = lobMin(s, this.wallH, A), far = maxRange(this, G, A, s.K);
-        if (min > far) break;
+        if (min > far || !this.expend(s)) break;
         const x1 = clamp(s.bx + rr(-34, 34), min, far), { q, angle, arc } = lobPath(s, this.wallH, x1);
         s.aimT = angle;
         this.shells.push({ T: 1.1, t: 0, x0: q.x, y0: q.y, z0: s.z, x1, z1: rr(.03, .97), fx: { W: clamp(A.W || 1, .9, 3), N: clamp(A.N || 0, 500, 1500) }, c: G.line, g: G.id, s: s.i, arc, k: G.k || 1 });

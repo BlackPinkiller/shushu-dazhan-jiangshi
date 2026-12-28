@@ -75,8 +75,8 @@ export const Shop = {
   // 自动补弹、自动保养：够几夜用的
   shopAuto() {
     if (!this.bLv('shop') || !this.seated('工坊').length) return; const N = this.needAmmo();
-    // 不够五夜就排一批；见底了，已经排着的那批插到最前面
-    if (this.auto.ammo) for (const k of ['ammo', 'shell']) { const v = N[k]; if (!(v > 0) || this.res[k] >= Math.min(v * 5, this.capR(k) * .8)) continue; const j = this.jobs.find(j => j.k === 'ammo' && j.g === k), low = this.res[k] < v * 1.5; if (!j) this.order('ammo', { g: k }, low); else if (low && this.jobs[0].k !== 'ammo') this.jobFirst(j.id); }
+    // 离线驻守备两夜，在线备五夜。库存见底时优先补弹。
+    if (this.auto.ammo) for (const k of ['ammo', 'shell']) { const v = N[k]; if (!(v > 0) || this.res[k] >= Math.min(v * (this.quiet ? 2 : 5), this.capR(k) * .8)) continue; const j = this.jobs.find(j => j.k === 'ammo' && j.g === k), low = this.res[k] < v * 1.5; if (!j) this.order('ammo', { g: k }, low); else if (low && this.jobs[0].k !== 'ammo') this.jobFirst(j.id); }
     if (this.auto.fix && this.jobs.length < 4) { const it = this.inv.filter(q => !q.fx && (q.hp < 52 && q.hp > 0 && this.holder(q.u) || SUP[q.g] && q.hp < 30 && this.linked(q.g) && this.loadFor(q.g).target>0 && this.phase==='day')).sort((a, b) => a.hp - b.hp)[0]; if (it) this.order('fix', { u: it.u }, it.hp < 25); }
     if (this.jobs.length < QMAX-1) this.restockDevice();
     if (this.jobs.length < QMAX-1) this.restockSupport();

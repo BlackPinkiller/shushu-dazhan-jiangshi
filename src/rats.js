@@ -19,16 +19,16 @@ export const SP = Object.fromEntries(Object.entries(CL).map(([k, c]) => [k, c.jo
 export const XPH = [0, .02, .16, .5, 1.3, 2.8, 5.4, 9.5, 15.5, 24.5, 38], lvAt = h => { let l = 0; while (l < 10 && h >= XPH[l + 1]) l++; return l; };
 // 脾气：每只两条。k 里的键跟技能通用
 export const TEMP = {
-  discipline: ['扳机纪律', '手枪只打近段，冲锋枪和轻机枪等敌人进入中段再开火', { discipline: 1 }],
-  spray: ['泼水射手', '自动武器每轮连射从第 3 发起，追回三分之一远段命中损失', { spray: 1 }],
-  thrifty: ['惜弹如金', '弹药不足一成时收缩火力，换弹少耗 10%', { thrifty: 1, ammo: .1 }],
+  discipline: ['扳机纪律', '手枪守近段，冲锋枪和轻机枪守中近段，重武器等敌人聚集', { discipline: 1 }],
+  spray: ['泼水射手', '重武器更早开火，自动武器连射第 3 发起挽回三分之一远段命中损失', { spray: 1 }],
+  thrifty: ['惜弹如金', '节省 10% 弹药，余弹不足时优先拦截威胁', { thrifty: 1, ammo: .1 }],
   finish: ['补枪老手', '优先打残血目标，命中提高 12%', { finish: 1 }],
   relief: ['交替掩护', '相邻队友换弹时保留余弹，掩护射击加快 15%', { relief: 1 }],
   relay: ['火力交接', '优先接手靠墙目标，近距精准提高 10%', { relay: 1 }],
   litShot: ['追光手', '对照亮的目标精准提高 15%', { litShot: 1 }],
   owl: REST ? ['夜猫子', '守夜不容易疲劳', { owl: .5 }] : ['夜猫子', '夜间换弹速度 +5%', { rl: .05 }], shy: ['胆小', '前排精准降低，爆头率 +5%', { acc: -.08, hs: .05 }], bold: ['胆大', '不受尖啸影响', { calm: 1 }], keen: ['眼尖', '精准提高', { acc: .06 }], quick: ['手快', '换弹、工作速度 +8%', { rl: .08, spd: .08 }], tough: ['皮实', '受到的伤害 −25%', { tough: .25 }],
   glut: ['贪吃', '吃得多，生命值恢复快', { eat: .5, heal: .3 }], lazy: REST ? ['懒散', '工作速度 −8%，疲劳恢复快', { spd: -.08, rest: .4 }] : ['懒散', '工作速度 −8%，生命值恢复快', { spd: -.08, heal: .3 }], hard: ['勤快', '工作速度 +12%', { spd: .12 }], pal: ['合群', '旁边有鼠鼠时精准提高', { pal: .06 }], lone: ['独来独往', '旁边没有鼠鼠时精准提高', { lone: .1 }], neat: ['细心', '武器耐久下降减慢', { rust: .25 }],
-  hasty: ['急性子', '射速 +8%，精准降低', { rof: .08, acc: -.05 }], calm: ['慢性子', '精准提高，射速 −5%', { acc: .09, rof: -.05 }], nose: ['好奇', '探索时物资 +8%', { loot: .08 }], study: ['好学', '经验 +15%', { xp: .15 }] };
+  hasty: ['急性子', '更早开火，射速 +8%，精准降低', { hasty: 1, rof: .08, acc: -.05 }], calm: ['慢性子', '重武器等待密集目标，精准提高，射速 −5%', { calmAim: 1, acc: .09, rof: -.05 }], nose: ['好奇', '探索时物资 +8%', { loot: .08 }], study: ['好学', '经验 +15%', { xp: .15 }] };
 // 性格保留取舍，适用面窄的专长进中档，跨岗位或收益较高的专长进高档。
 const TALENTS = [
   ['discipline','shy','bold','glut','lazy','pal','lone','hasty','calm'],
@@ -239,7 +239,8 @@ export const Rats = {
   manGun(S) { const M = this.tmp; if (!M) return; const r = this.ratOf(M.r), e = S[M.i]; if (this.phase === 'night' && r && r.at === '装填手' && !r.hurt && !e.r && this.itm(M.u)?.hp > 0 && !this.holder(M.u)) { e.r = r; e.du = M.u; e.tmp = 1; } else this.tmp = null; },
   // ---- 每只现在的加成：上岗、升级、换枪的时候重算 ----
   kOf(r, id, u = r.gun) {
-    const k = { ...K0 }, f = this.fx(r), [a, b] = this.att(r), l = this.lvOf(r, jobOf(id)), gap = Math.max(0, needLv(id) - l), it = this.itm(u); k.fx = f; k.gap = gap; k.tower = !!r.me || this.slots[r.si]?.row === 'tower'; k.sniper = clsOf(id) === 'snip' ? clamp(l / 10) : 0; k.acc = (a - 58) * .009 + (f.acc || 0) - .07 * gap + (it ? QACC[it.q] + (it.sp === 'barrel' ? .03 : 0) + (it.sp === 'scope' ? .04 : 0) - Math.max(0, 50 - it.hp) * .002 : 0) + .02 * Math.min(l, 6); k.rl = (b - 54) * .009 + (f.rl || 0) - .07 * gap + moraleOf(r).speed + this.dishK(r, 'rl'); k.rof = (f.rof || 0) + moraleOf(r).speed; k.acc += this.dishK(r, 'acc'); for (const q of ['spr', 'rng', 'air', 'save', 'on', 'wide', 'mob', 'pile', 'slow', 'calm', 'tough', 'hs', 'pen', 'side']) if (f[q]) k[q] += f[q]; if (r.job === '狙击' && !k.tower) k.rng = 0; k.spr += (a - 58) * .006 - .05 * gap; if (f.hp) k.tough += f.hp * .7; if (f.leg) k.leg = f.leg;
+    const k = { ...K0 }, f = this.fx(r), [a, b] = this.att(r), l = this.lvOf(r, jobOf(id)), gap = Math.max(0, needLv(id) - l), it = this.itm(u); k.fx = f; k.gap = gap; k.tower = !!r.me || this.slots[r.si]?.row === 'tower'; k.sniper = clsOf(id) === 'snip' ? clamp(l / 10) : 0; k.acc = (a - 58) * .009 + (f.acc || 0) - .07 * gap + (it ? QACC[it.q] + (it.sp === 'barrel' ? .03 : 0) + (it.sp === 'scope' ? .04 : 0) - Math.max(0, 50 - it.hp) * .002 : 0) + .02 * Math.min(l, 6); k.rl = (b - 54) * .009 + (f.rl || 0) - .07 * gap + moraleOf(r).speed + this.dishK(r, 'rl'); k.rof = (f.rof || 0) + moraleOf(r).speed; k.acc += this.dishK(r, 'acc'); for (const q of ['spr', 'rng', 'air', 'on', 'wide', 'mob', 'pile', 'slow', 'calm', 'tough', 'hs', 'pen', 'side']) if (f[q]) k[q] += f[q]; if (r.job === '狙击' && !k.tower) k.rng = 0; k.spr += (a - 58) * .006 - .05 * gap; if (f.hp) k.tough += f.hp * .7; if (f.leg) k.leg = f.leg;
+    if (r.job === '火炮' && clsOf(id) === 'mort') k.save = f.save || 0;
     k.jam = 1 - Math.min(.8, f.jam || 0); k.heat = f.heat || 0; k.cool = f.cool || 0; if (this.tired(r)) { k.rl -= .15; k.rof -= .15; k.acc -= .06; } if (f.any && !heavy(id) && jobOf(id) !== '步兵') { k.acc += f.any; k.rl += f.any; } return k;
   },
   sideStats(s) {
@@ -252,9 +253,9 @@ export const Rats = {
     for (const s of this.slots) { const r = s.r; if (!r) { s.K = { ...K0 }; continue; } const gm = s.main ? s.main.g : s.g, k = this.kOf(r, gm, s.du || r.gun), f = k.fx, q = s.ldr; if (s.main) { s.main.K = k; s.K = this.sideStats(s); } else s.K = k; if (chili) k.rl += .15; if (GUN[gm].ld) { k.ldk = q || f.solo || s.du || s.hlp ? 1 : .5; if (q) { const u = this.fx(q); k.rl += .035 * this.lvOf(q, '装填') + (u.ldrl || 0) + moraleOf(q).speed + (this.tired(q) ? -.1 : 0); k.cool += u.ldcool || 0; k.save += u.ldsave || 0; k.jam *= 1 - (u.jam || 0); k.lf = u; if (u.water) k.cool += 1; if (u.dbl) k.dbl = 1; } }
       if (f.wx) k.wx = 1; const mate = f.fo && sc; if (mate) k.spr += f.fo; if (f.pair && this.slots.some(o => o.r && o !== s && o.r.job === '侦察')) k.acc += f.pair; const N = this.slots.some(o => o.r && o !== s && o.row === s.row && Math.abs(o.z - s.z) < .2); if (N) k.acc += f.pal || 0; else k.acc += f.lone || 0; }
     for (const s of this.slots) for (const k of s.main ? [s.K, s.main.K] : [s.K]) { k.acc = clamp(k.acc, -.55, .85); k.spr = clamp(k.spr, -.5, .8); k.rl = clamp(k.rl, -.45, 2); k.tough = clamp(k.tough, 0, .8); k.save = Math.min(.6, k.save); }
-    this.meK = meFx; const any = q => this.slots.some(s => s.r && this.has(s.r, q)); this.smokeK = any('smoke'); this.climbK = any('climb'); this.crashK = any('crash'); this.warnK = any('warn'); this.dlvK = this.dishFx('deliver'); this.shellSave = this.slots.some(s => s.r && s.r.job === '火炮' && this.has(s.r, 'save')); this.wireK = this.topFx('林地', 'wire'); if (this.slots.filter(s => s.r && s.row === 'mid').length > 2) for (const s of this.slots) if (s.r && this.has(s.r, 'salvo')) s.K.acc += .2;
+    this.meK = meFx; const any = q => this.slots.some(s => s.r && this.has(s.r, q)); this.smokeK = any('smoke'); this.climbK = any('climb'); this.crashK = any('crash'); this.warnK = any('warn'); this.dlvK = this.dishFx('deliver'); this.wireK = this.topFx('林地', 'wire'); if (this.slots.filter(s => s.r && s.row === 'mid').length > 2) for (const s of this.slots) if (s.r && this.has(s.r, 'salvo')) s.K.acc += .2;
   },
-  rlK(s) { const k = s.K; return Math.max(.2, (1 + k.rl) * k.ldk * (this.rapid > 0 && (s.row === 'mid' || s.row === 'back') ? 2 : 1)); },
+  rlK(s) { const k = s.K; return Math.max(.2, (1 + k.rl) * k.ldk * (this.plans.automated && heavy(s.g) ? 1.12 : 1) * (this.rapid > 0 && (s.row === 'mid' || s.row === 'back') ? 2 : 1)); },
   rofK(s) { const k = s.K; return Math.max(.3, 1 + k.rof + (this.vol > 0 ? .5 : 0)); },
   accK(s, i) { const k = s.K, f = k.fx || K0; let a = k.acc + (this.accT > 0 ? .1 : 0); if (i >= 0) {
       if (f.far && this.x[i] > this.spawnX * 2 / 3) a += f.far;

@@ -1,7 +1,8 @@
 // 探索：小队自己挑地方、挑人、装东西；一夜一夜走，一处一处搜，会失败。出发时整趟就算好，按夜一条条亮出来
 // 上半截是数据和一趟怎么走（不碰游戏状态，tools 里也能单独跑），下半截挂在 Sim 上
 import { postSuccess } from './outposts.js';
-import { rand, rr, clamp } from './base.js'; import { GUN as GG } from './arms.js'; import { SUP } from './support.js'; import { TIER, HOURS } from './stage.js'; import { atOf, clsOf, heavy, nameOf, costOf, QWEAR, jobOf } from './goods.js'; import { armOf, battle, margin } from './squad.js';
+import { BATTERY } from './ordnance.js';
+import { rand, rr, clamp } from './base.js'; import { GUN as GG } from './arms.js'; import { SUP } from './support.js'; import { TIER, HOURS } from './stage.js'; import { atOf, clsOf, heavy, shellGun, nameOf, costOf, QWEAR, jobOf } from './goods.js'; import { armOf, battle, margin } from './squad.js';
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)), pickW = o => { let t = 0; for (const k in o) t += o[k]; let r = rand() * t; for (const k in o) if ((r -= o[k]) <= 0) return k; return Object.keys(o)[0]; };
 // d 单程几夜，risk 险度（只管遇上的机会、东西值多少、地图上几个骷髅；打起来多难看 FOE），by 探索过哪个地点以后露出来（地图上挨着的前一个；12-27 她问“已经去过它前面的了, 怎么没解锁”，原来是按钟点露的），w 翻出来各样东西的份量，hv 翻到装备的机会，of 是哪类装备，lock 有锁
 export const PLACE = {
@@ -121,10 +122,16 @@ const FULL = 20;        // 搜空了多少夜才又有东西
 export const CARTS = { none: {}, hand: { c: { wood: 40, part: 10 } }, mule: { eat: 3 }, truck: { fuel: 5 } }, KITC = { food: { food: 1 }, ammo: { ammo: 24 }, med: { med: 1 }, tent: { wood: 12 }, pick: { part: 3 }, rope: { wood: 4 }, flare: { part: 4 }, boom: { part: 5, fuel: 1 } }, KEEP = ['tent', 'pick', 'rope'];
 // 十二级重武器各排在第几小时；TT[i+1] 是第 i 级该拿齐的钟点
 const TT = TIER.map(t => t[0]).concat([HOURS]), VAL = { broke: .4, whole: .7, bp: 1 }, JP = .04, TID = TIER.map(t => t[1]);
+const eraOf = id => {
+  const h=atOf(id);
+  let i=0;
+  while(i<TID.length-1 && h>=TT[i+1])i++;
+  return i+clamp((h-TT[i])/(TT[i+1]-TT[i]));
+};
 const HV = Object.values(GG).filter(g => heavy(g.id)).map(g => g.id).concat(Object.keys(SUP)).filter(id => id !== 'gustav' && !TID.includes(id));        // 十二级以外的重武器、支援：补着给。维克斯的枪和图纸都在卡车上
 const OFK = { hmg: id => clsOf(id) === 'hmg', aa: id => clsOf(id) === 'aa', art: id => clsOf(id) === 'mort', sup: id => !!SUP[id] };
 export const Scout = {
-  scoutInit() { this.sqs = [0, 1].map(i => ({ i, ids: [], st: 'home', pl: '', bond: 0, won: 0, n: 0, spirit: 'plan', cart: 'none', kit: null, stay: 2 })); this.kn = {}; this.stk = {}; this.exp = 0; this.jumped = 0; this.clue = ''; this.lostR = null; this.tripN = 0; this.lastG = null; this.cyc = 0; this.known1 = {}; this.newP = ['village', 'farm']; this.noSci = 0; },
+  scoutInit() { this.sqs = [0, 1].map(i => ({ i, ids: [], st: 'home', pl: '', bond: 0, won: 0, n: 0, spirit: 'plan', cart: 'none', kit: null, stay: 2 })); this.kn = {}; this.stk = {}; this.exp = 0; this.luckSpentAt = -3; this.fieldCases = {}; this.clue = ''; this.lostR = null; this.tripN = 0; this.lastG = null; this.cyc = 0; this.known1 = {}; this.newP = ['village', 'farm']; this.noSci = 0; },
   // 卡车拆回来就能派小队；有电台、有二十只鼠，能派第二支；鼠越多一队带得越多
   get sqMax() { return !this.bLv('radio') && !this.oldMap ? 0 : this.sqs[1]?.n > 0 || this.sqs[1]?.st !== 'home' || this.bLv('radio') && this.rats.length >= 20 ? 2 : 1; }, sqCap() { const n = this.rats.length; return n < 18 ? 4 : n < 28 ? 6 : 9; }, get placeN() { return this.newP.length + Object.keys(this.kn).length; }, cartOn(k) { return k === 'none' || (k === 'hand' ? this.bMax('shop') > 1 : k === 'mule' ? this.bLv('farm') > 2 : this.bMax('depot') > 3); },
   placeOn(k) { const b = PLACE[k].by; return this.sqMax > 0 && (!b || this.kn[b] > 0 || this.newP.includes(k)); }, nameP(k) { return this.kn[k] > 0 ? PLACE[k].n : '未知地点'; }, knowLv(k) { return Math.min(3, this.kn[k] >> 1 || (this.kn[k] ? 1 : 0)); }, stockOf(k) { return clamp(1 - (this.stk[k] || 0)); },
@@ -175,7 +182,7 @@ export const Scout = {
     // 召回会重新推演返程，装包时的清单与重量留在队伍上。
     S.provisions = this.packFood(food);
     S.foodKg = P.foodKg; S.departure = { ...P.sk };
-    P.era = cl(Math.exp((rand() + rand() + rand() - 1.5) * .6), .6, 1.75); P.m = cl(Math.exp(2.2 * (Math.min(this.exp, this.tierX()) - gt + .1)), .1, 7) * (P.sk.vault ? 1.25 : 1); P.jump = this.jumped ? 0 : JP; P.bm = bigK(this.bigN ?? 6); const G = trip(Q, P, true); if (L.of !== 'light') this.exp += Math.min(.38, .4 * Math.max(0, this.tierX() + .5 - this.exp));
+    P.era = cl(Math.exp((rand() + rand() + rand() - 1.5) * .6), .6, 1.75); P.m = cl(Math.exp(2.2 * (Math.min(this.exp, this.tierX()) - gt + .1)), .1, 7) * (P.sk.vault ? 1.25 : 1); P.jump = this.luckPool()>=1 ? JP : 0; P.bm = bigK(this.bigN ?? 6); const G = trip(Q, P, true); if (L.of !== 'light') this.exp += Math.min(.38, .4 * Math.max(0, this.tierX() + .5 - this.exp));
     Object.assign(S, { st: 'out', res: null, ids: Q.map(m => m.id), pl: o.pl, cart: o.cart, spirit: o.spirit, stay: o.stay, kit: o.kit, c0: this.cyc, G, seen: 0, clue: this.clue === o.pl ? 1 : 0, items: Q.map(m => this.ratOf(m.id).gun) }); for (const m of Q) { const r = this.ratOf(m.id); if (heavy(this.gid(r))) { r.gun = r.side; r.side = 0; } r.at = '探索队'; r.bk = ''; r.out = 1; } this.tripN++; this.sync(); this.emit('leave', { i: o.i, pl: o.pl }); return '';
   },
   sqNow(S) { return Math.min(S.G?.nights || 0, this.cyc - S.c0); }, sqLog(S) { return S.G ? S.G.log.filter(l => l.night <= this.sqNow(S)) : []; },
@@ -229,15 +236,50 @@ export const Scout = {
   // 按钟点该走到第几级（带小数）。小队翻到的机会跟着它收放：落后了慢慢加大，超前了就少，可是得真的往险地跑才算（exp 是一趟一趟跑出来的，一趟最多追三分之一级，光在近处转、光靠研究不涨）
   get gtN() { return TID.slice(1).reduce((a, id) => a + Math.min(1, this.know(id) ? 1 : this.frag[id] || 0), 0); },
   tierX() { const T = this.tierT(); return T + clamp((this.hourN - TT[T]) / (TT[T + 1] - TT[T])); },
-  // 翻到一件重家伙：是哪一件。先补这一级的；已经超前了多半给同时期别的，也可能就是再下一级。没有哪一级是到点才翻得出来的：翻到的几率由 leave 里的 P.m 管，太早低、到点正常、晚了还没有就加大（12-27 她说这条曲线保持，只去掉“不到某天探索不了那些区域”的硬限制）
-  hvPick(it) {
-    const T = this.tierT(), h = this.hourN; let i = Math.max(1, this.tierCur()); if (it.up && !this.jumped && i + 1 < 12) { this.jumped = 1; return TID[i + 1]; }
-    // 别的重武器、支援：同时期的一样容易，越超前越难翻到；这地方本来就出的那类多一点
-    const F = HV.filter(id => !this.know(id)).map(id => [Math.exp(-Math.max(0, atOf(id) - h * 1.04 - 1) / (1 + .08 * h)) * (OFK[it.of]?.(id) ? 2 : 1), id]), W = F.reduce((a, q) => a + q[0], 0), S = Object.keys(this.sup).length ? null : F.filter(q => SUP[q[1]]).sort((a, b) => b[0] - a[0])[0];
-    if (it.x && rand() > W) return ''; if (F.length && ((i > T + 1 ? rand() < .7 : i >= 12) || it.x)) { if (S && rand() < S[0]) return S[1]; let r = rand() * W; for (const q of F) if ((r -= q[0]) <= 0) return q[1]; return F[0][1]; } if (i < 12) return TID[i];
-    const O = [...HV, ...TID].filter(id => this.know(id) && atOf(id) <= h + 1).sort((a, b) => atOf(b) - atOf(a)); return O[(rand() * Math.min(4, O.length)) | 0] || 'stokes';
+  // 全营共用一次明显超前的机会。随守夜进度恢复，驻守、重载或多队同时回营不能攒出连跳。
+  luckPool() { return clamp((this.tierX()-this.luckSpentAt)/2.4); },
+  findLead(id) { return eraOf(id)-this.tierX(); },
+  canFind(id,special=false) {
+    if (!id || id==='gustav')return false;
+    if (id==='stokes')return true;
+    const lead=this.findLead(id);
+    return lead<=.45 || (this.luckPool()>=1 && lead<=(special?2:1.45));
   },
-  // 轻武器：这时候最好的四种里挑一种，偶尔翻到更往后的，越往后越少
+  claimFind(id) {
+    if(id && id!=='stokes' && this.findLead(id)>.45)this.luckSpentAt=this.tierX();
+    return id;
+  },
+  hvPick(it) {
+    const T=this.tierT(),h=this.hourN,i=this.tierCur(),next=TID[i];
+    // 先抽取，再在入库时核验。两队出发时可能都抽中了同一个机会。
+    if(it.up && this.luckPool()>=1 && this.canFind(TID[i+1],true))return this.claimFind(TID[i+1]);
+    // 略微超前按原权重出。超过半级，另外按距离降低命中率，避免一回满就必出。
+    const eligible=this.canFind(next)&&(next==='stokes'||this.findLead(next)<=.45||
+      rand()<.38*Math.exp(-2*(this.findLead(next)-.45)));
+    if(!it.x && eligible && (i<=T+1 || rand()>=.7))return this.claimFind(next);
+    const F=HV.filter(id=>!this.know(id)&&this.canFind(id)).map(id=>[
+      Math.exp(-Math.max(0,atOf(id)-h*1.04-1)/(1+.08*h))*(OFK[it.of]?.(id)?2:1),id
+    ]);
+    const W=F.reduce((a,q)=>a+q[0],0);
+    if(it.x && (!W || rand()>W))return '';
+    if(W>0 && F.length) {
+      const first=!Object.keys(this.sup).length && F.filter(q=>SUP[q[1]]).sort((a,b)=>b[0]-a[0])[0];
+      if(first && rand()<first[0])return this.claimFind(first[1]);
+      let r=rand()*W;
+      for(const [weight,id] of F)if((r-=weight)<=0)return this.claimFind(id);
+    }
+    if(eligible)return this.claimFind(next);
+    const known=[...HV,...TID].filter(id=>this.know(id)&&this.findLead(id)<=.45).sort((a,b)=>atOf(b)-atOf(a));
+    return known[Math.floor(rand()*Math.min(4,known.length))] || 'stokes';
+  },
+  // 每型号首次带回实物附少量配套弹药。只把仓库实际收到的数量写入战报。
+  fieldSupply(id,got) {
+    if(!BATTERY[id] || this.fieldCases[id])return;
+    this.fieldCases[id]=1;
+    const k=shellGun(id)?'shell':'ammo';
+    const n=this.add1(k,Math.ceil(BATTERY[id][1]*1.5));
+    if(n>0)got[k]=(got[k]||0)+n;
+  },
   ltPick() { const c = this.hourN * 1.12 + .6, A = Object.values(GG).filter(g => !heavy(g.id) && g.id !== 'c96' && !g.bp), N = A.filter(g => atOf(g.id) <= c).sort((a, b) => atOf(b.id) - atOf(a.id)).slice(0, 4), L = [...N.map(g => [1, g]), ...A.filter(g => atOf(g.id) > c).map(g => [.5 * Math.exp((c - atOf(g.id)) / (.4 + .1 * this.hourN)), g])]; let r = rand() * L.reduce((a, q) => a + q[0], 0); for (const q of L) if ((r -= q[0]) <= 0) return q[1].id; return 'gew98'; },
   // 回来了：材料进库、武器进库、谁伤了、谁走散了、带没带人回来
   home(S) {
@@ -252,16 +294,18 @@ export const Scout = {
     const big = G.end === 'lost' ? [] : bigOf(G, L, this.hourN, sk.loot || 0)
       .map(([q, n]) => [q, this.add1(q, n)]).filter(([, n]) => n > 0);
     this.bigN = big.length ? 0 : (this.bigN ?? 6) + 1; for (const q of KEEP) if (S.kit[q]) for (const c in KITC[q]) this.add1(c, KITC[q][c] * S.kit[q]); if (G.end !== 'break' && G.end !== 'lost') { this.add1('ammo', G.left.ammo * 24); this.add1('med', G.left.med); }
-    const hv = []; for (const it of [...G.hv, ...G.hv.filter(q => q.of !== 'light' && rand() < .4).map(q => ({ ...q, x: 1, up: 0, t: rand() < .5 ? 'whole' : 'bp' }))]) { const light = it.of === 'light', id = light ? this.ltPick() : this.hvPick(it), t = it.t; if (!id) continue; if (t === 'bp') { if (!this.know(id)) this.unlock(id); else { this.add1('book', 2); } } else { const u = this.itNew(id, light ? (rand() < .25 ? 2 : 1) : 1, { hp: t === 'whole' ? 30 + rand() * 40 | 0 : 0 }); if (SUP[id]) this.salvageSupport(id); if (!light) this.fragAdd(id, VAL[t]); hv.push([t, id, u.u]); continue; } hv.push([t, id, 0]); }
+    const hv = []; for (const it of [...G.hv, ...G.hv.filter(q => q.of !== 'light' && rand() < .4).map(q => ({ ...q, x: 1, up: 0, t: rand() < .5 ? 'whole' : 'bp' }))]) { const light = it.of === 'light', id = light ? this.ltPick() : this.hvPick(it), t = it.t; if (!id) continue; if (t === 'bp') { if (!this.know(id)) this.unlock(id); else { this.add1('book', 2); } } else { const u = this.itNew(id, light ? (rand() < .25 ? 2 : 1) : 1, { hp: t === 'whole' ? 30 + rand() * 40 | 0 : 0 }); if (SUP[id]) this.salvageSupport(id); else this.fieldSupply(id,got); if (!light) this.fragAdd(id, VAL[t]); hv.push([t, id, u.u]); continue; } hv.push([t, id, 0]); }
     // 头一回搜成哨站必有一门迫击炮；去线索地点搜成的，把差的那截补上
-    const ok1 = G.end === 'ok'; if (S.pl === 'post' && ok1 && !this.known1.post) { this.known1.post = 1; if (!this.know('stokes')) { this.unlock('stokes'); const u = this.itNew('stokes', 1, { hp: 55 }); hv.push(['whole', 'stokes', u.u]); } } if (S.clue && G.end === 'ok') { this.clue = ''; const i = Math.max(1, this.tierCur()); if (i < 12 && i <= this.tierT() + 1) { this.fragAdd(TID[i], .7); const u = this.itNew(TID[i], 1, { hp: 0 }); if(SUP[TID[i]])this.salvageSupport(TID[i]); hv.push(['broke', TID[i], u.u, 1]); } }
+    const ok1 = G.end === 'ok'; if (S.pl === 'post' && ok1 && !this.known1.post) { this.known1.post = 1; if (!this.know('stokes')) { this.unlock('stokes'); const u = this.itNew('stokes', 1, { hp: 55 }); this.fieldSupply('stokes',got); hv.push(['whole', 'stokes', u.u]); } } if (S.clue && G.end === 'ok') { const i = Math.max(1, this.tierCur()); if (i < 12 && i <= this.tierT() + 1 && this.canFind(TID[i]) && this.findLead(TID[i])<=.45) { this.clue=''; this.claimFind(TID[i]); this.fragAdd(TID[i], .7); const u = this.itNew(TID[i], 1, { hp: 0 }); if(SUP[TID[i]])this.salvageSupport(TID[i]); else this.fieldSupply(TID[i],got); hv.push(['broke', TID[i], u.u, 1]); } }
     const who = []; if (G.spots && this.guests.length < 5) for (let i = 0; i < Math.min(2, G.who + (sk.save_ && rand() < .25 ? 1 : 0)); i++) { const sci = !this.guests.some(q => q.sci) && (!this.rats.some(r => r.sci) && G.spots > 1 && rand() < (this.hourN / 25) ** 4 + (['school', 'lab'].includes(S.pl) ? .04 + .01 * this.hourN : .004) || S.pl === 'lab' && rand() < .3 || this.hourN >= 28 && ['school', 'lab'].includes(S.pl) && rand() < .25), doc = !sci && this.bLv('med') > 0 && S.pl === 'clinic' && rand() < .4, r = this.invite(sci ? { sci: 1 } : doc ? { job: '医疗' } : {}, '获救'); if (r) { if (sci) r.sci = 1; this.regrade(r); who.push([r.id, r.n, sci ? 'sci' : doc ? 'doc' : '']); } } if (this.hourN >= 28 && !this.guests.some(q => q.sci) && !this.rats.some(r => r.sci) && G.spots > 2 && ++this.noSci > 2) { const r = this.invite({ sci: 1 }, '获救'); if (r) { this.regrade(r); who.push([r.id, r.n, 'sci']); } }
     // 橡树农场搜成了能带回母鸡：头一回两只，以后碰运气，鸡舍最多十二只
     let hens = S.pl === 'farm' && ok1 && this.hens < 12 ? !this.hens ? 2 : rand() < .5 ? 1 + (rand() < .35) : 0 : 0; hens = Math.min(hens, 12 - this.hens); this.hens += hens;
     let lost = null; for (const m of G.team) { const r = this.ratOf(m.id); if (!r) continue; r.out = 0; if (m.lost && !lost && this.rats.length > 6) { lost = r; continue; } if (m.hurt) { this.injure(r, ''); r.bk = '探索队'; r.sev = m.hurt > 1 ? 1 : r.sev; } r.kills += Math.round(m.k ?? G.kill / G.team.length); if (m.k) this.gunK[m.g] = (this.gunK[m.g] || 0) + Math.round(m.k); { const it = this.itm(r.gun); if (it && it.g === m.g) it.hp = Math.max(1, it.hp - (.6 * G.nights + .02 * (m.k || 0)) * QWEAR[it.q] * Math.max(.3, 1 - this.has(r, 'rust'))); } { const x = .035 * G.nights * (G.end === 'ok' ? 1.3 : 1); if (m.gun !== 'pistol') this.gain(r, jobOf(m.g), x); if (m.job === 'lead' || m.gun === 'pistol') this.gain(r, '侦察', x); } r.en = Math.max(0, r.en - 4 * G.nights); }
     if (lost) { lost.gun = lost.side = 0; this.rats.splice(this.rats.indexOf(lost), 1); this.lostR = { r: lost, pl: S.pl, c: this.cyc + 7 }; } else if (this.lostR && this.lostR.pl === S.pl && G.spots) { const r = this.lostR.r; this.recoverRat(r); r.hurt = 2; r.heal = 0; who.push([r.id, r.n, 'back']); this.lostR = null; }
     const ok = G.end === 'ok' || G.spots > 0, sd = this.seeds; if (ok) { this.kn[S.pl] = (this.kn[S.pl] || 0) + 1 + (rand() < (sk.map || 0) ? 1 : 0); this.stk[S.pl] = Math.min(.95, (this.stk[S.pl] || 0) + .07 * G.spots); } { const L = this.seeds.filter(c => !sd.includes(c)); if (L.length) this.emit('seeds', { L }); } if (G.end !== 'recall' || G.spots) S.bond = Math.max(0, S.bond + (G.end === 'lost' ? -2 : 1)); S.n++; if (G.end === 'ok') S.won++;
-    if (this.exp - this.gtN > .48 && !this.clue) { const H = Object.keys(PLACE).filter(p => this.placeOn(p) && PLACE[p].of !== 'light'); if (H.length) { this.clue = H[(rand() * H.length) | 0]; } }
+    const hint = TID[this.tierCur()];
+    if (!hint) this.clue='';
+    if (hint && this.findLead(hint)<=.45 && this.exp - this.gtN > .48 && !this.clue) { const H = Object.keys(PLACE).filter(p => this.placeOn(p) && PLACE[p].of !== 'light'); if (H.length) { this.clue = H[(rand() * H.length) | 0]; } }
     if (G.got.book && this.cur) this.labGift(G.got.book * .5); S.st = 'home'; S.res = { reports: postSuccess(G) ? this.postVisit(S.pl) : [], c0: S.c0, end: G.end, pl: S.pl, returned, got, big, hv, who, hens, lost: lost?.n || '', bad: G.bad, kill: G.kill, nights: G.nights, log: G.log, team: G.team.map(m => [m.id, m.n]), why: G.why || '', clue: this.clue }; S.G = null; this.lastG = S.res; for (const r of this.rats) if (r.at === '探索队' && !r.out && !r.hurt && !r.gun) this.stow(r, '探索队'); this.sync(); this.emit('home', { i: S.i, end: S.res.end });
   },
   recoverRat(r) {

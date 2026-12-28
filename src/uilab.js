@@ -1,5 +1,6 @@
 import { INDUSTRY, BRANCHES } from './industry.js';
 import { SUP } from './support.js';
+import { POSTS } from './outposts.js';
 import { engineIcon } from './uirelays.js';
 import { DEVICES, PLANS } from './defense.js';
 // 研究页：绘图桌上一张张蓝图，一条线一张长卷，八件一页，左右滑着看；枪画完了才研究它自己的特殊弹药。图纸要去哪儿找，也画在蓝图上
@@ -116,6 +117,10 @@ export const initLab = () => {
   ];
   for(const [i,[,nodes]] of leaves.entries())
     PAGES.push({q:support,i,off:0,G:nodes.map(n=>n[0])});
+  const studyTime=id=>{
+    const t=S.labT(id);
+    return Number.isFinite(t)?tim(t):'缺研究员';
+  };
   const drawSupport=(e,index)=>{
     const dr=$('.draft',e),[,nodes]=leaves[index],loc=Object.fromEntries(nodes.map(([k,x,y])=>[k,[x,y]]));
     let art='',buttons='';
@@ -128,7 +133,7 @@ export const initLab = () => {
         else art+=ln([[start,b],[mid,b],[mid,y],[end,y]],x+y,S.labDone(parent)?'':dash)+arrow(end,y,0,9);
       }
       const name=p?.name||q.btn.replace('<br>',' '), pic=p?.pic||'g_'+id;
-      const status=done?'已掌握':on?'研究中 '+pct(id)+'%':why?'未解锁':pct(id)?pct(id)+'%':tim(S.labT(id));
+      const status=done?'已掌握':on?'研究中 '+pct(id)+'%':why?'未解锁':pct(id)?'已暂停 '+pct(id)+'%':q&&(S.ownN(id)||S.brokeN(id))?'可测绘':'可研究';
       buttons+='<button class="device-plan arsenal '+(done?'done':on?'working':why?'locked':'')+'" style="left:'+x+'px;top:'+y+'px" data-plan="'+id+'" data-t="txt:'+(p?.name||q.name)+'|'+(p?.desc||q.note)+'">'+
         (pic==='rail'?engineIcon:im(pic))+'<b>'+name+'</b><span>'+status+'</span></button>';
     }
@@ -139,9 +144,11 @@ export const initLab = () => {
       hintOff();
       const id=b.dataset.plan,ok=S.labDone(id),why=S.labWhy(id),active=[S.cur,S.cur2].includes(id);
       const label=ok?(SUP[id]?'制造':['haul','fleet','siding'].includes(id)?'地图':''):!why&&!active?'优先研究':'';
-      const info=why?row('状态',why):row(active?'剩余':'用时',tim(S.labT(id)))+(S.bookOf(id) && !(id in S.pts)?row('资料',S.bookOf(id)+' / '+Math.floor(S.res.book)):'');
+      const field=Object.entries(POSTS).find(([k,p])=>p.id===id && S.posts[k]===1);
+      const repair=field&&!ok?row(field[1].name,S.postOrder(field[0])?'修复中':'修复可得图纸'):'';
+      const info=why?row('状态',why):row(active?'剩余':'预计用时','<span data-study-time="'+id+'">'+studyTime(id)+'</span>')+(S.bookOf(id) && !(id in S.pts)?row('资料',S.bookOf(id)+' / '+Math.floor(S.res.book)):'');
       const site=id==='s1917' ? '<p>狙击手命中首领弱点后，电台引导重炮集中落弹。</p>' : '';
-      put_(b,info+site+(label?'<footer><button class="b2">'+label+'</button></footer>':''),()=>{
+      put_(b,info+repair+site+(label?'<footer><button class="b2">'+label+'</button></footer>':''),()=>{
         if(ok && SUP[id]){go('shop');PG.shop.bps(id);return}
         if(ok){go('map');return}
         if(!S.labOn())return toast('需要研究所');
@@ -173,6 +180,12 @@ export const initLab = () => {
   let wt = 0; P.e.onwheel = e => { if (Date.now() - wt < 420) return; wt = Date.now(); show(clamp(now + Math.sign(e.deltaY || e.deltaX), 0, PAGES.length - 1)); };
   // 进度走着：百分数和剩余时间当场改，换了项目、画完一件才整张重画
   const sigOf = () => [S.cur,S.cur2,Object.keys(S.plans).length,S.bLv('shop'), S.done.size, Object.values(S.amk).flat().length, DESK().map(r => r.id + ':' + r.lv).join(), S.bLv('lab')].join('|'), upd = () => { sci(); marks(); draw(box, now); }, tick = () => { if (sigOf() !== sig) return upd(); if (PAGES[now].q >= defense) {
+      const clock=$('[data-study-time]',card);
+      if(clock && card.classList.contains('on')){
+        const id=clock.dataset.studyTime;
+        if(S.labDone(id))card.classList.remove('on');
+        else clock.textContent=studyTime(id);
+      }
       for (const id of [S.cur,S.cur2]) if (PLANS[id]||SUP[id]||INDUSTRY[id]) {
         const n = $(`[data-plan="${id}"] span`,box);
         if (n) n.textContent = '研究中 ' + pct(id) + '%';
