@@ -1,6 +1,6 @@
 // 地块是吸附位置，能否放下按贴图实际轮廓判断。所有距离都用营地舞台坐标。
 import { STEP, SHAPE } from './footprints.js';
-import { SITE, toW, fixedAt, PXU } from './lot.js';
+import { SITE, toW, fixedAt, PXU, SNAP } from './lot.js';
 
 const W = 1600 / STEP, H = 900 / STEP;
 const terrain = new Uint8Array(W * H);
@@ -107,17 +107,49 @@ function cached(s, k) {
   return c.spots.get(k);
 }
 
-export function optionsFor(s, k, large) {
+// 地块号用于存档和接路。大小只决定先推荐哪里，最终是否放得下只看轮廓。
+export function optionsFor(s, k, size) {
   const c = cached(s, k);
   if (c.ready) return c.choices;
-  const taken = Object.values(s.at_), lv = s.bLv(k);
-  const mask = footprint(k, lv || 1, !lv);
-  const find = size => SITE.forEach((site, i) => {
-    if (site.S !== size || taken.includes(i) || (site.n && k.split('_')[0] === 'med')) return;
-    c.choices[i] = closest(c.check, mask, site);
-  });
-  if (!large) find('M');
-  if (!c.choices.some(Boolean)) find('L');
+  const taken = Object.values(s.at_), lv = s.bLv(k), mask = footprint(k, lv || 1, !lv);
+  const free = SITE.map((_, i) => i).filter(i => !taken.includes(i));
+  free.sort((a, b) => (SITE[b].S === size) - (SITE[a].S === size));
+  // 一次找全能容纳当前轮廓的位置。d 是到最近推荐点的距离平方，初始取舞台对角线。
+  const points = [];
+  for (let y = STEP; y < 900; y += STEP) for (let x = STEP; x < 1600; x += STEP) {
+    if (!c.check(mask, x, y)) continue;
+    // 尽量避开目标、资源条和建造按钮，拥挤时仍可用这些角落。
+    const covered = Math.max(0, (x < 350 ? 195 : 120) - y, Math.min(x - 1430, y - 790));
+    points.push({ x, y, penalty: (covered * 2) ** 2, d: 1600 ** 2 + (900 * 1.5) ** 2 });
+  }
+  const dist = (a, b) => (a.x - b.x) ** 2 + ((a.y - b.y) * 1.5) ** 2;
+  const mark = (i, q) => {
+    c.choices[i] = { x: q.x, y: q.y };
+    for (const p of points) p.d = Math.min(p.d, dist(p, q));
+  };
+  const spare = [];
+  for (const i of free) {
+    let best, cost = SNAP ** 2;
+    const gap = SITE[i].S === size ? 156 : 188;
+    for (const p of points) {
+      if (p.d < gap ** 2) continue;
+      const d = dist(SITE[i], p) + p.penalty;
+      if (d < cost) { best = p; cost = d; }
+    }
+    if (best) mark(i, best);
+    else spare.push(i);
+  }
+  // 原地块已挪远时，把吸附范围外的空隙交给最近的空编号。
+  while (spare.length && points.length) {
+    let best, score = SNAP ** 2;
+    for (const p of points) {
+      if (p.d - p.penalty > score) { best = p; score = p.d - p.penalty; }
+    }
+    if (!best) break;
+    const i = spare.reduce((a, b) => dist(SITE[b], best) < dist(SITE[a], best) ? b : a);
+    spare.splice(spare.indexOf(i), 1);
+    mark(i, best);
+  }
   c.ready = true;
   return c.choices;
 }

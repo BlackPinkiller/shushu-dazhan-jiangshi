@@ -58,11 +58,8 @@ export const Site = {
   preOf(k) { const p = BLD[k].pre; return !p ? '' : p === '@trip' ? this.tripN > 0 ? '' : '完成一次探索' : this.bMax(p) ? '' : '建造' + BLD[p].n; },
   woodK(c) { const v = this.topFx('林地', 'wcost'); if (!v || !c.wood) return c; return { ...c, wood: Math.round(c.wood * (1 - v)) }; },
   upWhy(k) { const n = this.nextOf(k); if (!n) return '已满级'; if (this.upOf(k)) return '建造中'; if (n.lk) return '需要' + n.lk; if (this.at_[k] !== undefined && !upgradeSpot(this, k)) return '需挪出空间'; if (this.ups.length >= 3) return '最多同时建造 3 处'; return this.can(n.c) ? '' : this.capLack(n.c) ? '仓库容量不足' : '材料不足'; }, capLack(c) { return Object.keys(c).some(k => c[k] > this.capR(k)); },
-  // 小的先用小空地，小空地没了才占大的，不然大的没处放（12-27 她第 29 夜碰上了）
-  buildPlaces(k) { return optionsFor(this, k, BLD[k].S === 'L'); },
+  buildPlaces(k) { return optionsFor(this, k, BLD[k].S); },
   fitsAt(k, i) { return !!this.buildPlaces(k)[i]; },
-  // 大空地没了、却有小建筑占着大的：是哪一样
-  bigBy() { return Object.keys(this.at_).find(k => BLD[k].S === 'M' && SITE[this.at_[k]].S === 'L' && this.bLv(k) && !this.upOf(k) && SITE.some((q, j) => q.S === 'M' && this.fitsAt(k, j))) || ''; },
   // 架子上能不能再来一座：前头几座盖好了或者正在盖
   canMore(k) { const b = BLD[k].of; if (!b) return true; const K = KIN[b]; return this.bLv(b) && K.slice(0, K.indexOf(k)).every(q => this.bLv(q) || this.upOf(q)); },
   // 拆掉，腾出空地：材料退一半。除了菜地都能拆（12-27 她要的，原来只有多造的那几座能拆）。鼠窝拆了住不下、工坊里还排着活就先不让拆
