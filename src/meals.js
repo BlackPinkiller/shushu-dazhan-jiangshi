@@ -86,7 +86,7 @@ export const Meals = {
     }, 0) * (1 + this.topFx('伙房', 'team')) + this.topFx('伙房', 'pot') : 0;
   },
   dishFx(k) { return this.topFx('伙房', k); },
-  dishK(r, k) { return r.meal?.fx[k] || 0; },
+  dishK(r, k) { return r.meal?.fx?.[k] || 0; },
   needOf(r) { return r.out ? 0 : this.fx(r).eat > .3 ? 1.5 : 1; },
   get portion() { return (this.modOn('salt') ? .92 : 1) * (this.bLv('smoke') ? .85 : 1) * (1 - this.dishFx('meat') * .5); },
   eatN() { return this.rats.reduce((a, r) => a + this.needOf(r), 0) * this.portion; },

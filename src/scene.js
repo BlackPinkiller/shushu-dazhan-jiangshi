@@ -68,7 +68,24 @@ export class Scene {
   refIn(w, folk) { const F = this.m.flee, ok = F && this.p < F.until && !this.blown; if (ok || folk && F) this.ref.push({ s: 0, path: ok ? F.path : [[1500, 101], [690, 105], F.path[F.path.length - 1]], d: -rr(0, 60), k: rr(-5, 5), w, sp: rr(88, 112), ph: Math.random(), lan: !folk || Math.random() < .4, sc: folk && Math.random() < .25 ? .74 : rr(.92, 1.02) }); }
   // 去拆机枪的：从墙根跑过去，在车头那儿忙一阵，再跑回来
   truckMen(L, rats, S) {
-    const t = WK.T - S.truckT, go = 4.4; S.truckL.forEach((id, j) => { const r = S.ratOf(id); if (!r) return; const u = clamp(Math.min(t - j * .4, WK.T - j * .4 - t) / go), w = r.core || 'x', y = 176 - j * 12, fl = u < 1 ? t > WK.T / 2 : j === 1, x = lerp(12, WK.x + (j ? 78 : -26), u) + y / SHY * SHX; let n = u < 1 ? `run${(S.t * 11 | 0) % 8}` : w === 'x' ? `look${(S.t * 3 | 0) % 4}` : `dig${(S.t * 9 | 0) % 6}`, f = fl && rats.f[`${w}.${n.replace(/(\d)$/, 'L$1')}`] || rats.f[`${w}.${n}`]; if (!f) return; const [ox, oy, W, h] = f.o, a = clamp(u * 9); L.push({ x, y, c: 1, a, q: [f, x + (W / 2 - ox) * (fl ? -1 : 1), y + oy - h / 2, W, h, 0, 1.1, 1.1, 1.1, a, .04, fl, 0, r.coat] }); });
+    const t = WK.T - S.truckT, travel = 4.4;
+    S.truckL.forEach((id,j) => {
+      const r = S.ratOf(id);
+      if (!r) return;
+      const leg = Math.min(t, S.truckT) - j * .4, u = clamp(leg / travel);
+      if (!u) return;
+      const w = r.core || 'x', y = 176 - j * 12, distance = WK.x + (j ? 78 : -26) - 12;
+      const fl = u < 1 ? t > WK.T / 2 : j === 1;
+      const x = 12 + distance * u + y / SHY * SHX;
+      // 与营地共用八帧步态和步幅，返程也按已走过的距离正放。
+      const stride = (t > WK.T / 2 ? 1 - u : u) * distance / 26;
+      const frame = Math.floor(stride * 8) % 8;
+      const n = u < 1 ? 'walk' + frame : w === 'x' ? 'look' + (t * 3 | 0) % 4 : 'dig' + (t * 9 | 0) % 6;
+      const f = fl && w !== 'x' && rats.f[w + '.' + n.replace(/(\d)$/, 'L$1')] || rats.f[w + '.' + n];
+      if (!f) return;
+      const [ox,oy,W,h] = f.o, a = clamp(u * 9);
+      L.push({x,y,c:1,a,q:[f,x+(W/2-ox)*(fl?-1:1),y+oy-h/2,W,h,0,1.1,1.1,1.1,a,.04,fl,0,r.core ? -1 : r.coat]});
+    });
   }
   refs(rats, S) { const L = []; if (S.truckT > 0) this.truckMen(L, rats, S); for (const r of this.ref) { if (!(r.a > 0)) continue; const f = rats.f[`x.run${((r.ph % 1) * 8) | 0}`]; if (!f) continue; const [ox, oy, w, h] = f.o, c = depS(r.y) * r.sc, fl = r.left, x = r.x + lag(r.y) * this.off; L.push({ x, y: r.y, c, a: r.a, q: [f, x + (w / 2 - ox) * c * (fl ? -1 : 1), r.y + (oy - h / 2) * c, w * c, h * c, 0, 1.1, 1.1, 1.1, r.a, .04, fl, 0, r.w] }); }
     for (const r of this.sq) { if (!(r.a > 0)) continue; const f = rats.f[r.f + (((r.ph % 1) * 8) | 0)]; if (!f) continue; const [ox, oy, w, h] = f.o, c = depS(r.y), fl = r.left, x = r.x + lag(r.y) * this.off; L.push({ x, y: r.y, c, a: r.a, q: [f, x + (w / 2 - ox) * c * (fl ? -1 : 1), r.y + (oy - h / 2) * c, w * c, h * c, 0, 1.12, 1.12, 1.12, r.a, .04, fl, 0, r.w] }); } return L; }

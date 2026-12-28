@@ -13,8 +13,9 @@ export const TUT = [
   [step('2.0',G('拆回卡车上的机枪', s => +!!s.truck, 1, 'truck')), step('2.1',bl('shop')), step('2.2',wall(1))],
   [step('3.2',{ ...staffed('工坊'), go:'shop', t:'安排工匠', now:s => +(s.milestones.工坊 || s.milestones.hmg || s.seated('工坊').length > 0) }),
     step('3.0',{ ...gun(1,'修好重机枪',cl('hmg')), cl:'hmg', now:s => +!!s.milestones.hmg }),
-    step('3.1',{ ...staffed('机枪位'), t:'架起重机枪', now:s => +!!s.milestones.manned })],
-  [step('4.0',bl('farm')), step('4.1',staffed('伙房')), step('5.0',bl('lab'))],
+    step('4.0',bl('farm'))],
+  [step('3.1',{ ...staffed('机枪位'), t:'架起重机枪', now:s => +!!s.milestones.manned }),
+    step('4.1',staffed('伙房')), step('5.0',bl('lab'))],
   [step('5.1',staffed('研究所')), step('5.2',bl('radio')), step('4.2',action('收获第一茬菜', s => s.cropN, 'farm'))],
   [step('7.2',action('改造一座建筑', s => +!!s.milestones.refit, 'refit')),
     step('6.0',G('派出探索小队', s => s.tripN || 0, 1, 'map')), step('7.0',bl('med'))],
@@ -28,7 +29,7 @@ export const TUT = [
 const story = [
   null, s => s.guests.some(r => r.core === 'ny') ? '点点认出了火边的奶油。' : '',
   () => '伐木队在路旁找到了一辆废卡车。', () => '机枪的枪架还在，机匣锈死了。',
-  () => '枪声把林子里的访客也引来了。锅里还剩多少？',
+  s => s.milestones.manned ? '壕沟前的路终于清出来了。锅里还剩多少？' : '机匣修好了。把枪架上城墙。',
   () => '卡车上有半张地图。村子旁边写着一个频率。',
   s => s.tripN ? '' : '电台收到村里的呼叫，断断续续，听不清人数。',
   s => s.sick().length ? '有鼠鼠受伤了，先把病床腾出来。' : s.sqs.some(q=>q.st === 'out') ? '小队已经出发，仓库得留出地方。' : '',
@@ -94,5 +95,5 @@ export const Goal = {
   get truckOn() { return this.bLv('saw') > 0; },
   truckGo() { if (!this.truckOn || this.truck || this.truckT) return false; const L = this.rats.filter(r => !r.hurt && !r.out && !r.rt && r.at !== '工地' && !r.lock)
       .sort((a,b) => (a.at !== '休息') - (b.at !== '休息')).slice(0, 2); if (!L.length) return false; this.truckT = WK.T; this.truckL = L.map(r => r.id); for (const r of L) { r.bk1 = r.at; r.at = '休息'; r.out = 1; } this.sync(); this.emit('truck', {}); return true; },
-  truckStep(dt) { if (!(this.truckT > 0) || (this.truckT -= dt) > 0) return; this.truckT = 0; this.truck = 1; for (const id of this.truckL) { const r = this.ratOf(id); if (r) { r.out = 0; r.at = r.bk1 || '休息'; } } this.done.add('vickers'); delete this.frag.vickers; const it = this.itNew('vickers', 1, { hp: 0 }); this.add1('part', 24); this.add1('ammo', 260); if (this.bMax('fire') && this.guests.length < this.guestLimit && !this.hiredN && !this.guests.length) this.invite(); this.sync(); this.emit('truckHome', { u: it.u }); },
+  truckStep(dt) { if (!(this.truckT > 0) || (this.truckT -= dt) > 1e-8) return; this.truckT = 0; this.truck = 1; for (const id of this.truckL) { const r = this.ratOf(id); if (r) { r.out = 0; r.at = r.bk1 || '休息'; } } this.done.add('vickers'); delete this.frag.vickers; const it = this.itNew('vickers', 1, { hp: 0, seized: true }); this.add1('part', 24); this.add1('ammo', 260); if (this.bMax('fire') && this.guests.length < this.guestLimit && !this.hiredN && !this.guests.length) this.invite(); this.sync(); this.emit('truckHome', { u: it.u }); },
 };

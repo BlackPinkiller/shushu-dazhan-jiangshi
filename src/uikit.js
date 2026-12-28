@@ -1,10 +1,10 @@
 import { gradeText, gradeEffect } from './visitors.js';
 
-// 名字和刻纹是一体的。老友、普通鼠沿用素面铭牌，详情留在悬停提示里。
+// 名字和刻纹是一体的。老友是独立身份，不叠加随机品级。
 export function namePlate(r) {
   if (r.me) return r.n;
   const n = r.core ? 0 : Math.min(3, r.grade || 0);
-  return `<span class="ratName" data-rank="${n}" data-t="txt:${gradeText(r)}|${gradeEffect(r)}" aria-label="${r.n}，${gradeText(r)}">${r.n}${n ? `<i aria-hidden="true">${'<u></u>'.repeat(n)}</i>` : ''}</span>`;
+  return `<span class="ratName" data-rank="${n}" data-t="txt:${gradeText(r)}|${gradeEffect(r)}" aria-label="${r.n}，${gradeText(r)}">${r.n}${r.core ? '<span class="oldFriend" aria-hidden="true">老友</span>' : n ? `<i aria-hidden="true">${'<u></u>'.repeat(n)}</i>` : ''}</span>`;
 }
 // 界面底子（照 设计/界面.html 那套拟物的样子）：取图、鼠鼠上毛色、悬停信息、弹窗、飞过去的动画、左边那条、换页、挑鼠鼠、挑岗位、换枪。各页在 uihud uirats uishop uilab uimap uicamp uimenu
 import { GUN } from './arms.js'; import { SUP } from './support.js'; import { COATS } from './coats.js'; import { mealText, shortMeal } from './meals.js'; import { SEAT, moraleOf, moraleNeed, moraleGap, MOR_CAP } from './rats.js'; import { JOBS, SKD, SLV, STN, WAR } from './jobs.js'; import { fmt } from './base.js';

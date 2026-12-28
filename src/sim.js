@@ -32,8 +32,10 @@ export const partNight = h => 110 * (1 + h) ** .82 * nightLen(h) / 3600 + 3;
 // 同屏最多多少只：前 30 夜跟原来一样，往后每夜多 550 只，50 夜 1.9 万、90 夜放到头 4.1 万（12-26 她要“同屏显示巨量的丧尸”）。k 是电脑跟不跟得上（main.js 看着帧数调），1 全放开
 const CAP0 = 8200; export const capOf = (N, k = 1) => Math.round(CAP0 + (Math.min(MAX, CAP0 + 550 * Math.max(0, (pace(N) - 4.6) * 180)) - CAP0) * k);
 const young = p => clamp(1 - (p - 1) / 3);
+// 机枪修好前，先让越来越多的普通丧尸抵近。之后逐夜并回原曲线，不根据玩家是否拿到武器调难度。
+const openingWave = [0,0,0,5,16,30,36,34,28,24,20,12,5,2];
 export const nightPlan = N => {
-  const h = hourOf(N), n = pace(N), T0 = (50 + Math.min(n, 10) * 5) * Math.min(1, .52 + .12 * N), T = T0 + 8, tH = T0 * .45, H = Math.max(6, Math.round(TU.Hk * hordeOf(h) * (N % 4 === 2 ? .9 : N % 4 === 0 ? 1.07 : 1))), sm = [], on = k => N >= FN[k];
+  const h = hourOf(N), n = pace(N), T0 = (50 + Math.min(n, 10) * 5) * Math.min(1, .52 + .12 * N), T = T0 + 8, tH = T0 * .45, H = Math.max(6, Math.round((TU.Hk * hordeOf(h) + (openingWave[N] || 0)) * (N % 4 === 2 ? .9 : N % 4 === 0 ? 1.07 : 1))), sm = [], on = k => N >= FN[k];
   const fl = Math.max(0, n - pace(FN.crow)), vu = on('vult') ? 1 + ((n - pace(FN.vult)) * 1.2 | 0) : 0, cr = k => Math.min(18, Math.round(k * (1.6 + 1.7 * fl))), birds = !on('crow') ? [] : [{ t: tH * .3, c: cr(1), v: 0 }, { t: tH + 1, c: cr(1.4), v: vu }, { t: tH + (T - tH) * .5, c: cr(1), v: vu }]; if (on('float')) { const g = Math.min(9, 2 + ((n - pace(FN.float)) * 2 | 0)); birds[0].g = Math.ceil(g / 2); birds[1].g = g; }
   for (let t = 1.5, i = 0; t < tH - 7; t += 7.5 - TU.sm[4] * young(n) + rr(-1, 1), i++) sm.push({ t, n: Math.round(Math.max(Math.min(TU.sm[0] * n / 2, H * .12), H * .05) * (.7 + .3 * young(n) + (.4 - .05 * young(n)) * i)) });
   const E = elitePlan(N, tH, T);
@@ -95,7 +97,7 @@ export class Sim {
   // ---------- 一步 ----------
   step(last) {
     if (this.pend) this.reap(); const dt = DT; this.t += dt; this.wxStep(dt); this.wallH += (wallHOf(this.wall) - this.wallH) * .06;
-    this.phaseStep(dt); this.spawnStep(dt); this.lightStep(dt); this.eliteStep(dt); this.bossStep(dt); this.weaponStep(dt); this.myStep(dt); this.supStep(dt); this.actStep(dt); this.foeStep(dt); this.birdStep(dt); if (this.tick % 30 === 0) { this.ecoStep(dt * 30); if (this.phase === 'day') this.enTo(0, Math.min(1, this.pt / this.dayLen)); else if (this.phase === 'night') this.enTo(1, Math.min(1, this.pt / this.plan.T)); } this.fieldStep(dt); if (this.gasQ.length) for (const q of this.gasQ.splice(0, 6)) this.bang(...q, .03, 0, 'gas'); this.physics(dt, last);
+    this.phaseStep(dt); this.spawnStep(dt); this.lightStep(dt); this.eliteStep(dt); this.bossStep(dt); this.weaponStep(dt); this.myStep(dt); this.supStep(dt); this.actStep(dt); this.foeStep(dt); this.birdStep(dt); this.truckStep(dt); if (this.tick % 30 === 0) { this.ecoStep(dt * 30, false); if (this.phase === 'day') this.enTo(0, Math.min(1, this.pt / this.dayLen)); else if (this.phase === 'night') this.enTo(1, Math.min(1, this.pt / this.plan.T)); } this.fieldStep(dt); if (this.gasQ.length) for (const q of this.gasQ.splice(0, 6)) this.bang(...q, .03, 0, 'gas'); this.physics(dt, last);
   }
   smallWave(w) { this.queue.push({ n: w.n, rate: w.n / (3.2 - 1.4 * young(this.lv)), small: 1 }); }
   phaseStep(dt) {
@@ -122,12 +124,13 @@ export class Sim {
     else if (this.phase === 'lost') { if (this.pt > 6.5) this.toDay(false); }
   }
   // 后勤：半秒算一次。画面外的、离线的也走这儿，dt 可以很大
-  ecoStep(dt) { this.playT += dt; const wk = dt * this.workK; this.add1('wood', this.woodSpd * wk); this.postOut(dt); this.labStep(wk); this.shopStep(wk); this.upStep(wk); this.comeStep(dt); this.folkStep(dt); this.farmStep(dt); this.ratXP(dt / 3600); this.truckStep(dt); if ((this.ecoT = (this.ecoT || 0) - dt) <= 0) { this.ecoT = 4; this.shopAuto(); this.goalStep(); if (this.auto.act2 && this.phase === 'day') this.autoPlay?.(); } }
+  // 在线拆车跟随每帧行走。离线和快进直接按传入的整段时间结算。
+  ecoStep(dt, advanceTruck = true) { this.playT += dt; const wk = dt * this.workK; this.add1('wood', this.woodSpd * wk); this.postOut(dt); this.labStep(wk); this.shopStep(wk); this.upStep(wk); this.comeStep(dt); this.folkStep(dt); this.farmStep(dt); this.ratXP(dt / 3600); if (advanceTruck) this.truckStep(dt); if ((this.ecoT = (this.ecoT || 0) - dt) <= 0) { this.ecoT = 4; this.shopAuto(); this.goalStep(); if (this.auto.act2 && this.phase === 'day') this.autoPlay?.(); } }
   // 今晚还剩多少只：场上的加上还没来的
   get foesLeft() { let n = this.alive; for (const q of this.queue) n += Math.max(0, q.n); return this.phase === 'night' && !this.horde ? n + this.plan.H : n; }
   setCap(k = this.capK) { this.capK = k; this.cap = this.capFix || Math.min(this.capM, capOf(this.night, k)); }
   replan() { this.plan = nightPlan(this.night); }
-  startNight() { this.nightAt = this.t; if (this.truckT > 4.4) this.truckT = 4.4; this.enDusk(); this.eat(); this.pt = 0; this.phase = 'night'; this.setCap(); this.plan = nightPlan(this.night); this.partK = partNight(this.hourN) * (this.adv ? 1 : .8) / this.plan.all; if (this.dusk) this.plan.small.shift(); this.dusk = 0; this.bell = this.horde = false; this.clr = this.over = this.dent = 0; this.holdNight(); this.pileMax = 0; this.sunX = 9999; this.nk = this.kills; this.ratNight(); this.bossNight(); this.wxNight(); this.emit('night', { n: this.night }); }
+  startNight() { this.nightAt = this.t; this.enDusk(); this.eat(); this.pt = 0; this.phase = 'night'; this.setCap(); this.plan = nightPlan(this.night); this.partK = partNight(this.hourN) * (this.adv ? 1 : .8) / this.plan.all; if (this.dusk) this.plan.small.shift(); this.dusk = 0; this.bell = this.horde = false; this.clr = this.over = this.dent = 0; this.holdNight(); this.pileMax = 0; this.sunX = 9999; this.nk = this.kills; this.ratNight(); this.bossNight(); this.wxNight(); this.emit('night', { n: this.night }); }
   // 清理战场和结算胜负分开，离线中断的夜战不算赢也不算输。
   clearBattle(keepBodies) {
     this.musEnd(); this.phase = 'day'; this.pt = 0; this.over = this.dusk = this.dent = this.gone = 0; this.brZ = -1; this.sunX = 9999;

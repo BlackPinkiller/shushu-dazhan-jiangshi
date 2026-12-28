@@ -2,7 +2,7 @@
 // 干什么就长什么的本事：r.px 是每个职业干了几个小时，最多的是主职业（到 10 级），第二多的是副职业（到 6 级，只加属性）。玩家可以指定主职业，自动时跟随经验最高的职业
 // 岗位在 r.at；墙上的四种岗位再由 sync 排到 arms.js 的位置（SLOTS）上，打仗的那一层只认 slots[].r、g、K、lds
 import { SLOTS, GUN } from './arms.js'; import { COATN } from './coats.js'; import { rand, rr, clamp, REST } from './base.js';
-import { BEDN } from './site.js'; import { Visitors, rollGrade } from './visitors.js'; import { CL, clsOf, jobOf, needLv, heavy, heatOf, QACC } from './goods.js'; import { JOBS, SKD, SLV, WAR } from './jobs.js'; import { subOf } from './stage.js'; import { seasonOf, WIN } from './weather.js';
+import { BEDN } from './site.js'; import { Visitors, rollGrade, recruitLevel } from './visitors.js'; import { CL, clsOf, jobOf, needLv, heavy, heatOf, QACC } from './goods.js'; import { JOBS, SKD, SLV, WAR } from './jobs.js'; import { subOf } from './stage.js'; import { seasonOf, WIN } from './weather.js';
 const NAMES = '花卷 板栗 芝麻 年糕 土豆 豆包 麻薯 小满 铁蛋 米粒 馒头 橡皮 纽扣 螺丝 扳手 火柴 铆钉 煎饼 麦子 高粱 榆钱 山楂 冬瓜 南瓜 萝卜 白菜 豆芽 蘑菇 木耳 海带 虾皮 鱼丸 汤圆 元宵 粽子 麻花 油条 豆腐 豆浆 酱油 陈醋 花椒 八角 桂皮 茴香 孜然 胡椒 肉松 锅巴 窝头 烧饼 麻团 米糕 蛋挞 布丁 果冻 曲奇 可可 拿铁 摩卡 墨水 铅笔 橡子 松果 石榴 柿子 杏仁 桃酥 雪糕 冰棍 毛线 棉花 绒球 围巾 手套 雨靴 闹钟 灯泡 电池 罐头 水壶 饭盒 小雨 大雪 立冬 谷雨 惊蛰 白露 霜降 小寒 阿福 阿旺 阿贵 老六 十七 初八 半夏 当归 陀螺 弹珠 风筝 口琴 竹竿 斗笠 蓑衣 灯笼 算盘 秤砣 门闩 井盖 磨盘 油灯 火钳 锅铲 擀面杖 搪瓷 帆布 麻绳 号角'.split(' ');
 // 岗位：[在哪儿, 练什么, 图标, 涨什么, 说明]。加一种岗位：这儿一行，seatCap 里给它几个位子
 export const SEAT = {
@@ -66,7 +66,13 @@ export const Rats = {
   ratOf(id) { return id === -1 ? this.me : this.rats.find(r => r.id === id) || null; },
   name1() { const u = new Set([...this.rats, ...this.guests].map(r => r.n)), L = NAMES.filter(n => !u.has(n)); return L.length ? pickOf(L) : pickOf(NAMES) + ((rand() * 90 + 10) | 0); },
   // 来一只：job、h 以前干过什么、干了几个小时
-  ratNew(job = '', h = 0, o = {}) { const a = pickOf(KEYS), b = pickOf(KEYS.filter(k => k !== a && !(TEMP[k][2].spray && (TEMP[a][2].discipline || TEMP[a][2].thrifty) || TEMP[a][2].spray && (TEMP[k][2].discipline || TEMP[k][2].thrifty)) && !(a === 'pal' && k === 'lone') && !(a === 'lone' && k === 'pal') && !(a === 'shy' && k === 'bold') && !(a === 'bold' && k === 'shy') && !(a === 'lazy' && k === 'hard') && !(a === 'hard' && k === 'lazy') && !(a === 'hasty' && k === 'calm') && !(a === 'calm' && k === 'hasty'))); const r = { grade: o.core || o.mil ? 0 : rollGrade(), id: ++this.ruid, n: this.name1(), coat: (rand() * COATN) | 0, px: job ? { [job]: h } : {}, sk: [], tr: [a, b], at: '休息', gun: 0, side: 0, en: 100, hp: 100, hurt: 0, kills: 0, day: this.night, ...o }; this.regrade(r); r.mor ??= moraleNeed(r); return r; },
+  ratNew(job = '', h = 0, o = {}) { const a = pickOf(KEYS), b = pickOf(KEYS.filter(k => k !== a && !(TEMP[k][2].spray && (TEMP[a][2].discipline || TEMP[a][2].thrifty) || TEMP[a][2].spray && (TEMP[k][2].discipline || TEMP[k][2].thrifty)) && !(a === 'pal' && k === 'lone') && !(a === 'lone' && k === 'pal') && !(a === 'shy' && k === 'bold') && !(a === 'bold' && k === 'shy') && !(a === 'lazy' && k === 'hard') && !(a === 'hard' && k === 'lazy') && !(a === 'hasty' && k === 'calm') && !(a === 'calm' && k === 'hasty'))); const r = { grade: o.core || o.mil ? 0 : (o.grade ?? rollGrade()), id: ++this.ruid, n: this.name1(), coat: (rand() * COATN) | 0, px: job ? { [job]: h } : {}, sk: [], tr: [a, b], at: '休息', gun: 0, side: 0, en: 100, hp: 100, hurt: 0, kills: 0, day: this.night, ...o }; this.regrade(r); r.mor ??= moraleNeed(r); return r; },
+  arrival(job, o = {}, rescued = false) {
+    const grade = o.grade ?? rollGrade();
+    const lv = recruitLevel(grade, rescued ? Math.max(rand(),rand()) : rand());
+    const h = XPH[lv] + (XPH[lv + 1] - XPH[lv]) * rr(.05,.32);
+    return this.ratNew(job, h, { ...o, grade });
+  },
   coreNew(w) { const C = CORE[w]; return this.ratNew('', 0, { core: w, n: C.n, coat: COATN + (w === 'dd' ? 0 : 1), px: { ...C.px }, tr: [...C.tr] }); },
   ratStart() { this.guests = []; this.visitProgress = this.hiredN = 0; this.guestJitter = 1; this.rats = []; this.ruid = 0; this.lvUp = []; this.me = { me: 1, id: -1, n: '指挥官', px: { 指挥官: 0 }, sk: [], tr: [], at: '塔顶', gun: 0, side: 0, en: 100, hp: 100, hurt: 0, kills: 0, day: 1, coat: 0, tw: 1 }; this.regrade(this.me); },
   join(r, road = 0) { this.rats.push(r); if (this.auto.learn) this.autoPick(r); this.emit('hired', { id: r.id, road }); return r; },        // road：自己从村子那边跑来的，画面上看得到他过来
@@ -339,7 +345,7 @@ export const Rats = {
       r.mor = moraleScore(r, r.meal);
     }
   },
-  // 早上有没有新来的：床位够、有吃的，才有一点机会来一只，低概率（12-26 她定的）。想多要靠小队带回来
-  come(o = {}, road = 0) { const w = ['dd', 'ny'].find(w => !this.rats.some(r => r.core === w)); if (w) return this.join(this.coreNew(w), road); const J = Object.keys(JOBS).filter(j => j !== '指挥官'), h = this.hourN, lack = J.filter(j => !this.rats.some(r => r.job === j)); return this.join(this.ratNew(rand() < .55 && lack.length ? pickOf(lack) : pickOf(J), rand() < .35 ? .03 : Math.min(12, .1 + h * rr(.02, .16)), o), road); },
+  // 序章的两位老友有固定身份。其余新成员按同一套初始专精分布生成。
+  come(o = {}, road = 0) { const w = ['dd', 'ny'].find(w => !this.rats.some(r => r.core === w)); if (w) return this.join(this.coreNew(w), road); const J = Object.keys(JOBS).filter(j => j !== '指挥官'), lack = J.filter(j => !this.rats.some(r => r.job === j)); return this.join(this.arrival(rand() < .55 && lack.length ? pickOf(lack) : pickOf(J), o), road); },
 };
 export const HSK = { rifle: .3, smg: .22, shot: .16, lmg: .2, hmg: .16, snip: .6, pistol: .18 };

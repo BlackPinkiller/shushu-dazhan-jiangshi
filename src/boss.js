@@ -84,7 +84,7 @@ export const Boss = {
   bossGone(why) { const b = this.boss; this.boss = null; if (!b || !this.bossQ.length) return; const u = clamp(b.hp / b.mhp, .02, 1); this.emit('bossgone', { name: b.name, u, why }); },
   bossDown(x, y, z) {
     const b = this.boss; if (!b) return; this.boss = null; this.bossQ.shift(); this.bossN = (this.bossN || 0) + 1; if (!b.bird) this.bossFall(x, z);
-    const h = this.hourN, w = { part: Math.round(26 + 34 * h ** .85), wood: Math.round(40 + 22 * h ** .8), build: Math.round(h > 9 ? 6 + h * .9 : 0), book: 1 + (h / 14 | 0) }; for (const k in w) this.add1(k, w[k]); this.labGift(2); const r = this.invite({}, '幸存者'); if (r) { r.px[r.job] = Math.min(14, .6 + h * .22); this.regrade(r); if (this.auto.learn) this.autoPick(r); }
+    const h = this.hourN, w = { part: Math.round(26 + 34 * h ** .85), wood: Math.round(40 + 22 * h ** .8), build: Math.round(h > 9 ? 6 + h * .9 : 0), book: 1 + (h / 14 | 0) }; for (const k in w) this.add1(k, w[k]); this.labGift(2); this.invite({}, '幸存者');
     this.emit('bossdown', { name: b.name, got: w, rat: r?.id || 0, x, y, z, k: b.k });
   },
 };

@@ -87,7 +87,7 @@ export function improvements(k, back, index, swap = false) {
     if (w) return toast(w);
     if (!S.install(selected,k)) return;
     changed(); improvements(k,back,active);
-    $('.proposal.stamped',bd).animate([{ transform:'translateY(-8px) rotate(-4deg)', opacity:.6 },{ transform:'rotate(-1.2deg)', opacity:1 }],{duration:180,easing:'ease-out'});
+    $('.proposal.stamped',bd).animate([{ top:'-8px', opacity:.6 },{ top:'0px', opacity:1 }],{duration:180,easing:'ease-out'});
     $('.socket.current',bd).animate([{transform:'scale(1.16)'},{transform:'scale(1)'}],{duration:300});
   };
 }
@@ -96,7 +96,7 @@ export function visitorCard(id, back) {
   const r = S.visitor(id);
   if (!r) return back();
   const w = S.hireWhy(id);
-  const job = r.sci ? '科学家' : r.job ? r.job + ' ' + r.lv + ' 级' : '新手';
+  const job = r.job ? (r.sci ? '科学家' : r.job) + ' ' + r.lv + ' 级' : '新手';
   const traits = r.tr.filter(t => TEMP[t]).map(t => `<div><b>${TEMP[t][0]}</b><p>${TEMP[t][1]}</p></div>`).join('');
   const bd = put(466, `<h3>${namePlate(r)}<button class="lnk return">访客名单</button></h3>
     <div class="calling"><div class="portrait">${bodyOf(id,.325,102,124,'')}</div>
@@ -120,7 +120,7 @@ export function visitors(back) {
   bdAt(800, 160);
   const list = S.guests.map(r => {
     const tags = r.tr.map(t => TEMP[t] ? `<span data-t="txt:${TEMP[t][0]}|${TEMP[t][1]}">${TEMP[t][0]}</span>` : '').join('');
-    const job = r.sci ? '科学家' : r.job ? r.job + ' ' + r.lv + ' 级' : '新手';
+    const job = r.job ? (r.sci ? '科学家' : r.job) + ' ' + r.lv + ' 级' : '新手';
     const w = S.hireWhy(r.id);
     return `<section><button data-profile="${r.id}" data-t="rat:${r.id}">${face(r.id)}</button>
       <div><b>${namePlate(r)}</b>${job}

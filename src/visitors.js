@@ -3,6 +3,16 @@ import { JOBS } from './jobs.js';
 
 export const GRADES = ['普通', '优秀', '稀有', '卓越'];
 export const rollGrade = (p = rand()) => p < .54 ? 0 : p < .84 ? 1 : p < .97 ? 2 : 3;
+// 各品级的起始专精等级累计概率。上限只限入队，培养上限一致。
+const START_LEVEL = [
+  [.86,1],
+  [.60,.92,1],
+  [.40,.72,.92,1],
+  [.22,.52,.77,.93,1]
+];
+export function recruitLevel(grade, p = rand()) {
+  return 1 + START_LEVEL[grade].findIndex(end => p < end);
+}
 export const gradeText = r => r.core ? '老友' : GRADES[r.grade || 0];
 export const gradeEffect = r => r.grade ? '初始属性 +' + r.grade + '，经验 +' + r.grade * 5 + '%' : '各职业均可升至满级';
 
@@ -36,8 +46,8 @@ export const Visitors = {
     const lack = jobs.filter(k => !list.some(r => r.job === k));
     const pool = lack.length && rand() < .64 ? lack : jobs;
     const oldFriend = road && !list.some(r => r.core === 'ny');
-    const age = this.hourN;
-    const r = oldFriend ? this.coreNew('ny') : this.ratNew(pool[Math.floor(rand() * pool.length)], Math.min(12, .04 + age * rr(.02, .16)), o);
+    const { job, ...initial } = o;
+    const r = oldFriend ? this.coreNew('ny') : this.arrival(job || (o.sci ? '研究' : pool[Math.floor(rand() * pool.length)]), initial, source === '幸存者');
     r.source = oldFriend ? '老友' : source;
     this.guests.push(r);
     this.emit('visit', { id: r.id });
