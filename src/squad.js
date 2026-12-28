@@ -2,6 +2,7 @@
 // 枪的底子是 power.js 实测的每分钟杀伤：拆成一分钟几发、一发放倒几只，再按探索的样子算——目标是散的，要一个一个找；远了打不准；榴弹在屋里不敢往跟前扔
 import { effectiveBands } from './range.js';
 import { M } from './base.js';
+import { flightPath } from './flight.js';
 import { GUN } from './arms.js'; import { POWER } from './power.js'; import { clsOf, QJAM } from './goods.js';
 const cl = (v, a, b) => Math.max(a, Math.min(b, v));
 // 枪多重（公斤），真的数。投掷的是一身弹：手榴弹八颗、枪榴弹连枪
@@ -34,11 +35,16 @@ export const armOf = (id, am = 0, k = {}, it = null, f = {}) => {
     const a = acc + (b === 0 ? f.far || 0 : 0) + (b === 2 && f.relay ? .1 : 0) + (f.finish ? .04 : 0);
     let base = C.hit[b];
     if (b === 0 && f.spray && G.rpm >= 300) base += (1 - base) * Math.max(0, 1 - 2 / Math.max(3, G.bst || 1)) / 3;
-    const h = cl(base * (1 + .8 * a) * (c === 'snip' ? .945 + .045 * skill : 1), .005, .98);
+    // 每段取能打到的部分的中点。用飞行时间估计走动造成的偏差，不给榴弹或火焰套直射修正。
+    const d = (from + Math.max(from, Math.min(reach,to))) * .5 * M;
+    const path = !boom && A.dep && !A.fire ? flightPath(G,A,d,k) : null;
+    const moving = path ? path.time * (c === 'snip' ? .35 * (1-skill) : .2) * 2 * M : 0;
+    const tracking = path ? 1 / (1 + (path.miss ** 2 + moving ** 2) / 100) : 1;
+    const h = cl(base * tracking * (1 + .8 * a) * (c === 'snip' ? .945 + .045 * skill : 1), .005, .98);
     const many = Math.max(1, W[0] * (1 + (boom ? (f.big || 0) + (f.nth ? .15 : 0) + (f.molo ? .1 : 0) : 0)) + (k.pen || 0) * (f.through ? .86 : .4)) ** DEN[b];
     const weak = c === 'snip' ? (.94 + .24 * skill) * (1.35 + skill * .68 + (f.weakShot || 0)) : 1;
     kr[b] = firing[b] * many / (Math.max(.35, C.aim[b] * auto * (1 - .45 * a)) + 60 / (spm * Math.min(1, W[0]) * h));
-    hr[b] = firing[b] * spm / 60 * h * punch(id, A, W) * weak * (boom && b === 2 ? .3 : 1) * (1 + 2.5 * ((k.hs || 0) + (f.hsE || 0))) * (boom && f.bap ? 1.4 : 1);
+    hr[b] = firing[b] * spm / 60 * h * punch(id, A, W) * (path?.energy ?? 1) * weak * (boom && b === 2 ? .3 : 1) * (1 + 2.5 * ((k.hs || 0) + (f.hsE || 0))) * (boom && f.bap ? 1.4 : 1);
   }
   return { kr, hr, firing, economize: f.thrifty ? wait : 0, relief: !!f.relief, lit: !!f.litShot, ap: pierce(A), kg: kgOf(id), am: c === 'pistol' ? 0 : W0[1] / (W0[0] || 6) / 60 * rndOf(id) / 1000 * .22 * (1 - .5 * (f.ammo || 0) - (f.thrifty ? .05 : 0)), noi: C.noi, hold: C.hold + (f.butt ? 1 : 0) + (f.calm ? .4 : 0) + (f.last ? .5 : 0) };
 };

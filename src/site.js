@@ -50,7 +50,7 @@ const near = (a, b) => a && b && Math.hypot(a.x - b.x, (a.y - b.y) * 1.6) < 460;
 const TOWN = [4, 40, 100, 150];
 export const Site = {
   ...Retrofit,
-  siteInit() { this.attached = {}; this.mods = {}; this.guideV = 2; this.milestones = {}; this.b = {}; this.at_ = {}; this.lotXY = {}; this.ups = []; this.plots = Array.from({ length: 14 }, () => ({ c: '', g: 0 })); this.hens = 0; this.mealsInit(); this.forest = 1; this.mlog = {}; this.folk = this.folkQ = this.folkT = this.townN = 0; },
+  siteInit() { this.attached = {}; this.mods = {}; this.guideV = 3; this.milestones = {}; this.b = {}; this.at_ = {}; this.lotXY = {}; this.ups = []; this.plots = Array.from({ length: 14 }, () => ({ c: '', g: 0 })); this.hens = 0; this.mealsInit(); this.forest = 1; this.mlog = {}; this.folk = this.folkQ = this.folkT = this.townN = 0; },
   bLv(k) { return this.b?.[k] || 0; }, upOf(k) { return this.ups.find(u => u.k === k) || null; }, spotOf(k) { const i = this.at_[this.attached[k] || k]; return this.lotXY[i] || SITE[i] || null; },
   settleCamp() { settleCamp(this); },
   occupies(k, x, y) { return occupies(this, k, x, y); },

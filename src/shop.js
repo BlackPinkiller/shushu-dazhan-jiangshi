@@ -31,7 +31,7 @@ export const Shop = {
   rollQ() { const o = this.odds; let u = rand(), q = 0; while (q < 4 && (u -= o[q]) > 0) q++; if (this.topFx('工坊', 'first') && this.firstD !== this.night) { this.firstD = this.night; q = Math.max(q, 3); } this.madeN++; const M = this.topFx('工坊', 'master'); if (M && this.madeN % M === 0) q = 4; return q; },
   jobDone(j) {
     if (j.k === 'gun') { const q = this.rollQ(), L = this.seated('工坊').sort((a, b) => this.lvOf(b, '工匠') - this.lvOf(a, '工匠')), r = L[0], it = this.itNew(j.g, q, q > 3 ? { by: r?.n || '', sp: ['barrel', 'scope', 'rust', 'light'][(rand() * 4) | 0] } : q > 2 && r && this.has(r, 'barrel') ? { sp: 'barrel' } : {}); this.made[j.g] = (this.made[j.g] || 0) + 1; if (SUP[j.g]) this.supGet(j.g); this.emit('made', { id: j.g, q, u: it.u }); this.handOut(it); }
-    else if (j.k === 'ammo') { this.add1(j.g, j.q); this.emit('madeA', { id: j.g, n: j.q }); }
+    else if (j.k === 'ammo') { this.add1(j.g, j.q); if (j.g === 'ammo') this.milestones.ammo = 1; this.emit('madeA', { id: j.g, n: j.q }); }
     else { const it = this.itm(j.u); if (it) { const was = it.hp <= 0; it.hp = 100; it.fx = 0; if (was && SUP[it.g]) this.supGet(it.g); if (this.topFx('研究所', 'rev')) this.labGift(.6); this.emit('fixed', { id: it.g, u: it.u }); if (was) this.handOut(it); } }
   },
   // 新到手的：墙上谁空着手、谁拿的差，就给谁

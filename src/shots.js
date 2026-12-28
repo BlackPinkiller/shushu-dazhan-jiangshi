@@ -1,4 +1,5 @@
 // 枪炮打出来什么样：弹道、枪口火、爆炸、火箭尾巴、照明弹、烧着的地。画面上的东西都在这儿，伤害在 fire.js
+import { trajectory } from './flight.js';
 import { clamp, lerp, sstep, TAU } from './core.js';
 import { SHX, SHY, LANES, GUN, SUP } from './sim.js';
 const rr = (a, b) => a + (b - a) * Math.random(), sxy = (x, y, z) => { dep.z = z; return [x + z * SHX, y + z * SHY]; };
@@ -33,11 +34,13 @@ export function makeShots({ part, flash, decal, cam, sim, snd, chutes }) {
   const late = [];        // 子弹飞到了才炸开，跟弹道对得上
   function shot(e) {
     dep.z = null;
-    const s = sim.slots[e.i] || sim.my, G = GUN[e.g], a = Math.atan2(e.y1 - e.y0, e.x1 - e.x0), [w, len, mz, li, c, cs] = style(e.g), big = G.L.id === 'aa', fly = e.fly || (G.kind === 'snipe' ? .12 : big ? .1 : .08);
-    if (e.sh) for (let i = 0, m = e.q ? 22 : 9; i < m; i++) { const b = a + rr(-.09, .09) * (e.q ? 1.5 : 1), d = Math.hypot(e.x1 - e.x0, e.y1 - e.y0) * rr(.85, 1.15); part({ k: 'tr', x: e.x0, y: e.y0, x1: e.x0 + Math.cos(b) * d, y1: e.y0 + Math.sin(b) * d, a: b, life: .07, w: w * rr(.8, 1.3), len: len * rr(.7, 1.3), c, b: rr(.6, 1) }); }
+    const s = sim.slots[e.i] || sim.my, G = GUN[e.g], a = Math.atan2(e.y1 - e.y0, e.x1 - e.x0), [w, len, mz, li, c, cs] = style(e.g), big = G.L.id === 'aa', miss = e.fly == null && trajectory(G,G.ammo[0],Math.hypot(e.x1-e.x0,e.y1-e.y0)),
+      fly = Math.max(.001,e.fly ?? miss.time), arc = e.arc ?? (miss.drop / 4);
+    if (miss && e.h < 0) e.y1 -= miss.drop;
+    if (e.sh) for (let i = 0, m = e.q ? 22 : 9; i < m; i++) { const b = a + rr(-.09, .09) * (e.q ? 1.5 : 1), d = Math.hypot(e.x1 - e.x0, e.y1 - e.y0) * rr(.85, 1.15); part({ k: 'tr', x: e.x0, y: e.y0, x1: e.x0 + Math.cos(b) * d, y1: e.y0 + Math.sin(b) * d, a: b, life: fly, arc, trace:e.trace, w: w * rr(.8, 1.3), len: len * rr(.7, 1.3), c, b: rr(.6, 1) }); }
     else { // 写实一点（12-26 她说：“现实里子弹看不到, 除非是曳光弹”“写实一点, 但是让子弹变得可见”）：普通弹只有一道很淡的灰影，不发光。真的曳光弹才有颜色：机枪弹链里隔几发一发，防空炮密一些，装了曳光弹的发发都是
       const auto = G.rpm > 200 && G.line !== 'rifle', n = s.tn = (s.tn || 0) + 1, hot = e.m || auto && n % (big ? 2 : 4) === 0;
-      part({ k: 'tr', x: e.x0, y: e.y0, x1: e.x1, y1: e.y1, a, life: fly, arc: e.arc, w: (hot ? w * rr(.85, 1.1) : Math.min(3, w) * rr(.7, 1)), len: len * (hot ? rr(.6, 1) : rr(.9, 1.5)), c: hot ? c : null, b: rr(.75, 1.1) });
+      part({ k: 'tr', x: e.x0, y: e.y0, x1: e.x1, y1: e.y1, a, life: fly, arc, trace:e.trace, w: (hot ? w * rr(.85, 1.1) : Math.min(3, w) * rr(.7, 1)), len: len * (hot ? rr(.6, 1) : rr(.9, 1.5)), c: hot ? c : null, b: rr(.75, 1.1) });
       const k = G.kind === 'snipe' ? .2 : big || G.k >= 1.3 ? .08 : 0; if (k && Math.random() < (auto ? .4 : 1)) part({ k: 'vp', x: e.x0, y: e.y0, x1: e.x1, y1: e.y1, a, life: rr(.28, .5) * (G.kind === 'snipe' ? 1.6 : 1), w: rr(2, 3.4) * (G.k || 1), b: k, vx: rr(-3, 5), vy: rr(2, 8) }); }
     if (e.q) { if (e.h >= 0) late.push([fly * .7, e, a]); return; }
     part({ k: 'mz', x: e.x0, y: e.y0, a, life: .045, f: (Math.random() * 3) | 0, s: mz * rr(.8, 1.2) }); if (li > .25 || Math.random() < .5) flash(e.x0 + 8 * s.dir, e.y0, 84 + 60 * mz, [1, .72, .36], li, .06);

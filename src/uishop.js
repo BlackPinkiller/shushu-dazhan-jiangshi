@@ -103,7 +103,7 @@ export const initShop = () => {
     if (sheet.classList.contains('on')) bps();
   };
   P.in = () => { runSite(); res(); cloth(); que(); clearInterval(tm); tm = setInterval(tick, 250); if ($('.v1', P.e).style.display !== 'none') pegs(); }; P.out = () => { clearInterval(tm); FX.forEach(q => q()); FX = []; shut(); note.classList.remove('on'); if (SW) endSwap(); };
-  P.sw = sw; P.jn = jn; P.open = () => { sw(0); bps(); sheet.classList.add('on'); }; P.bps = g => { sw(0); bps(g); sheet.classList.add('on'); };
+  P.sw = sw; P.jn = jn; P.open = (filter = 0) => { sw(0); tab = filter; bps(); sheet.classList.add('on'); }; P.bps = g => { sw(0); bps(g); sheet.classList.add('on'); };
   P.swap = i => { const b = $('.swb', P.e); b.classList.toggle('on', i !== null); $('.sw', P.e).style.visibility = i === null ? '' : 'hidden'; if (i === null) return cur === 'shop' && pegs(); const r = R(i), g = S.gid(r), c = clsOf(g); pgN = Math.max(0, PGS().findIndex(q => q.G.includes(g))); sw(1); b.innerHTML = `${face(i)}<div><b>${r.n}</b><small>${r.job ? `${r.job} ${r.lv} 级` : '新手'}${r.job2 ? `　${r.job2} ${r.lv2} 级` : ''}</small></div>${im(picOf(g), 'gn')}<button class="b2">取消</button>`; $('button', b).onclick = back; };
   sw(0); hooks.push(() => { if (cur === 'shop' && $('.v1', P.e).style.display !== 'none') pegs(); });
 };

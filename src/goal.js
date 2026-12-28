@@ -5,26 +5,36 @@ const G = (t, now, need, go = '', gv = null) => ({ t, now, need, go, gv }), bl =
 const action = (name, test, target) => ({ ...G(name, test, 1, 'camp'), target });
 const rifle = s => s.inv.some(q => clsOf(q.g) === 'rifle');
 const staffed = (k) => ({ ...seat(k), now: s => +(s.milestones[k] || s.seated(k).length > 0) });
+// 任务编号保留旧存档的含义。可以先做后面的事，不为等庄稼、研究或返程而停工。
+const step = (id, g) => ({ ...g, id:'t' + id });
 export const TUT = [
-  [bl('beds'), bl('fire')],
-  [action('招募篝火访客', s => s.hiredN, 'visitors'), bl('saw'), staffed('林地')],
-  [G('拆回卡车上的机枪', s => +!!s.truck, 1, 'truck'), bl('shop'), wall(1)],
-  [{ ...gun(1, '修好重机枪', cl('hmg')), cl: 'hmg', now: s => +!!s.milestones.hmg }, staffed('机枪位')],
-  [bl('farm'), staffed('伙房'), action('收获第一茬菜', s => s.cropN, 'farm')],
-  [bl('lab'), staffed('研究所'), bl('radio')],
-  [G('派出探索小队', s => s.tripN || 0, 1, 'map'), bl('depot'), wall(2)],
-  [bl('med'), G('接应返程小队', s => s.sqs[0].n + s.sqs[1].n, 1, 'map'),
-    action('改造一座建筑', s => +Object.values(s.mods).some(v => v.some(Boolean)), 'refit')],
-  [G('取得步枪图纸', s => +(rifle(s) || [...s.done].some(id => clsOf(id) === 'rifle')), 1, 'lab'),
-    { ...gun(1, '备好步枪', cl('rifle')), cl: 'rifle' },
-    { ...G('装备步枪', s => +!!s.milestones.rifle, 1, 'rats'), eq: 'rifle' }],
-  [bl('board'), wall(3), { ...G('学会首个技能', s => +[s.me,...s.rats].some(r => r.sk.length || Object.values(r.learned || {}).some(sk => sk.length)), 1, 'rats'), learn: 1 }]
+  [step('0.0',bl('beds')), step('0.1',bl('fire'))],
+  [step('1.0',action('招募篝火访客', s => s.hiredN, 'visitors')), step('1.1',bl('saw')), step('1.2',staffed('林地'))],
+  [step('2.0',G('拆回卡车上的机枪', s => +!!s.truck, 1, 'truck')), step('2.1',bl('shop')), step('2.2',wall(1))],
+  [step('3.2',{ ...staffed('工坊'), go:'shop', t:'安排工匠', now:s => +(s.milestones.工坊 || s.milestones.hmg || s.seated('工坊').length > 0) }),
+    step('3.0',{ ...gun(1,'修好重机枪',cl('hmg')), cl:'hmg', now:s => +!!s.milestones.hmg }),
+    step('3.1',{ ...staffed('机枪位'), t:'架起重机枪', now:s => +!!s.milestones.manned })],
+  [step('4.0',bl('farm')), step('4.1',staffed('伙房')), step('5.0',bl('lab'))],
+  [step('5.1',staffed('研究所')), step('5.2',bl('radio')), step('4.2',action('收获第一茬菜', s => s.cropN, 'farm'))],
+  [step('7.2',action('改造一座建筑', s => +!!s.milestones.refit, 'refit')),
+    step('6.0',G('派出探索小队', s => s.tripN || 0, 1, 'map')), step('7.0',bl('med'))],
+  [step('6.1',bl('depot')), step('8.0',{ ...G('取得步枪图纸', s => +(rifle(s) || [...s.done].some(id => clsOf(id) === 'rifle')),1,'lab'), study:'gew98' }),
+    step('7.1',{ ...G('接应返程小队', s => s.sqs[0].n + s.sqs[1].n,1,'map'), home:true })],
+  [step('8.1',{ ...gun(1,'备好步枪',cl('rifle')), cl:'rifle' }), step('6.2',wall(2)),
+    step('8.2',{ ...G('装备步枪', s => +!!s.milestones.rifle,1,'rats'), eq:'rifle' })],
+  [step('9.3',{ ...G('补充一批弹药', s => +(s.milestones.ammo || s.res.ammo >= 400),1,'shop'), supply:true }), step('9.0',bl('board'))],
+  [step('9.2',{ ...G('学会首个技能', s => +[s.me,...s.rats].some(r => r.sk.length || Object.values(r.learned || {}).some(sk => sk.length)),1,'rats'), learn:1 }), step('9.1',wall(3))]
 ];
 const story = [
-  '', '奶油循着火光找到了营地。', '伐木队在路边发现了一辆废卡车。', '枪架还在，换掉损坏的零件就能用。',
-  '来吃饭的越来越多，营地得有自己的菜地。', '在卡车里找到了半张地图，电台能帮小队认路。',
-  '收到附近村子的信号了。', '外出的鼠鼠可能带伤回来，先腾出病床。',
-  '机枪压得住尸群，墙根还得靠步枪。', '给新来的鼠鼠留一处练枪的地方。'
+  null, s => s.guests.some(r => r.core === 'ny') ? '点点认出了火边的奶油。' : '',
+  () => '伐木队在路旁找到了一辆废卡车。', () => '机枪的枪架还在，机匣锈死了。',
+  () => '枪声把林子里的访客也引来了。锅里还剩多少？',
+  () => '卡车上有半张地图。村子旁边写着一个频率。',
+  s => s.tripN ? '' : '电台收到村里的呼叫，断断续续，听不清人数。',
+  s => s.sick().length ? '有鼠鼠受伤了，先把病床腾出来。' : s.sqs.some(q=>q.st === 'out') ? '小队已经出发，仓库得留出地方。' : '',
+  () => '机枪压得住远处的尸群，墙根留给步枪手。',
+  s => s.res.ammo < 200 ? '机枪的弹带见底了。工坊还能赶一批。' : '子弹还够。让老兵轮流去训练场带带新人。',
+  () => '塔上又多了一道刻痕。该给守墙的老手挑个拿手本事了。'
 ];
 // 后面的一串：没做完的头三样摆在单子上，做完一样补一样，先做哪样都行，一样卡住不耽误别的
 export const FREE = [
@@ -36,21 +46,26 @@ export const FREE = [
 const OPN = { 探索: s => s.sqMax > 0, 后排炮位: s => s.seatCap('后排') > 0, 防空炮位: s => s.seatCap('防空位') > 0, 第二支小队: s => s.sqMax > 1, 手推车: s => s.cartOn('hand'), 骡子: s => s.cartOn('mule'), 卡车: s => s.cartOn('truck'), 林场据点: s => s.seatCap('据点') > 0 };
 export const Goal = {
   // 新手单子走到第几组，走完了是 -1
-  get tutN() { const D = this.gdone ||= {}; return TUT.findIndex((L, k) => L.some((g, i) => !D[`t${k}.${i}`])); },
+  get tutN() { const D = this.gdone ||= {}; return TUT.findIndex(L => L.some(g => !D[g.id])); },
   get goals() {
     const D = this.gdone ||= {}, T = this.tutN, o = [], put = (g, id) => { const n = D[id] ? g.need : Math.min(g.need, Math.floor((g.now(this) || 0) * 2) / 2); o.push({ ...g, id, i: o.length, n, ok: n >= g.need }); };
-    if (T >= 0) TUT[T].forEach((g, i) => put(g, `t${T}.${i}`)); else for (let i = 0; i < FREE.length && o.length < 3; i++) if (!D['f' + i]) put(FREE[i], 'f' + i); return o;
+    if (T >= 0) TUT[T].forEach(g => put(g, g.id)); else for (let i = 0; i < FREE.length && o.length < 3; i++) if (!D['f' + i]) put(FREE[i], 'f' + i); return o;
   },
   goalStep() {
     const stage = this.tutN;
     if (stage >= 0) {
-      for (const k of ['林地','机枪位','伙房','研究所']) if (this.seated(k).length) this.milestones[k] = 1;
+      for (const k of ['林地','工坊','伙房','研究所']) if (this.seated(k).length) this.milestones[k] = 1;
+      if (this.slots.some(q => q.r && q.r.at === '机枪位' && q.G?.cl === 'hmg')) this.milestones.manned = 1;
+      if (Object.values(this.mods).some(v => v.some(Boolean))) this.milestones.refit = 1;
       if (this.inv.some(q => q.hp > 0 && clsOf(q.g) === 'hmg')) this.milestones.hmg = 1;
       if (this.rats.some(r => clsOf(this.gid(r)) === 'rifle')) this.milestones.rifle = 1;
     }
     for (const g of this.goals) if (g.ok && !this.gdone[g.id]) { this.gdone[g.id] = 1; const h = this.hourN; this.add1('part', Math.round(3 + 5 * h ** .8)); this.add1('wood', Math.round(6 + 5 * h ** .7)); this.emit('goal', { n: g.t }); }
     const next = this.tutN;
-    if (stage !== next && story[next]) this.emit('chapter', { line: story[next] });
+    if (stage !== next && story[next] && !TUT[next].every(g => g.now(this) >= g.need)) {
+      const line = story[next](this);
+      if (line) this.emit('chapter', { line });
+    }
     this.opened();
   },
   opened(q) { const O = this.opd ||= {}; for (const n in OPN) if (!O[n] && OPN[n](this)) { O[n] = 1; if (!q) this.emit('open', { n }); } },
@@ -58,19 +73,26 @@ export const Goal = {
   // 单子里后来加进来的：那一组早走过了，就算做完，不把人拉回去
   goalOld() {
     const D = this.gdone ||= {};
-    if (this.guideV === 2) return;
+    if (this.guideV >= 3) return;
+    if (this.guideV === 2) {
+      this.guideV = 3;
+      if (D['t9.0'] || D['t9.1'] || D['t9.2']) D['t9.3'] = 1;
+      if (D['t3.0']) D['t3.2'] = 1;
+      return;
+    }
     const passed = this.night > 30 || Object.keys(D).some(k => /^f/.test(k)) || D['t6.2'];
     for (const k of Object.keys(D)) if (/^t/.test(k)) delete D[k];
-    this.guideV = 2;
-    TUT.forEach((L, k) => L.forEach((g,i) => {
+    this.guideV = 3;
+    TUT.forEach((L, k) => L.forEach(g => {
       if (passed || g.now(this) >= g.need || this.oldMap && (g.bk === 'radio' || k < 4 && g.bk !== 'fire'))
-        D[`t${k}.${i}`] = 1;
+        D[g.id] = 1;
     }));
     FREE.forEach((g,i) => { if (g.now(this) >= g.need) D['f' + i] = 1; });
     this.opened(1);
   },
   // 拆下机枪和图纸，招募由篝火处理。
   get truckOn() { return this.bLv('saw') > 0; },
-  truckGo() { if (!this.truckOn || this.truck || this.truckT) return false; const L = this.rats.filter(r => !r.hurt && !r.out).slice(0, 2); if (!L.length) return false; this.truckT = WK.T; this.truckL = L.map(r => r.id); for (const r of L) { r.bk1 = r.at; r.at = '休息'; r.out = 1; } this.sync(); this.emit('truck', {}); return true; },
+  truckGo() { if (!this.truckOn || this.truck || this.truckT) return false; const L = this.rats.filter(r => !r.hurt && !r.out && !r.rt && r.at !== '工地' && !r.lock)
+      .sort((a,b) => (a.at !== '休息') - (b.at !== '休息')).slice(0, 2); if (!L.length) return false; this.truckT = WK.T; this.truckL = L.map(r => r.id); for (const r of L) { r.bk1 = r.at; r.at = '休息'; r.out = 1; } this.sync(); this.emit('truck', {}); return true; },
   truckStep(dt) { if (!(this.truckT > 0) || (this.truckT -= dt) > 0) return; this.truckT = 0; this.truck = 1; for (const id of this.truckL) { const r = this.ratOf(id); if (r) { r.out = 0; r.at = r.bk1 || '休息'; } } this.done.add('vickers'); delete this.frag.vickers; const it = this.itNew('vickers', 1, { hp: 0 }); this.add1('part', 24); this.add1('ammo', 260); if (this.bMax('fire') && this.guests.length < this.guestLimit && !this.hiredN && !this.guests.length) this.invite(); this.sync(); this.emit('truckHome', { u: it.u }); },
 };

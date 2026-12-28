@@ -1,5 +1,6 @@
 // 平视的几页：白天、夜里，底下就是实景。塔顶小窗、点墙上的鼠鼠弹出来的小窗、支援和技能、过热小环、绝活图标、头顶记号、路上的工事、喊话
 import { $, $$, el, S, G, K, OX, OY, AS, im, R, NM, face, page, PG, go, cur, menu, menuOn, pop, toast, hintOff, hintAt, rc, pt, scr, clamp, num, tim, row, pmTx, wxPic, DOCK, dockOn, costs, lackOf, lackTx, PIC, have, ME, picOf, heavyAt, pickSide, swap, crewBox, put, bdAt, bdOff, TIPS, shakeE, bodyOf, moraleOverview, st, back, wallOf, homeOf, can1, GN, SW } from './uikit.js';
+import { XPH } from './rats.js'; import { SLV } from './jobs.js';
 import { WK } from './base.js'; import { BLD } from './site.js'; import { GUN } from './arms.js'; import { SKILLS, SKW } from './support.js'; import { BELL } from './bell.js'; import { gateOf } from './bossact.js'; import { GRACE } from './hold.js'; import { nameOf, heavy, heatOf } from './goods.js'; import { WX, SEASON } from './weather.js'; import { FOES, TYK } from './foe.js'; import { KDK } from './foe2.js'; import { FIELD, areaRound } from './fire.js'; import { SHX, SHY, fmt } from './base.js'; import { snd } from './audio.js'; import { Road } from './road.js'; import { amSvg, amShort } from './uiam.js'; import { bossAt } from './boss.js';
 export const FPIC = new Proxy({}, { get: (o, k) => /^pack/.test(k) ? 'pack' : k });
 const BK = ['butch', 'giant', 'iron', 'brood', 'king', 'tower', 'digm', 'hurl', 'wail', 'lord'];
@@ -75,16 +76,44 @@ const ST6 = ['wood', 'food', 'part', 'ammo', 'shell', 'med', 'build', 'fuel', 's
 // 五扇门上的进度、提醒
 export const dockInfo = () => { const j = S.jobs[0], k = S.cur, u = S.ups[0], q = S.sqs.filter(q => q.st), L = S.rats, nl = L.filter(r => S.canLearn(r)).length + (S.canLearn(S.me) ? 1 : 0), idle = L.filter(r => r.at === '休息' && !r.hurt && !r.out && !r.bk).length; return { rats: [0, nl, `txt:鼠鼠|可学习技能：${nl}|空闲：${idle}|受伤：${L.filter(r => r.hurt).length}`], shop: j ? [(1 - j.left / j.w) * 100, 0, `txt:工坊|${PG.shop.jn(j)}：${Math.floor((1 - j.left / j.w) * 100)}%|剩余：${tim(j.left / S.shopPw)}`] : [0, S.bLv('shop') && !S.jobs.length ? '!' : 0, 'txt:工坊|制造队列为空'], lab: k ? [PG.lab.pct(k), 0, `txt:研究|${S.labName(k)}：${Math.floor(PG.lab.pct(k))}%|剩余：${tim(S.labT(k))}`] : [0, S.bLv('lab') ? '!' : 0, 'txt:研究|没有进行中的研究'], map: [0, S.sqs.some(q => q.res) ? '!' : 0, 'txt:探索' + S.sqs.slice(0, S.sqMax).map((q, i) => `|小队 ${i + 1}：${q.res ? '已返回' : q.st !== 'out' ? '待命' : S.sqRoute(q).returning ? '返程中' : '外出中'}`).join('')], camp: u ? [(1 - u.left / u.w) * 100, 0, `txt:营地|${PG.camp.nm(u.k)}：${Math.floor((1 - u.left / u.w) * 100)}%|剩余：${tim(S.upT(u))}`] : [0, 0, 'txt:营地'] }; };
 // 一样目标到哪一步了：[写什么, 几成, 现在能不能去做]。材料够不够、正在盖都写在卡上（12-27 她说“收集到木材之后一开始不知道要干啥”）
+const trainee = () => {
+  const team = [...S.rats,S.me].filter(r => !r.rt);
+  const xp = r => r.px[r.job] || 0;
+  return team.find(r => S.canLearn(r)) || team.filter(r => !r.out && !r.hurt).sort((a,b) => xp(b) - xp(a))[0];
+};
 const gst = g => { if (g.ok) return ['已完成', 100, 0]; const k = g.bk; if (k) { const u = S.upOf(k), n = S.nextOf(k), w = k === 'wall' || S.bLv(k); if (u) return [u.cr.length ? `${w ? '升级中' : '建造中'}　${tim(S.upT(u))}` : '缺少鼠鼠', (1 - u.left / u.w) * 100, +!u.cr.length]; if (n && n.lk) return ['需要' + n.lk, 0, 0]; const q = n && lackOf(n.c); if (!q && !S.rats.some(r => can1(r) && !r.lock && r.at !== '工地')) return ['没有空闲的鼠鼠', 100, 0]; return q && S.capLack(n.c) ? ['仓库容量不足', S.res[q[0]] / q[1] * 100, 0] : q ? [`${GN[q[0]]} <b class="n">${num(have(q[0]))} / ${num(q[1])}</b>`, S.res[q[0]] / q[1] * 100, 0] : [w ? '可升级' : k === 'farm' ? '可开垦' : '可建造', 100, 1]; }
-  if (g.learn) return [S.me,...S.rats].some(r => S.canLearn(r)) ? ['可学习',100,1] : ['职业升到 3 级',0,0];
+  if (g.learn) {
+    const r = trainee(), level = SLV[0];
+    if (r && S.canLearn(r)) return [r.n + ' 可学习',100,1];
+    return [r ? `${r.n} 升到 ${level} 级` : '等待归队', r ? 100 * clamp((r.px[r.job] || 0) / XPH[level],0,1) : 0, 0];
+  }
+  if (g.home) {
+    const q = S.sqs.find(v => v.st === 'out');
+    if (q) {
+      const {now, returning, left} = S.sqRoute(q);
+      return [`${returning ? '返程中' : '探索中'}　还需 ${left} 夜`, 100 * now / q.G.nights, 0];
+    }
+  }
+  if (g.study) {
+    if (!S.labSpd) return ['缺少研究员',0,1];
+    const busy = [S.cur,S.cur2].includes(g.study);
+    return [busy ? `研究中　${tim(S.labT(g.study))}` : '优先研究',PG.lab.pct(g.study),+!busy];
+  }
+  if (g.supply) {
+    const j = S.jobs.find(j=>j.k === 'ammo' && j.g === 'ammo');
+    if (!S.shopPw) return ['缺少制造人员',0,1];
+    if (j) return [S.jobs[0] === j ? `制造中　${tim(j.left/S.shopPw)}` : '排队中',100*(1-j.left/j.w),0];
+    const n = S.batch('ammo').part;
+    return S.res.part >= n ? ['可制造',100,1] : [`零件 ${have('part')} / ${n}`,100*S.res.part/n,0];
+  }
   if (g.target === 'visitors') return !S.bLv('fire') ? ['需要篝火', 0, 1] : S.guests.length ? ['可招募', 100, 1] : ['等待访客', S.visitProgress * 100, 0];
   if (g.target === 'farm') return ['生长中', 100 * Math.max(0, ...S.plots.map(p => p.g)), 0];
   if (g.target === 'refit') return [S.bLv('radio') ? '电台' : '营地', 0, 1];
-  if (g.go === 'truck') return S.truckT > 0 ? [`拆卸中　${tim(S.truckT)}`, (1 - S.truckT / WK.T) * 100, 0] : S.rats.some(can1) ? ['可派出', 100, 1] : ['没有空闲的鼠鼠', 0, 0]; const p = Math.min(100, g.n / g.need * 100), t = `<b class="n">${num(Math.floor(g.n))} / ${g.need}</b>`; if (g.sk) return !S.seatCap(g.sk) ? ['未开放', 0, 0] : g.sk === '机枪位' && !S.inv.some(q => q.hp > 0 && GUN[q.g]?.cl === 'hmg') ? ['缺少重机枪', 0, 0] : S.rats.some(can1) ? ['可安排', p, 1] : ['没有空闲的鼠鼠', p, 0];
+  if (g.go === 'truck') return S.truckT > 0 ? [`拆卸中　${tim(S.truckT)}`, (1 - S.truckT / WK.T) * 100, 0] : S.rats.some(r=>can1(r) && r.at !== '工地' && !r.lock) ? ['可派出', 100, 1] : ['没有空闲的鼠鼠', 0, 0]; const p = Math.min(100, g.n / g.need * 100), t = `<b class="n">${num(Math.floor(g.n))} / ${g.need}</b>`; if (g.sk) return !S.seatCap(g.sk) ? ['未开放', 0, 0] : g.sk === '机枪位' && !S.inv.some(q => q.hp > 0 && GUN[q.g]?.cl === 'hmg') ? ['缺少重机枪', 0, 0] : S.rats.some(can1) ? ['可安排', p, 1] : ['没有空闲的鼠鼠', p, 0];
   if (g.eq) return S.freeIt(q => GUN[q.g]?.cl === g.eq).length && eqRat() ? ['可装备', p, 1] : [t, p, 0];
   if (g.cl && S.bLv('shop')) { const j = S.jobs.find(j => GUN[j.g]?.cl === g.cl), own = j || S.inv.some(q => GUN[q.g]?.cl === g.cl) || [...S.done].some(id => GUN[id]?.cl === g.cl); if (!own) return [S.seatCap('研究所') && S.seated('研究所').length ? '研究中' : '需要研究', 0, 0]; if (j) return S.shopPw > 0 ? [`制造中　${tim(j.left / S.shopPw)}`, (1 - j.left / j.w) * 100, 0] : ['缺少制造人员', 0, +S.rats.some(can1)]; const it = S.inv.find(q => q.hp <= 0 && GUN[q.g]?.cl === g.cl), c = it ? { part: S.fixCost(it) } : S.costOf([...S.done].filter(id => GUN[id]?.cl === g.cl)[0]), q = lackOf(c); return q ? [`${GN[q[0]]} <b class="n">${num(have(q[0]))} / ${num(q[1])}</b>`, S.res[q[0]] / q[1] * 100, 0] : [it ? '可维修' : '可制造', 100, 1]; } if (g.go === 'map' && S.sqMax && !S.sqs.some(q => q.st === 'out')) return S.rats.filter(can1).length > 1 ? ['可派出', p, 1] : ['缺少空闲的鼠鼠', p, 0]; return [t, p, g.go === 'shop' && S.bLv('shop') && !S.jobs.length ? 1 : 0]; };
 const gic = g => AS[g.target === 'visitors' ? 's_fire' : g.target === 'refit' ? 's_radio' : g.bk === 'wall' ? 'i_wallg' : g.bk === 'farm' ? 'i_seeds' : g.bk ? BLD[g.bk].im[0] : g.sk === '林地' ? 's_saw' : g.sk === '伙房' ? 'f_d_carrot' : TGT[g.go] || 'i_wood'];
-const dayUp = P => { const L = S.goals, m = L.find(g => !g.ok) || L[0], w = $('.want', P.e); txt($('.goal .n', P.e), `第 ${S.night} 夜`); txt($('.goal em', P.e), S.sub.n);
+const dayUp = P => { const L = S.goals, m = (S.tutN >= 0 && L.find(g => !g.ok && gst(g)[2])) || L.find(g => !g.ok) || L[0], w = $('.want', P.e); txt($('.goal .n', P.e), `第 ${S.night} 夜`); txt($('.goal em', P.e), S.sub.n);
   const wl = L.filter(g => g !== m).map(g => `<button data-g="${g.i}" class="${g.ok ? 'ok' : ''}"><i></i>${g.t}<small>${g.ok ? '' : gst(g)[0]}</small></button>`).join(''); if (P.wl_ !== wl) $('.wl_', P.e).innerHTML = P.wl_ = wl; if (m) { const [t, p, go_] = gst(m); w.style.display = ''; w.dataset.g = m.i; sty(w, '--p', p.toFixed(1) + '%'); const u = gic(m), i = $('img', w); if (i.src !== u) i.src = u; txt($('span>b', w), m.t); const q = $('small', w); if (q.h_ !== t) q.innerHTML = q.h_ = t; cls(w, 'ok', m.ok); cls(w, 'rdy', go_); } else w.style.display = 'none';
   const R6 = ST6.filter((k, i) => i < 3 || more && (S.res[k] >= 1 || i < 6)), sg = R6.map(k => k + have(k)).join() + more; if (sg !== P.st_) { P.st_ = sg; $('.stock', P.e).innerHTML = R6.map(k => `<span data-t="res:${k}" data-s="b">${im(PIC[k])}<b class="n">${num(have(k))}</b></span>`).join('') + `<button class="mo" data-t="txt:${more ? '收起' : '全部材料'}">${more ? '‹' : '›'}</button>`; }
   const T = dockInfo(); $$('.dk', P.e).forEach(b => { const k = b.dataset.p, [p, n, t] = T[k]; cls(b, 'off_', !dockOn(k)); sty(b, '--p', p.toFixed(1) + '%'); $('.pr', b).style.visibility = p > .1 ? '' : 'hidden'; txt($('u', b), n ? String(n) : ''); $('u', b).style.display = n ? '' : 'none'; b.dataset.t = t; }); $('.ad_ .sky_', P.e).dataset.t = `txt:${SEASON[S.season].n}季　${WX[S.wxId].n}|${WX[S.wxId].d}`; };
@@ -154,14 +183,18 @@ export const initHud = () => {
   rat.onclick = e => { const i = ratI, r = R(i), b = e.target.closest('.am button'); if (!r) return; if (b && b.classList.contains('lk')) { shakeE(b); toast(`${b.textContent} 需要研究`); } else if (b) { S.setAm(r, +b.dataset.k); $$('.am button', rat).forEach(x => x.classList.toggle('on', x === b)); } else if (e.target.closest('.sdw')) pickSide(i, () => popr(i)); else if (e.target.dataset.go) { go('rats'); PG.rats.show(i); } else if (e.target.closest('footer button')) { const h = cur; swap(i, () => { go(h); setTimeout(() => popr(i), 30); }); } };
   bindScene();
 };
-const goal = g => { if (!g) return; if (g.go === 'truck') { const w = S.truckT > 0; toast(w ? `鼠鼠正在拆机枪，剩余 ${tim(S.truckT)}` : S.truckGo() ? `${S.truckL.length} 只鼠鼠已出发` : '没有空闲的鼠鼠'); } else if (g.bk === 'wall') { if (cur === 'camp') { go(wallOf()); setTimeout(wallc, 420); } else wallc(); } else if (g.go) { go(g.go); if (g.learn) { const r = [...S.rats,S.me].find(q => S.canLearn(q)); if (r) PG.rats.show(r.id); } if (g.go === 'camp') PG.camp.want(g.target || g.bk || (g.sk === '伙房' ? 'cook' : 'saw')); if (g.go === 'shop') PG.shop.open(); } else go('camp'); };
+const goal = g => { if (!g) return; if (g.go === 'truck') { const w = S.truckT > 0; toast(w ? `鼠鼠正在拆机枪，剩余 ${tim(S.truckT)}` : S.truckGo() ? `${S.truckL.length} 只鼠鼠已出发` : '没有空闲的鼠鼠'); } else if (g.bk === 'wall') { if (cur === 'camp') { go(wallOf()); setTimeout(wallc, 420); } else wallc(); } else if (g.go) { go(g.go); if (g.learn) { const r = trainee(); if (r) PG.rats.show(r.id); } if (g.go === 'camp') PG.camp.want(g.target || g.bk || (g.sk === '伙房' ? 'cook' : 'saw')); if (g.study && S.labSpd) PG.lab.focusGun(g.study); if (g.go === 'shop' && !g.sk && S.shopPw) PG.shop.open(g.supply ? 1 : g.cl === 'hmg' ? 2 : 0); } else go('camp'); };
 /* ---------- 新手单子没走完：小三角指着下一下该点的东西。还差材料、正在盖就不指 ---------- */
 const bdOn_ = () => $('.bd').classList.contains('on'); let gdE; const guide = () => {
   let t = null; if (!S.intro && S.tutN >= 0 && S.phase === 'day' && !$('.menu').classList.contains('on') && !document.body.classList.contains('dragging')) for (const g of S.goals) if (!g.ok && gst(g)[2] && (t = gdAt(g))) break; if (!t) { if (gdE) cls(gdE, 'on', 0); return; } if (!gdE) st.append(gdE = el('div', 'gda')); let x, y; if (Array.isArray(t)) [x, y] = t; else { const r = rc(t); x = (Math.max(r.x, -OX) + Math.min(r.x + r.w, 1600 + OX)) / 2; y = r.y; if (!r.w) return cls(gdE, 'on', 0); } cls(gdE, 'on', 1); const m = `translate(${x.toFixed(1)}px,${(y - 6).toFixed(1)}px)`; if (gdE.m_ !== m) gdE.style.transform = gdE.m_ = m; };
 // 新手单子里那把步枪给谁：前排的、探索队的、歇着的，后勤的排最后，别去动守重武器的
 const EQO = ['前排', '探索队', '休息'], eqRat = () => S.rats.filter(r => can1(r) && !heavyAt(r)).sort((a, b) => (EQO.indexOf(a.at) + 4) % 4 - (EQO.indexOf(b.at) + 4) % 4)[0];
 // 进了那一页以后指哪儿：工坊先添加再点图纸、缺人就指空位；鼠鼠页先挑一只再点岗位；研究页指空着的研究员；探索页指最近的地点、编队、出发
-const inPg = g => { const P = PG[g.go].e, q = s => $(s, P); if (g.go === 'map') return q('.end.on .btn') || (q('.tray.on') ? q('.tray.on .bt .btn:not([disabled])') || q('.tray.on .bt .b2') : q('.pnote.on .btn') || q('.pin[data-k="village"]')); if (g.go === 'lab') return q('.rc.emp'); if (g.eq) { const r = eqRat(), m = r && q(`.row .ms[data-i="${r.id}"]`), b = m?.getBoundingClientRect(); return !r ? null : m?.classList.contains('on') && q('.row.pick') ? q('.acts button:nth-child(1)') : !q('.row.pick') && b && b.left > 0 && b.right < innerWidth ? m : q(`.hs button[data-i="${r.id}"]`); } if (g.go === 'rats') return g.sk ? q('.row.pick') ? q('.acts button:nth-child(2)') : P.querySelectorAll('.row .ms')[1] : null; if (g.go !== 'shop' || !g.cl) return null; if (S.jobs.some(j => GUN[j.g]?.cl === g.cl)) return S.shopPw > 0 ? null : q('.wk.emp'); if (!q('.sheet.on')) return q('.v1.on') ? null : q('.qt.add'); return [...P.querySelectorAll('.bp.fix_,.bp[data-g]')].find(b => !b.classList.contains('lk_') && GUN[b.dataset.g || S.itm(+b.dataset.u)?.g]?.cl === g.cl); };
+const inPg = g => { const P = PG[g.go].e, q = s => $(s, P); if (g.go === 'map') return q('.end.on .btn') || (q('.tray.on') ? q('.tray.on .bt .btn:not([disabled])') || q('.tray.on .bt .b2') : q('.pnote.on .btn') || q('.pin[data-k="village"]')); if (g.go === 'lab') return g.study && S.labSpd ? q('.ncard.on [data-a="top"]') || q(`.nd[data-g="${g.study}"]`) : q('.rc.emp');
+  if (g.learn) return q('.skr .pt.up');
+  if (g.sk === '工坊' || ((g.supply || g.cl) && !S.shopPw)) return q('.wk.emp');
+  if (g.supply) return q('.sheet.on .amc[data-am="ammo"]') || q('.qt.add');
+  if (g.eq) { const r = eqRat(), m = r && q(`.row .ms[data-i="${r.id}"]`), b = m?.getBoundingClientRect(); return !r ? null : m?.classList.contains('on') && q('.row.pick') ? q('.acts button:nth-child(1)') : !q('.row.pick') && b && b.left > 0 && b.right < innerWidth ? m : q(`.hs button[data-i="${r.id}"]`); } if (g.go === 'rats') return g.sk ? q('.row.pick') ? q('.acts button:nth-child(2)') : P.querySelectorAll('.row .ms')[1] : null; if (g.go !== 'shop' || !g.cl) return null; if (S.jobs.some(j => GUN[j.g]?.cl === g.cl)) return S.shopPw > 0 ? null : q('.wk.emp'); if (!q('.sheet.on')) return q('.v1.on') ? null : q('.qt.add'); return [...P.querySelectorAll('.bp.fix_,.bp[data-g]')].find(b => !b.classList.contains('lk_') && GUN[b.dataset.g || S.itm(+b.dataset.u)?.g]?.cl === g.cl); };
 const gdAt = g => {
   const hd = cur === 'day', cp = cur === 'camp', B = $('.bd'), k = g.bk || (g.sk === '林地' ? 'saw' : ''), kt = g.sk === '伙房', sg = () => hd ? $('.sgn .tb', D.e) : cp ? null : $('.rail [data-p="camp"]');
   const pk_ = $('.pkr'); if (pk_.classList.contains('on')) return pk_.classList.contains('jobs') ? g.sk && $(`.jc[data-k="${g.sk}"]:not(.cur)`, pk_) : g.sk || g.cl ? $('.pkr.rts .g button') : null; if (B.classList.contains('on')) {

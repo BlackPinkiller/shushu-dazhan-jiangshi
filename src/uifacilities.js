@@ -1,8 +1,8 @@
-import { $, $$, S, G, put, bdAt, bdOff, bodyOf, im, face, costs, toast, refresh, hintOff, tim } from './uikit.js';
+import { namePlate, $, $$, S, G, put, bdAt, bdOff, bodyOf, im, face, costs, toast, refresh, hintOff, tim } from './uikit.js';
 import { TEMP } from './rats.js';
 import { baseOf, BLD } from './site.js';
 import { PLANS } from './retrofit.js';
-import { gradeText, gradeEffect } from './visitors.js';
+import { gradeEffect } from './visitors.js';
 import { snd } from './audio.js';
 
 export function buildingName(k) {
@@ -98,7 +98,7 @@ export function visitorCard(id, back) {
   const w = S.hireWhy(id);
   const job = r.sci ? '科学家' : r.job ? r.job + ' ' + r.lv + ' 级' : '新手';
   const traits = r.tr.filter(t => TEMP[t]).map(t => `<div><b>${TEMP[t][0]}</b><p>${TEMP[t][1]}</p></div>`).join('');
-  const bd = put(466, `<h3>${r.n}<small class="ratGrade q${1+(r.grade||0)}">${gradeText(r)}</small><button class="lnk return">访客名单</button></h3>
+  const bd = put(466, `<h3>${namePlate(r)}<button class="lnk return">访客名单</button></h3>
     <div class="calling"><div class="portrait">${bodyOf(id,.325,102,124,'')}</div>
     <div><b>${job}</b><p>${gradeEffect(r)}</p></div></div>
     <div class="guestTr">${traits}</div><footer><button class="btn take" ${w?'disabled':''}>${w || '招募'}</button>
@@ -123,7 +123,7 @@ export function visitors(back) {
     const job = r.sci ? '科学家' : r.job ? r.job + ' ' + r.lv + ' 级' : '新手';
     const w = S.hireWhy(r.id);
     return `<section><button data-profile="${r.id}" data-t="rat:${r.id}">${face(r.id)}</button>
-      <div><b>${r.n}</b><strong class="q${1 + (r.grade || 0)}" data-t="txt:${gradeText(r)}|${gradeEffect(r)}">${gradeText(r)}</strong>${job}
+      <div><b>${namePlate(r)}</b>${job}
       <p>${tags}</p></div>
       <button class="btn" data-hire="${r.id}" ${w ? 'disabled' : ''}>${w || '招募'}</button>
       ${r.core ? '' : `<button class="sendoff" data-release="${r.id}">送别</button>`}</section>`;

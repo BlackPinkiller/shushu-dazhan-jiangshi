@@ -37,8 +37,9 @@ export const MyGun = {
     if (s.rl > 0 || s.jam > 0) { s.fire = 0; if (s.cd < 0) s.cd = 0; return; } s.fire = 1; const rof = G.mag < 2 && G.rpm < 60 ? 60 / G.rpm / this.rlK2(s) : 60 / G.rpm * (G.id === 'c96' && hand ? .45 : 1); let g = 0; while (s.cd <= 0 && g++ < 6) { if (s.mag <= 0) { s.dry = !this.feed(s); if (s.dry) { s.cd = 1; s.fire = 0; return; } s.mag = G.mag || 1; if (G.mag > 1) { s.rl = G.rl; s.fire = 0; this.emit('reload', { i: -1 }); return; } } s.mag--; s.cd += rof / (rain ? 2 : 1); s.bn++; s.rec = 1; s.q = 0; s.heat = Math.min(1, s.heat + .0035); const A = G.ammo[s.am]; this.wp = s.g; if (A.W && !A.dep || G.kind === 'lob' && !A.shot || A.fire) this.myLob(s, G, A, x, y); else { this.byMe = 1; if (A.shot && !sky) {
         const z = clamp(y / SHY, .04, .96), X = clamp(x - z * SHX, s.near, s.far), Q = this.muzzle(s);
         this.band(s, G, X);
-        this.emit('shot', { i: -1, g: G.id, x0: Q.x + Q.z * SHX, y0: Q.y + Q.z * SHY, x1: x, y1: y, h: -1, sh: 1 });
-        this.scat(s, G, A, X, z, hand ? -1 : s.fi, s.near, s.far);
+        const i = hand ? -1 : s.fi;
+        this.launchRound(s,G,A,{i,id:this.id[i],x:X,y:y-z*SHY,z,scatter:true,min:s.near,far:s.far},
+          (x1,y1,h,hx,hy,th,hz,fly,arc,trace) => this.emit('shot',{i:-1,g:G.id,x0:Q.x+Q.z*SHX,y0:Q.y+Q.z*SHY,x1,y1,h,sh:1,fly,arc,trace}));
       } else this.myShot(s, G, A, x, y, hand, sky); this.byMe = 0; } this.wp = ''; }
   },
   rlK2(s) { return Math.max(.3, 1 + s.K.rl + (this.vol > 0 ? .5 : 0)); },
@@ -57,10 +58,10 @@ export const MyGun = {
   // 准星正压着的先打；没压着，就找这条弹道快落地那一段挨得最近的：指在它身后、身前一点、高低差一排都算打中。自动的不给这份宽让，不然前几夜它一挺就打空了
   // 位置用画出来的（ax、ay），不用物理里的，不然看着压住了其实没压住
   myShot(s, G, A, tx, ty, hand, sky) {
-    const P = this.muzzle(s), x0 = P.x + P.z * SHX, y0 = P.y + P.z * SHY, e = (this.myAuto ? 2.5 : 1) / Math.max(.3, this.band(s, G, tx - clamp(ty / SHY, 0, 1) * SHX)) * (2 + Math.hypot(tx - x0, ty - y0) * .006) * (1 - .25 * Math.min(1, s.K.acc)) * (G.id === 'c96' ? 1.5 : 1), X = tx + rr(-e, e), Y = ty + rr(-e, e), fx = (x1, y1, h = -1, hx = x1, hy = y1, th = 0, hz, fly, arc) => this.emit('shot', { i: -1, g: G.id, x0, y0, x1, y1, h, hx, hy, p: A.dep, m: 0, th, hz, fly, arc });
+    const P = this.muzzle(s), x0 = P.x + P.z * SHX, y0 = P.y + P.z * SHY, e = (this.myAuto ? 2.5 : 1) / Math.max(.3, this.band(s, G, tx - clamp(ty / SHY, 0, 1) * SHX)) * (2 + Math.hypot(tx - x0, ty - y0) * .006) * (1 - .25 * Math.min(1, s.K.acc)) * (G.id === 'c96' ? 1.5 : 1), X = tx + rr(-e, e), Y = ty + rr(-e, e), fx = (x1, y1, h = -1, hx = x1, hy = y1, th = 0, hz, fly, arc, trace) => this.emit('shot', { i: -1, g: G.id, x0, y0, x1, y1, h, hx, hy, p: A.dep, m: 0, th, hz, fly, arc, trace });
     const L = Math.hypot(X - x0, Y - y0) || 1, ux = (X - x0) / L, uy = (Y - y0) / L; let B = null, bb = 1;
     for (const b of this.air()) { if (b.st >= 8) continue; const dx = b.x + b.z * SHX - x0, dy = b.y + b.z * SHY - y0, k = dx * ux + dy * uy, big = b.king ? 60 : b.v || b.hz ? 20 : 12, q = (sky ? Math.abs(dx * uy - dy * ux) / (big + 9) : Math.hypot(dx - ux * L, dy - uy * L) / big) + (k < 0 ? 9 : 0); if (q < bb) { bb = q; B = b; } }
-    if (B) { const k = Math.hypot(B.x + B.z * SHX - x0, B.y + B.z * SHY - y0); fx(x0 + ux * k, y0 + uy * k, B.hz ? 1 : 4); if (B.king) this.bossPoke(-1, G, B); this.birdHurt(B, A.dep / 13, 'hmg'); return; }
+    if (B) return this.airRound(s,G,A,B,fx);
     // 落点在第几排：从近往远找，头一个盖得住这一点的
     let z = clamp(Y / SHY, .01, .99); for (let l = 0; l < LANES; l++) { const q = (l + .5) / LANES; if (q < z && q * SHY + this.topAt(l, X - q * SHX) >= Y) { z = q; break; } }
     const gx = X - z * SHX, gh = Math.max(0, Y - z * SHY), run = Math.max(60, gx - P.x), sl = Math.max(.1, (P.y - gh) / run), back = clamp(60 / sl, 60, 170), zc = Math.max(.02, z - .05);
@@ -70,7 +71,10 @@ export const MyGun = {
       if (!hand || sky || bd <= 1) continue; const d = gx - ax; if (d > back + w || d < -34 - w) continue; const dz = Math.abs(zi - zc - Math.min(.05, (P.z - z) * Math.max(0, d) / run)); if (dz > .16) continue;
       const hh = this.ay[i] - this.r[i] - gh - sl * Math.max(0, d); if (hh > 20 || hh < -H - Math.max(30, sl * 60)) continue; const q = 1.01 + Math.abs(d) / 170 + dz * 6; if (q < bd) { bd = q; j = i; }
     }
-    if (j >= 0) { this.round(s, G, A, j, fx); return; }        // 弹道上挡在它前头的先挨，再一只只穿过去，跟鼠鼠们的枪一样
+    if (j >= 0) {
+      const aim = hand ? { vx:0, vy:0, y:clamp(Y-this.z[j]*SHY, this.mid(j)-this.r[j], this.mid(j)+this.r[j]) } : {};
+      this.round(s,G,A,j,fx,{ ...aim, explosive:!!(A.W || A.N) }); return;
+    }        // 弹道上挡在它前头的先挨，再一只只穿过去，跟鼠鼠们的枪一样
     if (sky || !hand && Y > SHY) { const k = 1600 / L; fx(x0 + (X - x0) * k, y0 + (Y - y0) * k); return; }       // 往天上打的没碰着，就飞出去了
     const Y1 = Math.min(Y, z * SHY + this.topAt(clamp((z * LANES) | 0, 0, LANES - 1), gx)); fx(X, Y1, Y1 - z * SHY > 16 ? 1 : 0, X, Y1, 0, z);
   },
