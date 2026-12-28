@@ -2,14 +2,36 @@
 import { clamp } from './core.js';
 let G, S, bar, g, soft = 0, tgt = 0, h0 = 0, held = 0, drag = null, acc = 0;
 const W = 296, H = 26, el = document.createElement.bind(document), BIN = 74, hist = new Float32Array(BIN);
+const WHEEL = 1.2;
+// 普通鼠标一格约 100 CSS 像素。触控板按累积距离算，单次大幅滚动不换场。
+export const wheelDelta = e => (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * (e.deltaMode ? 30 : 1);
 export const Road = {
   x: 0, y: 0,          // 镜头往右、往上挪了多少。往上只有手机上用得着
-  max: 1, maxY: 0, home: 0,       // home：平时停在哪。滚动只在城墙和路上，营地点路牌才过去（12-27 她说“这两个地方太长了, 手动滚动太累了”）
-  init(game) {
+  max: 1, maxY: 0, home: 0,
+  wallOffset(u, vw, left) { return clamp(.39 * vw + left, 0, Math.min(2 * 100 * WHEEL * u, left + 1000)); },
+  init(game, wheelScene, switchScene) {
     G = game; S = game.sim; bar = document.querySelector('#road'); const c = bar.querySelector('canvas'), d = Math.min(2, devicePixelRatio || 1); c.width = W * d; c.height = H * d; g = c.getContext('2d'); g.scale(d, d);
     const go = e => { const r = bar.getBoundingClientRect(); tgt = clamp((e.clientX - r.left) / r.width * this.full() - G.cam.vw / 2, 0, this.max); };
     bar.addEventListener('pointerdown', e => { bar.setPointerCapture(e.pointerId); bar.d = 1; go(e); }); bar.addEventListener('pointermove', e => { if (bar.d) go(e); }); bar.addEventListener('pointerup', () => { bar.d = 0; });
-    G.canvas.addEventListener('wheel', e => { e.preventDefault(); tgt = clamp(tgt + (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * (e.deltaMode ? 30 : 1) * G.cam.u * 1.2, 0, this.max); }, { passive: false });
+    let last = -Infinity, sum = 0, coast = 0;
+    addEventListener('wheel', e => {
+      const scene = wheelScene(), d = wheelDelta(e);
+      if (!scene || !d || e.ctrlKey || e.metaKey || e.buttons || e.defaultPrevented) { sum = 0; return; }
+      e.preventDefault();
+      const time = e.timeStamp, dir = Math.sign(d);
+      if (time - last > 280) { sum = 0; coast = 0; }
+      last = time;
+      if (dir === coast) return; // 吃掉换场后同一次滚动的惯性
+      coast = 0;
+      const camp = scene === 'camp';
+      if (!camp) tgt = clamp(tgt + d * G.cam.u * WHEEL, 0, this.max);
+      if (camp ? d < 0 : d > 0 || tgt > this.home + 1) { sum = 0; return; }
+      sum += Math.abs(d) >= 30 ? 100 : Math.abs(d);
+      if (sum < 240) return;
+      sum = 0; coast = dir;
+      this.back(0);
+      switchScene(camp);
+    }, { passive: false });
     addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (!drag.on && Math.hypot(dx, dy) < (drag.touch ? 9 : 5)) return; if (!drag.on) { drag.on = 1; document.body.classList.add('pan'); } tgt = this.x = clamp(drag.p - dx * G.cam.u, 0, this.max); this.y = clamp(drag.q + dy * G.cam.u, 0, this.maxY); });
     const end = () => { this.moved = !!(drag && drag.on); drag = null; document.body.classList.remove('pan'); }; addEventListener('pointerup', end, true); addEventListener('pointercancel', end); addEventListener('blur', () => { end(); held = 0; });
     const K = { a: -1, A: -1, ArrowLeft: -1, d: 1, D: 1, ArrowRight: 1 }; addEventListener('keydown', e => { if (K[e.key] && !e.ctrlKey && !e.metaKey && !/INPUT|TEXTAREA/.test(e.target.tagName)) held = K[e.key]; }); addEventListener('keyup', e => { if (K[e.key] === held) held = 0; });

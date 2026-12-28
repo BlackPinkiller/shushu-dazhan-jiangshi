@@ -1,9 +1,9 @@
 // 营地页：镜头挪到后院，直接在实景上点房子、点地；上面的目标、天色条、路牌跟城墙那边是同一套（uihud.js 的 Hud.top）；架子上拖一样下来摆到空地上，选谁去盖；工地随时点开换工人
-import { moraleOverview, $, $$, el, S, G, SZ, im, R, NM, ME, face, page, PG, cur, pop, toast, hintAt, hintOff, pt, scr, clamp, num, tim, eatTx, row, costs, resBar, lackOf, lackTx, PIC, GN, have, pickRat, gain, crewBox, put, bdAt, bdOff, bdOn, lvOf, go, refresh, hooks, shakeE, OX, OY, SW } from './uikit.js';
+import { moraleOverview, $, $$, el, S, G, K, SZ, im, R, NM, ME, face, page, PG, cur, pop, toast, hintAt, hintOff, pt, scr, clamp, num, tim, eatTx, row, costs, resBar, lackOf, lackTx, PIC, GN, have, pickRat, gain, crewBox, put, bdAt, bdOff, bdOn, lvOf, go, refresh, hooks, shakeE, OX, OY, SW } from './uikit.js';
 import { GRADE, GRADES, TASTE, DISH, STAPLES, DRY_YIELD, dishName, dishPoints } from './meals.js';
 import { BLD, SITE, KIN, CROP, FORD, OPEN, baseOf, mixOf, ingN } from './site.js'; import { SEAT, moraleNeed } from './rats.js'; import { at, plotAt, SPOT, PLOTS, ZK, PXU, KIT, COOP, inR, buildSpot, onSpot, spotRadius } from './lot.js'; import { Hud } from './uihud.js'; import { snd } from './audio.js'; import { SUB } from './stage.js';
 export const initCamp = () => {
-  const P = page('camp', `<div class="shade t"></div><svg class="ovl" viewBox="0 0 1600 900"></svg><div class="tms"></div>${Hud.top()}<div class="rs"></div><button class="tg">${im('i_hammer')}<b>建造</b></button><div class="shelf"><button class="lnk cl">收起</button><div class="its"></div></div>`, 1), shelfE = $('.shelf', P.e), ovl = $('.ovl', P.e), tms = $('.tms', P.e);
+  const P = page('camp', `<div class="shade t"></div><svg class="ovl" viewBox="0 0 1600 900"></svg><div class="tms"></div>${Hud.top()}<div class="rs"></div><button class="tg">${im('i_hammer')}<b>建造</b></button><div class="shelf"><button class="lnk cl">收起</button><button class="shift prev" aria-label="上一组建筑"></button><div class="its"></div><button class="shift next" aria-label="下一组建筑"></button></div>`, 1), shelfE = $('.shelf', P.e), ovl = $('.ovl', P.e), tms = $('.tms', P.e);
   const JOBOF = { shop: '工坊', lab: '研究所', med: '医务室', board: '训练场', saw: '林地' }, imOf = (k, l) => BLD[k].im[Math.max(0, l - 1)], nmOf = k => k === 'wall' ? '城墙' : BLD[k].n;
   P.nm = nmOf; let up = false, drag = null, pv = null, hot = null, hk = '', ht, sig = '', open_ = null, skip = 0, slow = 0;
   /* ---------- 画面坐标 ---------- */
@@ -47,7 +47,7 @@ export const initCamp = () => {
   P.want = k => { if (k === 'cook') { /* 镜头停稳了再开，不然卡片落不到伙房边上 */ const w = (q, n) => { const x = box(...KIT).x; if (Math.abs(x - q) < 1 || n > 60) kitchen(); else setTimeout(() => cur === 'camp' && w(x, n + 1), 60); }; return w(1e9, 0); } if (S.upOf(k)) return site(k); if (S.bLv(k) || BLD[k].fix) return info(k); P.shelf(true); const b = $(`.its [data-k="${k}"]`, P.e); if (b) b.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(1.7)' }, { filter: 'brightness(1)' }], { duration: 700, delay: 250, iterations: 2 }); };
   const mode = key => {
     const auto = !!S.auto[key], farm = key === 'plant', name = farm ? '种植' : '做菜';
-    const tips = farm ? '自动按季节、库存和伙食需求选种|手动在收获后续种指定作物|点作物切换为手动' : '自动优先补足分餐所需的菜|手动可指定 ' + S.menuSize + ' 道菜，缺料时等待|点菜品切换为手动';
+    const tips = farm ? '自动按季节、库存和伙食需求选种|手动在收获后续种指定作物' : '自动优先补足分餐所需的菜|手动可指定 ' + S.menuSize + ' 道菜，缺料时等待';
     return `<button class="food-mode${auto ? '' : ' off'}" data-mode="${+!auto}" aria-pressed="${auto}" data-t="txt:${name}方式|${tips}" data-s="l">
       <span class="sw_">${im('sw1', 'a')}${im('sw0', 'z')}</span><b>${auto ? '自动' : '手动'}${name}</b></button>`;
   };
@@ -93,7 +93,7 @@ export const initCamp = () => {
   };
   const reserveRow = dry => {
     const target = S.dryReserve, missing = target - dry > 1e-7;
-    const tip = '干粮储备|分餐后尽量留下这么多干粮|先备正餐，主粮和产能有余再补储备|缺饭时仍会动用储备|点数字可直接输入，设为 0 关闭';
+    const tip = '干粮储备|正餐备齐后补足储备|缺粮时仍会分给鼠鼠';
     return `<div class="dry-reserve">
       <label for="dry-target" data-t="txt:${tip}">干粮储备</label>
       <button data-dry="-1" aria-label="减少一份储备" ${target ? '' : 'disabled'}>−</button>
@@ -180,19 +180,75 @@ export const initCamp = () => {
     hands(bd, '伙房', kitchen);
   };
   /* ---------- 架子 ---------- */
-  const lift = 150, shelf = v => { up = v; P.lift = v ? lift : 0; shelfE.classList.toggle('on', v); $('.tg', P.e).classList.toggle('off', v); if (v) { bdOff(); items(); } }; P.shelf = shelf; pop(shelfE, () => shelf(false)); $('.tg', P.e).onclick = () => shelf(true); $('.cl', P.e).onclick = () => shelf(false);
+  const list = $('.its', shelfE), prevArrow = $('.prev', shelfE), nextArrow = $('.next', shelfE);
+  let press;
+  const arrows = () => {
+    prevArrow.disabled = list.scrollLeft < 1;
+    nextArrow.disabled = list.scrollWidth - list.clientWidth - list.scrollLeft < 1;
+  };
+  const stride = () => list.firstElementChild.offsetWidth + parseFloat(getComputedStyle(list).columnGap);
+  const scroll = dir => {
+    hintOff();
+    const step = stride(), count = Math.floor((list.clientWidth + 24) / step);
+    list.scrollBy({ left: dir * count * step, behavior: 'smooth' });
+  };
+  prevArrow.onclick = () => scroll(-1); nextArrow.onclick = () => scroll(1);
+  list.onscroll = () => { hintOff(); arrows(); };
+  new ResizeObserver(arrows).observe(list);
+  shelfE.onwheel = e => {
+    if (e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    list.scrollLeft += e.deltaMode || Math.abs(d) >= 60 ? Math.sign(d) * stride() : d;
+  };
+  // 横向划货架，往场景里拖则拿起建筑。等方向明确后再检查材料，避免浏览时弹提示。
+  list.onpointerdown = e => {
+    const b = e.target.closest('.it');
+    if (!b || !e.isPrimary || e.button || drag) return;
+    e.preventDefault(); list.setPointerCapture(e.pointerId);
+    press = { e, b, x: list.scrollLeft, slide: false };
+  };
+  const take = e => {
+    if (!press || press.e.pointerId !== e.pointerId) return;
+    const { b, e: start } = press, dx = e.clientX - start.clientX, dy = e.clientY - start.clientY;
+    if (e.type === 'pointermove' && !press.slide && Math.hypot(dx, dy) < 14) return;
+    if (press.slide || (Math.abs(dx) >= 14 && Math.abs(dx) > Math.abs(dy) && list.scrollWidth > list.clientWidth)) {
+      press.slide = true;
+      list.scrollLeft = press.x - dx / K;
+      if (e.type === 'pointerup') press = null;
+      return;
+    }
+    press = null;
+    list.releasePointerCapture(e.pointerId);
+    if (!up) return;
+    const k = b.dataset.k, n = S.nextOf(k);
+    if (b.classList.contains('lk_')) return shakeE(b);
+    if (BLD[k].fix) { shelf(false); return setTimeout(() => info(k), 60); }
+    const w = lackTx(n.c);
+    if (w) { toast(w); return shakeE(b); }
+    if (S.ups.length >= 3) return toast('最多同时建造 3 处');
+    if (!SITE.some((s, i) => S.fitsAt(k, i))) { toast(noRoom(k)); return shakeE(b); }
+    place(k, 1, 0, start, e);
+  };
+  list.onpointermove = list.onpointerup = take;
+  list.onlostpointercapture = () => { press = null; };
+  const lift = 150, shelf = v => { press = null; up = v; P.lift = v ? lift : 0; shelfE.classList.toggle('on', v); $('.tg', P.e).classList.toggle('off', v); if (v) { bdOff(); items(); } }; P.shelf = shelf; pop(shelfE, () => shelf(false)); $('.tg', P.e).onclick = () => shelf(true); $('.cl', P.e).onclick = () => shelf(false);
   P.up = (i, h) => { const [a, b] = scr(...at(...PLOTS[i])), t = el('span', 'fl_', h); t.style.left = a + 'px'; t.style.top = b - 14 + 'px'; P.e.append(t); setTimeout(() => t.remove(), 1500); };
   const res = () => { const L = ['wood', 'part', 'build', 'food'].filter(k => k === 'wood' || k === 'food' || S.res[k] >= 1 || S.bLv('farm')); $('.rs', P.e).innerHTML = resBar(L); };
   const items = () => { const A = Object.keys(BLD).filter(k => !S.bLv(k) && !S.upOf(k) && S.canMore(k)), L = A.filter(k => !S.nextOf(k).lk), X = A.filter(k => !BLD[k].of && S.nextOf(k).lk).slice(0, Math.max(1, 6 - L.length)); $('.its', P.e).innerHTML = [...L, ...X].map(k => { const n = S.nextOf(k), lk = n.lk; const K = KIN[baseOf(k)]; return `<button class="it ${lk ? 'lk_' : lackOf(n.c) ? 'lack' : ''}" data-k="${k}" data-t="txt:${BLD[k].n}|${BLD[k].d[0]}${lk ? `|${lockT(n)}` : ''}">${im(BLD[k].im[0] || 'i_seeds', 'h')}<span class="nm">${BLD[k].n}${BLD[k].of ? `<i>已有 <b class="n">${K.filter(q => S.bLv(q) || S.upOf(q)).length}</b></i>` : ''}</span>${lk ? im('c_lock', 'lk') : `<span class="co">${Object.entries(n.c).map(([q, v]) => `<span class="${S.res[q] < v ? 'no' : ''}">${im(PIC[q])}<b class="n">${v}</b></span>`).join('')}<small>${tim(n.t)}</small></span>`}</button>`; }).join('') || '<p>没有可建造的建筑</p>';
-    $$('.it', P.e).forEach(b => b.onpointerdown = e => { e.preventDefault(); const k = b.dataset.k, n = S.nextOf(k); if (b.classList.contains('lk_')) return shakeE(b); if (BLD[k].fix) { shelf(false); return setTimeout(() => info(k), 60); } const w = lackTx(n.c); if (w) { toast(w); return shakeE(b); } if (S.ups.length >= 3) return toast('最多同时建造 3 处'); if (!SITE.some((s, i) => S.fitsAt(k, i))) { toast(noRoom(k)); return shakeE(b); } place(k, 1, 0, e); }); { const n = $$('.it', P.e).length, I = $('.its', P.e); I.style.setProperty('--n', n); I.classList.toggle('many', n > 8); } };
+    arrows();
+  };
   const noRoom = k => { const q = BLD[k].S === 'L' && S.bigBy(); return q ? `没有大空地，可将${BLD[q].n}移动到小空地` : BLD[k].S === 'L' && SITE.some((s, i) => s.S === 'M' && !Object.values(S.at_).includes(i)) ? '没有大空地' : '没有空地'; };
   /* ---------- 摆放：拖过去松手，或者点一下再点空地 ---------- */
   let ghost, endD = () => {}; const zoom = () => (scr(1000, 0)[0] - scr(0, 0)[0]) / 1000 / PXU, setG = (g, k, lv, x, y) => { const [w, h, ox, oy] = SZ[imOf(k, lv)], z = ZK(k) * zoom(); g.style.width = w * z + 'px'; g.style.left = x - ox * z + 'px'; g.style.top = y - oy * z + 'px'; };
   const drop = quit => { const d = drag, i = d.i; endD(); drag = null; document.body.classList.remove('dragging'); if (quit || i < 0) { if (!d.mv && cur === 'camp') shelf(true); if (!quit) toast(SITE.some((s, j) => S.fitsAt(d.k, j)) ? '此处无法建造' : noRoom(d.k)); return; } if (d.mv) { if (S.move(d.k, i)) { snd.thud?.(200); G.yard.dust(...SPOT[i], 16, 60); } return; } ask(d.k, i); };
   const ask = (k, i) => { const n = S.nextOf(k), g = el('img', 'gh pv'); g.src = im(imOf(k, 1)).match(/src="([^"]*)"/)[1]; P.e.append(g); pv = { k, i, g }; const q = scr(...SPOT[i]); setG(g, k, 1, ...q); bdAt(q[0] > 800 ? q[0] - 440 : q[0] + 440, q[1] - 230); open_ = null; crewBox(put, { title: BLD[k].n, sub: baseOf(k) === 'beds' && BLD[k].of && S.nestN(k, 1) ? `建成后加入 ${S.nestN(k, 1)} 只鼠鼠` : '建造', co: n.c, sec: n.t, lv: 1, go: L => { const p = pv; if (start(k, i, L)) { p?.g.remove(); G.yard.dust(...SPOT[i], 12, 60); } } }); };
-  const place = (k, lv, mv, e0) => { endD(); const P0 = e0 ? [e0.clientX, e0.clientY] : null; ghost = el('img', 'gh'); ghost.src = im(imOf(k, lv)).match(/src="([^"]*)"/)[1]; P.e.append(ghost); drag = { k, lv, mv, i: -1, moved: 0 }; document.body.classList.add('dragging'); hintOff(); let armed = !e0; const g = ghost;
+  const place = (k, lv, mv, e0, first) => { endD(); const P0 = e0 ? [e0.clientX, e0.clientY] : null; ghost = el('img', 'gh'); ghost.src = im(imOf(k, lv)).match(/src="([^"]*)"/)[1]; P.e.append(ghost); drag = { k, lv, mv, i: -1, moved: 0 }; document.body.classList.add('dragging'); hintOff(); let armed = !e0; const g = ghost;
     const mvF = q => { if (!drag) return; if (P0 && !drag.moved) { if (Math.hypot(q.clientX - P0[0], q.clientY - P0[1]) < 14) return; drag.moved = 1; if (up) shelf(false); } const [x, y] = pt(q), b = buildSpot(S, k, ...W(q)); drag.i = b; const c = b >= 0 ? scr(...SPOT[b]) : [x, y]; setG(g, k, lv, ...c); g.style.opacity = b >= 0 ? .95 : .6; drag.x = q; };
-    const upF = q => { if (!drag) return; if (!armed) { armed = true; if (!drag.moved) { shelf(false); mvF(q); return toast('选择空地'); } } if (q.target.closest && q.target.closest('.rail')) return drop(true); mvF(q); skip = performance.now(); drop(); }; if (e0) { const [x, y] = pt(e0); setG(g, k, lv, x, y); } else { const p = scr(...G.yard.pos(k)); setG(g, k, lv, ...p); setTimeout(() => armed = true, 0); } addEventListener('pointermove', mvF); addEventListener('pointerup', upF, true); endD = () => { removeEventListener('pointermove', mvF); removeEventListener('pointerup', upF, true); g.remove(); endD = () => {}; }; };
+    const upF = q => { if (!drag) return; if (!armed) { armed = true; if (!drag.moved) { shelf(false); mvF(q); return toast('选择空地'); } } if (q.target.closest && q.target.closest('.rail')) return drop(true); mvF(q); skip = performance.now(); drop(); }; if (e0) { const [x, y] = pt(e0); setG(g, k, lv, x, y); } else { const p = scr(...G.yard.pos(k)); setG(g, k, lv, ...p); setTimeout(() => armed = true, 0); } addEventListener('pointermove', mvF); addEventListener('pointerup', upF, true); endD = () => { removeEventListener('pointermove', mvF); removeEventListener('pointerup', upF, true); g.remove(); endD = () => {}; };
+    if (first?.type === 'pointerup') upF(first);
+    else if (first) mvF(first);
+  };
   /* ---------- 鼠标 ---------- */
   const tapAt = q => { clearTimeout(ht); if (!q) return; hintOff(); if (q.t === 'b') { S.upOf(q.k) ? site(q.k) : info(q.k); } else if (q.t === 'p') crops(q.i); else if (q.t === 'k') kitchen(); };
   G.canvas.addEventListener('pointerdown', e => { if (cur !== 'camp' || e.button || drag || !e.isPrimary) return; if (performance.now() - skip < 80) return; const q = hit(...W(e)); if (up) shelf(false); P.dn = q; }); G.canvas.addEventListener('click', e => { if (cur !== 'camp' || drag || performance.now() - skip < 80) return; const q = P.dn; P.dn = null; if (q) tapAt(q); });

@@ -34,7 +34,7 @@ export function journalLines(log, team, pl, key) {
     else if (giants) add(uq(inn ? 'bg' : 'bo', [`${inn ? '里头有' : '冲出来'}${giants > 1 ? CN[Math.min(10, giants)].replace('二', '两') + '只' : '一只'}巨汉，${e.hb || A}端着${nameOf(e.hg)}打倒的。`, `${inn ? '巨汉撞塌了半堵墙' : '巨汉撞翻了一辆车'}，${e.hb || A}的${nameOf(e.hg)}没停，打到它不动为止。`, `${e.hb || A}盯着巨汉的脑袋打，${nameOf(e.hg)}换了好几回弹。`])); else if (e.by && e.bg && k > 14 && rn() < .4) add(uq('by', [`多半是${e.by}那把${nameOf(e.bg)}打的。`, `${e.by}守在前头，${nameOf(e.bg)}枪管都烫手了。`, `${e.by}换弹的时候，别的几只在旁边顶着。`])); if (e.dry) add(uq('dr', ['弹打光了，都掏出了手枪。', '最后一箱弹也空了，靠手枪顶着。']), 'bad');
     if (e.hurt) add(uq('hr', [`${e.hurt}胳膊上被抓了一道，缠上绷带接着走。`, `${e.hurt}腿上挨了一口，得搀着。`, `${e.hurt}崴了脚，落在后面。`, `${e.hurt}让铁皮划了一道长口子。`]), 'bad'); else if (e.band) add(uq('bd', [`${e.band}蹭破了点皮，当场包好了。`, `${e.band}手上划了一道，上了药，没耽误。`, `给${e.band}换了一回药。`])); return out; };
   for (let i = 0; i < 5; i++) rn();
-  const G = { team: team.map(n => ({ n })) }, ln = []; let last = -1; log.forEach(e => { const n = Math.max(1, e.night || 1); if (last < 0 && n > 1) { ln.push(['第一夜', 'd']); ln.push([pk_(['天刚黑出的门，从桥上过的河，没碰上什么。', '沿着公路边的沟走，一路没说话。', '月亮挺亮，走得比平常快。']), '']); } if (n !== last) { ln.push([`第${n > 10 ? '十' + (CN[n - 10] || '') : CN[n]}夜`, 'd']); last = n; } story(e, G, pl).forEach(q => ln.push(q)); });
+  const G = { team: team.map(n => ({ n })) }, ln = []; let last = -1; log.forEach(e => { const n = Math.max(1, e.night || 1); if (last < 0 && n > 1) { ln.push(['第一夜', 'd']); ln.push([pk_(['天刚黑出的门，从桥上过的河，没碰上什么。', '沿着公路边的沟走，一路没说话。', '月亮挺亮，走得比平常快。']), '']); } if (n !== last) { ln.push([`第${n > 10 ? '十' + (CN[n - 10] || '') : CN[n]}夜`, 'd']); last = n; } story(e, G, pl).forEach(([t, c], j) => ln.push([t, c, j ? '' : e.k])); });
   return ln;
 }
 
@@ -44,7 +44,7 @@ export const initMap = () => {
   const WAY = { village: O, farm: [...O, [395, 600], [400, 690]], gas: GS, market: M, post: PO_, police: PL_, store: [...PL_, [585, 700], [560, 755]], clinic: CL, school: SC, rail: [...SC, [815, 690], [800, 762]], quarry: [...PO_, [590, 200], [655, 140]], depot: [...CL, [760, 350], [880, 345], [1015, 335]], dock: [...SC, [860, 700], [950, 775], [1045, 812]], range: [...PO_, [590, 200], [700, 165], [820, 125], [935, 112]], field: [...SC, [950, 598], [1100, 612], [1240, 640]], lab: [...CL, [760, 350], [880, 345], [1015, 330], [1150, 290], [1290, 225]] };
   const JN = { lead: '队长', scout: '侦察', eng: '工兵', med: '医疗', '': '' }, KI = { food: 'i_food', ammo: 'i_abox', med: 'i_med', tent: 'i_tentr', pick: 'i_pick', rope: 'i_rope', flare: 'i_flare', boom: 'i_boom' }, KITD = { food: '每只每夜消耗 1 份', ammo: '每场战斗消耗', med: '当场处理轻伤', tent: '宿营时恢复伤员', pick: '打开上锁库房', rope: '翻墙，减少遭遇', flare: '夜战火力 +35%', boom: '室内战火力 +50%' }, SPD = { safe: '1 只受伤或弹药低于 35% 时返回', plan: '2 只受伤或弹药低于 15% 时返回', push: '搜索完毕才返回' };
   const KP = { food: [0, 0], ammo: [112, 0], med: [224, 0], tent: [336, 0], pick: [0, 160], rope: [112, 160], flare: [224, 160], boom: [336, 160] }, XY = ([x, y]) => [20 + x * .975, 12 + y * .9733], DGR = ['', '很低', '较低', '中等', '较高', '很高'], GD_ = ['gd', 'bad', 'd', ''];
-  const P = page('map', `<div class="mp">${['', 'u', 'd', 'l', 'r'].map(k => im('mapt', 'bg ' + k)).join('')}<div class="fogs"></div><svg class="grat" viewBox="0 0 1600 900"></svg><svg class="rg" viewBox="0 0 1600 900"></svg><div class="pins"></div><div class="sqds"></div></div><div class="shade t" style="height:120px"></div><h1 class="ttl">探索</h1><nav class="sqt"></nav><div class="pnote"></div><div class="rmz"><div><svg viewBox="0 0 48 48"><path d="M24 40V12M12 23 24 10l12 13"/></svg><b></b></div></div><div class="tray"><div class="gunp"></div><div class="sq"></div><div class="kit"></div><div class="go"></div></div><div class="jr"><h3></h3><div class="tx"></div><button class="recall" hidden>提前召回</button><button class="lnk skip">收起</button></div><div class="end"></div>`), note = $('.pnote', P.e), tray = $('.tray', P.e), rg = $('.rg', P.e), jr = $('.jr', P.e), endb = $('.end', P.e); pop(note, () => rst(), t => t.closest('.pin')); pop(tray, () => { const k = pl; tray.classList.remove('on'); pack = null; k ? open(k) : rst(); }, t => t.closest('.pin,.pnote')); pop(jr, () => rst(), t => t.closest('.end,.sqt,.sqd'));
+  const P = page('map', `<div class="mp">${['', 'u', 'd', 'l', 'r'].map(k => im('mapt', 'bg ' + k)).join('')}<div class="fogs"></div><svg class="grat" viewBox="0 0 1600 900"></svg><svg class="rg" viewBox="0 0 1600 900"></svg><div class="pins"></div><div class="sqds"></div></div><div class="shade t" style="height:120px"></div><h1 class="ttl">探索</h1><nav class="sqt"></nav><div class="pnote"></div><div class="rmz"><div><svg viewBox="0 0 48 48"><path d="M24 40V12M12 23 24 10l12 13"/></svg><b></b></div></div><div class="tray"><div class="gunp"></div><div class="sq"></div><div class="kit"></div><div class="go"></div></div><div class="jr"><h3></h3><div class="tx"></div><footer><button class="recall" hidden>提前召回</button><span class="eta"></span><button class="lnk skip">收起</button></footer></div><div class="end"></div>`), note = $('.pnote', P.e), tray = $('.tray', P.e), rg = $('.rg', P.e), jr = $('.jr', P.e), endb = $('.end', P.e); pop(note, () => rst(), t => t.closest('.pin')); pop(tray, () => { const k = pl; tray.classList.remove('on'); pack = null; k ? open(k) : rst(); }, t => t.closest('.pin,.pnote')); pop(jr, () => rst(), t => t.closest('.end,.sqt,.sqd'));
   let pl = '', ids = [], pack = null, est = null, eT, si = 0, lift_ = 0, tm, sig = '';
   const Q = () => S.teamOf(ids), q_ = () => S.sqs[si], unitC = k => S.kitCost({ [k]: 1 }), stk = k => Math.min(99, ...Object.entries(unitC(k)).map(([q, v]) => Math.floor(S.amountOf(q) / v))), ord = () => ({ i: si, ids, pl, ...pack }), prm = () => S.tripP(ord());
   const bias = (k, n = 3) => { const w = PLACE[k].w, L = Object.entries(w).sort((a, b) => b[1] - a[1]).slice(0, n), t = Object.values(w).reduce((a, b) => a + b, 0); return L.map(([q, v]) => [q, v / t]); }, // 出什么东西也是越探越清楚（12-27 她定的）：没去过不详，去过一回知道主要出什么，熟悉了知道三样，精通了全知道，还知道各有多少
@@ -111,7 +111,51 @@ export const initMap = () => {
     $('.go', tray).innerHTML = `<div class="r"><span>负重</span><span><b class="n">${Math.round(W)}</b> / <span class="n">${Rm}</span> 公斤</span></div><div class="beam ${ov ? 'ov' : ''}"><i class="tape" style="--p:${Math.min(100, W / (Rm || 1) * 100)}%"></i></div>${cartH()}<div class="r"><span>停留</span><span class="step"><button data-s="-1">−</button><b><span class="n">${pack.stay}</span> 夜</b><button data-s="1">+</button></span></div><div class="opt">${Object.entries(SPIRIT).map(([k, v]) => `<button data-o="${k}" class="${pack.spirit === k ? 'on' : ''}" data-t="txt:${v.n}|${SPD[k]}">${v.n}</button>`).join('')}</div><div class="r big_"${ov ? '' : ` data-t="weak:1" data-s="l"`}><span>评估</span><b style="color:${ov || !g ? '#cfc8b4' : ['#ff9d7d', '#ff9d7d', '#f0c46a', '#e6dc9a', '#c8dc8e'][u]}">${ov ? '超重' : g ? SURE[u] : '…'}</b></div><div class="r big_" data-t="txt:预计收获|按地点、停留时间和可携带重量估计" data-s="l"><span>收获</span><span class="rh">${g && !ov ? seen(pl).slice(0, 3).map(b => im(PIC[b[0]])).join('') : ''}<b style="color:${ov || !g ? '#cfc8b4' : ['#cfc8b4', '#e6dc9a', '#f5c56a', '#ffb347'][h]}">${ov ? '—' : g ? RICH[h] : '…'}</b></span></div><div class="r sm"><span>预计 <b class="n">${g ? Math.round(g.nights) : '…'}</b> 夜</span><span>可携带 <b class="n">${Math.max(0, Math.round(Rm - W))}</b> 公斤</span></div><div class="bt"><button class="btn" ${w ? 'disabled' : ''}>${w && w !== '超重' ? w : '出发'}</button><button class="b2">自动配置</button></div>`;
     $$('[data-s]', $('.go', tray)).forEach(b => { if (b.tagName === 'BUTTON') b.onclick = () => { pack.stay = clamp(pack.stay + +b.dataset.s, 1, 5); pack.set = 1; auto(); }; }); $$('[data-o]', tray).forEach(b => b.onclick = () => { pack.spirit = b.dataset.o; right(1); }); $$('[data-c]', tray).forEach(b => b.onclick = () => { pack.cart = b.dataset.c; auto(); rings(); }); const [a, b] = $$('.bt button', tray); a.onclick = leave; b.onclick = () => { ids = S.sqAuto(S.sqCap(), 1, pl).filter(i => !(S.sqs[1 - si].st === 'out' && S.sqs[1 - si].ids.includes(i))); pack.set = 0; auto(); }; };
   const leave = () => { const o = { i: si, ids: [...ids], pl, stay: pack.stay, spirit: pack.spirit, cart: pack.cart, kit: Object.fromEntries(Object.entries(pack.kit).filter(q => q[1] > 0)) }, w = S.leave(o); if (w) return toast(w); snd.gate?.(); toast(`小队出发，目的地：${S.nameP(pl)}`); tray.classList.remove('on'); pack = null; pl = ''; $('.mp', P.e).style.transform = ''; tabs(); refresh(); watch(); };
-  let shown = 0, jk = ''; const jour = (ln, k, h, slow) => { const box = $('.tx', jr); if (jk !== k) { jk = k; box.innerHTML = ''; shown = 0; } $('h3', jr).innerHTML = h; clearTimeout(P.tm); jr.classList.add('on'); const put = () => { const [t, c] = ln[shown++]; const p = el('p', c, t); box.append(p); box.scrollTop = box.scrollHeight; }; if (!slow || shown) { while (shown < ln.length) put(); return Promise.resolve(); } return new Promise(ok => { const nx = () => { if (jk !== k || !jr.classList.contains('on')) return ok(); if (shown >= ln.length) return ok(); const c = ln[shown][1]; put(); P.tm = setTimeout(nx, c === 'd' ? 260 : 520); }; nx(); }); };
+  const kind = { recall: '召回', arrive: '抵达', sneak: '潜行', road: '遭遇', search: '搜寻', push: '强攻', raid: '夜袭', rest: '休整', hungry: '断粮', turn: '折返', leave: '返程', rout: '撤退', store: '入库', home: '回营', find: '发现' };
+  let shown = 0, jk = '';
+  const jour = (ln, k, h, slow) => {
+    const box = $('.tx', jr);
+    if (jk !== k) { jk = k; box.replaceChildren(); shown = 0; }
+    $('h3', jr).innerHTML = h;
+    clearTimeout(P.tm); jr.classList.add('on');
+    const put = () => {
+      const [t, c, event] = ln[shown++];
+      if (c === 'd') {
+        const night = el('section');
+        night.append(el('h4', '', t));
+        box.append(night);
+      } else {
+        const night = box.lastElementChild?.tagName === 'SECTION' ? box.lastElementChild : box;
+        if (event || night.lastElementChild?.tagName !== 'ARTICLE') {
+          const entry = el('article', '', `<b>${kind[event] || '途中'}</b>`);
+          night.append(entry);
+        }
+        night.lastElementChild.append(el('p', c, t));
+      }
+    };
+    // 追加日志时只跟随正在看末尾的玩家。页首若只剩几行残句，就从下一条完整记录读起。
+    const append = end => {
+      const follow = box.scrollHeight - box.clientHeight - box.scrollTop < 24;
+      while (shown < end) put();
+      if (!follow) return;
+      box.style.paddingBottom = '';
+      const top = box.scrollHeight - box.clientHeight;
+      if (top > 0) {
+        const first = $$('h4,article', box).find(e => e.offsetTop >= top);
+        if (first && first.offsetTop - top < 80) box.style.paddingBottom = (9 + first.offsetTop - top) + 'px';
+      }
+      box.scrollTop = box.scrollHeight;
+    };
+    if (!slow || shown) { append(ln.length); return Promise.resolve(); }
+    return new Promise(ok => {
+      const nx = () => {
+        if (jk !== k || !jr.classList.contains('on') || shown >= ln.length) return ok();
+        const c = ln[shown][1];
+        append(shown + 1); P.tm = setTimeout(nx, c === 'd' ? 260 : 520);
+      };
+      nx();
+    });
+  };
   // 还在外面：走到第几夜说到第几夜
   const recall = $('.recall', jr);
   recall.onclick = () => {
@@ -121,13 +165,13 @@ export const initMap = () => {
   };
   const watch = () => { const q = q_(); if (q.st !== 'out') return; note.classList.remove('on'); tray.classList.remove('on'); endb.classList.remove('on'); pack = null; const { now: n, returning, left, steps } = S.sqRoute(q), ln = journalLines(S.sqLog(q), q.G.team.map(m => m.n), q.pl, q.c0 + si * 977 + 3); if (!ln.length) ln.push(['小队正在路上。', '']);
     recall.hidden = returning;
-    recall.textContent = `提前召回（返程 ${steps} 夜）`;
+    $('.eta', jr).textContent = `返程 ${steps} 夜`;
     const info = returning ? `返程中，还需 ${left} 夜` : `已出发 ${n || '不到 1'} 夜`;
     jour(ln, `o${si}:${q.c0}:${n}:${returning}`, `${nq(q)}<small>${info}</small>`); $('.skip', jr).textContent = '收起'; $('.skip', jr).onclick = rst; rings(); toks(); };
   const END = { recall: '已召回', lost: '队员失踪', break: '撤退', early: '提前返回', ok: '探索完成' };
   const report = () => { const G = q_().res; if (!G) return; recall.hidden = true; note.classList.remove('on'); tray.classList.remove('on'); const ln = journalLines(G.log, G.team.map(t => t[1]), G.pl, (G.c0 || 0) + si * 977 + 3); const returned = foodList(G.returned);
-    if (returned.length) ln.push(['未吃完的口粮已入库：' + returned.join('、'), 'gd']);
-    if (G.hens) ln.push([`谷仓后头还有${G.hens > 1 ? '两只' : '一只'}母鸡，装进背包带走，叫了一路。`, 'gd']); ln.push([{ ok: '都回来了。', recall: '小队已按命令回营。', early: '没搜完就回来了。', break: '跑回来了，丢了些东西。', lost: `回来了，少了${G.lost || '一只'}。` }[G.end], G.end === 'ok' ? 'gd' : 'd']); const L = Object.entries(G.got).sort((a, b) => b[1] - a[1]), bad = G.bad.map(b => b[0]).filter(n => n !== G.lost), card = () => { endb.innerHTML = `<h3>${END[G.end]}<small>${G.nights} 夜　击杀 ${G.kill}${bad.length ? `　受伤 ${bad.join('、')}` : ''}${G.clue ? `　线索：${S.nameP(G.clue)}` : ''}</small></h3><div class="ld">${L.map(([k, n]) => `<div data-t="res:${k}">${im(PIC[k])}${GN[k]}<b class="n"> ×${num(n)}</b></div>`).join('')}${(G.big || []).map(([k, n]) => `<div class="hv rr" data-t="res:${k}">${im(PIC[k])}<span>${GN[k]}<b class="n"> ×${num(n)}</b></span><small>大批</small></div>`).join('')}${G.hv.map(([t, id]) => `<div class="hv rr ${t === 'broke' ? 'brk' : ''}" data-t="gun:${id}">${im(t === 'bp' ? 'i_roll' : picOf(id))}${nameOf(id)}<small>${{ broke: '损坏', whole: '', bp: '图纸' }[t]}</small></div>`).join('')}${G.hens ? `<div class="hv" data-t="txt:母鸡|每日鸡蛋 +1">${im('f_egg')}母鸡<b class="n"> ×${G.hens}</b></div>` : ''}${G.who.map(([id, n, t]) => `<div class="hv ${t === 'sci' || t === 'doc' ? 'rr' : ''}" data-t="rat:${id}">${face(id)}${n}<small>${{ sci: '科学家', doc: '医生', back: '归队' }[t] || '新成员'}</small></div>`).join('')}${L.length || G.big?.length || G.hv.length || G.who.length || G.hens ? '' : '<div style="font-size:19px;align-self:center">没有获得物资</div>'}</div><div style="display:flex;gap:26px;align-items:center"><button class="btn">确定</button><button class="b2">再次出发</button></div>`; endb.classList.add('on'); const [a, b] = $$('button', endb), done = () => { q_().res = null; tabs(); }; a.onclick = () => { done(); rst(); }; b.onclick = () => { done(); endb.classList.remove('on'); jr.classList.remove('on'); pl = G.pl; prep(); }; };
+    if (returned.length) ln.push(['剩余口粮 ' + returned.join('、'), 'gd', 'store']);
+    if (G.hens) ln.push([`谷仓后头还有${G.hens > 1 ? '两只' : '一只'}母鸡，装进背包带走，叫了一路。`, 'gd', 'find']); ln.push([{ ok: '都回来了。', recall: '小队已按命令回营。', early: '没搜完就回来了。', break: '跑回来了，丢了些东西。', lost: `回来了，少了${G.lost || '一只'}。` }[G.end], G.end === 'lost' || G.end === 'break' ? 'bad' : 'gd', 'home']); const L = Object.entries(G.got).sort((a, b) => b[1] - a[1]), bad = G.bad.map(b => b[0]).filter(n => n !== G.lost), card = () => { endb.innerHTML = `<h3>${END[G.end]}<small>${G.nights} 夜　击杀 ${G.kill}${bad.length ? `　受伤 ${bad.join('、')}` : ''}${G.clue ? `　线索：${S.nameP(G.clue)}` : ''}</small></h3><div class="ld">${L.map(([k, n]) => `<div data-t="res:${k}">${im(PIC[k])}${GN[k]}<b class="n"> ×${num(n)}</b></div>`).join('')}${(G.big || []).map(([k, n]) => `<div class="hv rr" data-t="res:${k}">${im(PIC[k])}<span>${GN[k]}<b class="n"> ×${num(n)}</b></span><small>大批</small></div>`).join('')}${G.hv.map(([t, id]) => `<div class="hv rr ${t === 'broke' ? 'brk' : ''}" data-t="gun:${id}">${im(t === 'bp' ? 'i_roll' : picOf(id))}${nameOf(id)}<small>${{ broke: '损坏', whole: '', bp: '图纸' }[t]}</small></div>`).join('')}${G.hens ? `<div class="hv" data-t="txt:母鸡|每日鸡蛋 +1">${im('f_egg')}母鸡<b class="n"> ×${G.hens}</b></div>` : ''}${G.who.map(([id, n, t]) => `<div class="hv ${t === 'sci' || t === 'doc' ? 'rr' : ''}" data-t="rat:${id}">${face(id)}${n}<small>${{ sci: '科学家', doc: '医生', back: '归队' }[t] || '新成员'}</small></div>`).join('')}${L.length || G.big?.length || G.hv.length || G.who.length || G.hens ? '' : '<div style="font-size:19px;align-self:center">没有获得物资</div>'}</div><div style="display:flex;gap:26px;align-items:center"><button class="btn">确定</button><button class="b2">再次出发</button></div>`; endb.classList.add('on'); const [a, b] = $$('button', endb), done = () => { q_().res = null; tabs(); }; a.onclick = () => { done(); rst(); }; b.onclick = () => { done(); endb.classList.remove('on'); jr.classList.remove('on'); pl = G.pl; prep(); }; };
     endb.classList.remove('on'); const k = G, skip = $('.skip', jr); skip.textContent = '跳过'; let d = 0; const end = () => { if (d++) return; skip.textContent = '收起'; skip.onclick = rst; card(); }; skip.onclick = () => { clearTimeout(P.tm); jour(ln, k, $('h3', jr).innerHTML); $('.tx', jr).scrollTop = 1e6; end(); }; jour(ln, k, `${nq(q_())}<small>${G.nights} 夜</small>`, jk !== k).then(() => { if (jk === k && jr.classList.contains('on')) end(); }); };
   const along = (W, u) => { const Pt = W.map(XY), D = [0]; for (let i = 1; i < Pt.length; i++) D.push(D[i - 1] + Math.hypot(Pt[i][0] - Pt[i - 1][0], Pt[i][1] - Pt[i - 1][1])); const d = clamp(u, 0, 1) * D[D.length - 1]; let i = D.findIndex(v => v >= d); if (i < 1) i = 1; const t = (d - D[i - 1]) / (D[i] - D[i - 1] || 1); return [Pt[i - 1][0] + (Pt[i][0] - Pt[i - 1][0]) * t, Pt[i - 1][1] + (Pt[i][1] - Pt[i - 1][1]) * t]; };
   // 地图上的小队：按夜数走到哪一段，几张脸挤在一起

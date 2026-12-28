@@ -130,9 +130,71 @@ export const wxPic = k => { const dk = k === 'storm' || k === 'bolt', cl = (y, a
 export const unit = (i, k) => S.unit(R(i), k), gain = (i, k) => { const s = S.seated(k).filter(q => q.id !== +i).reduce((a, q) => a + S.unit(q, k), 0); return s ? Math.round(unit(i, k) / s * 100) : 100; };
 const HID = new Set(['休息', '工地']); export const seatsOn = () => Object.keys(SEAT).filter(k => !HID.has(k) && S.seatCap(k) > 0);
 export const refresh = () => hooks.forEach(f => f());
-export const pickJob = (i, cb) => { const r = R(i), KS = seatsOn(), best = KS.filter(k => SEAT[k][1] && k !== r.at).sort((a, b) => lvOf(i, SEAT[b][1]) - lvOf(i, SEAT[a][1]))[0];
-  pkr.className = 'pkr jobs'; pkr.innerHTML = `<header>${face(i, 'me')}<div><b>${r.n}</b><small>${r.job ? `${r.job} ${r.lv} 级` : '新手'}${r.job2 ? `　${r.job2} ${r.lv2} 级` : ''}</small></div>${r.at === '休息' ? '' : '<button class="b2 jc_" data-k="休息" data-t="job:休息">休息</button>'}</header><div class="jb">${KS.map(k => { const [, sp, pic, ef] = SEAT[k], L = S.seated(k).map(q => q.id), cap = S.seatCap(k), here = r.at === k, l = lvOf(i, sp), full = L.length >= cap && !here, low = full ? [...L].sort((a, b) => lvOf(a, sp) - lvOf(b, sp))[0] : -9, n = Math.min(cap, 8); return `<button class="jc ${here ? 'cur' : ''}" data-k="${k}" data-o="${low}" data-t="job:${k}">${im(pic, 'p')}<div><b>${k}</b><small>${sp ? `${sp} ${l || 0} 级` : ''}</small></div><span class="ef ${here ? 'lo' : ''}">${here ? '当前岗位' : `${ef} <b class="n">+${gain(i, k)}%</b>`}</span><div class="sl">${L.slice(0, n).map(q => face(q, q === +i ? 'me' : q === low ? 'out' : '')).join('')}${Array.from({ length: Math.max(0, n - L.length) }, (_, q) => `<i class="${!q && !here ? 'nx' : ''}"></i>`).join('')}</div>${k === best && l > lvOf(i, (SEAT[r.at] || [])[1]) ? '<em>推荐</em>' : ''}${full ? im('c_swap', 'sw') : ''}</button>`; }).join('')}</div>`; pk(1);
-  pkr.onclick = async e => { const b = e.target.closest('.jc,.jc_'); if (!b || b.classList.contains('cur')) return; pkr.onclick = null; const k = b.dataset.k, to = $('.sl i.nx', b) || $('.sl .out', b) || $('.sl', b) || b, g0 = S.gid(r); await fly(face(i), rc($('header .me', pkr)), rc(to), 360, 60); b.classList.add('ok'); const ok = S.post(r, k, R(b.dataset.o) || undefined), g1 = S.gid(r); refresh(); snd.buy?.(); setTimeout(() => { pk(0); toast(!ok ? r.out ? '外出中，返回后才能安排' : '无法安排' : `${r.n} → ${k}${g1 !== g0 && g1 !== 'c96' ? '　已装备 ' + nameOf(g1) : ['机枪位', '防空位', '后排'].includes(k) && !heavy(g1) ? '　<span class="w">没有空闲的武器</span>' : ''}`); cb(); }, 260); }; };
+// 点选和拖放共用同一张岗位卡。人多时也要让落点或被替换的鼠鼠留在可见的格子里。
+export const jobGroup = (i, camp, best = '') => {
+  const jobs = seatsOn().filter(k => (SEAT[k][0] !== '墙上') === camp);
+  if (camp) jobs.push('休息');
+  return jobs.map(k => jobCard(i, k, best)).join('');
+};
+const jobCard = (i, k, best = '', landed = -1) => {
+  const [, sp, pic, ef] = SEAT[k], cap = S.seatCap(k), L = S.seated(k), here = R(i).at === k;
+  const full = !here && L.length >= cap, low = full && L.filter(can1).sort((a, b) => S.lvOf(a, sp) - S.lvOf(b, sp))[0];
+  const lv = sp ? lvOf(i, sp) : 0, n = Math.min(8, k === '休息' ? L.length + 1 : cap), focus = here ? +i : low?.id;
+  const ids = L.map(r => r.id).filter(id => id !== focus).slice(0, full && !low ? n : n - 1);
+  if (focus != null) ids.splice(landed >= 0 ? landed : Math.min(L.findIndex(r => r.id === focus), ids.length), 0, focus);
+  const slots = ids.map(id => face(id, id === +i ? 'me' : id === low?.id ? 'out' : '')).join('') +
+    Array.from({ length: n - ids.length }, (_, q) => `<i class="${!q && !here ? 'nx' : ''}"></i>`).join('');
+  const status = here ? '当前岗位' : full && !low ? '外出中' : k === '休息' ? SEAT[k][4] : `${ef} <b class="n">+${gain(i, k)}%</b>`;
+  return `<button class="jc ${here ? 'cur' : ''}" data-k="${k}" data-o="${low?.id ?? ''}" data-t="job:${k}" ${full && !low ? 'disabled' : ''}>
+    ${im(pic, 'p')}<div><b>${k}</b><small>${sp ? `${sp} ${lv || 0} 级` : ''}</small></div>
+    <span class="ef ${here ? 'lo' : ''}">${status}</span><div class="sl">${slots}</div>
+    <span class="count n">${L.length}${k === '休息' ? '' : '/' + cap}</span>
+    ${k === best ? '<em>推荐</em>' : ''}${low ? im('c_swap', 'sw') : ''}</button>`;
+};
+export const postJob = async (i, b, from, active) => {
+  const r = R(i), { k, o } = b.dataset, to = $('.sl i.nx, .sl .out', b) || b;
+  const slot = [...to.parentElement.children].indexOf(to);
+  await fly(face(i), from, rc(to), 300, 65);
+  if (!active() || !b.isConnected) return;
+  const prev = r.at, g0 = S.gid(r), L = S.seated(k);
+  // 动画期间人数可能变化，不能临时挤掉另一只鼠鼠。
+  const other = o ? L.find(q => q.id === +o && can1(q)) : null;
+  if ((L.length >= S.seatCap(k) && !other) || !S.post(r, k, other)) {
+    toast(r.out ? '外出中，返回后才能安排' : '无法安排');
+    return;
+  }
+  const g1 = S.gid(r);
+  const grid = b.closest('.jobs,.post-grid');
+  for (const key of new Set([prev, ...(other ? ['休息'] : [])])) {
+    const old = $(`.jc[data-k="${key}"]`, grid);
+    if (old) old.outerHTML = jobCard(i, key);
+  }
+  const landed = el('div', '', jobCard(i, k, '', slot)).firstElementChild;
+  b.replaceChildren(...landed.childNodes);
+  b.classList.add('cur', 'ok');
+  $('.sl .me', b)?.animate([{ transform: 'scale(1.45)' }, { transform: 'scale(1)' }], { duration: 280 });
+  refresh(); snd.buy?.();
+  toast(`${r.n} → ${k}${g1 !== g0 && g1 !== 'c96' ? '　已装备 ' + nameOf(g1) : ['机枪位', '防空位', '后排'].includes(k) && !heavy(g1) ? '　<span class="w">没有空闲的武器</span>' : ''}`);
+  await new Promise(resolve => setTimeout(resolve, 400));
+  return true;
+};
+export const pickJob = (i, cb) => {
+  const r = R(i), KS = seatsOn(), skill = k => lvOf(i, SEAT[k]?.[1]);
+  const best = KS.filter(k => SEAT[k][1] && k !== r.at && skill(k) > skill(r.at)).sort((a, b) => skill(b) - skill(a))[0];
+  const group = (camp, title, pic) => `<h4>${im(pic)}${title}</h4><div class="jb">${jobGroup(i, camp, best)}</div>`;
+  pkr.className = 'pkr jobs';
+  pkr.innerHTML = `<header>${face(i, 'me')}<div><b>${r.n}</b><small>${r.job ? `${r.job} ${r.lv} 级` : '新手'}${r.job2 ? `　${r.job2} ${r.lv2} 级` : ''}</small></div></header>
+    ${group(false, '城墙防务', 'i_wallg')}${group(true, '营地后勤', 'i_camp')}`;
+  pk(1);
+  pkr.onclick = async e => {
+    const b = e.target.closest('.jc');
+    if (!b || b.disabled || b.classList.contains('cur')) return;
+    pkr.onclick = null;
+    const active = () => pkr.classList.contains('on') && pkr.contains(b);
+    await postJob(i, b, rc($('header .me', pkr)), active);
+    if (active()) { pk(0); cb(); }
+  };
+};
 // 就地挑一只：按对这个活有多大用排，写明能涨多少
 export const pickRat = (title, key, cb, no = [], fn, me) => { const wr = r => SEAT[r.at]?.[0] === '墙上', L = [...(me && WAR.has(key) ? [S.me] : []), ...S.rats].filter(r => can1(r) && !no.includes(r.id)).sort((a, b) => S.lvOf(b, key) - S.lvOf(a, key) || (b.at === '休息') - (a.at === '休息') || wr(a) - wr(b)).map(r => r.id); if (!L.length) return toast('没有空闲的鼠鼠'); const nk = Math.max(6, L.filter(i => lvOf(i, key)).length); pkr.className = 'pkr rts'; pkr.innerHTML = `<header><b>${title}</b><small>${key}</small></header><div class="g">${L.map((i, k) => { const r = R(i); return (k === nk ? `</div><button class="lnk rest">其他鼠鼠　${L.length - nk}</button><div class="g more">` : '') + `<button data-i="${i}" data-t="rat:${i}">${face(i)}<b>${r.n}</b><small>${lvOf(i, key) ? `${key} <span class="n">${lvOf(i, key)}</span> 级` : '未训练'}</small>${fn ? `<u class="n">${fn(i)}</u>` : ''}<em>${where(r)}</em>${!k && lvOf(i, key) ? '<q>推荐</q>' : ''}</button>`; }).join('')}</div>`; pk(1); pkr.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.classList.contains('rest')) return pkr.classList.toggle('all'); pk(0); cb(+b.dataset.i); }; };
 export const pickGun = (title, L, now, cb) => { pkr.className = 'pkr gns'; pkr.innerHTML = `<header><b>${title}</b></header><div class="g">${L.map(g => `<button data-g="${g}" data-t="gun:${g}" class="${g === now ? 'on' : ''}">${im(picOf(g))}<b>${nameOf(g)}</b><small>${g === now ? '已装备' : g === 'c96' ? '默认' : '备用 ' + S.freeIt(g).length}</small></button>`).join('')}</div>`; pk(1); pkr.onclick = e => { const b = e.target.closest('button'); if (!b) return; pk(0); if (b.dataset.g !== now) cb(b.dataset.g); }; };

@@ -1,4 +1,6 @@
 // 鼠鼠页：排一排站着，挑一只看名牌、属性、技能；从武器库拖来的枪松在谁身上谁装备
+import { dragRat } from './jobdrag.js';
+import { can1, menuOn } from './uikit.js';
 import { mealText, shortMeal } from './meals.js'; import { moraleNeed, fullLevel } from './rats.js';
 import { moraleTip, moraleGrid, pk, $, $$, el, S, K, OX, SZ, AS, im, R, NM, ME, face, bodyOf, tallOf, byGun, attOf, vitOf, area, where, page, PG, go, cur, pop, toast, hintOff, rc, fly, clamp, picOf, gidOf, sidOf, lvOf, NEED, whyNot, pickSide, pickJob, swap, refresh, hooks, fitTx } from './uikit.js';
 import { SEAT, XPH, TEMP } from './rats.js'; import { JOBS, SKD, SLV, STN } from './jobs.js'; import { nameOf, heavy } from './goods.js'; import { snd } from './audio.js';
@@ -53,7 +55,7 @@ export const initRats = () => {
     panel.innerHTML = `<header>${face(i)}<b>${r.n}的专精</b><small>${r.main ? '已指定' + r.main : '跟随经验最高的职业'}</small>
       <button class="food-mode${r.main ? ' off' : ''}" data-spec="" aria-pressed="${!r.main}" data-t="txt:自动专精|跟随经验最高的职业|点下方职业可固定专精"><span class="sw_">${im('sw1', 'a')}${im('sw0', 'z')}</span><b>自动专精</b></button></header>
       <div class="spec-list">${options.join('')}</div>
-      <footer>点选主职，按右侧等级启用技能。副职最多 6 级，切换保留经验和已学技能。<button class="lnk">收起</button></footer>`;
+      <footer>副职上限 6 级。切换保留经验和已学技能。<button class="lnk">收起</button></footer>`;
     pk(1);
     panel.onclick = e => {
       const b = e.target.closest('button');
@@ -95,7 +97,42 @@ export const initRats = () => {
     } else if (tagSig === tagKey(r)) return;
     fillTag(sel);
   };
-  let dn = null, moved = 0; box.onpointerdown = e => { dn = [e.clientX, x]; moved = 0; }; addEventListener('pointermove', e => { if (!dn) return; const d = (e.clientX - dn[0]) / K; if (Math.abs(d) > 6) { moved = 1; hintOff(); } if (moved) mv(dn[1] + d, 1); }); addEventListener('pointerup', () => dn = null); box.onwheel = e => { hintOff(); mv(-(e.deltaY || e.deltaX)); e.preventDefault(); }; box.onclick = e => { if (tShut && performance.now() - tShut < 500) { tShut = 0; return; } if (!moved && sel !== NO && !e.target.closest('.ms')) show(sel); };
+  // 顶部头像可往任意方向拖。触屏横划队列仍然翻页，向上拖鼠鼠则换岗。
+  let dn = null, moved = 0, cancelDrag;
+  P.e.addEventListener('pointerdown', e => {
+    if (!e.isPrimary || D || cancelDrag || menuOn()) return;
+    const row = box.contains(e.target), src = e.target.closest('.ms,.hs button');
+    if (!row && !src) return;
+    moved = 0;
+    const r = src && R(src.dataset.i);
+    dn = { id: e.pointerId, x: e.clientX, y: e.clientY, left: x, row,
+      rat: e.button === 0 && can1(r) && !r.me ? r : null };
+  });
+  addEventListener('pointermove', e => {
+    if (!dn || e.pointerId !== dn.id) return;
+    const dx = (e.clientX - dn.x) / K, dy = (e.clientY - dn.y) / K;
+    if (!moved && Math.hypot(dx, dy) < 10) return;
+    if (dn.rat && !(dn.row && e.pointerType === 'touch' && Math.abs(dx) > Math.abs(dy))) {
+      const i = dn.rat.id;
+      dn = null; moved = 1;
+      cancelDrag = dragRat(i, e, landing => {
+        cancelDrag = null;
+        if (landing && cur === 'rats' && sel !== NO) {
+          const s = sel;
+          show(s);
+          if (M[s]) show(s);
+        }
+      });
+    } else if (dn.row) {
+      dn.rat = null; moved = 1; hintOff(); mv(dn.left + dx, 1);
+    }
+  });
+  const release = e => { if (dn?.id === e.pointerId) dn = null; };
+  addEventListener('pointerup', release);
+  addEventListener('pointercancel', release);
+  addEventListener('blur', () => dn = null);
+  box.onwheel = e => { hintOff(); mv(-(e.deltaY || e.deltaX)); e.preventDefault(); };
+  box.onclick = e => { if (tShut && performance.now() - tShut < 500) { tShut = 0; return; } if (!moved && sel !== NO && !e.target.closest('.ms')) show(sel); };
   $$('.ord button', P.e).forEach((b, i) => b.onclick = () => { ord = i; $$('.ord button', P.e).forEach((q, k) => q.classList.toggle('on', k === i)); lay(); mv(0, 1); });
   $$('.acts button', P.e).forEach((b, k) => b.onclick = () => { const i = sel; if (!R(i)) return; if (k === 2) pickSide(i, () => { sel = NO; show(i); }); else if (k === 0) swap(i, () => { go('rats'); show(i); flash(i); }); else pickJob(i, () => { sel = NO; lay(); show(i); }); });
   /* 从武器库拖过来的枪 */
@@ -103,5 +140,5 @@ export const initRats = () => {
   let roll; P.drop = d => { D = d; sel = NO; f = d ? '全部' : f; box.classList.remove('pick'); P.e.classList.toggle('dropm', !!d); $('.ttl', P.e).textContent = d ? nameOf(d.g) : '鼠鼠'; cancelAnimationFrame(roll); if (d) { x = 0; const go_ = () => { if (!D) return; const v = D.x < 150 ? 1 - D.x / 150 : D.x > 1450 ? -(D.x - 1450) / 150 : 0; if (v) { mv(clamp(v, -1, 1) * 17); } roll = requestAnimationFrame(go_); }; roll = requestAnimationFrame(go_); } };
   P.aim = i => { for (const k in M) M[k].classList.toggle('aim', +k === i); $$('.hs button', P.e).forEach(b => b.classList.toggle('aim', +b.dataset.i === i)); };
   P.worn = async (i, g, d) => { lay(); const k = L.indexOf(+i), q = 128 + GAP * k + x; if (q < 0 || q > 1400) { ease(); mv(700 - GAP * k - 128, 1); await new Promise(r => setTimeout(r, 320)); } const m = rc(M[i]); await fly(im(picOf(g)), { x: d.x - 150, y: d.y - 60, w: 300, h: 120 }, { x: m.x + m.w / 2 - 70, y: m.y + 120, w: 140, h: 56 }, 200); flash(i); await new Promise(r => setTimeout(r, 720)); };
-  P.in = () => lay(); P.out = () => { if (sel !== NO) show(sel); }; P.show = i => { if (sel !== i) show(i); }; P.flash = flash; hooks.push(() => { if (cur === 'rats') { const s = sel; lay(); if (s !== NO && !R(s)) { sel = NO; } } });
+  P.in = () => lay(); P.out = () => { dn = null; cancelDrag?.(); if (sel !== NO) show(sel); }; P.show = i => { if (sel !== i) show(i); }; P.flash = flash; hooks.push(() => { if (cur === 'rats') { const s = sel; lay(); if (s !== NO && !R(s)) { sel = NO; } } });
 };
