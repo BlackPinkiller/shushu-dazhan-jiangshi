@@ -236,6 +236,7 @@ function onEvents() {
     else if (e.t === 'strike') { const x = e.x + (e.rod ? ROD : e.z) * SHX, g = (e.rod ? ROD : e.z) * SHY + (e.rod ? 0 : e.y), y = g + (e.rod ? 176 : 0); Sky.strike(x, y); flash(x, y + 10, 460, [.72, .82, 1], 3.2, .35); decal(X.scorch[0], e.x, e.z, 120, .8, 30); part({ k: 'wv', x, y: g, life: .5, r: 210, w: 5 }); for (let i = 0; i < 16; i++) { const a = rr(.2, 2.94), v = rr(120, 420); part({ k: 'cl', x, y: g + 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 620, life: rr(.6, 1.4), s: rr(2, 6), r: 0, vr: rr(-9, 9), fy: e.z * SHY + 2 }); } for (let i = 0; i < 9; i++) part({ k: 'sm', x: x + rr(-46, 46), y: g + rr(0, 26), vx: rr(-16, 16), vy: rr(16, 52), life: rr(1, 2.4), s: rr(14, 30), gr: 20, a: .42, f: i & 3 }); cam.sh = Math.max(cam.sh, 5); }
     
     else if (e.t === 'launch') FX.launch(e);
+    else if (e.t === 'railShot') Hud.say('货运站来电','专列就位。捂好耳朵！',4,'sun_');
     else if (e.t === 'flare') { const [x, y] = sxy(e.x, 0, e.z), z = lerp(.86, 1.2, clamp((e.K.wait - 2) / 5)) * rr(.9, 1.12); flares.push({ x, y, z0: e.z, m: e.mark, t: 0, z, wd: rr(1.5, 8), gu: rr(4, 9), tw: rr(6, 15), h: [rr(0, 6), rr(0, 6), rr(0, 6)], f: [rr(.35, .8), rr(1.2, 2.2), rr(.016, .026)], vy: rr(56, 72) * z }); }
     else if (e.t === 'gunfar') snd.gunfar(e.K); else if (e.t === 'inc') snd.inc(e.K);
     else if (e.t === 'muster') { bellT = 0; snd.bell(); setTimeout(() => snd.bell(), 420); Hud.say('集结', [e.n ? `鼠鼠 ${e.n}` : '', e.v ? `民兵 ${e.v}` : ''].filter(Boolean).join('　'), 2.4); } else if (e.t === 'musoff') toast('集结结束'); else if (e.t === 'bell') { bellT = 0; snd.bell(); Hud.say('尸潮来袭', '', 3.2, 'red'); }
@@ -313,8 +314,13 @@ function wheelScene() {
 function frame(dt) { if (!ready) return; game.T += dt; const t0 = performance.now(); safe('战斗', () => advance(dt), () => { acc = 0; sim.ev.length = 0; }); safe('页面', () => PAGE[cur]?.tick?.(dt)); const t1 = performance.now(), full = !game.staffView && PAGE[cur] && !PAGE[cur].hud && performance.now() - game.pageT > 260; if (!full) safe('画面', () => { view(dt); render(dt); if (cur === 'day' || cur === 'night') Road.draw(dt, Title.on ? 0 : sim.n); }, k => { R.drop(); tidy(k); }); safe('界面', () => { Hud.frame(dt); Debug.frame(dt); }); game.last = performance.now() - t0; drawMs += (performance.now() - t1 - drawMs) * .05; game.ms = lerp(game.ms || 5, game.last, .05); }
 // 技能开着自动的：隔一会儿放一样，别一窝蜂全砸下去
 function autoSkill() {
-  if (sim.phase !== 'night' || !sim.horde || sim.t < autoT) return;
-  for (const k of [...sim.sups(), ...sim.devices(), ...sim.deck]) {
+  if (sim.phase !== 'night' || sim.t < autoT) return;
+  if (sim.t >= (sim.dispatchCheck||0)) {
+    sim.dispatchCheck=sim.t+.25;
+    if (sim.autoSupport(game.aim)) return;
+  }
+  if (!sim.horde) return;
+  for (const k of [...sim.devices(), ...sim.deck]) {
     if (game.aim === k || !game.auto[k] || !sim.ready(k, true) || !wants(k, sim)) continue;
     if (SKILLS[k].device) sim.use(k, undefined, undefined, true);
     else if (k === 'glare') { let l = 0, h = 0; for (let j = 0; j < LANES; j++) { const t = sim.topAt(j, 14); if (t > h) { h = t; l = j; } } const z = (l + .5) / LANES; sim.use(k, 34 + z * SHX, h * .8 + z * SHY); } else { const c = SKILLS[k].aim ? sim.spot(k) : { x: 0, z: 0 }; if (!c) continue; sim.use(k, k === 'lure' ? Math.max(260, c.x) + 45 : c.x + c.z * SHX, k === 'lure' ? .5 * SHY : c.z * SHY); }
