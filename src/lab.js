@@ -26,7 +26,7 @@ export const Lab = {
     if(parents){
       if(this.know(key))return '已解锁';
       if(!this.bLv('shop'))return '需要工坊';
-      if(this.ownN(key)||this.brokeN(key))return '';
+      if(this.ownN(key)||this.brokeN(key)||this.relays.finds?.[key]?.prototype)return '';
       if(parents.length)return parents.some(id=>this.know(id))?'':'先研究 '+parents.map(id=>SUP[id].btn.replace('<br>','')).join(' 或 ');
       if(key==='m240fr' && this.know('stokes'))return '';
       if(key==='bertha'&&!this.plans.hoist)return '需要重型起吊';
@@ -74,11 +74,23 @@ export const Lab = {
     if(h>=HIGH && !this.seated('研究所').some(r=>r.sci))v*=support?.6:.25;
     if(model)v*=2;
     if(id==='m240fr' && this.relays.survey)v*=1.6;
-    v *= this.labBoost(key); if (this.lackB?.[key]) v *= .5; if (this.topFx('研究所', 'insp') && (this.pts[key] || 0) < LAB[key] * .3) v *= 2; return v; },
-  labT(key) { const v = this.labSpd * this.labK(key) * (this.cur2 && this.topFx('研究所', 'dual') && (key === this.cur || key === this.cur2) ? .6 : 1); return v > 0 ? (LAB[key] - (this.pts[key] || 0)) / v : Infinity; },
+    v *= this.labBoost(key); if (this.lackB?.[key]) v *= .5; if (this.topFx('研究所', 'insp') && this.labPoints(key) < LAB[key] * .3) v *= 2; return v; },
+  labPoints(key) { return this.pts[key] ?? this.relays.pending?.[key] ?? 0; },
+  // 课题未开工时单独保存测绘成果，不提前消耗或免除开工资料。最后一步必须由研究员完成。
+  fieldStudy(id,pct) {
+    if(!SUP[id]||!LAB[id]||this.know(id))return 0;
+    const before=this.labPoints(id), gain=Math.min(pct,Math.floor(100*(LAB[id]-1-before)/LAB[id]));
+    if(gain<=0)return 0;
+    const points=Math.ceil(LAB[id]*gain/100)+before;
+    if(id in this.pts)this.pts[id]=points;
+    else (this.relays.pending||={})[id]=points;
+    return gain;
+  },
+  labT(key) { const v = this.labSpd * this.labK(key) * (this.cur2 && this.topFx('研究所', 'dual') && (key === this.cur || key === this.cur2) ? .6 : 1); return v > 0 ? (LAB[key] - this.labPoints(key)) / v : Infinity; },
   labBegin(key) {
     if (this.pts[key] !== undefined) return;
-    this.pts[key] = 0; // 即使没人开工，已选的课题也只收一次资料
+    this.pts[key] = this.labPoints(key);
+    delete this.relays.pending?.[key];
     const b = this.bookOf(key);
     if (this.res.book >= b) this.res.book -= b;
     else (this.lackB ||= {})[key] = 1;

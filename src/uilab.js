@@ -12,7 +12,7 @@ export const initLab = () => {
   const defense = RL.length, support=defense+1, LN = [...RL, { n:'城防', G:Object.keys(PLANS) },{ n:"支援",G:[] }], P = page('lab', `${bgx('draftb')}<div class="bpws"></div><div class="shade t" style="height:96px"></div><h1 class="ttl">研究</h1><div class="sci"></div><nav class="lines"></nav><div class="pgd"></div><div class="ncard"></div>`), W = $('.bpws', P.e), card = $('.ncard', P.e); pop(card, () => card.classList.remove('on'), t => t.closest('.nd,.ab,.device-plan'));
   // 一页一页：line 哪条线，G 这一页的八件，off 从第几件起
   const PAGES = LN.flatMap((l, q) => Array.from({ length: Math.ceil(l.G.length / PER) }, (_, i) => ({ q, i, off: i * PER, G: l.G.slice(i * PER, i * PER + PER) }))), first = q => PAGES.findIndex(p => p.q === q), atL = q => { const i = LN[q].G.findIndex(g => !S.know(g)); return i < 0 ? LN[q].G.length : i; }, pageAt = q => { if (q >= defense) return first(q); const a = Math.min(atL(q), LN[q].G.length - 1); return first(q) + (a / PER | 0); }, knock = q => { let m = -1; LN[q].G.forEach((g, i) => { if (S.know(g)) m = i; }); return m; };
-  const pct = k => Math.min(100, Math.floor((S.pts[k] || 0) / LAB[k] * 100)), keyL = k => INDUSTRY[k]||SUP[k] ? support : PLANS[k] ? defense : k ? lineOf(S.labOf(k)[0]) : -1, akn = k => { const [g, i] = S.labOf(k); return i ? `${nameOf(g)} ${amShort(GUN[g].ammo[i].name)}` : nameOf(g); };
+  const pct = k => Math.min(100, Math.floor(S.labPoints(k) / LAB[k] * 100)), keyL = k => INDUSTRY[k]||SUP[k] ? support : PLANS[k] ? defense : k ? lineOf(S.labOf(k)[0]) : -1, akn = k => { const [g, i] = S.labOf(k); return i ? `${nameOf(g)} ${amShort(GUN[g].ammo[i].name)}` : nameOf(g); };
   // 一张蓝图画完两种器械。改型从第二项分出，末级投放架与改型互不影响。
   PAGES.splice(first(defense), Infinity, {q:defense, i:0, off:0, G:Object.keys(PLANS)});
   let now = 0, box = null, sig = '', tm;
@@ -133,7 +133,7 @@ export const initLab = () => {
         else art+=ln([[start,b],[mid,b],[mid,y],[end,y]],x+y,S.labDone(parent)?'':dash)+arrow(end,y,0,9);
       }
       const name=p?.name||q.btn.replace('<br>',' '), pic=p?.pic||'g_'+id;
-      const status=done?'已掌握':on?'研究中 '+pct(id)+'%':why?'未解锁':pct(id)?'已暂停 '+pct(id)+'%':q&&(S.ownN(id)||S.brokeN(id))?'可测绘':'可研究';
+      const status=done?'已掌握':on?'研究中 '+pct(id)+'%':S.relays.pending?.[id]?'测绘 '+pct(id)+'%':why?'未解锁':pct(id)?'已暂停 '+pct(id)+'%':q&&(S.ownN(id)||S.brokeN(id))?'可测绘':'可研究';
       buttons+='<button class="device-plan arsenal '+(done?'done':on?'working':why?'locked':'')+'" style="left:'+x+'px;top:'+y+'px" data-plan="'+id+'" data-t="txt:'+(p?.name||q.name)+'|'+(p?.desc||q.note)+'">'+
         (pic==='rail'?engineIcon:im(pic))+'<b>'+name+'</b><span>'+status+'</span></button>';
     }
@@ -147,8 +147,9 @@ export const initLab = () => {
       const field=Object.entries(POSTS).find(([k,p])=>p.id===id && S.posts[k]===1);
       const repair=field&&!ok?row(field[1].name,S.postOrder(field[0])?'修复中':'修复可得图纸'):'';
       const info=why?row('状态',why):row(active?'剩余':'预计用时','<span data-study-time="'+id+'">'+studyTime(id)+'</span>')+(S.bookOf(id) && !(id in S.pts)?row('资料',S.bookOf(id)+' / '+Math.floor(S.res.book)):'');
+      const survey=S.relays.pending?.[id]?row('测绘进度',pct(id)+'%'):'';
       const site=id==='s1917' ? '<p>狙击手命中首领弱点后，电台引导重炮集中落弹。</p>' : '';
-      put_(b,info+repair+site+(label?'<footer><button class="b2">'+label+'</button></footer>':''),()=>{
+      put_(b,info+survey+repair+site+(label?'<footer><button class="b2">'+label+'</button></footer>':''),()=>{
         if(ok && SUP[id]){go('shop');PG.shop.bps(id);return}
         if(ok){go('map');return}
         if(!S.labOn())return toast('需要研究所');
@@ -179,7 +180,7 @@ export const initLab = () => {
   const show = w => { const d = w - now, old = box; if (old && !d) { marks(); return draw(box, w); } card.classList.remove('on'); now = w; marks(); box = el('div', 'bpw', '<div class="draft"></div>'); W.append(box); draw(box, w); if (old) { $$('.bpw', W).forEach(e => { if (e !== old && e !== box) e.remove(); }); const o = { duration: 520, easing: 'cubic-bezier(.45,.05,.2,1)', fill: 'both' }, s = Math.sign(d) * 1580; old.animate([{ transform: 'none' }, { transform: `translateX(${-s}px)` }], o).onfinish = () => old.remove(); setTimeout(() => old.remove(), 700); box.animate([{ transform: `translateX(${s}px)` }, { transform: 'none' }], { ...o, fill: 'backwards' }); } };
   let wt = 0; P.e.onwheel = e => { if (Date.now() - wt < 420) return; wt = Date.now(); show(clamp(now + Math.sign(e.deltaY || e.deltaX), 0, PAGES.length - 1)); };
   // 进度走着：百分数和剩余时间当场改，换了项目、画完一件才整张重画
-  const sigOf = () => [S.cur,S.cur2,Object.keys(S.plans).length,S.bLv('shop'), S.done.size, Object.values(S.amk).flat().length, DESK().map(r => r.id + ':' + r.lv).join(), S.bLv('lab')].join('|'), upd = () => { sci(); marks(); draw(box, now); }, tick = () => { if (sigOf() !== sig) return upd(); if (PAGES[now].q >= defense) {
+  const sigOf = () => [S.cur,S.cur2,Object.keys(S.plans).length,S.bLv('shop'), S.done.size, Object.values(S.amk).flat().length, DESK().map(r => r.id + ':' + r.lv).join(), S.bLv('lab'),JSON.stringify(S.relays.pending)].join('|'), upd = () => { sci(); marks(); draw(box, now); }, tick = () => { if (sigOf() !== sig) return upd(); if (PAGES[now].q >= defense) {
       const clock=$('[data-study-time]',card);
       if(clock && card.classList.contains('on')){
         const id=clock.dataset.studyTime;
@@ -197,5 +198,5 @@ export const initLab = () => {
     const at = PAGES.findIndex(p => p.G.includes(id));
     if (at >= 0) show(at);
   };
-  P.show = show; P.pct = k => (S.pts[k] || 0) / LAB[k] * 100; P.in = () => { if (!box || S.cur && keyL(S.cur) >= 0 && !P.seen) { P.seen = 1; const q = keyL(S.cur); if (box) box.remove(); box = null; show(q===support ? PAGES.findIndex(p=>p.G.includes(S.cur)) : q===defense ? first(q) : q >= 0 ? first(q) + (LN[q].G.indexOf(S.labOf(S.cur)[0]) / PER | 0) : 0); sci(); } else upd(); clearInterval(tm); tm = setInterval(tick, 500); }; P.out = () => { clearInterval(tm); card.classList.remove('on'); }; hooks.push(() => { if (cur === 'lab') upd(); });
+  P.show = show; P.pct = k => S.labPoints(k) / LAB[k] * 100; P.in = () => { if (!box || S.cur && keyL(S.cur) >= 0 && !P.seen) { P.seen = 1; const q = keyL(S.cur); if (box) box.remove(); box = null; show(q===support ? PAGES.findIndex(p=>p.G.includes(S.cur)) : q===defense ? first(q) : q >= 0 ? first(q) + (LN[q].G.indexOf(S.labOf(S.cur)[0]) / PER | 0) : 0); sci(); } else upd(); clearInterval(tm); tm = setInterval(tick, 500); }; P.out = () => { clearInterval(tm); card.classList.remove('on'); }; hooks.push(() => { if (cur === 'lab') upd(); });
 };

@@ -1,6 +1,8 @@
 // 探索：小队自己挑地方、挑人、装东西；一夜一夜走，一处一处搜，会失败。出发时整趟就算好，按夜一条条亮出来
 // 上半截是数据和一趟怎么走（不碰游戏状态，tools 里也能单独跑），下半截挂在 Sim 上
 import { postSuccess } from './outposts.js';
+import { flightCall } from './fieldlog.js';
+import { FINDS, departSite, fieldTeam, fieldOffer, fieldStop, rescue, witness, settleFind } from './encounters.js';
 import { BATTERY } from './ordnance.js';
 import { rand, rr, clamp } from './base.js'; import { GUN as GG } from './arms.js'; import { SUP } from './support.js'; import { TIER, HOURS } from './stage.js'; import { atOf, clsOf, heavy, shellGun, nameOf, costOf, QWEAR, jobOf } from './goods.js'; import { armOf, battle, margin } from './squad.js';
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)), pickW = o => { let t = 0; for (const k in o) t += o[k]; let r = rand() * t; for (const k in o) if ((r -= o[k]) <= 0) return k; return Object.keys(o)[0]; };
@@ -58,7 +60,26 @@ export function trip(Q, P, track = false, recall = null) {
   // 打一仗：wh 在哪儿，x 今天这一处多凶，nz 已经多吵。没提前看见就是撞上的，离得很近才开枪
   const fight = (wh, nz, ctx) => { const U = up(), E = foeAt(L, wh, P.era * Math.exp((rand() + rand() - 1) * .35), nz, rand); E.big = Math.floor(E.big + rand()); E.cap = ammo; if (wh === 'in') E.lim = LIM[P.spirit || 'plan']; if (rand() < cl(.26 - .03 * sc() - .03 * know + .1 * Math.max(0, 3 - U.length), .04, .45) * (1 - (sk.warning || 0))) { E.d *= .35; ctx.amb = 1; } let kx = Math.exp((rand() + rand() - 1) * .3);
     const M = U.map(m => ({ a: m.a, p: m.p, w: vigor(m, P, hunger) })), hard = () => battle(M, { ...E, lim: .9 }).out; if (flare && wh !== 'in' && hard()) { flare--; kx *= 1.35; ctx.flare = 1; } if (boom && wh === 'in' && hard()) { boom--; kx *= 1.5; ctx.boom = 1; } for (const m of M) m.w *= kx;
-    const B = battle(M, { ...E, light: !!ctx.flare, low: ammo < (P.kit.ammo || 0) * KIT.ammo.kg * .1 }); ammo = Math.max(0, ammo - B.am); g.kill += B.kill; ctx.kill = B.kill; if (B.dry && am0 > .1) ctx.dry = 1; if (B.kb) ctx.big = B.kb; const V = U.map(m => (m.a.kr[1] + m.a.kr[2]) * (m.hurt ? .45 : 1)), W = V.reduce((a, b) => a + b, 0) || 1; U.forEach((m, i) => { m.k += B.kill * V[i] / W; }); { let r = rand() * W, i = 0; while ((r -= V[i]) > 0 && i < U.length - 1) i++; ctx.by = U[i].n; ctx.bg = U[i].g; } if (B.kb) { const b = [...U].sort((x, y) => y.a.hr[1] - x.a.hr[1])[0]; ctx.hb = b.n; ctx.hg = b.g; }
+    const run = target => battle(M, { ...target, light: !!ctx.flare, low: ammo < (P.kit.ammo || 0) * KIT.ammo.kg * .1 });
+    let B=run(E);
+    // 打不进去才尝试绕行或架障。每趟一次，只结算最终的战斗。
+    if(B.out&&!g.detour&&wh==='in'&&(sk.study||sk.repair)){
+      g.detour=true;
+      const read=sk.study&&(!sk.repair||sk.study>=sk.repair);
+      if(rand()<.09+.17*(read?sk.study:sk.repair)){
+        const alt=run(read?{...E,z:E.z*.72,d:E.d+16}:{...E,fl:E.fl*.64,d:E.d+9});
+        if(!alt.out){
+          B=alt;
+          say('path',{text:read?sk.studyName+'看懂了疏散图，带大家从另一头绕进去。':sk.repairName+'把两扇铁门拴在一起，留了道窄缝。'});
+        }
+      }
+    }
+    const aid=rescue(g,P,wh,ctx,E,B);
+    if(aid){
+      const alt=run(aid.target);
+      if(!alt.out||B.out&&alt.w<=B.w){B=alt;witness(g,{...P,placeName:L.n},aid,U,ctx)}
+    }
+    ammo = Math.max(0, ammo - B.am); g.kill += B.kill; ctx.kill = B.kill; if (B.dry && am0 > .1) ctx.dry = 1; if (B.kb) ctx.big = B.kb; const V = U.map(m => (m.a.kr[1] + m.a.kr[2]) * (m.hurt ? .45 : 1)), W = V.reduce((a, b) => a + b, 0) || 1; U.forEach((m, i) => { m.k += B.kill * V[i] / W; }); { let r = rand() * W, i = 0; while ((r -= V[i]) > 0 && i < U.length - 1) i++; ctx.by = U[i].n; ctx.bg = U[i].g; } if (B.kb) { const b = [...U].sort((x, y) => y.a.hr[1] - x.a.hr[1])[0]; ctx.hb = b.n; ctx.hg = b.g; }
     if (!B.out) { const t = pickW({ part: 5, ammo: 3, wood: 1, food: 1 }), kg = 3 + rand() * 2; if (bag() >= kg) { cargo += kg; g.items.push(t); ctx.pick = t; } }
     let h = 0; const md = U.some(m => m.job === 'med'), wn = B.w / U.length; for (const m of U) if (rand() < (1 - Math.exp(-(wn * (1 - (m.tough || 0)) + .008))) * (1 - (sk.squad || 0))) { if (med && (m.hurt || rand() < (md ? .75 : .45))) { med--; ctx.band = m.n; } else { m.hurt++; h++; ctx.hurt = m.n; } } g.hurt += h; ctx.o = B.out; ctx.left = B.left; return B; };
   const flee = B => { const r = .6 - .4 * B.left; // 突围：丢东西；再糟有鼠走散
@@ -70,7 +91,33 @@ export function trip(Q, P, track = false, recall = null) {
         items: g.items.slice(), big: g.big?.slice(), members: q.map(m => [m.hurt, m.k]) });
     }
     g.nights++; const u = up().length; const eat = u * (1 - (sk.eat || 0)); if (food >= eat) food -= eat; else { food = 0; hunger++; say('hungry', { h: hunger }); } if (P.kit.tent && k === 'camp') for (const m of up()) if (m.hurt && rand() < .4) { m.hurt = 0; say('rest', { who: m.n }); } };
-  const walk = (back, left = legs(L, P.cart, know, back, sk.cut)) => { while (left > .05) { left--; night('road'); if (rand() < (.17 + .16 * L.risk * (1 + (back ? .25 : 0))) * (1 - (sk.road || 0)) * (P.kit.rope ? .85 : 1)) { const c = { back }; if (rand() < quiet() + .08) { say('sneak', c); continue; } const B = fight('road', 0, c); if (B.out) { Object.assign(c, flee(B)); say('rout', c); if (!back) return false; } else say('road', c); } if (!back && (hunger || up().filter(m => m.hurt).length >= S.hurt)) { say('turn', { why: hunger ? 'food' : 'hurt' }); return false; } } return true; };
+  const walk = (back, left = legs(L, P.cart, know, back, sk.cut)) => {
+    while(left>.05){
+      left--;night('road');
+      if(rand()<(.17+.16*L.risk*(1+(back?.25:0)))*(1-(sk.road||0))*(P.kit.rope?.85:1)){
+        const c={back};
+        if(rand()<quiet()+.08){say('sneak',c);continue}
+        const escort=back&&!g.escorted&&!g.find?.again&&g.find?.id;
+        if(escort==='ju87'){
+          g.escorted=true;
+          say('path',{text:'飞行员拉住了'+up()[0].n+'。「公路上全是丧尸，我从天上看得清楚。沿灌渠走。」果然一路都没碰上。'});
+          continue;
+        }
+        const B=fight('road',0,c);
+        if(B.out&&(escort==='m101'||escort==='d30')){
+          g.escorted=true;
+          say('screen',c);
+        }else if(B.out){
+          Object.assign(c,flee(B));say('rout',c);if(!back)return false;
+        }else say('road',c);
+        if(c.gunship)flightCall(g,c,q);
+      }
+      if(!back&&(hunger||up().filter(m=>m.hurt).length>=S.hurt)){
+        say('turn',{why:hunger?'food':'hurt'});return false;
+      }
+    }
+    return true;
+  };
   const stop = back => { const u = up(), h = u.filter(m => m.hurt).length; if (h >= S.hurt || h >= u.length * .75) return 'hurt'; if (ammo / am0 < S.ammo && P.kit.ammo) return 'ammo'; if (food < u.length * legs(L, P.cart, know, 1, sk.cut) && (P.spirit || 'plan') !== 'push') return 'food'; if (bag() < 2) return 'full'; return ''; };
   if (recall) {
     const { state, log, now } = recall;
@@ -89,9 +136,11 @@ export function trip(Q, P, track = false, recall = null) {
     g.outbound = legs(L, P.cart, know, 0, sk.cut);
     g.era = P.era;
   }
+  if(track&&!recall)departSite(g,P,q);
   if (recall && !recall.now) night('road'); // 出发当天掉头，下一次天亮到家
   else walk(1, recall?.steps);
-  for (const i of g.items) if (typeof i === 'string') g.got[i] = (g.got[i] || 0) + 1; else g.hv.push(i); if (hunger > 2 && g.end === 'ok') g.end = 'early'; if (g.end === 'ok' && g.spots < P.stay * 1.5 && g.why !== 'full') g.end = 'early'; else if (g.end === 'early' && g.spots >= P.stay * 1.5) g.end = 'ok'; g.left = { food, ammo: Math.round(ammo / KIT.ammo.kg * 10) / 10, med }; g.bad = q.filter(m => m.hurt).map(m => [m.n, m.hurt]); g.team = q.map(({ a, p, ...m }) => m); return g;
+  if(track && !recall)fieldStop(g,P);
+  for (const i of g.items) if (typeof i === 'string') g.got[i] = (g.got[i] || 0) + 1; else g.hv.push(i); if (hunger > 2 && g.end === 'ok') g.end = 'early'; if (g.end === 'ok' && g.spots < P.stay * 1.5 && g.why !== 'full') g.end = 'early'; else if (g.end === 'early' && g.spots >= P.stay * 1.5) g.end = 'ok'; g.left = { food, ammo: Math.round(ammo / KIT.ammo.kg * 10) / 10, med }; g.bad = q.filter(m => m.hurt).map(m => [m.n, m.hurt]); g.team = q.map(({ a, p, tr, ...m }) => m); return g;
 }
 // 自动装包：口粮按来回加待的夜数；弹药照这队的枪在那儿打一仗费多少公斤、大概打几仗，多带四成；装不下就少待一夜
 const fights = (Q, P, st) => { const L = PLACE[P.pl], q = quietOf(Q, P); return [(legs(L, P.cart, 0, 0,P.sk?.cut) + legs(L, P.cart, 0, 1,P.sk?.cut)) * (.17 + .18 * L.risk) * (.92 - q), st * 3 * (1.12 - q) + (st - 1) * .16 * L.risk]; };
@@ -148,7 +197,7 @@ export const Scout = {
   // 队伍里一只是什么样：手里那把（架着重武器的算随身那把）、装的哪种弹，准头、换弹、爆头、伤不伤得着跟墙上同一套（rats.js 的 kOf）。a 是拿着它多能打，p 是弹打光了掏手枪
   member(r, u = heavy(this.gid(r)) ? r.side : r.gun) {
     const it = this.itm(u), id = it?.g || 'c96', c = clsOf(id), am = r.am && r.amg === id && this.amHas(id, r.am) ? r.am : 0, k = this.kOf(r, id, u);
-    return { id: r.id, n: r.n, gun: c, g: id, am, lv: Math.max(1, this.lvOf(r, jobOf(id))), sc: this.lvOf(r, '侦察'), a: armOf(id, am, k, it, k.fx), p: armOf('c96', 0, this.kOf(r, 'c96', 0), null, k.fx), w: (this.tired(r) ? .85 : 1) * (.7 + .3 * r.hp / 100), tough: clamp(k.tough, 0, .7), kg: k.fx.kg || 0, core: r.core, job: r.job === '侦察' ? 'lead' : r.job === '医疗' ? 'med' : r.job === '工匠' || r.job === '爆破' ? 'eng' : '' };
+    return { id: r.id, n: r.n, tr:r.tr, gun: c, g: id, am, lv: Math.max(1, this.lvOf(r, jobOf(id))), sc: this.lvOf(r, '侦察'), a: armOf(id, am, k, it, k.fx), p: armOf('c96', 0, this.kOf(r, 'c96', 0), null, k.fx), w: (this.tired(r) ? .85 : 1) * (.7 + .3 * r.hp / 100), tough: clamp(k.tough, 0, .7), kg: k.fx.kg || 0, core: r.core, job: r.job === '侦察' ? 'lead' : r.job === '医疗' ? 'med' : r.job === '工匠' || r.job === '爆破' ? 'eng' : '' };
   },
   // 这队去那儿缺什么，只给说法。顶得住几倍（fitOf）小于 1 算不够；弹药是带的够不够预计要打的
   weakOf(o) { const Q = this.teamOf(o.ids); if (!Q.length) return []; const P = this.tripP(o), L = PLACE[o.pl], [a, b, c] = fitOf(Q, P), use = useOf(Q, P) / KIT.ammo.kg, w = []; if (a < 1) w.push('野外火力不足'); if (b < 1) w.push('室内火力不足'); if (c !== null && c < 1 && this.knowLv(o.pl) > 1) w.push('缺少反重型武器'); if (use > .3 && (o.kit.ammo || 0) < use) w.push('弹药不足'); if ((o.kit.food || 0) < Q.length * (legs(L, o.cart, 0, 0,P.sk.cut) + legs(L, o.cart, 0, 1,P.sk.cut) + o.stay - 1)) w.push('口粮不足'); if (quietOf(Q, P) < .36) w.push('动静太大'); if (L.lock && this.knowLv(o.pl) && !o.kit.pick && !Q.some(m => m.job === 'eng')) w.push('打不开上锁库房'); return w; },
@@ -164,7 +213,11 @@ export const Scout = {
     if (this.modOn('beacon')) S.rear = 1 - (1 - (S.rear || 0)) * .6;
     if (this.modOn('survey')) S.map = Math.min(1, (S.map || 0) + .5);
     if (this.modOn('dried')) S.eat = 1 - (1 - (S.eat || 0)) * .85;
-    if (this.seated('据点').length) S.cut = Math.max(S.cut || 0, 1); return S; },
+    if (this.seated('据点').length) S.cut = Math.max(S.cut || 0, 1);
+    // 预订的是整趟联络权，不能从第二支队的界面猜到第一支队将来会遇险。
+    const air=Object.keys(this.relays.cover||{}).find(id=>!this.sqs.some(q=>q.st==='out'&&q.departure?.airCover===id));
+    if(air)S.airCover=air;
+    return Object.assign(S,fieldTeam(this,ids)); },
   get foodKg() { return KIT.food.kg * (this.bLv('smoke') ? .7 : 1) * (1 - this.topFx('伙房', 'dry')); },
   tripP(o) { return { foodKg: o.st === 'out' ? o.foodKg ?? KIT.food.kg : this.foodKg, pl: o.pl, stay: o.stay, kit: o.kit, cart: o.cart, spirit: o.spirit, bond: Math.min(4, this.sqs[o.i || 0].bond / 5 | 0), know: this.knowLv(o.pl), era: 1, sk: o.st === 'out' && o.departure ? o.departure : this.expeditionSkills(o.ids,o.pl) }; },
   packFor(ids, pl, cart = 'none', stay) { const Q = this.teamOf(ids), L = PLACE[pl]; if (!Q.length) return { pl, stay: 1, kit: { food: 0 }, cart }; const P = autoPack(Q, pl, stay ?? (L.d === 1 ? 1 : L.d < 4 ? 2 : 3), cart, { flare: this.res.part > 40, boom: this.res.fuel > (CARTS[cart].fuel || 0) && this.res.part > 60 }, { sk: this.expeditionSkills(ids,pl), know: this.knowLv(pl), foodKg: this.foodKg }), K = P.kit; for (const k in K) for (const q in KITC[k]) { const u = this.kitCost({ [k]: 1 })[q] || 1, m = Math.floor(this.amountOf(q) * (q === 'ammo' ? .7 : 1) / u); if (K[k] > m) K[k] = Math.max(0, m); if (!K[k]) delete K[k]; } return P; },
@@ -192,6 +245,7 @@ export const Scout = {
     // 召回会重新推演返程，装包时的清单与重量留在队伍上。
     S.provisions = this.packFood(food);
     S.foodKg = P.foodKg; S.departure = { ...P.sk };
+    P.offer = fieldOffer(this,P,L.risk);
     P.era = cl(Math.exp((rand() + rand() + rand() - 1.5) * .6), .6, 1.75); P.m = cl(Math.exp(2.2 * (Math.min(this.exp, this.tierX()) - gt + .1)), .1, 7) * (P.sk.vault ? 1.25 : 1); P.jump = JP; P.bm = bigK(this.bigN ?? 6); const G = trip(Q, P, true); if (L.of !== 'light') this.exp += Math.min(.38, .4 * Math.max(0, this.tierX() + .5 - this.exp));
     Object.assign(S, { st: 'out', res: null, ids: Q.map(m => m.id), pl: o.pl, cart: o.cart, spirit: o.spirit, stay: o.stay, kit: o.kit, c0: this.cyc, G, seen: 0, clue: this.clue === o.pl ? 1 : 0, items: Q.map(m => this.ratOf(m.id).gun) }); for (const m of Q) { const r = this.ratOf(m.id); if (heavy(this.gid(r))) { r.gun = r.side; r.side = 0; } r.at = '探索队'; r.bk = ''; r.out = 1; } this.tripN++; this.sync(); this.emit('leave', { i: o.i, pl: o.pl }); return '';
   },
@@ -267,7 +321,10 @@ export const Scout = {
     const eligible=this.canFind(next,false,roll)&&(next==='stokes'||this.findLead(next)<=FREE_LEAD||
       rand()<.38*Math.exp(-2*(this.findLead(next)-FREE_LEAD)));
     if(!it.x && eligible && (i<=T+1 || rand()>=.7))return this.claimFind(next);
-    const F=HV.filter(id=>!this.know(id)&&this.canFind(id,false,roll)).map(id=>[
+    // 一箱普通装备只判一次是否混有后续支援，避免武器表越长越容易凑齐全套。
+    // 原重武器进度线上的喀秋莎和 A-10 仍按上面的判定获得。
+    const bonus=rand()<(it.of==='sup'?.12:.05);
+    const F=HV.filter(id=>(!FINDS[id]||bonus)&&!this.know(id)&&this.canFind(id,false,roll)).map(id=>[
       Math.exp(-Math.max(0,atOf(id)-h*1.04-1)/(1+.08*h))*(OFK[it.of]?.(id)?2:1),id
     ]);
     const W=F.reduce((a,q)=>a+q[0],0);
@@ -316,7 +373,9 @@ export const Scout = {
     const hint = TID[this.tierCur()];
     if (!hint) this.clue='';
     if (hint && this.findLead(hint)<=FREE_LEAD && this.exp - this.gtN > .48 && !this.clue) { const H = Object.keys(PLACE).filter(p => this.placeOn(p) && PLACE[p].of !== 'light'); if (H.length) { this.clue = H[(rand() * H.length) | 0]; } }
-    if (G.got.book && this.cur) this.labGift(G.got.book * .5); S.st = 'home'; S.res = { reports: postSuccess(G) ? this.postVisit(S.pl) : [], c0: S.c0, end: G.end, pl: S.pl, returned, got, big, hv, who, hens, lost: lost?.n || '', bad: G.bad, kill: G.kill, nights: G.nights, log: G.log, team: G.team.map(m => [m.id, m.n]), why: G.why || '', clue: this.clue }; S.G = null; this.lastG = S.res; for (const r of this.rats) if (r.at === '探索队' && !r.out && !r.hurt && !r.gun) this.stow(r, '探索队'); this.sync(); this.emit('home', { i: S.i, end: S.res.end });
+    if (G.got.book && this.cur) this.labGift(G.got.book * .5);
+    const find=settleFind(this,S,hv,who,got);
+    S.st = 'home'; S.res = { find, reports: postSuccess(G) ? this.postVisit(S.pl) : [], c0: S.c0, end: G.end, pl: S.pl, returned, got, big, hv, who, hens, lost: lost?.n || '', bad: G.bad, kill: G.kill, nights: G.nights, log: G.log, team: G.team.map(m => [m.id, m.n]), why: G.why || '', clue: this.clue }; S.G = null; this.lastG = S.res; for (const r of this.rats) if (r.at === '探索队' && !r.out && !r.hurt && !r.gun) this.stow(r, '探索队'); this.sync(); this.emit('home', { i: S.i, end: S.res.end });
   },
   recoverRat(r) {
     // 旧档里走散的队员还记着原来的装备，这些枪可能已经被别人领走或拆解。

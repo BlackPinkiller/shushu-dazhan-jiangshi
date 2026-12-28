@@ -24,7 +24,9 @@ export const Stock = {
   add1(k, n) { if (!(n > 0)) return 0; const c = this.capR(k), v = Math.min(n, Math.max(0, c - this.amountOf(k))); this.res[k] += v; this.got[k] = (this.got[k] || 0) + v; return v; },
   can(c) { for (const k in c) if (this.amountOf(k) + 1e-8 < c[k]) return false; return true; }, lackOf(c) { return Object.keys(c).find(k => this.amountOf(k) + 1e-8 < c[k]) || ''; },
   pay(c, n = 1) { for (const k in c) { if (k === 'food') this.packFood(c[k] * n); else this.res[k] = Math.max(0, this.res[k] - c[k] * n); } },
-  know(id) { return this.done.has(id); }, unlock(id) { if (this.done.has(id)) return false; this.done.add(id); delete this.frag[id]; this.emit('done', { id }); return true; },
+  know(id) { return this.done.has(id); }, unlock(id) { if (this.done.has(id)) return false; this.done.add(id); delete this.frag[id];
+    if(this.relays?.pending)delete this.relays.pending[id];
+    this.emit('done', { id }); return true; },
   // 图纸拼起来：坏的拆一件算四成，好的七成，一张图纸正好
   fragAdd(id, v) { if (this.know(id)) return 0; this.frag[id] = Math.min(1, (this.frag[id] || 0) + v); if (this.frag[id] > .995) this.unlock(id); return v; },
   // ---- 一件件的武器 ----

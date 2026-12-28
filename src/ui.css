@@ -142,6 +142,11 @@ width:1600px;height:900px;position:fixed;left:50%;top:50%;transform-origin:0 0;c
 .ld .rr>span{display:block;margin-top:5px;padding-top:4px;border-top:1px solid #634d2b58;width:100%}
 .ld .rr small{position:absolute;top:10px;left:14px;line-height:18px;font-size:14px;font-weight:600;letter-spacing:2px;color:#585039;opacity:1}
 .ld .rr.plan small{color:#d6e1df}
+.ld .rr.field-study small{letter-spacing:.3px}
+.ld .rr.field-study{min-width:154px}
+.ld .rr.field-study.plan img{height:42px;filter:grayscale(.8)}
+.ld .rr.hv>span{text-wrap:balance}
+.ld .rr.hv:not(.plan)>span{max-width:156px;font-size:16px;line-height:20px;white-space:normal;overflow-wrap:anywhere}
 .ld .rr.plan>span{max-width:128px;white-space:normal;overflow-wrap:anywhere;font-size:16px;line-height:20px;border-color:#d6e1df66}
 .ld .rr.brk small{color:#863b25}
 .ld .hv.brk img{filter:sepia(.55) brightness(.8) drop-shadow(0 4px 2px #2a231c55)}
@@ -759,6 +764,24 @@ body[data-pg=night] .pz,body[data-pg=day] .pz,body[data-pg=camp] .pz{top:300px}.
 
 .map-works,.freight-line{position:absolute;inset:0;pointer-events:none;color:#48311e}
 .map-works{z-index:2}
+.field-trails{position:absolute;inset:0;pointer-events:none;z-index:3;overflow:hidden}
+.air-trace{position:absolute;width:240px;height:240px;transform:translate(-50%,-50%);overflow:visible}
+.map-wing{offset-anchor:0 0;animation:mapFlight 6.4s -1.1s linear infinite}
+.pass .map-wing{animation:mapFlyby 5s linear infinite}
+.strafing{fill:none;stroke:#b55324;stroke-width:2.6;stroke-dasharray:8 16;animation:mapBurst .57s linear infinite}
+.pass .strafing{animation:mapFlybyBurst 5s linear infinite}
+.map-convoy,.field-wreck{position:absolute;width:76px;height:44px;display:grid;place-items:center;filter:sepia(.66) contrast(1.2) drop-shadow(1px 3px 1px #472c1480)}
+.map-convoy{offset-rotate:0deg;animation:mapHaul 9s ease-in-out both}
+.field-wreck{transform:translate(-50%,-50%) rotate(-8deg);opacity:.63}
+.field-wreck.parked{opacity:1;transform:translate(-50%,-50%)}
+.field-wreck:before,.map-convoy:before{content:"";position:absolute;left:0;right:0;bottom:2px;height:8px;border-block:2px dashed #533a24a6;transform:skew(-26deg)}
+.field-wreck img,.map-convoy img{width:100%;height:42px;object-fit:contain;object-position:center bottom}
+@keyframes mapFlight{to{offset-distance:100%}}
+@keyframes mapFlyby{0%{opacity:0}12%,56%{opacity:1}76%,100%{offset-distance:100%;opacity:0}}
+@keyframes mapBurst{0%{stroke-dashoffset:45;opacity:0}22%,66%{opacity:1}100%{stroke-dashoffset:-15;opacity:0}}
+@keyframes mapFlybyBurst{0%,12%,34%,100%{opacity:0}13%{stroke-dashoffset:72;opacity:1}30%{stroke-dashoffset:-24;opacity:1}}
+@keyframes mapHaul{0%{offset-distance:0}90%{opacity:1}100%{offset-distance:96%;opacity:0}}
+@media(prefers-reduced-motion:reduce){.map-wing,.pass .map-wing,.map-convoy,.strafing,.pass .strafing{animation:none;offset-distance:25%}}
 .freight-line{width:100%;height:100%}
 #st .yard-site{position:absolute;width:116px;height:65px;transform:translate(-50%,-50%);pointer-events:auto;color:#4b3925;transition:filter .2s}
 #st .yard-site:hover{filter:drop-shadow(0 0 4px #fff8de)}

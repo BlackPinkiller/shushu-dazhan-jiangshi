@@ -46,9 +46,79 @@ function railAsset(){
     <g transform="translate(79 29) scale(.68)">${rat}</g></svg>${known?im('g_gustav','yard-gun'):''}`;
 }
 
-export function mapSignals(P,xy,reset){
+// 掩护发生在小队返程那段路上。纸图上的俯视轮廓跟着航向转，机翼和弹道朝向同一目标。
+function overflight(id,x,y,firing){
+  const orbit=id==='ac47';
+  const path=orbit?'M0 -79 A79 79 0 1 1 0 79 A79 79 0 1 1 0 -79':'M-210 -110 Q-72 -46 0 0 T250 116';
+  const shape=orbit?
+    'M31 0 Q30 -4 21 -4 L10 -5 10 -10 15 -11 15 -15 10 -16 5 -34 Q3 -40 -2 -39 L-5 -16 -8 -13 -5 -10 -5 -5 -21 -2 -25 -12 -29 -13 -28 -2 -32 0 -28 2 -29 13 -25 12 -21 2 -5 5 -5 10 -8 13 -5 16 -2 39 Q3 40 5 34 L10 16 15 15 15 11 10 10 10 5 21 4 Q30 4 31 0Z':
+    'M34 0 L25 -4 7 -4 4 -32 -4 -33 -6 -4 -10 -4 -9 -10 -22 -10 -24 -5 -26 -16 -31 -16 -30 16 -26 16 -24 5 -22 10 -9 10 -10 4 -6 4 -4 33 4 32 7 4 25 4Z';
+  return `<svg class="air-trace ${orbit?'orbit':'pass'}" style="left:${x}px;top:${y}px" viewBox="-120 -120 240 240">
+    <path d="${path}" fill="none" stroke="#614727" stroke-width="1.8" stroke-dasharray="7 6" opacity=".56"/>
+    <g class="map-wing" style="offset-path:path('${path}')">
+      <g transform="scale(.77)" stroke-linejoin="round">
+        <path d="${shape}" fill="#57462d" transform="translate(-6 8)" opacity=".35"/>
+        <path d="${shape}" fill="#4b4e3f" stroke="#30271d" stroke-width="1.6"/>
+        <path d="M-21 0H27M1 -33V33" stroke="#e5d7a3" opacity=".63"/>
+        <path d="M0 -29V-23M0 23V29" stroke="#a14d30" stroke-width="8"/>
+        ${orbit?'<path d="M16 -22v18M16 4v18" stroke="#3a2e23" stroke-width="1.6"/>':''}
+      </g>
+      ${firing?'<path class="strafing" d="'+(orbit?'M2 7L-6 77M-5 6L4 79M0 6V80':'M23 -1L113 -5M25 1L104 3')+'"/>':''}
+    </g>
+    ${firing?'<path class="strike" d="M-12 -8L10 10M-10 12L8 -9M-4 -11L3 14" stroke="#85311f" stroke-width="3.5"/>':''}
+  </svg>`;
+}
+function drawTrails(layer,xy,route,along,loc){
+  const live=[], active=new Set(), sites={}, r=S.relays;
+  for(const q of S.sqs){
+    // 整趟战报已存在存档里，尚未走到的那一夜不能在地图上泄露。
+    const log=q.st==='out'?S.sqLog(q):q.res?.log;
+    for(const e of log||[]){
+      if(e.k!=='relief'&&e.k!=='trace')continue;
+      const {id}=e, pl=q.res?.pl||q.pl;
+      active.add(id);
+      if(id==='ac47'||id==='a10'){
+        const [x,y]=along(pl,e.at??.78);
+        live.push(overflight(id,x+(q.st==='out'?92:0),y,!!e.hits));
+      }else if(q.res?.find?.kind==='unit'){
+        const track=route(pl).reverse(),path='M'+track.map(([x,y])=>Math.round(x)+' '+Math.round(y+23)).join('L');
+        live.push(`<div class="map-convoy" style="offset-path:path('${path}')">${im('g_'+id)}</div>`);
+      }else{
+        const [x,y]=xy(pl);
+        live.push(`<div class="field-wreck" style="left:${x-82}px;top:${y+(y>680?-49:48)}px">${im('g_'+id)}</div>`);
+      }
+    }
+  }
+  for(const [id,rec] of Object.entries(r.finds||{})){
+    if(active.has(id)||!SUP[id])continue;
+    const k=SUP[id].line;
+    if(rec.waiting){
+      const [x,y]=xy('farm');
+      live.push(`<div class="field-wreck parked" style="left:${x-108}px;top:${y-21}px">${im('g_ac47')}</div>`);
+    }else if(r.cover?.[id]){
+      const [x,y]=xy('camp');
+      live.push(overflight(id,x+115,y+(id==='ac47'?-152:5),false));
+    }
+    // 当地留下的炮位，或已运回据点的原型。相同地点只保留最近一次变动。
+    if(!['unit','notes'].includes(rec.kind))continue;
+    const home=rec.kind==='unit';
+    if(home&&(!S.inv.some(i=>i.g===id)||S.posts[k]&&S.sup[k]===id))continue;
+    if(!home&&SUP[id].fly)continue;
+    const key=home?(S.posts[k]?k:'camp'):rec.pl;
+    if(!sites[key]||sites[key].cyc<=rec.cyc)sites[key]={id,home,cyc:rec.cyc};
+  }
+  for(const [k,{id,home}] of Object.entries(sites)){
+    const yard=home&&k!=='camp',[x,y]=yard?loc(k):xy(k);
+    const dx=yard?0:k==='camp'?-88:-82,dy=yard?31:y>680?-49:48;
+    live.push(`<div class="field-wreck ${home?'parked':''}" style="left:${x+dx}px;top:${y+dy}px">${im('g_'+id)}</div>`);
+  }
+  const html=live.join('');
+  if(layer.traces!==html){layer.innerHTML=html;layer.traces=html}
+}
+export function mapSignals(P,xy,reset,route,along){
   const mp=$('.mp',P.e),marks=el('div','map-works'),note=el('div','station-note');
-  mp.append(marks);P.e.append(note);
+  const trails=el('div','field-trails');
+  mp.append(marks,trails);P.e.append(note);
   let key='',current='',pinned='',reveal;
   const close=()=>{key='';note.classList.remove('on');reveal?.cancel();reveal=null};
   const loc=k=>{
@@ -59,6 +129,7 @@ export function mapSignals(P,xy,reset){
   const title=k=>k==='railgun'&&!S.relays.identified?'一列旧货车':k==='siege'&&!S.relays.dockFound?'船坞里的铁筒':POSTS[k].name;
   const state=()=>[Object.keys(S.plans),S.relays.dockFound,S.relays.identified,S.railPosition(),S.freightKg('rail'),S.sqs.some(q=>q.res),S.inv.length,S.sup.rocket,S.sup.air,S.planes.length,!!S.relays.airborne,S.phase,Object.keys(S.called).join(),S.jobs[0]?.id,...Object.keys(POSTS).map(k=>S.posts[k]+'-'+(S.postOrder(k)?.id||0))].join();
   const pins=()=>{
+    drawTrails(trails,xy,route,along,loc);
     if(pinned===state())return;
     pinned=state();
     marks.innerHTML=rails()+Object.entries(POSTS).map(([k,p])=>{

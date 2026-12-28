@@ -140,6 +140,14 @@ export const Outposts = {
     this.loadFor(q.id).stock++;
     this.supGet(q.id);
     this.useSup(q.id);
+    const crew=this.relays.finds?.ac47;
+    if(k==='air' && crew?.waiting){
+      delete crew.waiting;
+      crew.kind='unit';
+      this.itNew('ac47',1,{hp:0});
+      this.salvageSupport('ac47');
+      this.emit('railStory',{text:'那架掩护小队的 AC-47 降落了。发动机得大修。'});
+    }
   },
   // 战利品是独立实物。第一次缴获可用它自带的一份补给，图纸只交给研究和工坊。
   salvageSupport(id){
