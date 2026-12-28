@@ -5,6 +5,7 @@ import { GUN, SLOTS } from './arms.js';
 import { SKILLS, SUP, Support } from './support.js';
 import { Rats } from './rats.js'; import { Stock } from './stock.js'; import { Shop } from './shop.js'; import { Lab } from './lab.js'; import { Site } from './site.js'; import { Scout } from './scout.js'; import { Acts } from './acts.js'; import { Goal } from './goal.js'; import { Bell } from './bell.js'; import { Save } from './save.js';
 import { Elite, elitePlan, FN, tough } from './elite.js';
+import { Meals } from './meals.js';
 import { Fire } from './fire.js';
 import { Boss, bossAt } from './boss.js'; import { BossAct } from './bossact.js'; import { Hold, CLB } from './hold.js';
 import { MyGun } from './mygun.js';
@@ -197,10 +198,10 @@ export class Sim {
     if (live) { this.hurlNew({ T: .8, x0: b.x, y0: b.y - 34, z: b.z, x1: b.x - 10, v: b.load }); b.load = -1; this.emit('drop', { x: b.x, y: b.y, z: b.z }); return; }
     const l = clamp((b.z * LANES) | 0, 0, LANES - 1), i = this.add(0, b.x, l); if (i < 0) return; this.vr[i] = b.load; this.z[i] = b.z; this.y[i] = this.ay[i] = b.y - 34; this.ax[i] = b.x; this.vx[i] = b.vx * .6; this.vy[i] = 0; this.fl[i] = live ? .25 : .9; b.load = -1; if (live) this.tp[i] = 1; else this.kill(i, 'fall'); this.emit(live ? 'drop' : 'lose1', { x: b.x, y: b.y, z: b.z });
   }
-  // 墙头上的那只往最近的鼠那儿去，够着了就扑住，鼠打不了枪；扑上几秒自己也让鼠推下去了
+  // 上墙后先扑前排。扑到中后排炮手时，炮手离开炮位近身自卫。
   topGo(i, dt) {
     let s = this.slots[this.tp[i] - 2]; if (!s) { let d = 1e9, k = 0; const any = this.slots.some(q => q.r && q.row === 'front'); for (const q of this.slots) { if (!q.r || any && q.row !== 'front' || q.row === 'tower') continue; const e = Math.hypot(q.x + 12 - this.x[i], (q.z - this.z[i]) * SHY) + (q.x > this.x[i] ? 40 : 0); if (e < d) { d = e; k = q.i; s = q; } } if (!s) return -this.sp[i] * .5; this.tp[i] = k + 2; this.lane[i] = clamp((s.z * LANES) | 0, 0, LANES - 1); }
-    if (!s.r) { this.tp[i] = 1; return 0; } const dx = s.x + 15 - this.x[i]; if (Math.abs(dx) < 9) { s.pin = .35; this.wound(s, (this.type[i] === 6 ? 16 : 7) * dt, .35); this.hp[i] -= this.mhp[i] * dt / 7; if (this.hp[i] <= 0) this.kill(i, 'melee'); return 0; } return Math.sign(dx) * this.sp[i] * .8;
+    if (!s.r) { this.tp[i] = 1; return 0; } const dx = s.x + 15 - this.x[i]; if (Math.abs(dx) < 9) { const defend = this.defendSlot(s, i); this.wound(s, (this.type[i] === 6 ? 16 : 7) * dt, defend ? 0 : .35); this.hp[i] -= this.mhp[i] * dt / 7; if (this.hp[i] <= 0) this.kill(i, 'melee'); return 0; } return Math.sign(dx) * this.sp[i] * .8;
   }
   flak(X, Y, R, d) { this.emit('flak', { x: X, y: Y, R }); for (const b of this.air()) { if (b.st >= 8) continue; const e = Math.hypot(b.x + b.z * SHX - X, b.y + b.z * SHY - Y) - (b.king ? 60 : b.v || b.hz ? 16 : 6); if (e < R) this.birdHurt(b, d * (1 - .5 * Math.max(0, e) / R)); } }
   birdHurt(b, d, c = 'aa') { if (!(d > 0)) return; if (b.hz) return this.hurlHurt(b, d, c); if (b.st >= 8) return; if (b.king && this.boss?.bird === b) d = this.bossTake(this.boss, b.hp, d); b.hp -= d; b.hit = 1; if (b.hp > 0) return; if (b.king) this.bossDown(b.x, b.y, b.z); else if (b.v && b.load >= 0) this.dropOne(b, 0); this.foeDie(b.king ? 'king' : b.gas ? 'float' : b.v ? 'vult' : 'crow'); b.st = 8; b.vx *= .5; b.vy = 60; b.a = rr(-9, 9); this.add1('part', (b.v ? 9 : 2.5) * this.partK); this.kills++; if (this.wp) this.gunK[this.wp] = (this.gunK[this.wp] || 0) + 1; if (c === 'aa' && this.crashK) this.bang(b.x, Math.max(10, b.y - 60), b.z, .3, 300, 'aa'); this.emit('bdie', { x: b.x, y: b.y, z: b.z, v: b.v }); }
@@ -258,4 +259,4 @@ export class Sim {
     for (let l = 0; l < LANES; l++) { let h = 0; for (let c = 39; c < 43; c++) h = Math.max(h, top[l * NCOL + c]); hs.push(h); } hs.sort((a, b) => b - a); this.pile += ((hs[0] * .6 + hs[1] * .4) / wallH - this.pile) * .1; this.pileMax = Math.max(this.pileMax, this.pile);
   }
 }
-for (const M of [Fire, Support, Rats, Stock, Shop, Lab, Site, Scout, Acts, Goal, Bell, Save, Elite, Boss, BossAct, Hold, MyGun, Foes, Weather, Intro]) for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(M))) { if (k in Sim.prototype) throw Error('重名：' + k); Object.defineProperty(Sim.prototype, k, d); }
+for (const M of [Fire, Support, Rats, Stock, Shop, Lab, Site, Meals, Scout, Acts, Goal, Bell, Save, Elite, Boss, BossAct, Hold, MyGun, Foes, Weather, Intro]) for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(M))) { if (k in Sim.prototype) throw Error('重名：' + k); Object.defineProperty(Sim.prototype, k, d); }

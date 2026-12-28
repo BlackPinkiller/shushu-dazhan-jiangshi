@@ -3,7 +3,7 @@ import sys
 from PIL import Image, ImageDraw, ImageFont
 from units import LINES, BOX
 U, B, D, O = sys.argv[1:5]; F = lambda s, b=1: ImageFont.truetype('C:/Windows/Fonts/' + ('msyhbd.ttc' if b else 'msyh.ttc'), s); INK, PAPER, RED = (43, 37, 33), (236, 226, 203), (168, 57, 42); BG = (112, 117, 126)
-ROLE = dict(rifle=('前排', ['便宜，打得准，一枪一只', '清零散的']), lmg=('前排', ['扫一片，打中的会踉跄、', '走慢']), hmg=('前排 · 点点守着', ['一条线打穿一串', '打久了要停下来凉一凉']), gren=('前排', ['往墙根扔', '把堆起来的炸散']), fire=('前排', ['烧墙根', '把尸堆烧塌']), snipe=('瞭望塔顶上', ['一枪放倒一个大块头', '打得最远']), mortar=('后排 · 奶油守着', ['炸远处成团的']), aa=('后排', ['打天上飞的', '天上没有就放平了轰地面']))
+ROLE = dict(rifle=('前排', ['便宜，打得准，一枪一只', '清零散的']), lmg=('前排', ['扫一片，打中的会踉跄、', '走慢']), hmg=('点点守前排', ['一条线打穿一串', '打久了要停下来凉一凉']), gren=('前排', ['往墙根扔', '把堆起来的炸散']), fire=('前排', ['烧墙根', '把尸堆烧塌']), snipe=('瞭望塔顶上', ['一枪放倒一个大块头', '打得最远']), mortar=('奶油守后排', ['炸远处成团的']), aa=('后排', ['打天上飞的', '天上没有就放平了轰地面']))
 def text(d, xy, s, f, c, a='la'): d.text(xy, s, font=f, fill=c, anchor=a)
 def table():
     W, L, CW, TOP, K = 2400, 432, 656, 96, 2.3; n = len(LINES); HS = [{'snipe': 330, 'aa': 440, 'mortar': 410}.get(k, 396) for k in LINES]; im = Image.new('RGB', (W, TOP + sum(HS) + 520), BG); d = ImageDraw.Draw(im); d.rectangle((0, 0, W, TOP), fill=INK)

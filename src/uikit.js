@@ -1,5 +1,5 @@
 // 界面底子（照 设计/界面.html 那套拟物的样子）：取图、鼠鼠上毛色、悬停信息、弹窗、飞过去的动画、左边那条、换页、挑鼠鼠、挑岗位、换枪。各页在 uihud uirats uishop uilab uimap uicamp uimenu
-import { GUN } from './arms.js'; import { SUP } from './support.js'; import { COATS } from './coats.js'; import { SEAT } from './rats.js'; import { JOBS, SKD, SLV, STN, WAR } from './jobs.js'; import { fmt } from './base.js';
+import { GUN } from './arms.js'; import { SUP } from './support.js'; import { COATS } from './coats.js'; import { mealText, shortMeal } from './meals.js'; import { SEAT, moraleOf, moraleNeed, moraleGap, MOR_CAP } from './rats.js'; import { JOBS, SKD, SLV, STN, WAR } from './jobs.js'; import { fmt } from './base.js';
 import { RES, CL, reach, clsOf, jobOf, needLv, heavy, heatOf, nameOf, QN, twOk } from './goods.js'; import { WX, SEASON } from './weather.js'; import { snd } from './audio.js'; import { safe } from './guard.js';
 // 一行放不下就把字缩小一点，最多缩到七成
 export const fitTx = e => { e.style.fontSize = ''; const w = e.clientWidth, n = e.scrollWidth; if (w && n > w + 1) e.style.fontSize = Math.max(.7, w / n) * parseFloat(getComputedStyle(e).fontSize) - .2 + 'px'; };
@@ -29,13 +29,17 @@ export const scr = (x, y) => { const [a, b] = G.toScreen(x, y); return [a / K - 
 export const bgx = n => `<div class="bgx">${['', 'u', 'd', 'l', 'r'].map(k => im(n, 'bg ' + k)).join('')}</div>`;
 // ---- 材料 ----
 export const PIC = { wood: 'i_wood', food: 'i_food', part: 'i_part', ammo: 'i_ammo', shell: 'i_shell', med: 'i_med', seed: 'i_seeds', fuel: 'i_fuel', book: 'i_book', build: 'i_brick' }, GN = RES;
-export const have = k => Math.floor(S.res[k] + 1e-6), num = v => v >= 1e5 ? fmt(v) : Math.round(v).toLocaleString();
+export const have = k => Math.floor(S.amountOf(k) + 1e-6), num = v => v >= 1e5 ? fmt(v) : Math.round(v).toLocaleString();
 const WHENCE = { wood: '来源：伐木、探索', food: '来源：伙房、探索', part: '来源：击杀丧尸、探索', ammo: '来源：工坊、探索', shell: '来源：工坊、探索', med: '来源：探索', seed: '来源：探索', book: '来源：探索', fuel: '来源：探索', build: '来源：探索' }, WHITHER = { wood: '用途：建造、制造', food: '用途：伙食、探索补给', part: '用途：制造、维修、升级建筑', ammo: '用途：所有枪械（手枪除外）、探索补给', shell: '用途：防空炮、火炮、支援', med: '用途：治疗、探索补给', seed: '用途：种植', book: '用途：研究高级项目', fuel: '用途：卡车、燃烧桶、飞机支援', build: '用途：升级建筑、重武器' };
-// 弹药：墙上这些武器打一夜用多少、够打几夜。口粮：在家的鼠鼠一天做多少、吃多少，连食材算上够吃几天
+// 弹药：墙上这些武器打一夜用多少、够打几夜。食物：在家的鼠鼠一天做多少、吃多少，现有成菜和干粮够吃几天
 export const eatTx = () => { const v = S.eatN(); return v % 1 > .05 && v < 100 ? v.toFixed(1) : num(v); };
-const useN = k => { if (k === 'food') { const v = S.eatN(), R = S.larSum, n = v > 0 ? (S.res.food + R * (S.cookN > 0 ? S.cookK : .5)) / v : 0; return v > 0 ? (S.bLv('farm') ? row('每日制作', '+' + num(S.cookPlan().n)) : '') + row('每日消耗', '−' + eatTx()) + (S.bLv('farm') ? row('食材', num(Math.floor(R))) : '') + row('可用', n < 1 ? '不足 1 天' : n > 99 ? '99 天以上' : `约 ${Math.floor(n + 1e-6)} 天`) : ''; } if (k !== 'ammo' && k !== 'shell') return ''; const v = S.needAmmo()[k], n = v > 0 ? S.res[k] / v : 0; return v > 0 ? row('每夜消耗', '约 ' + num(Math.max(1, v))) + row('可用', n < 1 ? '不足 1 夜' : n > 99 ? '99 夜以上' : `约 ${Math.floor(n)} 夜`) : ''; };
-export const lackOf = co => Object.entries(co).find(([k, v]) => S.res[k] < v), costs = co => Object.entries(co).map(([k, v]) => `<span class="${S.res[k] < v ? 'no' : ''}" data-t="res:${k}">${im(PIC[k])}<b class="n">${num(v)}</b></span>`).join(''), resBar = L => `<div class="res">${L.map(k => `<span data-t="res:${k}" data-s="b">${im(PIC[k])}<b class="n" data-r="${k}">${num(have(k))}</b></span>`).join('')}</div>`;
-export const lackTx = co => { const q = lackOf(co); return q && S.capLack(co) ? '仓库容量不足，需要升级仓库' : q ? `${GN[q[0]]}不足，还差 ${num(Math.ceil(q[1] - S.res[q[0]]))}` : ''; };
+const useN = k => { if (k === 'food') {
+  const v = S.eatN(), n = S.amountOf(k) / v;
+  return row('成菜', +S.dishSum.toFixed(1)) + row('干粮', +S.res.food.toFixed(1)) + row('食材', +S.larSum.toFixed(1)) +
+    (v > 0 ? row('预计制作', '+' + +S.cookPlan().n.toFixed(1)) + row('每日消耗', '−' + eatTx()) + row('现有熟食', n < 1 ? '不足 1 天' : `约 ${Math.floor(n + 1e-6)} 天`) : '');
+} if (k !== 'ammo' && k !== 'shell') return ''; const v = S.needAmmo()[k], n = v > 0 ? S.res[k] / v : 0; return v > 0 ? row('每夜消耗', '约 ' + num(Math.max(1, v))) + row('可用', n < 1 ? '不足 1 夜' : n > 99 ? '99 夜以上' : `约 ${Math.floor(n)} 夜`) : ''; };
+export const lackOf = co => Object.entries(co).find(([k, v]) => S.amountOf(k) < v), costs = co => Object.entries(co).map(([k, v]) => `<span class="${S.amountOf(k) < v ? 'no' : ''}" data-t="res:${k}">${im(PIC[k])}<b class="n">${num(v)}</b></span>`).join(''), resBar = L => `<div class="res">${L.map(k => `<span data-t="res:${k}" data-s="b">${im(PIC[k])}<b class="n" data-r="${k}">${num(have(k))}</b></span>`).join('')}</div>`;
+export const lackTx = co => { const q = lackOf(co); return q && S.capLack(co) ? '仓库容量不足，需要升级仓库' : q ? `${GN[q[0]]}不足，还差 ${num(Math.ceil(q[1] - S.amountOf(q[0])))}` : ''; };
 export const tim = s => !isFinite(s) ? '—' : s >= 3600 ? `${Math.floor(s / 3600)} 小时${s % 3600 >= 60 ? ' ' + Math.floor(s % 3600 / 60) + ' 分' : ''}` : s >= 60 ? `${Math.floor(s / 60)} 分${s < 600 && Math.floor(s % 60) ? ' ' + Math.floor(s % 60) + ' 秒' : ''}` : Math.max(1, Math.ceil(s)) + ' 秒';
 // ---- 鼠鼠：各页都用名册上的 id（-1 是塔顶那只） ----
 export const ME = -1, R = i => S.ratOf(+i), NM = i => R(i)?.n || '', gidOf = i => S.gid(R(i)), sidOf = i => S.sid(R(i)), lvOf = (i, k) => S.lvOf(R(i), k), area = r => r.me ? '墙上' : r.hurt ? '养伤' : r.out ? '小队' : SEAT[r.at][0], where = r => r.me ? '塔顶' : r.hurt ? '养伤' : r.out ? '外出' : r.rt ? '重学技能' : r.at === '休息' && r.bk ? '换班休息' : r.at;
@@ -49,21 +53,53 @@ export const bodyOf = (i, k, x, y, c = '', bottom) => { const r = R(i); let q, u
 // 旁边单画一件家伙的：拿重武器的、点点和奶油
 export const byGun = r => heavy(S.gid(r)) || r.core && r.gun;
 // 体力只管挨打和守夜，后勤用不上，不在墙上就不列（生命值上限都是 100，不随体力涨）
-export const attOf = r => { const [a, b, c] = S.att(r), w = WAR.has(r.job) || !r.job, L = w ? [['精准', a, 4, '命中率、爆头率'], ['换弹', b, 4, '换弹、换目标的速度']] : [[({ 侦察: '眼力', 工匠: '手艺', 研究: '学识', 医疗: '医术', 烹饪: '厨艺', 种植: '农艺', 伐木: '力气' })[r.job] || '手艺', a, 4, r.job === '工匠' ? '出高品质武器的概率' : '工作效果'], ['速度', b, 4, '工作速度']]; if (w || S.onWall(r)) L.push(['体力', c, 3, S.tiredOn && !r.me ? '受到的伤害减少、连续守夜的夜数' : '受到的伤害减少']); return L; };
+export const attOf = r => { const [a, b, c] = S.att(r), w = WAR.has(r.job) || !r.job, L = w ? [['精准', a, 4, '命中率、爆头率'], ['换弹', b, 4, '换弹、换目标的速度']] : [[({ 侦察: '眼力', 工匠: '手艺', 研究: '学识', 医疗: '医术', 烹饪: '厨艺', 种植: '农艺', 伐木: '力气' })[r.job] || '手艺', a, 4, r.job === '工匠' ? '出高品质武器的概率' : '工作效果'], ['速度', b, 4, '工作速度']]; if (w || S.onWall(r)) L.push(['体力', c, 3, S.tiredOn && !r.me ? '受到的伤害减少、守夜精力消耗减少' : '受到的伤害减少']); return L; };
 // 状态：会用掉、会回满的，用百分比的条；跟上面的属性（只有数字，升级才涨）分开放
-export const vitOf = r => [['生命值', Math.ceil(S.hpOf(r)), 'hp', '受到攻击时减少，归零后受伤', '每天恢复'], ...(S.tiredOn && !r.me ? [['精力', Math.round(r.en), 'en', '守夜、工作时减少', '睡觉时恢复|低于 30%：疲劳']] : [])];
+// 三角标在需求格下方，缺口画红斜线，富余部分填绿。
+export const moraleGrid = (value, target) => {
+  const got = Math.round(value), need = Math.round(target);
+  const cells = Array.from({ length: MOR_CAP }, (_, i) => {
+    const c = i < got ? i < need ? 'met' : 'extra' : i < need ? 'missing' : '';
+    return `<u class="${c}${i + 1 === need ? ' mark' : ''}"></u>`;
+  });
+  return `<em class="mor-grid" role="img" aria-label="已有${got}格，需要${need}格">${cells.join('')}</em>`;
+};
+export const moraleOverview = () => {
+  const m = S.moraleStats;
+  const low = m.low ? S.rats.filter(r => !r.out && moraleGap(r) < 0)
+    .sort((a, b) => moraleGap(a) - moraleGap(b)).slice(0, 4)
+    .map(r => '|' + r.n + '：差 ' + -moraleGap(r) + ' 格').join('') : '';
+  const tip = m.count ? `在营鼠鼠 ${m.count} 只|平均士气：${+m.value.toFixed(1)} 格|平均需求：${+m.need.toFixed(1)} 格|未达标：${m.low} 只|刚好达标：${m.count - m.low - m.high} 只|超出需求：${m.high} 只${low}|小三角标出平均需求，效果按每只鼠单独计算` : '暂无在营鼠鼠';
+  return `<span class="mor-summary" data-t="txt:${tip}" data-s="b">平均士气${moraleGrid(m.value, m.need)}${m.low ? `<strong>${m.low} 只不足</strong>` : ''}</span>`;
+};
+export const moraleTip = r => {
+  const m = moraleOf(r), meal = r.meal, need = moraleNeed(r);
+  const pct = v => (v > 0 ? '+' : '') + Math.round(v * 100) + '%';
+  const lines = [`士气${m.name}`, `已有：${r.mor} 格`, `${r.lv ? '主职 ' + r.lv + ' 级' : '新手'}需求：${need} 格`];
+  if (meal) {
+    lines.push('上餐：' + mealText(r), '伙食：+' + meal.points + ' 格');
+    for (const [k, v] of Object.entries(meal.camp)) lines.push(k + '：' + (v > 0 ? '+' : '') + v + ' 格');
+    if (meal.full < .999) lines.push('未吃饱，上限：' + Math.floor(need * meal.full) + ' 格');
+    if (meal.full >= .999 && meal.points + Object.values(meal.camp).reduce((a, n) => a + n, 0) > MOR_CAP) lines.push('士气上限：' + MOR_CAP + ' 格');
+    if (meal.lost) lines.push('失守：−' + meal.lost + ' 格');
+    if (meal.injuries) lines.push('伤员：−' + meal.injuries + ' 格');
+  } else lines.push('首次用餐前按达标计算');
+  lines.push('射速、换弹、工作：' + pct(m.speed), '白天精力恢复：' + pct(m.recovery - 1), '小三角标出需求，红斜线表示不足，绿格表示富余');
+  return lines.join('|');
+};
+export const vitOf = r => [['生命值', Math.ceil(S.hpOf(r)), 'hp', '受到攻击时减少，归零后受伤', '每天恢复'], ...(S.tiredOn && !r.me ? [['精力', Math.round(r.en), 'en', r.out ? '外出探索中' : `白天预计恢复 +${Math.round(S.dayRecovery(r))} 点`, '缺餐、库存不足或低士气会减慢恢复|低于 30%：疲劳']] : [])];
 export const QC = ['#8f8878', '#d9cfae', '#7fa06a', '#5d9cc0', '#e2a03c'];
 // ---- 悬停信息：谁身上写了 data-t，移上去就出一块铁牌 ----
 export const row = (a, b) => `<p class="r"><span>${a}</span><b>${b}</b></p>`;
 export const pmTx = (g, k) => { const v = S.perMin(g, k); return v >= 1 ? `|每分钟杀伤：约 ${num(Math.round(v))} 只` : ''; };
 export const pmRow = (g, k) => { const v = S.perMin(g, k); return v >= 1 ? row('每分钟杀伤', `约 ${num(Math.round(v))} 只`) : ''; };
-const gunHead = g => { const d = GUN[g] || SUP[g]; return `<h5>${d.name}<small>${d.year || ''}</small></h5>${d.cal ? row('口径', d.cal) : ''}${d.rate ? row('射速', d.rate) : ''}${d.feed ? row('供弹', d.feed) : ''}${GUN[g] ? row('射程', reach(g)[0]) : ''}${pmRow(g)}`; };
+const gunHead = g => { const d = GUN[g] || SUP[g]; return `<h5>${d.name}<small>${d.year || ''}</small></h5>${d.cal ? row('口径', d.cal) : ''}${d.rate ? row('射速', d.rate) : ''}${d.feed ? row('供弹', d.feed) : ''}${GUN[g] ? row('射程', reach(g)[0]) : ''}${d.cl === 'aa' || d.cl === 'hmg' ? row('对地射界', '墙根有死角，随墙高变化') : ''}${pmRow(g)}`; };
 export const TIPS = {
   txt: a => { const [t, ...L] = a.split('|'); return (t ? `<h5>${t}</h5>` : '') + L.map(l => l.includes('：') && l.length < 26 ? row(...l.split('：')) : `<p>${l}</p>`).join(''); },
   res: k => `<h5>${GN[k]}</h5>${row('库存', `${num(have(k))} / ${num(S.capR(k))}`)}${k === 'wood' && S.woodSpd ? row('每分钟', '+' + (S.woodSpd * 60).toFixed(1)) : ''}${G.inY?.[k] >= 1 ? row('昨日收入', '+' + num(G.inY[k])) : ''}${useN(k)}<p>${WHENCE[k]}</p><p>${WHITHER[k]}</p>`,
   gun: (g, x) => { const A = GUN[g], n = S.ownN(g), H = heatOf(g), [k, l] = NEED(g); return gunHead(g) + (S.gunK[g] ? row('已击杀', num(S.gunK[g])) : '') + (k && l ? row('等级要求', `${k} ${l} 级`) : '') + (g !== 'c96' && x !== '0' && n ? row('已拥有', n) + (clsOf(g) === 'sup' ? '' : row('已装备', S.inv.filter(q => q.g === g && S.holder(q.u)).length)) : '') + (H ? row('过热', `连续射击 ${H[0]} 秒`) + row('冷却', `${H[1]} 秒（${H[2]}）`) : '') + (A?.note || SUP[g]?.note ? `<p>${A?.note || SUP[g].note}</p>` : ''); },
   it: u => { const q = S.itm(+u); if (!q) return ''; const h = S.holder(q.u); return gunHead(q.g) + row('品质', `<u class="q${q.q}">${QN[q.q]}</u>`) + row('耐久', q.hp > 0 ? `${Math.ceil(q.hp)} / 100` : '损坏') + (q.by ? row('制造', q.by) : '') + (q.sp ? row('特点', SPN[q.sp]) : '') + (h ? row('使用者', h.n) : ''); },
-  rat: i => { const r = R(i); if (!r) return ''; const g = S.gid(r); return `<h5>${r.n}<small>${where(r)}</small></h5>${r.job ? row(r.job, r.lv + ' 级') : row('等级', '新手')}${r.job2 ? row(r.job2, r.lv2 + ' 级') : ''}${row('武器', nameOf(g))}${heavy(g) ? row('随身武器', nameOf(S.sid(r))) : ''}<h6>属性</h6>${attOf(r).map(a => row(a[0], a[1])).join('')}<h6>状态</h6>${vitOf(r).map(a => `<p class="r vt ${a[2]} ${a[1] < 30 ? 'low' : ''}"><span>${a[0]}</span><i style="--p:${a[1]}%"></i><b>${a[1]}%</b></p>`).join('')}${S.tired(r) ? '<p class="w">疲劳：射速、工作速度 −15%</p>' : ''}${r.hurt ? `<p class="w">${r.sev ? '重伤' : '受伤'}：${S.restN(r)} 夜后恢复</p>` : ''}${S.canLearn(r) ? '<p class="u">可学习技能</p>' : ''}`; },
+  rat: i => { const r = R(i); if (!r) return ''; const g = S.gid(r); return `<h5>${r.n}<small>${where(r)}</small></h5>${r.job ? row(r.job, r.lv + ' 级') : row('等级', '新手')}${r.job2 ? row(r.job2, r.lv2 + ' 级') : ''}${row('武器', nameOf(g))}${heavy(g) ? row('随身武器', nameOf(S.sid(r))) : ''}<h6>属性</h6>${attOf(r).map(a => row(a[0], a[1])).join('')}<h6>状态</h6>${vitOf(r).map(a => `<p class="r vt ${a[2]} ${a[1] < 30 ? 'low' : ''}"><span>${a[0]}</span><i style="--p:${a[1]}%"></i><b>${a[1]}%</b></p>`).join('')}${r.me ? '' : row('士气', moraleGrid(r.mor, moraleNeed(r))) + row('上餐', shortMeal(r))}${S.tired(r) ? '<p class="w">疲劳：射速、工作速度 −15%</p>' : ''}${r.hurt ? `<p class="w">${r.sev ? '重伤' : '受伤'}：${S.restN(r)} 夜后恢复</p>` : ''}${S.canLearn(r) ? '<p class="u">可学习技能</p>' : ''}`; },
   sk: n => { const [j, t, k] = n.split(','), q = SKD[j + '.' + t]; return `<h5>${t}<small>${STN[k] || ''}</small></h5><p>${q ? q.d : ''}</p>${q?.k.cd ? row('冷却', q.k.cd + ' 秒') : ''}`; },
   job: k => { const J = SEAT[k]; return `<h5>${k}</h5><p>${J[4]}</p>${J[1] ? row('适合', J[1]) : ''}${k === '休息' ? '' : row('岗位', `${S.seated(k).length} / ${S.seatCap(k)}`)}`; },
   wx: n => { const w = S.wxOf(+n), W = WX[w]; return `<h5>${+n === S.night ? '今天' : '明天'}　${W.n}<small>${SEASON[S.season].n}季</small></h5>${W.fx.map(q => row(...q)).join('')}`; } };

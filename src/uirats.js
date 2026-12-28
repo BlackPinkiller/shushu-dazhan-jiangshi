@@ -1,5 +1,6 @@
 // 鼠鼠页：排一排站着，挑一只看名牌、属性、技能；从武器库拖来的枪松在谁身上谁装备
-import { $, $$, el, S, K, OX, SZ, AS, im, R, NM, ME, face, bodyOf, tallOf, byGun, attOf, vitOf, area, where, page, PG, go, cur, pop, toast, hintOff, rc, fly, clamp, picOf, gidOf, sidOf, lvOf, NEED, whyNot, pickSide, pickJob, swap, refresh, hooks, fitTx } from './uikit.js';
+import { mealText, shortMeal } from './meals.js'; import { moraleNeed, fullLevel } from './rats.js';
+import { moraleTip, moraleGrid, pk, $, $$, el, S, K, OX, SZ, AS, im, R, NM, ME, face, bodyOf, tallOf, byGun, attOf, vitOf, area, where, page, PG, go, cur, pop, toast, hintOff, rc, fly, clamp, picOf, gidOf, sidOf, lvOf, NEED, whyNot, pickSide, pickJob, swap, refresh, hooks, fitTx } from './uikit.js';
 import { SEAT, XPH, TEMP } from './rats.js'; import { JOBS, SKD, SLV, STN } from './jobs.js'; import { nameOf, heavy } from './goods.js'; import { snd } from './audio.js';
 // 等级下面那行状态的颜色：干活、休息、养伤、在外
 const stOf = r => r.hurt ? 'h' : r.out ? 'o' : !r.me && r.at === '休息' ? 'z' : '';
@@ -16,10 +17,10 @@ export const initRats = () => {
   const bars = (n, v, m) => `<div data-t="txt:${n}|${v} / ${m} 级" data-s="l"><span>${n}</span>${Array.from({ length: m }, (_, q) => `<i class="${q < v ? 'f' : ''}"></i>`).join('')}<em class="n">${v} 级</em></div>`;
   // 只动这一只头顶和名单上的记号，不整排重画
   const sg = i => { const s = signs(i), h = M[i] && $('.hic', M[i]), b = $(`.hs button[data-i="${i}"]`, P.e), c = b && $('.c', b), out = e => e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' }).onfinish = () => e.remove(); if (h) { if (s.length) h.innerHTML = s.map(q => im(q)).join(''); else out(h); } if (c) { if (s.length) c.src = AS[s[0]]; else out(c); } };
-  const okLv = r => r.job ? SLV.filter(l => r.lv >= l).length : 0, slots = i => { const r = R(i), a = okLv(r); if (!r.job) return void ($('.skr', P.e).innerHTML = ''); $('.skr', P.e).innerHTML = SLV.map((l, k) => { const s = r.sk[k]; return s ? `<div><button class="pt ${k ? 'b' : 'o'}" data-t="sk:${r.job},${s},${k}" data-s="l">${im(SKD[r.job + '.' + s].ic)}</button><small>${s}</small></div>` : k < a && k === r.sk.length ? `<div><button class="pt x up" data-t="txt:可学习${STN[k]}${k < 3 ? '技能' : ''}" data-s="l">${im('c_ups')}</button><small>${STN[k]}</small></div>` : `<div><button class="pt x lk" data-t="txt:${STN[k]}${k < 3 ? '技能' : ''}|${r.job} ${l} 级解锁" data-s="l">${im('c_lock')}</button><small>${l} 级</small></div>`; }).join(''); $$('.skr .pt', P.e).forEach(b => b.onclick = () => { hintOff(); tre.classList.contains('on') ? shutT() : tree(i, 1); }); };
+  const okLv = r => r.job ? SLV.filter(l => r.lv >= l).length : 0, slots = i => { const r = R(i), a = okLv(r); if (!r.job) return void ($('.skr', P.e).innerHTML = ''); $('.skr', P.e).innerHTML = SLV.map((l, k) => { const s = r.sk[k]; return s ? `<div><button class="pt ${k ? 'b' : 'o'}" data-t="sk:${r.job},${s},${k}" data-s="l">${im(SKD[r.job + '.' + s].ic)}</button><small>${s}</small></div>` : !r.rt && k < a && k === r.sk.length ? `<div><button class="pt x up" data-t="txt:可学习${STN[k]}${k < 3 ? '技能' : ''}" data-s="l">${im('c_ups')}</button><small>${STN[k]}</small></div>` : `<div><button class="pt x lk" data-t="txt:${STN[k]}${k < 3 ? '技能' : ''}|${r.job} ${l} 级解锁" data-s="l">${im('c_lock')}</button><small>${l} 级</small></div>`; }).join(''); $$('.skr .pt', P.e).forEach(b => b.onclick = () => { hintOff(); tre.classList.contains('on') ? shutT() : tree(i, 1); }); };
   /* 技能板：四排四列，每排挑一样，挑过的拿线缝起来，就是这只鼠自己的路 */
   let tShut = 0; const tre = $('.tre', P.e), shutT = () => { if (!tre.classList.contains('on')) return; tShut = performance.now(); tre.classList.remove('on'); if (sel !== NO && M[sel]) { ease(); mv(560 - parseFloat((M[sel]?.style.left || 0)), 1); } }; pop(tre, shutT, t => t.closest('.skr'));
-  const tree = (i, op) => { const r = R(i), a = okLv(r), T = JOBS[r.job].T, n = r.sk.length, AUTO = S.auto.learn; tre.innerHTML = `<header><b>${r.job}</b><small>${r.lv} 级</small>${n && !r.out && !r.hurt ? `<button class="lnk rel" data-t="txt:重学技能|清空最近学习的技能，训练 2 夜后可重新选择" data-s="b">重学技能</button>` : ''}<button class="aut ${AUTO ? 'on' : ''}" data-t="txt:自动学习|按性格为每只鼠鼠选择技能" data-s="b">自动学习 <i>${AUTO ? '开' : '关'}</i></button></header><svg class="thr"></svg>${T.map((R, k) => { const now = k === n && k < a, lk = k >= a; return `<div class="tier ${now ? 'now' : ''} ${lk ? 'lk' : ''}"><span class="lv_"><b class="n">${SLV[k]}</b><small>级</small>${lk ? im('c_lock') : ''}</span>${R.map(([m, p, d]) => { const on = r.sk[k] === m; return `<button class="${on ? 'on' : ''}" data-n="${m}" data-k="${k}" ${now ? '' : `data-t="sk:${r.job},${m},${k}"`}><span class="pt ${on || now ? k ? 'b' : 'o' : 'x'}">${im(p)}</span><b>${m}</b>${now ? `<small>${d}</small>` : ''}</button>`; }).join('')}</div>`; }).join('')}`; tre.classList.add('on'); $('.aut', tre).onclick = () => { S.auto.learn = S.auto.learn ? 0 : 1; hintOff(); let c = 0; if (S.auto.learn) for (const q of [S.me, ...S.rats]) c += S.autoPick(q); if (c) ALL().forEach(j => sg(j)); slots(i); tree(i); toast(c ? `已自动学习 ${c} 个技能` : `自动学习已${S.auto.learn ? '开启' : '关闭'}`); }; const rl = $('.rel', tre); if (rl) rl.onclick = () => { hintOff(); if (!S.relearn(r, n - 1)) return toast('无法重学'); toast(`${r.n} 训练 2 夜后可重新选择`); sel = NO; refresh(); show(i); }; if (op) { ease(); mv(222 - parseFloat((M[i]?.style.left || 0)), 1); }
+  const tree = (i, op) => { const r = R(i), a = okLv(r), T = JOBS[r.job].T, n = r.sk.length, AUTO = S.auto.learn; tre.innerHTML = `<header><b>${r.job}</b><small>${r.lv} 级</small>${n && !r.out && !r.hurt && !r.rt ? `<button class="lnk rel" data-t="txt:重学技能|清空最近学习的技能，训练 2 夜后可重新选择" data-s="b">重学技能</button>` : ''}<button class="aut ${AUTO ? 'on' : ''}" data-t="txt:自动学习|按性格为每只鼠鼠选择技能" data-s="b">自动学习 <i>${AUTO ? '开' : '关'}</i></button></header><svg class="thr"></svg>${T.map((R, k) => { const now = !r.rt && k === n && k < a, lk = k >= a; return `<div class="tier ${now ? 'now' : ''} ${lk ? 'lk' : ''}"><span class="lv_"><b class="n">${SLV[k]}</b><small>级</small>${lk ? im('c_lock') : ''}</span>${R.map(([m, p, d]) => { const on = r.sk[k] === m; return `<button class="${on ? 'on' : ''}" data-n="${m}" data-k="${k}" ${now ? '' : `data-t="sk:${r.job},${m},${k}"`}><span class="pt ${on || now ? k ? 'b' : 'o' : 'x'}">${im(p)}</span><b>${m}</b>${now ? `<small>${d}</small>` : ''}</button>`; }).join('')}</div>`; }).join('')}`; tre.classList.add('on'); $('.aut', tre).onclick = () => { S.auto.learn = S.auto.learn ? 0 : 1; hintOff(); let c = 0; if (S.auto.learn) for (const q of [S.me, ...S.rats]) c += S.autoPick(q); if (c) ALL().forEach(j => sg(j)); slots(i); tree(i); toast(c ? `已自动学习 ${c} 个技能` : `自动学习已${S.auto.learn ? '开启' : '关闭'}`); }; const rl = $('.rel', tre); if (rl) rl.onclick = () => { hintOff(); if (!S.relearn(r, n - 1)) return toast('无法重学'); toast(`${r.n} 训练 2 夜后可重新选择`); sel = NO; refresh(); show(i); }; if (op) { ease(); mv(222 - parseFloat((M[i]?.style.left || 0)), 1); }
     const pts = r.sk.map((m, k) => { const b = $(`[data-n="${m}"]`, tre); let x = b.offsetWidth / 2, y = 0, e = b; while (e !== tre) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; } return [x, y, y + b.offsetHeight]; }), D = pts.slice(1).map((p, k) => { const q = pts[k], y0 = q[2] + 3, y1 = p[1] - 5, m = (y0 + y1) / 2; return `M${q[0]} ${y0}C${q[0]} ${m} ${p[0]} ${m} ${p[0]} ${y1}`; }).join(''); const D1 = D.lastIndexOf('M'), D0 = D.slice(0, Math.max(0, D1)), DN = D.slice(Math.max(0, D1)); $('.thr', tre).innerHTML = (D0 && `<path d="${D0}"/><path class="t2" d="${D0}"/>`) + (DN && `<path class="nw" d="${DN}"/><path class="t2 nw" d="${DN}"/>`);
     $$('.tier.now button', tre).forEach(b => b.onclick = () => learn(i, b)); };
   // 点中一样：图标飞去右下角的格子，这一排的说明同时收起来，下一排能学的再展开
@@ -29,9 +30,71 @@ export const initRats = () => {
     const gl = el('i', 'glow'); T0.append(gl); gl.animate([{ opacity: 1 }, { opacity: 0 }], o).onfinish = () => gl.remove(); $$('.thr .nw', tre).forEach(e => e.animate([{ opacity: 0 }, { opacity: 0, offset: .4 }, { opacity: 1 }], { duration: 520 }));
     if (T1) { $$('small', T1).forEach(s => { const h = s.offsetHeight; s.style.overflow = 'hidden'; s.animate([{ height: 0, marginTop: 0, opacity: 0 }, { height: h + 'px', marginTop: '2px', opacity: 1 }], { ...o, fill: 'none' }).onfinish = () => s.style.overflow = ''; }); }
     await fly(was[j][0], a, to, 460); slots(i); const Z = $$('.skr>div', P.e), e = Z[k]; $('.pt', e).animate([{ transform: 'scale(1.28)', filter: 'brightness(1.7)' }, { transform: 'none', filter: 'none' }], { duration: 380, easing: 'ease-out' }); $('small', e).animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], 260); if (Z[k + 1] && S.canLearn(r)) Z[k + 1].animate([{ opacity: .2 }, { opacity: 1 }], 320); sg(i); toast(`${NM(i)} 学会 ${r.sk[k]}`); lrn = 0; };
+  // 专精选择只改主职。展示每一条路线的完整等级，不受副职 6 级上限影响。
+  const specialty = i => {
+    const r = R(i), panel = $('.pkr');
+    if (lrn || !r) return;
+    hintOff(); shutT();
+    if (r.out || r.rt) return toast(r.out ? '外出归来后可换专精' : '重学结束后可换专精');
+    const art = { 步兵: 'g_gew98', 重机枪: 'g_vickers', 装填: 'i_abox', 爆破: 'g_m79', 喷火: 'g_grof', 狙击: 'g_gew98s', 防空: 'g_bofors', 火炮: 'g_stokes', 侦察: 'i_comp', 工匠: 'i_vise', 伐木: 'i_wood', 研究: 'i_roll', 医疗: 'i_med', 烹饪: 'f_d_carrot', 种植: 'f_carrot' };
+    const jobs = Object.keys(art).sort((a, b) => (r.px[b] || 0) - (r.px[a] || 0));
+    const options = jobs.map(j => {
+      const lv = fullLevel(r, j), main = r.job === j, sub = r.job2 === j;
+      const skills = main ? r.sk : r.learned?.[j];
+      const tip = [j, JOBS[j].d, '升为主职：' + lv + ' 级', '士气需求：' + moraleNeed({ lv }) + ' 格'];
+      if (skills?.length) tip.push('已学：' + skills.join('、'));
+      if (!lv) tip.push('在对应岗位或训练场积累经验');
+      const status = main ? '主职' : sub ? '副职 ' + r.lv2 + ' 级' : lv ? '已训练' : '未训练';
+      return `<button class="${main ? 'current' : sub ? 'sub' : lv ? '' : 'untrained'}" data-spec="${j}" aria-pressed="${r.main === j}" data-t="txt:${tip.join('|')}">
+        ${im(art[j])}<span><b>${j}</b><small>${status}</small></span>${lv || main ? `<span class="spec-level"><b class="n">${lv} 级</b><small>需 ${moraleNeed({ lv })} 格士气</small></span>` : ''}
+      </button>`;
+    });
+    panel.className = 'pkr specialty';
+    panel.innerHTML = `<header>${face(i)}<b>${r.n}的专精</b><small>${r.main ? '已指定' + r.main : '跟随经验最高的职业'}</small>
+      <button class="food-mode${r.main ? ' off' : ''}" data-spec="" aria-pressed="${!r.main}" data-t="txt:自动专精|跟随经验最高的职业|点下方职业可固定专精"><span class="sw_">${im('sw1', 'a')}${im('sw0', 'z')}</span><b>自动专精</b></button></header>
+      <div class="spec-list">${options.join('')}</div>
+      <footer>点选主职，按右侧等级启用技能。副职最多 6 级，切换保留经验和已学技能。<button class="lnk">收起</button></footer>`;
+    pk(1);
+    panel.onclick = e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      hintOff();
+      if (!b.hasAttribute('data-spec')) return pk(0);
+      const job = b.dataset.spec || (!r.main && r.job) || '';
+      if (!job && !r.main) return toast('点选职业即可固定专精');
+      if (!S.setSpecialty(r, job)) { pk(0); return toast('暂时无法更换专精'); }
+      pk(0); snd.click?.(); sel = NO; refresh(); show(i);
+    };
+  };
   const show = i => { sel = sel === i ? NO : i; for (const k in M) { M[k].classList.toggle('on', +k === sel); if (+k === sel) delete M[k].dataset.t; else M[k].dataset.t = 'rat:' + k; } box.classList.toggle('pick', sel !== NO); const on = sel !== NO; for (const q of ['.tag', '.tre', '.skr']) $(q, P.e).classList.remove('on'); $('.acts', P.e).classList.toggle('on', on); hintOff(); if (!on) return win(); const r = R(i), g = S.gid(r), sg_ = S.sid(r); if (!M[i]) { f = '全部'; lay(); M[i].classList.add('on'); } ease(); mv(560 - parseFloat((M[i]?.style.left || 0)), 1); void $('.tag', P.e).offsetWidth; $('.tag', P.e).classList.add('on'); $('.skr', P.e).classList.add('on'); slots(i);
     const [a, b] = $$('.acts button', P.e), J = SEAT[r.at]; a.innerHTML = `${im(picOf(g))}<span>更换武器<small>${nameOf(g)}</small></span>`; a.dataset.t = r.gun ? 'it:' + r.gun : 'gun:' + g; b.classList.toggle('off_', i === ME); b.innerHTML = i === ME ? '' : `${J ? im(J[2]) : ''}<span>更换岗位<small>${where(r)}</small></span>`; const sd = $('.acts .sd', P.e); sd.classList.toggle('off_', !heavy(g)); sd.innerHTML = `${im(picOf(sg_))}<span>随身武器<small>${nameOf(sg_)}</small></span>`; $$('.acts small', P.e).forEach(fitTx); sd.dataset.t = 'gun:' + sg_;
-    const h = r.px?.[r.job] || 0, xp = r.job && r.lv < 10 ? clamp((h - XPH[r.lv]) / (XPH[r.lv + 1] - XPH[r.lv]), 0, 1) * 100 : r.lv ? 100 : clamp(Math.max(0, ...Object.values(r.px || {})) / XPH[1], 0, 1) * 100, bad = r.hurt ? ['c_hurt', `${r.sev ? '重伤' : '受伤'}|恢复：${S.restN(r)} 夜`] : S.tired(r) ? ['c_zz', '疲劳|射速、工作速度 −15%|休息后恢复'] : null; $('.in2', P.e).innerHTML = `<h3>${NM(i)}</h3><p>${where(r)}${bad ? `<img src="${AS[bad[0]]}" data-t="txt:${bad[1]}" data-s="l">` : ''}${(r.tr || []).map(t => TEMP[t] ? `<u data-t="txt:${TEMP[t][0]}|${TEMP[t][1]}" data-s="l">${TEMP[t][0]}</u>` : '').join('')}</p><div class="zj">${r.job ? bars(r.job, r.lv, 10) : '<div><span>新手</span></div>'}${r.job2 ? bars(r.job2, r.lv2, 6) : ''}</div><div class="xp" data-t="txt:经验|守夜、工作获得|每级提升属性" data-s="l"><span>经验</span><i style="--p:${xp.toFixed(0)}%"></i></div><div class="att">${attOf(r).map(([n, v, p, d]) => `<div data-t="txt:${n}|${d}|每级：+${p}" data-s="b"><b class="n">${v}</b><span>${n}</span></div>`).join('')}</div><div class="vit">${vitOf(r).map(([n, v, c, d, e]) => `<div class="${c} ${v < 30 ? 'low' : ''}" data-t="txt:${n}|${d}|${e}" data-s="l"><span>${n}</span><i style="--p:${v}%"></i><b class="n">${v}%</b></div>`).join('')}</div>`; };
+    fillTag(i);
+  };
+  let tagSig = '', skillSig = '', check = 0;
+  const skillKey = r => [r.job, r.lv, r.job2, r.lv2, r.sk.length, r.rt].join('|');
+  const tagKey = r => [r.mor, r.at, r.hurt, Math.ceil(r.hp), Math.round(r.en), mealText(r), r.meal?.points, S.phase].join('|');
+  const fillTag = i => {
+    const r = R(i), mind = r.me ? '' : moraleTip(r), need = moraleNeed(r);
+    tagSig = tagKey(r); skillSig = skillKey(r);
+    const rank = r.me ? '' : `<button class="spec-mark" data-t="txt:选择专精|当前${r.main ? '固定' + r.main : '按经验自动选择'}|副职升为主职后可超过 6 级" data-s="l">选专精</button>`;
+    const morale = r.me ? '' : `<div class="mind" data-t="txt:${mind}" data-s="l"><span>士气</span>${moraleGrid(r.mor, need)}<b class="n">${r.mor}/${need}</b></div>`;
+    const last = shortMeal(r), hungry = r.meal?.full > 0 && r.meal.full < .999;
+    const meal = r.me ? '' : `<div class="meal-stat" data-t="txt:${mind}" data-s="l"><span>上餐</span><b>${last}</b>${hungry ? '<em>未饱</em>' : ''}</div>`;
+    const h = r.px?.[r.job] || 0, xp = r.job && r.lv < 10 ? clamp((h - XPH[r.lv]) / (XPH[r.lv + 1] - XPH[r.lv]), 0, 1) * 100 : r.lv ? 100 : clamp(Math.max(0, ...Object.values(r.px || {})) / XPH[1], 0, 1) * 100, bad = r.hurt ? ['c_hurt', `${r.sev ? '重伤' : '受伤'}|恢复：${S.restN(r)} 夜`] : S.tired(r) ? ['c_zz', '疲劳|射速、工作速度 −15%|白天恢复'] : null; $('.in2', P.e).innerHTML = `<h3>${NM(i)}</h3>${rank}<p>${where(r)}${bad ? `<img src="${AS[bad[0]]}" data-t="txt:${bad[1]}" data-s="l">` : ''}${(r.tr || []).map(t => TEMP[t] ? `<u data-t="txt:${TEMP[t][0]}|${TEMP[t][1]}" data-s="l">${TEMP[t][0]}</u>` : '').join('')}</p><div class="zj">${r.job ? bars(r.job, r.lv, 10) : '<div><span>新手</span></div>'}${r.job2 ? bars(r.job2, r.lv2, 6) : ''}</div><div class="xp" data-t="txt:经验|守夜、工作获得|每级提升属性${r.me ? '' : '|主职从 3 级起每级多需 1 格士气'}" data-s="l"><span>经验</span><i style="--p:${xp.toFixed(0)}%"></i></div><div class="att">${attOf(r).map(([n, v, p, d]) => `<div data-t="txt:${n}|${d}|每级：+${p}" data-s="b"><b class="n">${v}</b><span>${n}</span></div>`).join('')}</div><div class="vit">${vitOf(r).map(([n, v, c, d, e]) => `<div class="${c} ${v < 30 ? 'low' : ''}" data-t="txt:${n}|${d}|${e}" data-s="l"><span>${n}</span><i style="--p:${v}%"></i><b class="n">${v}%</b></div>`).join('')}${morale}</div>${meal}`;
+    const button = $('.spec-mark', P.e);
+    if (button) button.onclick = () => specialty(i);
+  };
+  P.tick = dt => {
+    if (sel === NO || lrn || (check -= dt) > 0) return;
+    check = .4;
+    const r = R(sel);
+    if (!r) return;
+    if (skillSig !== skillKey(r)) {
+      lay(); slots(sel);
+      if (tre.classList.contains('on')) r.job ? tree(sel) : shutT();
+    } else if (tagSig === tagKey(r)) return;
+    fillTag(sel);
+  };
   let dn = null, moved = 0; box.onpointerdown = e => { dn = [e.clientX, x]; moved = 0; }; addEventListener('pointermove', e => { if (!dn) return; const d = (e.clientX - dn[0]) / K; if (Math.abs(d) > 6) { moved = 1; hintOff(); } if (moved) mv(dn[1] + d, 1); }); addEventListener('pointerup', () => dn = null); box.onwheel = e => { hintOff(); mv(-(e.deltaY || e.deltaX)); e.preventDefault(); }; box.onclick = e => { if (tShut && performance.now() - tShut < 500) { tShut = 0; return; } if (!moved && sel !== NO && !e.target.closest('.ms')) show(sel); };
   $$('.ord button', P.e).forEach((b, i) => b.onclick = () => { ord = i; $$('.ord button', P.e).forEach((q, k) => q.classList.toggle('on', k === i)); lay(); mv(0, 1); });
   $$('.acts button', P.e).forEach((b, k) => b.onclick = () => { const i = sel; if (!R(i)) return; if (k === 2) pickSide(i, () => { sel = NO; show(i); }); else if (k === 0) swap(i, () => { go('rats'); show(i); flash(i); }); else pickJob(i, () => { sel = NO; lay(); show(i); }); });

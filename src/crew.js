@@ -119,9 +119,9 @@ const SPOT = { hmg: [[11, -.078]], aa: [[-24, -.085], [-20, .10]], aamg: [[-24, 
 export class Hand extends Mate {
   constructor(i, j) { super(i); this.j = j; this.o = R(); }
   rat(s) { return s.lds[this.j]; }
-  post(s) { const [x, z] = (SPOT[s.G?.kind === 'hmg' ? 'hmg' : s.type] || SPOT.hmg)[this.j] || [-20, .05]; return [s.x + x, s.z + z]; }
+  post(s) { const [x, z] = (SPOT[(s.main?.G || s.G)?.kind === 'hmg' ? 'hmg' : s.main?.G.line || s.type] || SPOT.hmg)[this.j] || [-20, .05]; return [s.x + x, s.z + z]; }
   hand(s, sim) {
-    const h = s.G.hat, p = s.G.hold, T = this.t, br = (n, sp) => ((T * sp % 1) * n) | 0, o = k => [`x.ld${p}${h}${k}`, false, 0, false, true]; if (s.pin > 0) return [`x.duck${h}${br(2, 4)}`, false, 0, false, true];
+    const G = s.main?.G || s.G, h = G.hat, p = G.hold, T = this.t, br = (n, sp) => ((T * sp % 1) * n) | 0, o = k => [`x.ld${p}${h}${k}`, false, 0, false, true]; if (s.pin > 0) return [`x.duck${h}${br(2, 4)}`, false, 0, false, true];
     const rest = sim.phase !== 'night' || this.idle > 2.4;
     if (p === 'belt') return o(s.rl > 0 ? (T * 1.5 + this.o) % 1 < .45 ? 2 : 3 : s.on && !rest ? br(2, 5) : 0);
     if (rest) return [`x.stand${h}${br(2, .45)}`, false, 0, false, true];

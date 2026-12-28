@@ -1,6 +1,6 @@
 // 材料、武器分哪一类、要几级、造一件多少零件。只有数据，库存和换枪在 stock.js
 import { GUN, LINES } from './arms.js'; import { SUP } from './support.js'; import { AT } from './stage.js';
-export const RES = { wood: '木料', food: '口粮', part: '零件', ammo: '弹药', shell: '炮弹', med: '药品', seed: '种子', fuel: '汽油', book: '资料', build: '建材' };
+export const RES = { wood: '木料', food: '食物', part: '零件', ammo: '弹药', shell: '炮弹', med: '药品', seed: '种子', fuel: '汽油', book: '资料', build: '建材' };
 export const RKEY = Object.keys(RES), CAP0 = { wood: 300, food: 200, part: 240, ammo: 20000, shell: 1500, med: 20, seed: 30, fuel: 20, book: 10, build: 40 };
 // 类：谁拿、在哪个岗位
 const C = (n, job, seat, hv = 0) => ({ n, job, seat, hv });

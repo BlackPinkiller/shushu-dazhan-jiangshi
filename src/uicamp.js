@@ -1,6 +1,7 @@
 // 营地页：镜头挪到后院，直接在实景上点房子、点地；上面的目标、天色条、路牌跟城墙那边是同一套（uihud.js 的 Hud.top）；架子上拖一样下来摆到空地上，选谁去盖；工地随时点开换工人
-import { $, $$, el, S, G, SZ, im, R, NM, ME, face, page, PG, cur, pop, toast, hintAt, hintOff, pt, scr, clamp, num, tim, eatTx, row, costs, resBar, lackOf, lackTx, PIC, GN, have, pickRat, gain, crewBox, put, bdAt, bdOff, bdOn, lvOf, go, refresh, hooks, shakeE, OX, OY, SW } from './uikit.js';
-import { BLD, SITE, KIN, CROP, FORD, OPEN, baseOf, mixOf, ingN } from './site.js'; import { SEAT } from './rats.js'; import { at, fromAt, toW, SPOT, PLOTS, ZK, PXU, STOVEAT } from './lot.js'; import { Hud } from './uihud.js'; import { snd } from './audio.js'; import { SUB } from './stage.js';
+import { moraleOverview, $, $$, el, S, G, SZ, im, R, NM, ME, face, page, PG, cur, pop, toast, hintAt, hintOff, pt, scr, clamp, num, tim, eatTx, row, costs, resBar, lackOf, lackTx, PIC, GN, have, pickRat, gain, crewBox, put, bdAt, bdOff, bdOn, lvOf, go, refresh, hooks, shakeE, OX, OY, SW } from './uikit.js';
+import { GRADE, GRADES, TASTE, DISH, STAPLES, DRY_YIELD, dishName, dishPoints } from './meals.js';
+import { BLD, SITE, KIN, CROP, FORD, OPEN, baseOf, mixOf, ingN } from './site.js'; import { SEAT, moraleNeed } from './rats.js'; import { at, fromAt, toW, SPOT, PLOTS, ZK, PXU, STOVEAT } from './lot.js'; import { Hud } from './uihud.js'; import { snd } from './audio.js'; import { SUB } from './stage.js';
 export const initCamp = () => {
   const P = page('camp', `<div class="shade t"></div><svg class="ovl" viewBox="0 0 1600 900"></svg><div class="tms"></div>${Hud.top()}<div class="rs"></div><button class="tg">${im('i_hammer')}<b>建造</b></button><div class="shelf"><button class="lnk cl">收起</button><div class="its"></div></div>`, 1), shelfE = $('.shelf', P.e), ovl = $('.ovl', P.e), tms = $('.tms', P.e);
   const JOBOF = { shop: '工坊', lab: '研究所', med: '医务室', board: '训练场', saw: '林地' }, imOf = (k, l) => BLD[k].im[Math.max(0, l - 1)], nmOf = k => k === 'wall' ? '城墙' : BLD[k].n;
@@ -19,8 +20,8 @@ export const initCamp = () => {
   // 盖好的一处：现在什么样，下一级要什么，谁在这儿干活
   const info = k => {
     const b = BLD[k], lv = S.bLv(k), u = S.upOf(k), N = b.L.length, n = S.nextOf(k), bs = baseOf(k), job = JOBOF[bs] || (k === 'farm' ? '菜地' : ''), w = n ? S.upWhy(k) : '', re = () => info(k), r = k === 'farm' ? null : rectOf(k); open_ = re; if (u) return site(k); if (r) near(r, 448); else { const g = G.yard.sign(), q = scr(...(g || at(...PLOTS[1]))); bdAt(q[0] < 800 ? q[0] + 330 : q[0] - 330, q[1] - 180); }
-    const bd = put(448, `<h3>${b.n}<small>${N > 1 ? `<span class="n">${lv}</span> 级` : ''}</small></h3>${N > 1 ? lvs(k, lv) : ''}${lv ? row('当前', b.d[lv - 1]) : ''}${n ? `${row('下一级', n.d)}<div class="cost">${costs(n.c)}<em>${tim(n.t)}</em></div>` : ''}${n && bs === 'beds' && S.nestN(k, n.lv) ? row('升级后加入', `${S.nestN(k, n.lv)} 只鼠鼠`) : ''}${bs === 'beds' ? row('入住', `${S.rats.length} / ${S.beds}`) : ''}${k === 'med' ? row('伤员', `${S.sick().length} / ${S.medN}`) : ''}${job && lv ? hand_(job) : ''}<footer>${n ? `<button class="btn" ${w ? 'disabled' : ''}>${lockT(n) || w || (lv ? '升级' : '开垦')}</button>` : ''}${bs === 'shop' || bs === 'lab' ? `<button class="b2 go_">${bs === 'shop' ? '制造' : '研究'}</button>` : ''}${b.fix || !lv ? '' : '<button class="b2 mv_">移动</button>'}${!b.fix && lv ? '<button class="b2 rz_" data-t="txt:拆除|返还 50% 材料">拆除</button>' : ''}</footer>`);
-    const a = $('.btn', bd); if (a) a.onclick = () => crewBox(put, { title: b.n, sub: lv ? `升级到 ${n.lv} 级` : '开垦', co: n.c, sec: n.t, lv: n.lv, go: L => start(k, 0, L) }); const g = $('.go_', bd); if (g) g.onclick = () => { bdOff(); go(bs); }; const z = $('.rz_', bd); if (z) z.onclick = () => { const w = S.razeWhy(k); if (w) { toast(w); return shakeE(z); } if (!z.dataset.y) { z.dataset.y = 1; z.textContent = '确认拆除'; return; } const p = G.yard.pos(k), g = S.raze(k); if (!g) return; bdOff(); G.yard.dust(p[0], p[1], 22, 80, 1.3); snd.thud?.(300); toast('已拆除' + (Object.keys(g).length ? '：' + Object.entries(g).map(([q, v]) => `${GN[q]} +${num(v)}`).join('　') : '')); refresh(); G.save?.(); }; const v = $('.mv_', bd); if (v) v.onclick = () => { bdOff(); place(k, lv, 1); }; if (job) hands(bd, job, re);
+    const bd = put(448, `<h3>${b.n}<small>${N > 1 ? `<span class="n">${lv}</span> 级` : ''}</small>${k === 'farm' && lv ? mode('plant') : ''}</h3>${N > 1 ? lvs(k, lv) : ''}${lv ? row('当前', b.d[lv - 1]) : ''}${n ? `${row('下一级', n.d)}<div class="cost">${costs(n.c)}<em>${tim(n.t)}</em></div>` : ''}${n && bs === 'beds' && S.nestN(k, n.lv) ? row('升级后加入', `${S.nestN(k, n.lv)} 只鼠鼠`) : ''}${bs === 'beds' ? row('入住', `${S.rats.length} / ${S.beds}`) : ''}${k === 'med' ? row('伤员', `${S.sick().length} / ${S.medN}`) : ''}${job && lv ? hand_(job) : ''}<footer>${n ? `<button class="btn" ${w ? 'disabled' : ''}>${lockT(n) || w || (lv ? '升级' : '开垦')}</button>` : ''}${bs === 'shop' || bs === 'lab' ? `<button class="b2 go_">${bs === 'shop' ? '制造' : '研究'}</button>` : ''}${b.fix || !lv ? '' : '<button class="b2 mv_">移动</button>'}${!b.fix && lv ? '<button class="b2 rz_" data-t="txt:拆除|返还 50% 材料">拆除</button>' : ''}</footer>`);
+    const a = $('.btn', bd); if (a) a.onclick = () => crewBox(put, { title: b.n, sub: lv ? `升级到 ${n.lv} 级` : '开垦', co: n.c, sec: n.t, lv: n.lv, go: L => start(k, 0, L) }); const g = $('.go_', bd); if (g) g.onclick = () => { bdOff(); go(bs); }; const z = $('.rz_', bd); if (z) z.onclick = () => { const w = S.razeWhy(k); if (w) { toast(w); return shakeE(z); } if (!z.dataset.y) { z.dataset.y = 1; z.textContent = '确认拆除'; return; } const p = G.yard.pos(k), g = S.raze(k); if (!g) return; bdOff(); G.yard.dust(p[0], p[1], 22, 80, 1.3); snd.thud?.(300); toast('已拆除' + (Object.keys(g).length ? '：' + Object.entries(g).map(([q, v]) => `${GN[q]} +${num(v)}`).join('　') : '')); refresh(); G.save?.(); }; const v = $('.mv_', bd); if (v) v.onclick = () => { bdOff(); place(k, lv, 1); }; if (job) hands(bd, job, re); if (k === 'farm') plantMode(bd, re);
   };
   const start = (k, i, L) => { const w = S.build(k, i, L); if (w) { toast(w); return false; } snd.build?.(); pv = null; bdOff(); refresh(); return true; };
   // 正在盖的：换工人、加人、撤人
@@ -28,16 +29,111 @@ export const initCamp = () => {
   P.site = site; P.info = info; P.at = k => { if (k === 'cook') { const q = box(...KIT); return [q.x + q.w / 2, q.y + q.h * .62]; } const r = k === 'farm' ? null : rectOf(k); if (r) return scr((r[0] + r[2]) / 2, r[3]); const g = G.yard.sign(); return g ? scr(g[0], g[1] + 52) : scr(...at(...PLOTS[1])); };
   // 从目标点过来：没盖的拉出建造架，盖了的、正在盖的打开它那扇小窗
   P.want = k => { if (k === 'cook') { /* 镜头停稳了再开，不然卡片落不到伙房边上 */ const w = (q, n) => { const x = box(...KIT).x; if (Math.abs(x - q) < 1 || n > 60) kitchen(); else setTimeout(() => cur === 'camp' && w(x, n + 1), 60); }; return w(1e9, 0); } if (S.upOf(k)) return site(k); if (S.bLv(k) || BLD[k].fix) return info(k); P.shelf(true); const b = $(`.its [data-k="${k}"]`, P.e); if (b) b.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(1.7)' }, { filter: 'brightness(1)' }], { duration: 700, delay: 250, iterations: 2 }); };
-  const crops = i => { const p = S.plots[i], left = c => { const q = Math.max(1, Math.ceil((c === p.c ? 1 - p.g : 1) * CROP[c].t / Math.max(.05, S.growSpd(c)))); return q; }; open_ = () => crops(i); const q = PLOTS[i], a = scr(...at(q[0] - 50, q[1])), b = scr(...at(q[0] + 50, q[1])); bdAt(b[0] + 700 > 1580 ? a[0] - 372 : b[0] + 372, a[1] - 190); const n = S.nextOf('farm');
-    const bd = put(680, `<h3>${p.c ? CROP[p.c].n : '空地'}<small>${p.c ? `约 <span class="n">${left(p.c)}</span> 夜后成熟` : ''}</small>${n && !S.upOf('farm') ? '<button class="b2 up_">菜地升级</button>' : ''}</h3><div class="sd">${Object.keys(CROP).filter(c => S.seeds.includes(c)).map(c => { const f = S.fitOf(c); return `<button data-c="${c}" class="${p.c === c ? 'on' : ''} ${f ? '' : 'lk'}" data-t="txt:${CROP[c].n}|成熟：约 ${left(c)} 夜|产量：+${Math.round(S.yieldOf(c))}|库存：${Math.floor(S.larder[c] || 0)} / ${num(S.larCap)}|菜肴：${CROP[c].dish}|${CROP[c].d}${f > 1 ? '|当季：产量 +40%' : f ? '' : '|本季无法种植'}">${im('f_' + c)}<b>${CROP[c].n}</b><small>${f ? `<span class="n">${left(c)}</span> 夜${f > 1 ? '<em>当季</em>' : ''}` : '非当季'}</small></button>`; }).join('')}</div><div class="tgl_"><button class="${S.auto.plant ? 'on' : ''}" data-t="txt:自动种植|空地自动种上当季作物"><i></i>自动种植</button><button class="all_">全部种植此作物</button></div>${hand_('菜地')}`);
-    const x = $('.up_', bd); if (x) x.onclick = () => info('farm'); $$('.sd button', bd).forEach(b => b.onclick = () => { const c = b.dataset.c; if (b.classList.contains('lk')) return shakeE(b); if (S.plant(i, c)) { snd.buy?.(); G.yard.dust(...at(...q), 6, 30, .6); } bdOff(); hintOff(); }); const [t, all] = $$('.tgl_ button', bd); t.onclick = () => { S.auto.plant = S.auto.plant ? 0 : 1; crops(i); }; all.onclick = () => { if (!p.c) return toast('选择作物'); let m = 0; for (let j = 0; j < 14; j++) if (S.plant(j, p.c)) { m++; G.yard.dust(...at(...PLOTS[j]), 3, 30, .6); } toast(m ? `${m} 块地已改种${CROP[p.c].n}` : '已全部种植'); }; hands(bd, '菜地', () => crops(i)); };
-  // 伙房：能种的菜都列出来，食材写在菜底下，点一道就做那道，再点一下取消。没派鼠不开伙。做几份、供几只都问 cookPlan
-  const DISH = { wheat: 'f_d_bread', tomato: 'f_d_tomegg', pumpkin: 'f_s_pump', carrot: 'f_d_carrot', cabbage: 'f_d_cabbage' }, next = () => S.phase === 'night' ? '明晚' : '今晚', cooked = () => { if (!S.seated('伙房').length) return '<span class="no" data-t="txt:缺少烹饪人员|食材直接食用：2 份抵 1 份口粮|无菜肴效果">缺少烹饪人员</span>'; const P = S.cookPlan(); return P.M.map(c => CROP[c].dish).join('、') || '<span class="no">食材不足</span>'; };
-  // 几只吃得上、一天做几份、一天吃几份
-  const feed = () => { if (!S.seated('伙房').length) return ''; const P = S.cookPlan(), N = S.rats.filter(r => !r.out).length, n = Math.round(P.k * N); return `${P.M.length ? row('供应', `<span class="${n < N ? 'no' : ''}" data-t="txt:供应|菜肴效果按供应比例计算">${n} / ${N} 只</span>`) : ''}${row('每日制作', `<span data-t="txt:每日制作|制作上限：${num(S.cookN)} 份|每份食材可做：${S.cookK.toFixed(2)} 份口粮">口粮 +${num(P.n)}</span>`)}`; };
-  const kitchen = () => { open_ = kitchen; const q = box(...KIT); bdAt(q.x + q.w / 2, q.y + q.h + 12); const has = c => S.larder[c] || 0, short = c => S.dishCan(c) < S.dishMin, few = (c, i) => has(i) / mixOf(c)[i] * S.cookK < S.dishMin, L = Object.keys(CROP).filter(c => S.seeds.includes(c) || has(c) >= 1), last = [S.dish, S.dish2].filter(Boolean).map(c => CROP[c].dish).join('、'), day = Math.max(1, Math.min(S.eatN(), S.cookN || Infinity));
-    const bd = put(L.length > 4 ? 620 : 500, `<h3>伙房<small>${last ? `${S.phase === 'night' ? '今晚' : '昨晚'}：${last}` : ''}</small></h3>${L.length ? `<div class="sd ds" style="--n:${Math.min(5, L.length)}">${L.map(c => { const I = Object.keys(mixOf(c)), n = S.dishCan(c) / day; return `<button data-c="${c}" class="${S.dishW === c ? 'on' : ''} ${short(c) ? 'sh' : ''}" data-t="txt:${CROP[c].dish}|${CROP[c].d}|${I.map(i => `${ingN(i)}：${Math.floor(has(i))} / ${num(S.larCap)}`).join('|')}|可用：${n < 1 ? '不足 1 天' : `约 ${num(Math.floor(n))} 天`}">${im(DISH[c] || 'f_' + c)}<b>${CROP[c].dish}</b><small>${CROP[c].d}</small><i>${I.map(i => `<span class="${few(c, i) ? 'no' : ''}">${im('f_' + i)}<span class="n">${num(Math.floor(has(i)))}</span></span>`).join('')}</i></button>`; }).join('')}</div>` : '<p class="dim">没有食材</p>'}${L.length ? row(next(), cooked()) + feed() : ''}${row('每日消耗', `口粮 −${eatTx()}`)}${hand_('伙房')}`);
-    $$('.ds button', bd).forEach(b => b.onclick = () => { const c = b.dataset.c; if (S.dishW !== c && short(c)) { shakeE(b); return toast(`${ingN(Object.keys(mixOf(c)).find(i => few(c, i)) || c)}不足`); } S.dishW = S.dishW === c ? '' : c; hintOff(); snd.click?.(); kitchen(); }); hands(bd, '伙房', kitchen); };
+  const mode = key => {
+    const auto = !!S.auto[key], farm = key === 'plant', name = farm ? '种植' : '做菜';
+    const tips = farm ? '自动按季节、库存和伙食需求选种|手动在收获后续种指定作物|点作物切换为手动' : '自动优先补足分餐所需的菜|手动可指定 ' + S.menuSize + ' 道菜，缺料时等待|点菜品切换为手动';
+    return `<button class="food-mode${auto ? '' : ' off'}" data-mode="${+!auto}" aria-pressed="${auto}" data-t="txt:${name}方式|${tips}" data-s="l">
+      <span class="sw_">${im('sw1', 'a')}${im('sw0', 'z')}</span><b>${auto ? '自动' : '手动'}${name}</b></button>`;
+  };
+  const plantMode = (bd, re) => {
+    const b = $('.food-mode', bd);
+    if (b) b.onclick = () => { S.setPlantAuto(+b.dataset.mode); hintOff(); snd.click?.(); re(); };
+  };
+  const cols = n => n < 6 ? n : Math.ceil(n / 2);
+  const crops = i => { const p = S.plots[i], left = c => { const q = Math.max(1, Math.ceil((c === p.c ? 1 - p.g : 1) * CROP[c].t / Math.max(.05, S.growSpd(c)))); return q; }; open_ = () => crops(i); const q = PLOTS[i], a = scr(...at(q[0] - 50, q[1])), b = scr(...at(q[0] + 50, q[1])); const n = S.nextOf('farm');
+    const columns = cols(S.seeds.length), w = Math.max(466, 68 + 120 * columns);
+    bdAt(b[0] + w > 1580 ? a[0] - w / 2 : b[0] + w / 2, a[1] - 190);
+    const bd = put(w, `<h3>${p.c ? CROP[p.c].n : '空地'}<small>${p.c ? `约 <span class="n">${left(p.c)}</span> 夜后成熟` : ''}</small>${mode('plant')}</h3>
+      <div class="sd plots-pick" data-plot="${i}" data-crop="${p.c}" style="--n:${columns}">${S.seeds.map(c => { const f = S.fitOf(c); return `<button data-c="${c}" class="${p.c === c ? 'on' : ''} ${f ? '' : 'lk'}" data-t="txt:${CROP[c].n}|成熟：约 ${left(c)} 夜|产量：+${Math.round(S.yieldOf(c))}|库存：${Math.floor(S.larder[c] || 0)} / ${num(S.larCap)}|菜肴：${CROP[c].dish}|${CROP[c].d}${f > 1 ? '|当季：产量 +40%' : f ? '' : '|本季无法种植'}">${im('f_' + c)}<b>${CROP[c].n}</b><small>${f ? `<span class="n">${left(c)}</span> 夜${f > 1 ? '<em>当季</em>' : ''}` : '非当季'}</small></button>`; }).join('')}</div>
+      <div class="plant-actions">${p.c ? `<div class="growth"><span>生长</span><i class="tape" style="--p:${p.g * 100}%"></i><b class="n">${Math.floor(p.g * 100)}%</b></div>` : ''}
+      ${n && !S.upOf('farm') ? '<button class="lnk up_">菜地升级</button>' : ''}
+      <button class="b2 all_" ${p.c ? '' : 'hidden'}>${p.c ? '全部种' + CROP[p.c].n : '全部种植'}</button></div>${hand_('菜地')}`);
+    const x = $('.up_', bd); if (x) x.onclick = () => info('farm'); $$('.sd button', bd).forEach(b => b.onclick = () => { const c = b.dataset.c; if (b.classList.contains('lk')) return shakeE(b); S.setPlantAuto(false); if (S.plant(i, c)) { snd.buy?.(); G.yard.dust(...at(...q), 6, 30, .6); } crops(i); hintOff(); }); plantMode(bd, () => crops(i)); $('.all_', bd).onclick = () => { if (!p.c) return toast('选择作物'); S.setPlantAuto(false); let m = 0; for (let j = 0; j < 14; j++) if (S.plant(j, p.c)) { m++; G.yard.dust(...at(...PLOTS[j]), 3, 30, .6); } crops(i); toast(m ? `${m} 块地已改种${CROP[p.c].n}` : '已全部种植'); }; hands(bd, '菜地', () => crops(i)); };
+  const next = () => S.phase === 'night' ? '明晚' : '今晚';
+  const qty = n => n < .05 && n > 0 ? '<0.1' : String(+n.toFixed(1));
+  const cooked = (plan = S.cookPlan()) => {
+    if (!S.cookN) return '<span class="no">缺少烹饪人员</span>';
+    if (!S.auto.cook && !S.dishW) return '请点选菜品';
+    if (!plan.M.length && S.amountOf('food') >= S.capR('food') + S.eatN()) return '<span class="no">食物仓已满</span>';
+    return plan.M.map(c => `${dishName(c)} ×${qty(plan.made[c])}`).join('、') || '<span class="no">食材不足</span>';
+  };
+  const feed = () => row('每日消耗', eatTx() + ' 份') + row('成菜 / 干粮', qty(S.dishSum) + ' / ' + qty(S.res.food));
+  // 饭单用铅笔圈选，前线、后勤分开留菜。
+  const pen = '<svg viewBox="0 0 58 36" aria-hidden="true"><path d="M44 5C25 0 3 8 3 20C3 31 25 35 42 30C60 25 60 6 34 4C21 3 11 8 8 12"/></svg>';
+  const dietRow = (group, label, diners) => {
+    const L = diners.filter(d => d.group === group), short = L.filter(d => d.left > 1e-7).length;
+    const low = L.filter(d => d.mor < moraleNeed(d.r));
+    const forecast = low.slice(0, 5).map(d => d.r.n + '：差 ' + (moraleNeed(d.r) - d.mor) + ' 格');
+    if (low.length > 5) forecast.push('另有 ' + (low.length - 5) + ' 只未达标');
+    const served = {};
+    for (const d of L) for (const [c, v] of Object.entries(d.items)) served[c] = (served[c] || 0) + v;
+    const dishes = Object.keys(served);
+    const foods = dishes.map(c => dishName(c) + ' ×' + qty(served[c]));
+    const rule = S.diet[group] < 0 ? '需求高的先分，同等需求看上餐缺口' : '优先分配' + GRADES[S.diet[group]] + '，缺货时用其他食物补足';
+    return `<div class="diet-row" data-group="${group}">
+      <b>${label}<small><span class="n">${L.length}</span> 只</small></b>
+      ${['自动', ...GRADES].map((name, i) => `<button data-grade="${i - 1}" aria-pressed="${S.diet[group] === i - 1}" data-t="txt:${label}伙食|${i ? '优先供应' + name + '|基础士气：' + TASTE[i - 1] + ' 格|缺货时用其他食物补足' : '自动分餐|需求高的先分好菜，同等需求先补上餐缺口'}">${pen}${name}</button>`).join('')}
+      <span class="dinner${short || low.length ? ' short' : ''}" data-t="txt:${next()}${label}伙食|${rule}|${foods.join('|') || '暂无供餐'}|${forecast.join('|') || (L.length ? '士气全部达标' : '无人用餐')}">${short ? short + ' 只吃不饱' : low.length ? low.length + ' 只士气不足' : dishes.map(dishName).join('、') || '—'}</span></div>`;
+  };
+  const kitchenKey = () => JSON.stringify([S.larder, S.dishes, S.res.food, S.auto.cook, S.season, S.cookN, S.eatN(), S.phase, S.campMorale(), S.diet, S.menuSize, S.dishFx('mor'), S.rats.map(r => [r.at, r.lv, r.mor, r.out, r.hurt])]);
+  let shownMeal = '';
+  const kitchen = () => {
+    open_ = kitchen; shownMeal = kitchenKey();
+    const q = box(...KIT); bdAt(q.x + q.w / 2, q.y + q.h + 12);
+    const plan = S.cookPlan(), { diners } = S.serve(plan), has = c => S.larder[c] || 0;
+    const seeds = S.seeds, stock = c => c === 'dry' ? S.res.food : S.dishes[c] || 0;
+    const shelves = GRADES.map(() => []);
+    for (const c of Object.keys(CROP)) {
+      if (seeds.includes(c) || has(c) || stock(c) || c === S.dishW || c === S.dishW2) shelves[GRADE[c]].push(c);
+    }
+    const compact = shelves[1].length < 3 && shelves[2].length < 4 && !shelves[3].length;
+    const targets = [S.dishW, S.dishW2].slice(0, S.menuSize).filter(Boolean);
+    const selected = S.auto.cook ? plan.M : targets;
+    const card = c => {
+      const dry = c === 'dry', ingredients = dry ? STAPLES : Object.keys(mixOf(c)), g = GRADE[c], can = S.dishCan(c);
+      const tip = [dishName(c), '库存：' + qty(stock(c)) + ' 份', '可做：' + qty(can) + ' 份',
+        ...(dry ? ['优先用库存多的主粮，可混用', '每份主粮可做 ' + +(DRY_YIELD * S.cookK).toFixed(3) + ' 份干粮'] : []),
+        ...ingredients.map(i => `${ingN(i)}：${qty(has(i))} / ${num(S.larCap)}`),
+        '每份士气：' + dishPoints(c, S.dishFx('mor')) + ' 格'];
+      if (dry) tip.push('探索队优先携带干粮');
+      else tip.push(GRADES[g] + '基础：' + TASTE[g] + ' 格', ...(S.dishFx('mor') ? ['调味：+1 格'] : []), CROP[c].d);
+      const on = selected.includes(c);
+      return `<button data-c="${c}" aria-pressed="${on}" class="${on ? 'on' : ''} ${can < 1e-7 ? 'sh' : ''}" data-t="txt:${tip.join('|')}">
+        ${im(DISH[c] || 'f_' + c)}<b${stock(c) >= 100 ? ' class="bulk"' : ''}>${dishName(c)}${stock(c) ? `<span class="n">×${qty(stock(c))}</span>` : ''}</b></button>`;
+    };
+    const cards = shelves.map((row, g) => {
+      if (!row.length) return '';
+      const count = row.reduce((n, c) => n + stock(c), 0);
+      return `<div class="dish-row">
+        <div class="dish-grade" data-t="txt:${GRADES[g]}|基础士气：${TASTE[g]} 格|成菜库存：${qty(count)} 份">${GRADES[g]}<small><span class="n">${qty(count)}</span> 份</small></div>
+        <div class="ds" role="group" aria-label="${GRADES[g]}">${row.map(card).join('')}</div>
+        ${g === 1 ? `<div class="ds dry-shelf">${card('dry')}</div>` : ''}</div>`;
+    }).join('');
+    const cooking = cooked(plan);
+    const bd = put(compact ? 614 : 736, `<div class="kitchen${compact ? ' compact' : ''}"><h3>伙房<small>食物 <span class="n">${qty(S.amountOf('food'))} / ${num(S.capR('food'))}</span>　每天吃 <span class="n">${eatTx()}</span> 份</small>${mode('cook')}</h3>
+      <div class="dish-shelves">${cards}</div>
+      <div class="meal-slip">${im('c_pin', 'pn')}
+        <div class="bill-head"><b>${next()}${plan.M.length > 1 ? '' : '菜单'}</b><span class="menu-plan n" data-t="txt:${next()}做菜|${cooking.replace(/<[^>]*>/g, '').split('、').join('|')}">${cooking}</span>
+          ${moraleOverview()}</div>
+        ${dietRow('wall', '前线', diners)}${dietRow('camp', '后勤', diners)}
+      </div>${hand_('伙房')}</div>`);
+    const update = () => { hintOff(); snd.click?.(); kitchen(); };
+    for (const b of $$('[data-mode]', bd)) b.onclick = () => { S.auto.cook = +b.dataset.mode; update(); };
+    for (const b of $$('[data-grade]', bd)) b.onclick = () => {
+      const group = b.parentNode.dataset.group;
+      if (S.diet[group] === +b.dataset.grade) return;
+      S.diet[group] = +b.dataset.grade; update();
+      const mark = $(`[data-group="${group}"] [aria-pressed=true] path`, bd);
+      mark.animate([{ strokeDashoffset: 160 }, { strokeDashoffset: 0 }], { duration: 240, easing: 'ease-out' });
+    };
+    for (const b of $$('.ds button', bd)) b.onclick = () => {
+      const c = b.dataset.c, list = S.auto.cook ? [] : targets;
+      if (list.includes(c)) list.splice(list.indexOf(c), 1);
+      else { if (list.length >= S.menuSize) list.shift(); list.push(c); }
+      [S.dishW = '', S.dishW2 = ''] = list; S.auto.cook = 0; update();
+    };
+    hands(bd, '伙房', kitchen);
+  };
   /* ---------- 架子 ---------- */
   const lift = 150, shelf = v => { up = v; P.lift = v ? lift : 0; shelfE.classList.toggle('on', v); $('.tg', P.e).classList.toggle('off', v); if (v) { bdOff(); items(); } }; P.shelf = shelf; pop(shelfE, () => shelf(false)); $('.tg', P.e).onclick = () => shelf(true); $('.cl', P.e).onclick = () => shelf(false);
   P.up = (i, h) => { const [a, b] = scr(...at(...PLOTS[i])), t = el('span', 'fl_', h); t.style.left = a + 'px'; t.style.top = b - 14 + 'px'; P.e.append(t); setTimeout(() => t.remove(), 1500); };
@@ -61,7 +157,20 @@ export const initCamp = () => {
   const poly = (i, c) => `<polygon class="${c}" points="${[[-48, -30], [48, -30], [48, 30], [-48, 30]].map(([a, b]) => scr(...at(PLOTS[i][0] + a, PLOTS[i][1] + b)).map(v => v.toFixed(1)).join()).join(' ')}"/>`; let osig = '';
   P.tick = dt => {
     if (pv && !bdOn()) { const p = pv; pv = null; p.g.remove(); if (cur === 'camp') shelf(true); } G.yard.hot = hot && hot.t === 'b' && !drag ? hot.k : '';
-    if ((slow -= dt) <= 0) { slow = .4; const s = ['wood', 'part', 'build', 'food'].map(have).join() + S.tripN + Object.keys(S.b).map(k => S.b[k]).join() + S.ups.map(u => u.k).join(); if (s !== sig) { sig = s; res(); if (up && !drag) items(); } }
+    if ((slow -= dt) <= 0) {
+      slow = .4;
+      if (bdOn()) {
+        const plot = $('.bd .plots-pick');
+        if (plot) {
+          const p = S.plots[+plot.dataset.plot];
+          if (p.c !== plot.dataset.crop) open_();
+          else if (p.c) {
+            $('.bd .growth i').style.setProperty('--p', p.g * 100 + '%');
+            $('.bd .growth b').textContent = Math.floor(p.g * 100) + '%';
+          }
+        } else if (open_ === kitchen && $('.bd .kitchen') && kitchenKey() !== shownMeal) kitchen();
+      }
+      const s = ['wood', 'part', 'build', 'food'].map(have).join() + S.tripN + Object.keys(S.b).map(k => S.b[k]).join() + S.ups.map(u => u.k).join(); if (s !== sig) { sig = s; res(); if (up && !drag) items(); } }
     const A = S.ups, key = A.map(u => u.k + u.lv + ':' + u.cr).join(); if (tms.dataset.k !== key) { tms.dataset.k = key; tms.innerHTML = A.map(u => `<button class="tm" data-k="${u.k}"><span class="cr">${u.cr.length ? u.cr.map(i => face(i)).join('') : '<i class="e">+</i>'}</span><p><b>${nmOf(u.k)}${u.lv > 1 ? ` ${u.lv} 级` : ''}</b><span class="n"></span></p><span class="tp">${im('c_tapec')}<i class="tape"></i></span></button>`).join(''); $$('.tm', tms).forEach(b => b.onclick = () => { hintOff(); site(b.dataset.k); }); }
     let wn = 0; A.forEach((u, i) => { const e = tms.children[i]; let x, y; if (u.k === 'wall') { x = 1440; y = 196 + 96 * wn++; } else if (u.k === 'farm') { const N = G.yard.nextP(); [x, y] = scr(...at(PLOTS[N[0]][0], PLOTS[N[0]][1] + 40)); } else { const p = G.yard.pos(u.k), r = rectOf(u.k); if (!p) return; [x, y] = scr(p[0], Math.max(r ? r[3] * .5 + r[1] * .5 : 0, p[1] + (BLD[u.k].S === 'L' ? u.lv > 1 ? 150 : 102 : 70))); } x = clamp(x, 190, 1500 + OX); y = Math.max(y, (x < 400 - OX ? 262 : 196) - OY);        // 别压着上头的目标、天色条、材料
       const t = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; if (e.t_ !== t) e.style.transform = e.t_ = t; const p = ((1 - u.left / u.w) * 100).toFixed(1); if (e.p_ !== p) { e.p_ = p; $('.tape', e).style.setProperty('--p', p + '%'); } { const s = $('p span', e), t = u.cr.length ? tim(S.upT(u)) : '缺少鼠鼠'; if (s.textContent !== t) { s.textContent = t; e.classList.toggle('lk', !u.cr.length); } } });
