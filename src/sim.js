@@ -56,11 +56,11 @@ export class Sim {
     this.cap = CAP0; this.capM = MAX; this.capK = 1; this.capFix = 0; this.shells = []; this.logs = []; this.birds = []; this.tops = []; this.queue = []; this.pools = []; this.gasQ = []; this.el = []; this.acid = []; this.hurl = []; this.subs = []; this.lures = []; this.planes = []; this.marks = []; this.doz = []; this.craters = []; this.rally = this.rapid = this.hoseT = 0; this.spawnX = 1430; this.viewR = 1290;
     this.lights = [0, 1].map(k => ({ k, x: 300 + k * 700, y: 60, tx: 300 + k * 700, ty: 60, gx: 300 + k * 700, gy: 60, vx: 0, vy: 0, tt: 0, id: -1, r: 95, hot: 0 })); this.myInit(); this.light = this.lights[0]; this.lumT = 0; this.markT = 0; this.markX = 0;
     this.night = 1; this.best = 0; this.phase = 'day'; this.pt = 0; this.kills = 0; this.gunK = {}; this.wp = '';        /* gunK：每样武器一共打死几只（武器图鉴）；wp：眼下是哪样在打 */ this.wall = 0; this.adv = 1; this.lose2 = 0; this.playT = 0; this.kd = new Uint8Array(MAX); this.bt = new Float32Array(MAX); this.own = [this.kd, this.bt]; this.cols.push(...this.own);        /* own 不在 wasm 那块内存里，重排的时候自己挪 */
-    this.sup = {}; this.deck = ['log']; this.boss = null; this.bossN = 0; this.bossQ = []; this.bossK = 0; this.eN = 0; this.cd = {};
+    this.sup = {}; this.deck = []; this.boss = null; this.bossN = 0; this.bossQ = []; this.bossK = 0; this.eN = 0; this.cd = {};
     this.slots = SLOTS.map((q, i) => ({ y: 0, ...q, i, x: ROWX[q.row], z0: q.z, g: null, G: null, type: null, am: 0, kills: 0, r: null, lds: [null, null], ldr: null, K: null, hot: 0 })); for (const s of this.slots) this.idle(s);
     this.fslots = FSLOTS.map((s, i) => ({ ...s, i, type: null, lv: 0, cd: 0, armed: 1, on: 0 }));
     this.over = 0; this.pile = 0; this.pileMax = 0; this.surge = 0; this.surgeT = 3; this.sunX = 9999; this.losses = 0; this.alive = 0; this.inc = 0; this.incR = 0;
-    this.bellInit(); this.setNight(); this.stockInit(); this.shopInit(); this.labInit(); this.siteInit(); this.scoutInit(); this.wallH = wallHOf(0); this.plan = nightPlan(1); this.vol = this.rain = this.trT = 0; this.autoSh = 1; this.myAuto = 1; this.foe = {}; this.foeNew = 0; this.autoSk = 1; this.autoP = 1; this.wxInit(); this.ratStart(); this.tune(); this.dayLen = this.dayOf(); this.overMax = 3;
+    this.bellInit(); this.setNight(); this.stockInit(); this.initDefense(); this.shopInit(); this.labInit(); this.siteInit(); this.scoutInit(); this.wallH = wallHOf(0); this.plan = nightPlan(1); this.vol = this.rain = this.trT = 0; this.autoSh = 1; this.myAuto = 1; this.foe = {}; this.foeNew = 0; this.autoSk = 1; this.autoP = 1; this.wxInit(); this.ratStart(); this.tune(); this.dayLen = this.dayOf(); this.overMax = 3;
     for (const k in this) if (Object.hasOwn(this, k) && typeof Sim.prototype[k] === 'function') throw new Error('数据盖住了同名的函数：' + k);
   }
   emit(t, o) { if (this.ev.length < 900) this.ev.push(Object.assign({ t }, o)); }
@@ -133,7 +133,9 @@ export class Sim {
   get foesLeft() { let n = this.alive; for (const q of this.queue) n += Math.max(0, q.n); return this.phase === 'night' && !this.horde ? n + this.plan.H : n; }
   setCap(k = this.capK) { this.capK = k; this.cap = this.capFix || Math.min(this.capM, capOf(this.night, k)); }
   replan() { this.plan = nightPlan(this.night); }
-  startNight() { this.nightAt = this.t; this.enDusk(); this.eat(); this.pt = 0; this.phase = 'night'; this.setCap(); this.plan = nightPlan(this.night); this.partK = partNight(this.hourN) * (this.adv ? 1 : .8) / this.plan.all; if (this.dusk) this.plan.small.shift(); this.dusk = 0; this.bell = this.horde = false; this.clr = this.over = this.dent = 0; this.holdNight(); this.pileMax = 0; this.sunX = 9999; this.nk = this.kills; this.ratNight(); this.bossNight(); this.wxNight(); this.emit('night', { n: this.night }); }
+  startNight() { this.nightAt = this.t; this.enDusk(); this.eat(); this.pt = 0; this.phase = 'night'; this.setCap(); this.plan = nightPlan(this.night); this.partK = partNight(this.hourN) * (this.adv ? 1 : .8) / this.plan.all; if (this.dusk) this.plan.small.shift(); this.dusk = 0; this.bell = this.horde = false; this.clr = this.over = this.dent = 0; this.holdNight(); this.pileMax = 0; this.sunX = 9999; this.nk = this.kills;
+    for (const k in this.cd) if (this.cd[k] === Infinity) this.cd[k] = 0;
+    this.ratNight(); this.bossNight(); this.wxNight(); this.emit('night', { n: this.night }); }
   // 清理战场和结算胜负分开，离线中断的夜战不算赢也不算输。
   clearBattle(keepBodies) {
     this.musEnd(); this.phase = 'day'; this.pt = 0; this.over = this.dusk = this.dent = this.gone = 0; this.brZ = -1; this.sunX = 9999;

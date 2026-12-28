@@ -1,3 +1,4 @@
+import { spreadLane } from './defense.js';
 // 枪炮怎么打，打在身上是什么样。挂在 Sim 上用。数据在 arms.js，单位是真的：一米 22。
 // 丧尸 100 血，不随夜数涨。子弹：留在身子里的能量（焦耳）除以 13 是伤害，再看能穿几只。
 // 爆炸分两样。冲击波看比例距离 Z = 离炸点几米 / 装药（公斤 TNT）的立方根，地面爆炸的超压：Z 1.25 以内上千千帕，身子当场碎；2.6 以内一百七十千帕往上，断肢、掀飞，活不了；3.6 以内八十千帕，内伤；6.5 以内还有二三十千帕，站不住，往外倒一圈。
@@ -452,11 +453,32 @@ export const Fire = {
     for (let k = 0; k < 60 && s.fu >= 1; k++) { const i = (rand() * this.n) | 0; if (i >= this.n) break; if (this.onDeck(i) || this.burn[i] > 1 || this.st[i] && !F.ash) continue; const ax = this.sx(i) - mx, ay = this.sy(i) - my, t = ax * s.dx + ay * s.dy; if (t < 8 || this.x[i] > s.range || Math.abs(ax * s.dy - ay * s.dx) > (14 + t * .15) * s.wide) continue; if (this.st[i]) { s.fu -= .3; this.ignite(i, 10, .004, s.i + 1); this.life[i] = Math.min(this.life[i], this.ct[i] + rr(1, 1.7)); continue; } s.fu--; this.ignite(i, A.dps * (F.ash && this.tum[i] > 0 ? 3 : 1), .006, s.i + 1); }        // 焚化：躺着的尸体、倒在地上的都烧光，尸堆矮下去，唤尸者也叫不醒
   },
   // ---------- 技能 ----------
-  rollLog(n = 5) {
-    const dmg = 260; for (let k = 0; k < n; k++) { const zc = clamp([.2, .53, .83][k % 3] + rr(-.05, .05), .18, .84); this.logs.push({ x: -14, y: this.wallH + 22, z: zc, hl: .185, wait: k * .2 + (k / 3 | 0) * .55 + rr(0, .06), vx: rr(215, 270), vy: rr(120, 180), r: rr(15.5, 18.5), rot: rr(0, 6), yaw: rr(-.07, .07), vyaw: rr(-.12, .12), t: 0, dmg, fire: 0, v: k & 1, rest: 0 }); }
-    this.emit('log', { n }); return true; },
-  rollDrum(n = 3) { for (let k = 0; k < n; k++) this.logs.push({ drum: 1, x: -14, y: this.wallH + 16, z: [.2, .5, .8, .35, .65, .5][k % 6] + rr(-.05, .05), hl: .075, wait: k * .38, vx: rr(190, 330), vy: rr(90, 170), r: 12, rot: rr(0, 6), yaw: 0, vyaw: rr(-.1, .1), t: 0, dmg: 160, v: 0, rest: 0 }); this.emit('log', { n: 2 }); return true; },
-  burst(L) { const l = clamp((L.z * LANES) | 0, 0, LANES - 1); this.pools.push({ x: L.x, z: L.z, r: 78, t: 0, T: 15 * this.wk.fire, c: 'fire' }); this.bang(L.x, this.topAt(l, L.x) * .8 + 8, L.z, .16, 0, 'fire', { inc: .9 }, .9); this.emit('pool', { x: L.x, y: L.y, z: L.z, r: 78 }); },
+  rollLog(n = 1, z = .5, giant = false) {
+    const hoop = !giant && this.plans.hoop, light = !giant && this.plans.lightLog;
+    const dmg = giant ? 390 : hoop ? 338 : 260, hl = giant ? .275 : .185;
+    for (let k = 0; k < n; k++) {
+      this.logs.push({ x:-14, y:this.wallH+22, z:spreadLane(z,k,n,hl), hl, wait:k*.2+rr(0,.06),
+        vx:rr(215,270), vy:rr(120,180), r:giant ? 25 : rr(15.5,18.5), rot:rr(0,6), yaw:rr(-.07,.07),
+        vyaw:rr(-.12,.12), t:0, dmg, giant, hoop, light, fire:0, v:k&1, rest:0 });
+    }
+    this.emit('log', {n}); return true;
+  },
+  rollDrum(n = 1, z = .5) {
+    for (let k = 0; k < n; k++) {
+      this.logs.push({ drum:1, x:-14, y:this.wallH+16, z:spreadLane(z,k,n,.09), hl:.075,
+        wait:k*.38, vx:rr(190,330), vy:rr(90,170), r:12, rot:rr(0,6), yaw:0, vyaw:rr(-.1,.1),
+        t:0, dmg:160, v:0, rest:0, gel:this.plans.gel, pressure:this.plans.pressure });
+    }
+    this.emit('log', {n}); return true;
+  },
+  burst(L) {
+    const l = clamp((L.z * LANES) | 0, 0, LANES - 1);
+    const r = L.gel ? 62.4 : L.pressure ? 93.6 : 78;
+    const weather = this.wk.fire, T = L.gel ? 21 * Math.max(weather, (1+weather)/2) : (L.pressure ? 9 : 15) * weather;
+    this.pools.push({x:L.x, z:L.z, r, t:0, T, c:'fire'});
+    this.bang(L.x, this.topAt(l,L.x)*.8+8, L.z, L.pressure ? .256 : .16, 0, 'fire', {inc:.9}, .9);
+    this.emit('pool', {x:L.x, y:L.y, z:L.z, r});
+  },
   topIn(L, x) { let a = 0, c = 0; for (let l = Math.max(0, Math.floor((L.z - L.hl) * LANES)); l <= Math.min(LANES - 1, Math.floor((L.z + L.hl) * LANES)); l++) { a += this.topAt(l, x); c++; } return c ? a / c : 0; },
   logStep(dt) {
     for (let k = this.logs.length - 1; k >= 0; k--) {
@@ -465,7 +487,7 @@ export const Fire = {
       L.vy -= GRAV * .62 * dt; L.x += L.vx * dt; L.y += L.vy * dt; L.yaw += L.vyaw * dt; const av = this.topIn(L, L.x), fl = (L.x < 4 ? this.wallH : av * .72) + L.r * .92;
       if (L.y < fl) { const imp = -L.vy; if (L.drum && L.x > 10 && (imp > 130 || L.t > 1.6)) { this.burst(L); this.logs.splice(k, 1); continue; } L.y += (fl - L.y) * .6; if (imp > 130) { this.emit('thud', { x: L.x, y: fl - L.r, z: L.z, p: imp, log: 1 }); L.vyaw = rr(-.5, .5) * Math.min(1, imp / 500); } L.vy = imp > 130 ? imp * rr(.22, .36) : 0; const sl = (this.topIn(L, L.x - 16) - this.topIn(L, L.x + 16)) / 32; L.vx += clamp(sl, -.25, 1.6) * 1250 * dt; L.w = L.vx / L.r; if (av < 14 && L.x > 10) L.vx *= .9955; }
       L.vx = Math.min(L.vx, 640); L.w = L.w === undefined ? 8 : L.w; L.rot += L.w * dt; const R = L.r + 9;
-      for (let i = 0; i < this.n; i++) { const dx = this.x[i] - L.x; if (dx > R + 8 || dx < -R) continue; const dy = this.y[i] - L.y; if (dy > R || dy < -R - 12) continue; const dz = this.z[i] - L.z; if (dz > L.hl + .03 || dz < -L.hl - .03 || dx * dx + dy * dy > (R + 5) * (R + 5)) continue; if (this.hit[i] > .75 && !this.st[i]) continue; const v = Math.max(120, L.vx), up = dy > -4, was = this.st[i]; this.fl[i] = up ? .55 : .3; this.tum[i] = GU + rr(.5, 1.2); this.hurt(i, L.dmg * (v / 380), 'log', 0, 0); const j = Math.min(1, this.im[i] * 1.1); if (up && rand() < .75) { this.vx[i] = v * rr(.7, 1.5) * j; this.vy[i] = rr(140, 430) * j; } else { this.vx[i] += v * .4 * j; this.vy[i] += rr(-30, 60); } if (!was) L.vx *= this.im[i] < .3 ? .88 : .9975; }
+      for (let i = 0; i < this.n; i++) { const dx = this.x[i] - L.x; if (dx > R + 8 || dx < -R) continue; const dy = this.y[i] - L.y; if (dy > R || dy < -R - 12) continue; const dz = this.z[i] - L.z; if (dz > L.hl + .03 || dz < -L.hl - .03 || dx * dx + dy * dy > (R + 5) * (R + 5)) continue; if (this.hit[i] > .75 && !this.st[i]) continue; const v = Math.max(120, L.vx), up = dy > -4, was = this.st[i]; this.fl[i] = up ? .55 : .3; this.tum[i] = GU + rr(.5, 1.2); this.hurt(i, L.dmg * (v / 380) * (L.light && this.im[i] < .3 ? .65 : 1), 'log', 0, 0); const j = Math.min(1, this.im[i] * 1.1); if (up && rand() < .75) { this.vx[i] = v * rr(.7, 1.5) * j; this.vy[i] = rr(140, 430) * j; } else { this.vx[i] += v * .4 * j; this.vy[i] += rr(-30, 60); } if (!was) L.vx *= this.im[i] < .3 ? (L.hoop ? .94 : .88) : .9975; }
       if ((L.t > .8 && L.vx < 46) || L.t > 9) { L.rest = .001; this.emit('logend', { x: L.x, y: L.y, z: L.z }); } if (L.x > this.spawnX + 60) this.logs.splice(k, 1);
     }
   },

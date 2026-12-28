@@ -4,7 +4,7 @@ import { SLEN } from './weather.js';
 import { dietGrade } from './meals.js';
 import { existingLand } from './placement.js';
 import { CLEAR } from './lot.js';
-const KEYS = ['landLevel', 'night', 'best', 'adv', 'lose2', 'lostAt', 'wall', 'playT', 'kills', 'gunK', 'losses', 'res', 'got', 'inv', 'iuid', 'amk', 'frag', 'auto', 'made', 'madeN', 'jobs', 'jid', 'cur', 'cur2', 'pts', 'lackB', 'b', 'at_', 'lotXY', 'ups', 'plots', 'hens', 'larder', 'dishW', 'dishW2', 'dishes', 'diet', 'hungry', 'rawN', 'rats', 'ruid', 'guests', 'visitProgress', 'visitMiss', 'welcomed', 'hiredN', 'oldMap', 'mods', 'shopSite', 'guideV', 'milestones', 'folk', 'folkQ', 'folkT', 'townN', 'me', 'sqs', 'kn', 'stk', 'exp', 'jumped', 'clue', 'lostR', 'tripN', 'cyc', 'cycT', 'guardDelay', 'known1', 'newP', 'supW', 'deck', 'cd0', 'bossN', 'bossQ', 'bossK', 'foe', 'gdone', 'opd', 'truck', 'truckT', 'truckL', 'truckExit', 'cropN', 'wx', 'autoSh', 'myAuto', 'autoSk', 'autoP', 'noSci', 'bigN', 'spk', 'tip'];
+const KEYS = ['deviceStock', 'deviceTarget', 'volley', 'plans', 'landLevel', 'night', 'best', 'adv', 'lose2', 'lostAt', 'wall', 'playT', 'kills', 'gunK', 'losses', 'res', 'got', 'inv', 'iuid', 'amk', 'frag', 'auto', 'made', 'madeN', 'jobs', 'jid', 'cur', 'cur2', 'pts', 'lackB', 'b', 'at_', 'lotXY', 'ups', 'plots', 'hens', 'larder', 'dishW', 'dishW2', 'dishes', 'diet', 'hungry', 'rawN', 'rats', 'ruid', 'guests', 'visitProgress', 'visitMiss', 'welcomed', 'hiredN', 'oldMap', 'mods', 'shopSite', 'guideV', 'milestones', 'folk', 'folkQ', 'folkT', 'townN', 'me', 'sqs', 'kn', 'stk', 'exp', 'jumped', 'clue', 'lostR', 'tripN', 'cyc', 'cycT', 'guardDelay', 'known1', 'newP', 'supW', 'deck', 'cd0', 'bossN', 'bossQ', 'bossK', 'foe', 'gdone', 'opd', 'truck', 'truckT', 'truckL', 'truckExit', 'cropN', 'wx', 'autoSh', 'myAuto', 'autoSk', 'autoP', 'noSci', 'bigN', 'spk', 'tip'];
 export const Save = {
   save() { const o = { v: 22, at: Date.now(), done: [...this.done], f: this.fslots.map(s => [s.type, s.lv]), sk: this.slots.map(s => Math.round(s.kills)), si: this.rats.filter(r => r.si !== undefined).map(r => [r.id, r.si]) }; for (const k of KEYS) if (this[k] !== undefined) o[k] = this[k];
     // 胜负已定、过场还没播完时关页，读档时补上这一次天亮结算。
@@ -12,6 +12,8 @@ export const Save = {
     return o; },
   load(d) {
     for (const k of KEYS) if (d[k] !== undefined && k !== 'wx') this[k] = d[k]; this.done = new Set(d.done); if (this.truck) this.done.add('vickers');        /* 12-27 有几个钟头卡车上不带图纸，那时候存的补上 */ d.f?.forEach((q, i) => { if (this.fslots[i]) { this.fslots[i].type = q[0]; this.fslots[i].lv = q[1]; } }); d.sk?.forEach((v, i) => { if (this.slots[i]) this.slots[i].kills = v; }); this._c = null; this.inv = this.inv.filter(q => GUN[q.g] || SUP[q.g]); for (const u of this.ups) if (!BLD[u.k] && u.k !== 'wall' && u.k !== 'land') this.ups = this.ups.filter(q => q !== u);
+    // 老存档的器械退回常驻栏，指挥技能仍按原顺序装备。
+    this.deck = this.deck.filter(k => k !== 'log' && k !== 'drum');
     // 旧卡车机枪维修单撤掉除锈加时，保留原下单时的工匠加成和已经完成的工时。
     for (const it of this.inv) if (it.seized) {
       const j = this.jobs.find(j => j.k === 'fix' && j.u === it.u);
@@ -27,6 +29,7 @@ export const Save = {
     this.lotXY = { ...d.lotXY };
     this.guideV = d.guideV || 1;
     this.milestones = d.milestones || {};
+    if (this.bLv('shop')) this.milestones.devices = 1;
     this.at_ = {...this.at_};
     this.mods = d.mods || {};
     this.shopSite = d.shopSite || 'shop';
@@ -65,7 +68,7 @@ export const Save = {
     if (!Number.isFinite(sec) || sec < 90 || this.intro) return null;
     const T = Math.min(sec, 8 * 3600), leftBattle = this.phase !== 'day' || !!this.dusk;
     if (leftBattle) this.leaveBattle();
-    const was = { ...this.res, food: this.amountOf('food') }, n0 = this.rats.length, v0 = this.guests.length, g0 = { ...this.made }, D = new Set(this.done), push = this.adv; this.adv = 0; this.quiet = 1; let t = 0, aid = 0;
+    const was = { ...this.res, food: this.amountOf('food') }, n0 = this.rats.length, v0 = this.guests.length, g0 = { ...this.made }, D = new Set([...this.done, ...Object.keys(this.plans)]), push = this.adv; this.adv = 0; this.quiet = 1; let t = 0, aid = 0;
     const L = nightLen(this.hourN);
     // 清场慢四分之一个昼夜以内仍按原速掉落。再慢最多减半，后勤和小队不受影响。
     const guardTime = L + Math.min(L, Math.max(0, (this.guardDelay || 0) - L / 4));
@@ -80,11 +83,11 @@ export const Save = {
       this.ecoStep(d);
       if (this.cycT >= L) {
         this.cycT -= L;
-        this.enDusk(); aid += this.eat(protection);
+        this.enDusk(); this.stockLogs(); aid += this.eat(protection);
         this.offlineAmmo();
         this.cycH = L / 3600; this.scoutDay(); this.ratDay(true, protection); this.siteDay();
       }
     }
-    this.phase = 'day'; this.pt = 0; this.cyc0 = this.playT; this.adv = push; this.quiet = 0; this.ev.length = 0; const got = {}; for (const k in this.res) { const v = Math.round(this.amountOf(k) - was[k]); if (v) got[k] = v; } return { t: T, leftBattle, got, aid, rats: this.rats.length - n0, visits: this.guests.length - v0, done: [...this.done].filter(k => !D.has(k)), made: Object.keys(this.made).filter(k => this.made[k] > (g0[k] || 0)) };
+    this.phase = 'day'; this.pt = 0; this.cyc0 = this.playT; this.adv = push; this.quiet = 0; this.ev.length = 0; const got = {}; for (const k in this.res) { const v = Math.round(this.amountOf(k) - was[k]); if (v) got[k] = v; } return { t: T, leftBattle, got, aid, rats: this.rats.length - n0, visits: this.guests.length - v0, done: [...this.done, ...Object.keys(this.plans)].filter(k => !D.has(k)), made: Object.keys(this.made).filter(k => this.made[k] > (g0[k] || 0)) };
   },
 };

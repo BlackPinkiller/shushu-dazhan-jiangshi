@@ -2,10 +2,11 @@
 // W 装药折成 TNT 几公斤，N 有杀伤的破片几块，n 三档弹药各打几发，gap 两发隔几秒，wait 从叫到第一发落地（飞机是飞到头顶）几秒：小的来得快、大的让人等（12-26 她说都一样“反而没有那种感觉, 比如大招要更久一点, 小支援就来的快一点”），sx 横着散多开，big 炸起来多大（画面），cd 冷却（真的装填时间大约十分之一）
 // 加新型号：在那条线里插一行，图在 tools/paint/support.py 里画，重跑 tools/paint/icons.py。存档记的是 id
 import { GU, rand, rr, clamp, LANES, SHX, SHY } from './base.js';
+import { Defense, DEVICES } from './defense.js';
 export const SK_MAX = 3;       // 技能一回带三个；支援装备不占位置，有一件能用的就能叫
 // 单个的技能：第几小段会、用一次花什么材料
 // 守夜技能跟着城墙开：第几级开哪样，再高两级强一档
-export const SKW = { log: 1, rally: 2, flare: 3, drum: 4, lure: 5, glare: 6, hose: 7, rapid: 8, dozer: 9 }, SKC = { log: { wood: 6 }, drum: { fuel: 2 }, flare: { part: 4 }, lure: { part: 3 }, dozer: { fuel: 4 } };
+export const SKW = { rally: 2, flare: 3, lure: 5, glare: 6, hose: 7, rapid: 8, dozer: 9 }, SKC = { flare: { part: 4 }, lure: { part: 3 }, dozer: { fuel: 4 } };
 const S = (id, rank, year, name, btn, cal, rate, note, o) => ({ id, rank, year, name, full: name, btn, cal, rate, note, ...o });
 const LINES5 = {
   field: { name: '野战炮', desc: '齐射，冷却时间短', up: ['弹药', '炮弹'], items: [
@@ -42,8 +43,8 @@ const LINES5 = {
 const am = (w, n, txt, o) => ({ w, n, txt, ...o }), P = (name, rank, rp, cd, desc, o) => ({ name, full: name, rank, rp, cd, desc, ...o });
 export const SKILLS = {
   ...Object.fromEntries(Object.entries(LINES5).map(([k, L]) => [k, { ...L, line: k, aim: 1, rank: L.items[0].rank }])),
-  log: P('滚木', 1, 0, 32, '沿城墙滚下，撞飞沿途的丧尸', { night: 3, n: 5, up: am('数量', [5, 7, 10, 14], ['滚木 +2', '滚木 +3', '滚木 +4']) }),
-  drum: P('燃烧桶', 1, 0, 45, '装满凝固汽油的 200 升油桶，落地后形成燃烧区域', { n: 3, up: am('数量', [3, 4, 6, 9], ['燃烧桶 +1', '燃烧桶 +2', '燃烧桶 +3']) }),
+  log: P('滚木', 1, 0, 32, '撞飞沿途的丧尸', { aim:1, device:1, n:1 }),
+  drum: P('燃烧桶', 1, 0, 45, '落地爆炸，留下火场', { aim:1, device:1, n:1 }),
   flare: P('照明弹', 1, 0, 70, '照亮整个战场，期间无需探照灯', { n: 3, T: 34, up: am('弹药', [3, 4, 5, 6], ['照明弹 +1，持续时间 +10 秒', '照明弹 +1，持续时间 +16 秒', '照明弹 +1，持续时间 +20 秒'], { T: [34, 44, 60, 80] }) }),
   rally: P('鼓舞士气', 1, 0, 80, '全体伤害 +30%，且不受尖啸影响', { T: 20, art: 'horn', btn: '鼓舞<br>士气', up: am('广播', 0, ['持续时间 +5 秒', '持续时间 +5 秒', '持续时间 +6 秒'], { T: [20, 25, 30, 36] }) }),
   lure: P('诱饵', 1, 0, 60, '投掷发声装置，吸引附近的丧尸聚集', { aim: 1, T: 14, art: 'lure', up: am('电池', 0, ['持续时间 +4 秒', '持续时间 +4 秒', '持续时间 +5 秒'], { T: [14, 18, 22, 27] }) }),
@@ -61,34 +62,64 @@ export const AIMTXT = k => k === 'air' ? '到达时间 −10%，扫射更集中'
 
 const LK = Object.keys(LINES5), GR = 230; export const SUPL = LK;        // GR：炮艇机压住多大一片，十米出头（真的有四五十米，场上没那么宽）
 export const Support = {
-hasSk(k) { return SKILLS[k].items ? !!this.sup[k] : this.wall >= SKW[k]; },
+  ...Defense,
+  hasSk(k) { return DEVICES[k] ? !!this.deviceMax(k) : SKILLS[k].items ? !!this.supIt(k) : this.wall >= SKW[k]; },
   // 升级：0 弹药看有几件、1 训练看火炮手练到几级、2 校射看品质
-  mod(k, w) { if (!SKILLS[k].items) return Math.min(3, Math.max(0, (this.wall - SKW[k]) / 2 | 0)); const id = this.sup[k]; if (!id) return 0; return w === 0 ? Math.min(5, this.ownN(id) - 1) : w === 1 ? this.trainN() : Math.min(5, this.supIt(k)?.q ?? 1); },
+  mod(k, w) { if (DEVICES[k]) return Math.max(0,this.deviceMax(k)-1); if (!SKILLS[k].items) return Math.min(3, Math.max(0, (this.wall - SKW[k]) / 2 | 0)); const id = this.sup[k]; if (!id) return 0; return w === 0 ? clamp(this.ownN(id) - 1, 0, 5) : w === 1 ? this.trainN() : Math.min(5, this.supIt(k)?.q ?? 1); },
   trainN() { return Math.min(5, this.rats.reduce((a, r) => Math.max(a, this.lvOf(r, '火炮')), 0) / 2 | 0); },
   // 一件支援眼下真正的冷却：基础 × 1.7，再算训练
   cdOf(id) { return +(SUP[id].cd * TRAIN[this.trainN()] * 1.7 * (this.dual4 ? .8 : 1)).toFixed(1); },
-  supIt(k) { const id = this.sup[k]; return this.inv.filter(q => q.g === id && q.hp > 0).sort((a, b) => b.q - a.q || b.hp - a.hp)[0] || null; },
+  supIt(k) {
+    const id = this.sup[k];
+    if (!id) return null;
+    let best = null;
+    for (const it of this.inv) {
+      if (it.g !== id || it.hp <= 0) continue;
+      if (!best || it.q > best.q || (it.q === best.q && it.hp > best.hp)) best = it;
+    }
+    return best;
+  },
   // 手上有哪几条线能叫：每条线挑最好的那件；坏了、没了就空着
   supSet() { for (const k of LK) { const L = SKILLS[k].items.filter(q => this.inv.some(i => i.g === q.id && i.hp > 0)); if (!L.length) { delete this.sup[k]; continue; } const w = this.supW?.[k]; this.sup[k] = L.find(q => q.id === w)?.id || L[L.length - 1].id; } },
   supGet(id) { this.supSet(); this.emit('sup', { id }); }, useSup(id) { const q = SUP[id]; (this.supW ||= {})[q.line] = id; this.supSet(); return this.sup[q.line] === id; },
   // 叫一次用几份炮弹
   supShell(k) { const id = this.sup[k]; return id ? Math.round((3 + SUP[id].rank * 2.2) * (SKILLS[k].items && k === 'air' ? .6 : 1)) : 0; }, supFuel(k) { return k === 'air' ? 1 : 0; },
-  sk(k) { const K = SKILLS[k], q = K.items ? SUP[this.sup[k]] || K.items[0] : null, o = { ...K, ...q, key: k }, a = this.mod(k, 0), u = o.up, rq = 1 - (this.meK?.supq || 0) - (this.bLv('radio') ? .1 : 0); o.cd = K.items ? this.cdOf(q.id) : +(o.cd * TRAIN[this.mod(k, 1)]).toFixed(1); if (u.n) o.n = u.n[a]; if (u.T) o.T = u.T[a]; o.tight = 1 - .1 * this.mod(k, 2); if (K.items) { o.sx = (o.sx || 0) * o.tight; o.wait = (o.wait || 0) * (1 - .05 * this.mod(k, 2)) * rq; for (let i = 0; i < a; i++) if (u.n && u.n[i + 1] === u.n[i]) o.wait *= .92; } return o; },
+  sk(k) {
+    const K = SKILLS[k];
+    if (K.device) return {...K, key:k, n:this.deviceCount(k)};
+    const q = K.items ? SUP[this.sup[k]] || K.items[0] : null, o = { ...K, ...q, key: k }, a = this.mod(k, 0), u = o.up, rq = 1 - (this.meK?.supq || 0) - (this.bLv('radio') ? .1 : 0); o.cd = K.items ? this.cdOf(q.id) : +(o.cd * TRAIN[this.mod(k, 1)]).toFixed(1); if (u.n) o.n = u.n[a]; if (u.T) o.T = u.T[a]; o.tight = 1 - .1 * this.mod(k, 2); if (K.items) { o.sx = (o.sx || 0) * o.tight; o.wait = (o.wait || 0) * (1 - .05 * this.mod(k, 2)) * rq; for (let i = 0; i < a; i++) if (u.n && u.n[i + 1] === u.n[i]) o.wait *= .92; } return o; },
   // 城墙升一级解锁的技能：有空位就装上
   skNew(a, b) { for (const k in SKW) if (SKW[k] > a && SKW[k] <= b) { this.deckIn(k); this.emit('sknew', { k, on: this.deck.includes(k) }); } },
-  deckIn(k) { if (!SKILLS[k].items && !this.deck.includes(k) && this.deck.length < SK_MAX) this.deck.push(k); },
-  deckTog(k) { const i = this.deck.indexOf(k); if (i >= 0) { this.deck.splice(i, 1); return true; } if (this.deck.length >= SK_MAX || SKILLS[k].items || !this.hasSk(k)) return false; this.deck.push(k); return true; },
+  deckIn(k) { if (SKW[k] && !this.deck.includes(k) && this.deck.length < SK_MAX) this.deck.push(k); },
+  deckTog(k) { if (!SKW[k]) return false; const i = this.deck.indexOf(k); if (i >= 0) { this.deck.splice(i, 1); return true; } if (this.deck.length >= SK_MAX || SKILLS[k].items || !this.hasSk(k)) return false; this.deck.push(k); return true; },
   // 叫不了是缺什么
-  skWhy(k) { if (this.freeSup && SKILLS[k].items) return ''; if (SKILLS[k].items) { if (this.res.shell < this.supShell(k) && k !== 'air') return '炮弹不足'; if (k === 'air' && this.res.fuel < 1) return '汽油不足'; return ''; } if (k === 'log' && this.freeLog > 0) return ''; const c = SKC[k]; return c && !this.can(c) ? '材料不足' : ''; },
-  ready(k) { return !(this.wk.nofly && this.sk(k).fly) && (SKILLS[k].items || this.deck.includes(k)) && this.hasSk(k) && !(this.cd[k] > 0) && this.phase === 'night' && !this.skWhy(k); },
-  skPay(k) { if (this.freeSup && SKILLS[k].items) { this.freeSup = 0; return; } if (SKILLS[k].items) { if (k === 'air') this.res.fuel -= 1; else this.res.shell -= this.supShell(k); const it = this.supIt(k); if (it) { it.hp = Math.max(0, it.hp - 2.2 * [1.5, 1, .8, .65, .5][it.q]); if (it.hp <= 0) { this.supSet(); this.emit('supbreak', { id: it.g }); } } } else if (k === 'log' && this.freeLog > 0) this.freeLog--; else if (SKC[k]) this.pay(SKC[k]); },
-  sups() { return LK.filter(k => this.sup[k]); },
+  skWhy(k, auto = false) {
+    if (DEVICES[k]) return this.deviceWhy(k, auto);
+    if (SKILLS[k].items) {
+      if (!this.supIt(k)) return '支援装备不可用';
+      if (this.freeSup) return '';
+      if (k === 'air') return this.res.fuel < 1 ? '汽油不足' : '';
+      return this.res.shell < this.supShell(k) ? '炮弹不足' : '';
+    }
+    return SKC[k] && !this.can(SKC[k]) ? '材料不足' : '';
+  },
+  ready(k, auto = false) {
+    if (this.phase !== 'night' || this.cd[k] > 0) return false;
+    if (!DEVICES[k] && !SKILLS[k].items && (!this.deck.includes(k) || !this.hasSk(k))) return false;
+    return !(this.wk.nofly && this.sk(k).fly) && !this.skWhy(k, auto);
+  },
+  skPay(k) { if (DEVICES[k]) return this.payDevice(k); if (this.freeSup && SKILLS[k].items) { this.freeSup = 0; return; } if (SKILLS[k].items) { if (k === 'air') this.res.fuel -= 1; else this.res.shell -= this.supShell(k); const it = this.supIt(k); if (it) { it.hp = Math.max(0, it.hp - 2.2 * [1.5, 1, .8, .65, .5][it.q]); if (it.hp <= 0) { this.supSet(); this.emit('supbreak', { id: it.g }); } } } else if (SKC[k]) this.pay(SKC[k]); },
+  sups() { return LK.filter(k => this.sup[k] && this.supIt(k)); },
   // 自动释放往哪打：最挤的那团，按到达时间让出它这会儿走多远。已经堆在墙根的走不动，就不用让
   spot(k) { const c = this.cluster(90); if (!c || !SKILLS[k].items) return c; let v = 0, m = 0; for (let i = 0; i < this.n; i++) if (!this.st[i] && Math.abs(this.x[i] - c.x) < 90) { v -= this.vx[i]; m++; } return { ...c, x: Math.max(Math.min(c.x, 160), c.x - Math.max(0, v / Math.max(1, m)) * this.sk(k).wait * .85) }; },
-  use(k, sx, sy) {
-    if (!this.ready(k)) return false; const K = this.sk(k); this.skPay(k); this.cd[k] = this.freeCd ? .5 : K.once ? 9999 : K.cd;
+  use(k, sx, sy, auto = false) {
+    if (!this.ready(k, auto)) return false; const K = this.sk(k); this.skPay(k); this.cd[k] = this.freeCd ? .5 : K.once ? Infinity : K.cd;
+    if (K.device) {
+      const z = auto || !Number.isFinite(sy) ? this.deviceLane() : clamp(sy / SHY, 0, 1);
+      return k === 'log' ? this.rollLog(K.n,z) : this.rollDrum(K.n,z);
+    }
     switch (k) {
-      case 'log': return this.rollLog(K.n); case 'drum': return this.rollDrum(K.n); case 'glare': return this.glare(sx, sy, K.T);
+      case 'glare': return this.glare(sx, sy, K.T);
       case 'flare': this.lumT = K.T; this.emit('flares', { x: 520, z: .5, T: K.T, n: K.n }); return true;
       case 'rally': this.rally = K.T; this.emit('rally', { T: K.T }); return true; case 'rapid': this.rapid = K.T; this.emit('rapid', { T: K.T }); return true; case 'hose': this.hoseT = K.T; this.hose0 = K.T; this.emit('hose', {}); return true;
       case 'dozer': for (let i = 0; i < K.n; i++) this.doz.push({ x: -70 - i * 40, z: [[.5], [.3, .72], [.2, .5, .8], [.14, .38, .62, .86]][K.n - 1][i], t: 0, v: 0, wait: i * .5, back: 0 }); this.emit('dozer', {}); return true;

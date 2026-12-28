@@ -312,7 +312,15 @@ function wheelScene() {
 }
 function frame(dt) { if (!ready) return; game.T += dt; const t0 = performance.now(); safe('战斗', () => advance(dt), () => { acc = 0; sim.ev.length = 0; }); safe('页面', () => PAGE[cur]?.tick?.(dt)); const t1 = performance.now(), full = !game.staffView && PAGE[cur] && !PAGE[cur].hud && performance.now() - game.pageT > 260; if (!full) safe('画面', () => { view(dt); render(dt); if (cur === 'day' || cur === 'night') Road.draw(dt, Title.on ? 0 : sim.n); }, k => { R.drop(); tidy(k); }); safe('界面', () => { Hud.frame(dt); Debug.frame(dt); }); game.last = performance.now() - t0; drawMs += (performance.now() - t1 - drawMs) * .05; game.ms = lerp(game.ms || 5, game.last, .05); }
 // 技能开着自动的：隔一会儿放一样，别一窝蜂全砸下去
-function autoSkill() { if (sim.phase !== 'night' || !sim.horde || sim.t < autoT) return; for (const k of [...sim.sups(), ...sim.deck]) { if (!game.auto[k] || !sim.ready(k) || !wants(k, sim)) continue; if (k === 'glare') { let l = 0, h = 0; for (let j = 0; j < LANES; j++) { const t = sim.topAt(j, 14); if (t > h) { h = t; l = j; } } const z = (l + .5) / LANES; sim.use(k, 34 + z * SHX, h * .8 + z * SHY); } else { const c = SKILLS[k].aim ? sim.spot(k) : { x: 0, z: 0 }; if (!c) continue; sim.use(k, k === 'lure' ? Math.max(260, c.x) + 45 : c.x + c.z * SHX, k === 'lure' ? .5 * SHY : c.z * SHY); } autoT = sim.t + 2.6; return; } }
+function autoSkill() {
+  if (sim.phase !== 'night' || !sim.horde || sim.t < autoT) return;
+  for (const k of [...sim.sups(), ...sim.devices(), ...sim.deck]) {
+    if (game.aim === k || !game.auto[k] || !sim.ready(k, true) || !wants(k, sim)) continue;
+    if (SKILLS[k].device) sim.use(k, undefined, undefined, true);
+    else if (k === 'glare') { let l = 0, h = 0; for (let j = 0; j < LANES; j++) { const t = sim.topAt(j, 14); if (t > h) { h = t; l = j; } } const z = (l + .5) / LANES; sim.use(k, 34 + z * SHX, h * .8 + z * SHY); } else { const c = SKILLS[k].aim ? sim.spot(k) : { x: 0, z: 0 }; if (!c) continue; sim.use(k, k === 'lure' ? Math.max(260, c.x) + 45 : c.x + c.z * SHX, k === 'lure' ? .5 * SHY : c.z * SHY); }
+    autoT = sim.t + 2.6; return;
+  }
+}
 function fx(dt) {
   wet = 0; bodies.step(dt, sim, drip);
   for (let i = ps.length - 1; i >= 0; i--) { const p = ps[i]; p.t += dt; if (p.t >= p.life) { ps[i] = ps[ps.length - 1]; ps.pop(); continue; } if (p.vx !== undefined) { p.x += p.vx * dt; p.y += p.vy * dt; if (p.g) p.vy -= p.g * dt; if (p.q) { const q = p.q; p.vx += (q.wd + q.gu * Math.sin(q.t * q.f[0] + q.h[1] + p.y * .004) + q.tw * Math.sin(p.y * q.f[2] - q.t * .9 + q.h[2])) * dt; if (q.end && q.t > q.end + .1) { p.a *= Math.exp(-dt * 1.3); p.s += 26 * dt; p.t = p.a < .02 ? p.life : Math.min(p.life, p.t + dt * .6); } } if (p.k === 'sm' || p.k === 'jet' || p.dg) { const q = Math.exp(-dt * (p.dg || (p.k === 'jet' ? 1.6 : 1.9))); p.vx *= q; p.vy *= q; } if (p.vr) p.r += p.vr * dt; if (p.fy !== undefined && p.y < p.fy) { p.y = p.fy; p.vx = p.vy = p.g = p.vr = 0; } } if (p.gr) p.s += p.gr * dt; }

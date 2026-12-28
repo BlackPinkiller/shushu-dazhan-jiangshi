@@ -1,4 +1,5 @@
 // 工坊：照图纸造武器、造弹药、维修。先排先做，点一张就插到前面。挂在 Sim 上用
+import { DEVICES } from './defense.js';
 import { SUP } from './support.js'; import { rand, clamp, REST } from './base.js'; import { costOf, workOf, clsOf, atOf, heavy } from './goods.js';
 export const QMAX = 6;
 // 弹药只造这两样（12-27 她定的：“直接简化为生产弹药和炮弹得了,各枪械得特殊子弹在研发解锁后可以直接使用”）：[零件, 几份]
@@ -29,9 +30,18 @@ export const Shop = {
   },
   // 下单。g 是哪把枪，造弹的时候是 ammo（弹药）或者 shell（炮弹）；n 几件（弹药几批）；front 插到最前面
   order(k, o, front = 0) {
-    const merge = k === 'ammo' && this.jobs.find(q => q.k === 'ammo' && q.g === o.g && (q.site || 'shop') === this.workshop && q.q === this.batch(o.g).n);
+    if (k === 'device' && !this.bLv('shop')) return '需要工坊';
+    if (k === 'device' && (!DEVICES[o.g] || !this.deviceMax(o.g))) return '未解锁';
+    if (o.n !== undefined && (!Number.isSafeInteger(o.n) || o.n < 1)) return '数量无效';
+    const recipe = k === 'device' && this.deviceRecipe(o.g);
+    const merge = recipe
+      ? !o.restock && this.jobs.find(q => q.k === k && q.g === o.g && !q.restock && q.site === this.workshop && q.w === recipe.work && q.c.part === recipe.cost.part)
+      : k === 'ammo' && this.jobs.find(q => q.k === 'ammo' && q.g === o.g && (q.site || 'shop') === this.workshop && q.q === this.batch(o.g).n);
     if (!merge && this.jobs.length >= QMAX) return '队列已满';
-    const j = { id: ++this.jid, k, n: 1, m: 0, ...o, site: this.workshop }; if (k === 'gun') { const w = this.makeWhy(j.g); if (w) return w; j.c = this.costOf(j.g); j.w = workOf(j.g); } else if (k === 'ammo') { if (!this.bLv('shop')) return '需要工坊'; const b = this.batch(j.g); j.c = { part: b.part }; j.w = b.work; j.q = b.n; } else { const it = this.itm(j.u); if (!it || it.fx) return '无法维修'; if (heavy(it.g) && it.hp <= 0 && !this.bLv('shop')) return '需要工坊'; j.g = it.g; j.c = { part: this.fixCost(it) }; j.w = this.fixWork(it); it.fx = j.id; if (it.hp > 0) j.keep = 1; }
+    const j = { id: ++this.jid, k, n: 1, m: 0, ...o, site: this.workshop }; if (recipe) {
+      j.c = recipe.cost;
+      j.w = recipe.work;
+    } else if (k === 'gun') { const w = this.makeWhy(j.g); if (w) return w; j.c = this.costOf(j.g); j.w = workOf(j.g); } else if (k === 'ammo') { if (!this.bLv('shop')) return '需要工坊'; const b = this.batch(j.g); j.c = { part: b.part }; j.w = b.work; j.q = b.n; } else { const it = this.itm(j.u); if (!it || it.fx) return '无法维修'; if (heavy(it.g) && it.hp <= 0 && !this.bLv('shop')) return '需要工坊'; j.g = it.g; j.c = { part: this.fixCost(it) }; j.w = this.fixWork(it); it.fx = j.id; if (it.hp > 0) j.keep = 1; }
     const T = {}; for (const q in j.c) T[q] = j.c[q] * j.n; if (!this.can(T)) { const it = this.itm(j.u); if (it) it.fx = 0; return '材料不足'; } this.pay(T); if (merge) { merge.n += j.n; if (front) this.jobFirst(merge.id); return ''; } j.left = j.w; if (front) this.jobs.unshift(j); else this.jobs.push(j); this.emit('order', { id: j.id }); return '';
   },
   jobFirst(id) { const i = this.jobs.findIndex(j => j.id === id); if (i < 1) return false; this.jobs.unshift(this.jobs.splice(i, 1)[0]); return true; },
@@ -40,7 +50,10 @@ export const Shop = {
   shopStep(dt) { if (!this.jobs.length) return; let g = 0; while (dt > 0 && this.jobs.length && g++ < 20) { const pw = this.shopPw; if (!(pw > 0)) break; const j = this.jobs[0], v = Math.min(dt * pw, j.left); j.left -= v; dt -= v / pw; if (j.left > 1e-6) return; this.jobDone(j); if (--j.n > 0) { j.m++; j.left = j.w * (1 - Math.min(.4, j.m * this.topFx('工坊', 'line'))); } else this.jobs.splice(this.jobs.indexOf(j), 1); } },
   rollQ() { const o = this.odds; let u = rand(), q = 0; while (q < 4 && (u -= o[q]) > 0) q++; if (this.topFx('工坊', 'first') && this.firstD !== this.night) { this.firstD = this.night; q = Math.max(q, 3); } this.madeN++; const M = this.topFx('工坊', 'master'); if (M && this.madeN % M === 0) q = 4; return q; },
   jobDone(j) {
-    if (j.k === 'gun') { const q = this.rollQ(), L = this.seated('工坊').sort((a, b) => this.lvOf(b, '工匠') - this.lvOf(a, '工匠')), r = L[0], it = this.itNew(j.g, q, q > 3 ? { by: r?.n || '', sp: ['barrel', 'scope', 'rust', 'light'][(rand() * 4) | 0] } : q > 2 && r && this.has(r, 'barrel') ? { sp: 'barrel' } : {}); this.made[j.g] = (this.made[j.g] || 0) + 1; if (SUP[j.g]) this.supGet(j.g); this.emit('made', { id: j.g, q, u: it.u }); this.handOut(it); }
+    if (j.k === 'device') {
+      this.deviceStock[j.g]++;
+      this.emit('madeA', {id:j.g,n:1});
+    } else if (j.k === 'gun') { const q = this.rollQ(), L = this.seated('工坊').sort((a, b) => this.lvOf(b, '工匠') - this.lvOf(a, '工匠')), r = L[0], it = this.itNew(j.g, q, q > 3 ? { by: r?.n || '', sp: ['barrel', 'scope', 'rust', 'light'][(rand() * 4) | 0] } : q > 2 && r && this.has(r, 'barrel') ? { sp: 'barrel' } : {}); this.made[j.g] = (this.made[j.g] || 0) + 1; if (SUP[j.g]) this.supGet(j.g); this.emit('made', { id: j.g, q, u: it.u }); this.handOut(it); }
     else if (j.k === 'ammo') { this.add1(j.g, j.q); if (j.g === 'ammo') this.milestones.ammo = 1; this.emit('madeA', { id: j.g, n: j.q }); }
     else { const it = this.itm(j.u); if (it) { const was = it.hp <= 0; it.hp = 100; it.fx = 0; if (was && SUP[it.g]) this.supGet(it.g); if (this.topFx('研究所', 'rev')) this.labGift(.6); this.emit('fixed', { id: it.g, u: it.u }); if (was) this.handOut(it); } }
   },
@@ -52,7 +65,8 @@ export const Shop = {
     // 不够五夜就排一批；见底了，已经排着的那批插到最前面
     if (this.auto.ammo) for (const k of ['ammo', 'shell']) { const v = N[k]; if (!(v > 0) || this.res[k] >= Math.min(v * 5, this.capR(k) * .8)) continue; const j = this.jobs.find(j => j.k === 'ammo' && j.g === k), low = this.res[k] < v * 1.5; if (!j) this.order('ammo', { g: k }, low); else if (low && this.jobs[0].k !== 'ammo') this.jobFirst(j.id); }
     if (this.auto.fix && this.jobs.length < 4) { const it = this.inv.filter(q => !q.fx && q.hp > 0 && q.hp < 52 && this.holder(q.u)).sort((a, b) => a.hp - b.hp)[0]; if (it) this.order('fix', { u: it.u }, it.hp < 25); }
+    if (this.jobs.length < QMAX-1) this.restockDevice();
   },
   // 拆掉：退一些零件；坏的重武器还能摸出一截图纸
-  scrapIt(u) { const i = this.inv.findIndex(q => q.u === u); if (i < 0) return 0; const it = this.inv[i]; if (it.fx || this.holder(u)?.out) return 0; for (const r of [...this.rats, this.me]) { if (r.gun === u) r.gun = 0; if (r.side === u) r.side = 0; } this.inv.splice(i, 1); const n = Math.round(costOf(it.g).part * .3 * (1 + this.topFx('工坊', 'scrap'))); this.add1('part', n); if (heavy(it.g)) { const bp = this.topFx('研究所', 'bpx'); if (bp && this.know(it.g)) this.add1('book', 2); else this.fragAdd(it.g, bp ? 1 : it.hp > 0 ? .7 : .4); } this.sync(); return n; },        // 额外图纸：拆一件就画得出整张；早有这张的，多得两本书
+  scrapIt(u) { const i = this.inv.findIndex(q => q.u === u); if (i < 0) return 0; const it = this.inv[i]; if (it.fx || this.holder(u)?.out) return 0; for (const r of [...this.rats, this.me]) { if (r.gun === u) r.gun = 0; if (r.side === u) r.side = 0; } this.inv.splice(i, 1); if (SUP[it.g]) this.supSet(); const n = Math.round(costOf(it.g).part * .3 * (1 + this.topFx('工坊', 'scrap'))); this.add1('part', n); if (heavy(it.g)) { const bp = this.topFx('研究所', 'bpx'); if (bp && this.know(it.g)) this.add1('book', 2); else this.fragAdd(it.g, bp ? 1 : it.hp > 0 ? .7 : .4); } this.sync(); return n; },        // 额外图纸：拆一件就画得出整张；早有这张的，多得两本书
 };

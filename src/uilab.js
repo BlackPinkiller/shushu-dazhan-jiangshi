@@ -1,13 +1,16 @@
+import { DEVICES, PLANS } from './defense.js';
 // 研究页：绘图桌上一张张蓝图，一条线一张长卷，八件一页，左右滑着看；枪画完了才研究它自己的特殊弹药。图纸要去哪儿找，也画在蓝图上
 import { bindWorker } from './uistaff.js';
 import { $, $$, el, S, SZ, im, face, page, PG, go, cur, pop, toast, hintOff, rc, clamp, tim, pmTx, num, row, tipOf, lvOf, hooks, fly, shakeE, bgx } from './uikit.js';
 import { GUN } from './arms.js'; import { nameOf, atOf, clsOf, RL, lineOf, CL, lockTx } from './goods.js'; import { LAB, HIGH } from './lab.js'; import { PLACE } from './scout.js'; import { amSvg, amShort } from './uiam.js'; import { snd } from './audio.js';
 const PER = 8;
 export const initLab = () => {
-  const LN = RL, P = page('lab', `${bgx('draftb')}<div class="bpws"></div><div class="shade t" style="height:96px"></div><h1 class="ttl">研究</h1><div class="sci"></div><nav class="lines"></nav><div class="pgd"></div><div class="ncard"></div>`), W = $('.bpws', P.e), card = $('.ncard', P.e); pop(card, () => card.classList.remove('on'), t => t.closest('.nd,.ab'));
+  const defense = RL.length, LN = [...RL, { n:'城防', G:Object.keys(PLANS) }], P = page('lab', `${bgx('draftb')}<div class="bpws"></div><div class="shade t" style="height:96px"></div><h1 class="ttl">研究</h1><div class="sci"></div><nav class="lines"></nav><div class="pgd"></div><div class="ncard"></div>`), W = $('.bpws', P.e), card = $('.ncard', P.e); pop(card, () => card.classList.remove('on'), t => t.closest('.nd,.ab,.device-plan'));
   // 一页一页：line 哪条线，G 这一页的八件，off 从第几件起
-  const PAGES = LN.flatMap((l, q) => Array.from({ length: Math.ceil(l.G.length / PER) }, (_, i) => ({ q, i, off: i * PER, G: l.G.slice(i * PER, i * PER + PER) }))), first = q => PAGES.findIndex(p => p.q === q), atL = q => { const i = LN[q].G.findIndex(g => !S.know(g)); return i < 0 ? LN[q].G.length : i; }, pageAt = q => { const a = Math.min(atL(q), LN[q].G.length - 1); return first(q) + (a / PER | 0); }, knock = q => { let m = -1; LN[q].G.forEach((g, i) => { if (S.know(g)) m = i; }); return m; };
-  const pct = k => Math.min(100, Math.floor((S.pts[k] || 0) / LAB[k] * 100)), keyL = k => k ? lineOf(S.labOf(k)[0]) : -1, akn = k => { const [g, i] = S.labOf(k); return i ? `${nameOf(g)} ${amShort(GUN[g].ammo[i].name)}` : nameOf(g); };
+  const PAGES = LN.flatMap((l, q) => Array.from({ length: Math.ceil(l.G.length / PER) }, (_, i) => ({ q, i, off: i * PER, G: l.G.slice(i * PER, i * PER + PER) }))), first = q => PAGES.findIndex(p => p.q === q), atL = q => { const i = LN[q].G.findIndex(g => !S.know(g)); return i < 0 ? LN[q].G.length : i; }, pageAt = q => { if (q === defense) return first(q); const a = Math.min(atL(q), LN[q].G.length - 1); return first(q) + (a / PER | 0); }, knock = q => { let m = -1; LN[q].G.forEach((g, i) => { if (S.know(g)) m = i; }); return m; };
+  const pct = k => Math.min(100, Math.floor((S.pts[k] || 0) / LAB[k] * 100)), keyL = k => PLANS[k] ? defense : k ? lineOf(S.labOf(k)[0]) : -1, akn = k => { const [g, i] = S.labOf(k); return i ? `${nameOf(g)} ${amShort(GUN[g].ammo[i].name)}` : nameOf(g); };
+  // 一张蓝图画完两种器械。改型从第二项分出，末级投放架与改型互不影响。
+  PAGES.splice(first(defense), Infinity, {q:defense, i:0, off:0, G:Object.keys(PLANS)});
   let now = 0, box = null, sig = '', tm;
   // 每只鼠各自的加成：研究专精打底，别的专精对上了再加
   const DESK = () => S.seated('研究所'), plus = v => (v < 0 ? '−' : '+') + Math.abs(Math.round(v)) + '%', sci = () => { const D = DESK(), n = D.filter(r => !r.sci), sc = D.filter(r => r.sci), cap = S.seatCap('研究所'), free = S.rats.filter(r => r.sci && r.at !== '研究所' && !r.out && !r.hurt), one = r => `<button class="rc ${r.sci ? 'big' : ''}" data-i="${r.id}" data-t="rat:${r.id}" data-s="l">${im('c_pin', 'pn')}${face(r.id)}<div class="hd3"><b>${r.n}</b><small>${r.sci ? '科学家' : '研究员'}</small></div><strong class="n">${plus((S.labOne(r) - 1) * 100)}</strong><ul>${S.labParts(r).filter(a => a[1]).map(([n, v]) => `<li>${n}<span class="n">${plus(v)}</span></li>`).join('')}</ul></button>`;
@@ -28,7 +31,74 @@ export const initLab = () => {
   const DR = { post: '<path d="M-24 0l9 -46M24 0l-9 -46M-20 -20h40M-19 -3l33 -40M19 -3l-33 -40M-30 -46h60v-7h-60zM-22 -53v-19M22 -53v-19M-32 -72l32 -17l32 17z"/>', depot: '<path d="M-46 0q0 -46 46 -46q46 0 46 46z"/><path d="M-15 0v-25h30v25M0 -25v25M-34 -30q34 -16 68 0"/><path d="M-62 0v-34M-62 -34l-8 -5v-9h16v9z"/>', rail: '<path d="M-54 -8h108v-40h-108zM-54 -48q54 -14 108 0"/><path d="M-14 -8v-36h28v36M-14 -44l28 36"/><circle cx="-34" cy="-2" r="7"/><circle cx="34" cy="-2" r="7"/><path d="M-70 6h140"/>', dock: '<path d="M-30 0v-70h60M-30 -70l-20 14M18 -70v26M12 -44h12v14h-12zM-42 0h26"/><path d="M-4 0q34 12 66 0l8 -18h-66z"/><path d="M-60 10q10 -7 20 0t20 0t20 0t20 0t20 0t20 0" stroke-width="1.4"/>', quarry: '<path d="M-60 0l18 -22h14l12 -24h18l14 22h12l16 24z"/><path d="M34 -40l18 -22M42 -68q14 0 18 14" stroke-width="2.6"/><path d="M-20 -14h12M8 -12h14" stroke-width="1.3"/>', range: '<circle cx="34" cy="-34" r="24"/><circle cx="34" cy="-34" r="14"/><circle cx="34" cy="-34" r="4"/><path d="M22 -12l-8 14M46 -12l8 14"/><circle cx="-38" cy="-8" r="9"/><path d="M-52 -4l-14 6M-46 -16L-6 -34" stroke-width="3.4"/>' };
   const outOf = g => ({ stokes: ['post', 'quarry'] })[g] || LN[lineOf(g)].out, kn = k => S.kn[k] > 0, UNK = '<rect x="-40" y="-66" width="80" height="66" rx="6" stroke-dasharray="9 8"/><path d="M-10 -44q1 -12 12 -11q12 1 10 12q-2 7 -11 10v7M1 -17v1" stroke-width="3"/>', PEN = (x, y, s) => rat_(x, y, s, HOLD.pen);
   const X4 = c => 142 + c * 282, pos = i => i < 4 ? [X4(i), 96] : [X4(7 - i), 548];
-  const draw = (e, w) => { const { q, G, off, i: pi } = PAGES[w], l = LN[q], ak = S.cur, mine = keyL(ak) === q, all = atL(q), at = clamp(all - off, -1, G.length), L = G.map((g, i) => pos(i)), key = at >= 0 && at < G.length ? G[at] : null, c = key ? L[at] : null, inPg = mine && G.includes(S.labOf(ak)[0]), am = mine && S.labOf(ak)[1]; sig = sigOf(); let d = '';
+  const drawDefense = e => {
+    const dr = $('.draft',e);
+    // 与武器蓝图共用白色线稿，按投放架的容量画出木料或油桶。
+    const sketch = id => {
+      const log = DEVICES.log.levels.includes(id) || ['hoop','lightLog'].includes(id);
+      const branch = PLANS[id].other;
+      const count = branch ? 1 : DEVICES[log?'log':'drum'].levels.indexOf(id)+(log?2:1);
+      let lines='';
+      for(let j=0;j<count;j++) {
+        const x=(j-(count-1)/2)*24;
+        lines+=log ? `<g transform="translate(${x} 0)"><path d="M-10 0l18 -23c6 -6 19 4 15 11L9 10"/><circle cy="6" r="11"/><circle cy="6" r="6"/><path d="M-2 7q0 -5 4 -2M4 -8l8 -10M13 -5l6 -8"/></g>`
+          : `<g transform="translate(${x} 0)"><ellipse cy="-16" rx="11" ry="4"/><path d="M-11 -16v28q11 8 22 0v-28M-11 -8q11 7 22 0M-11 4q11 7 22 0M-4 -17h4"/></g>`;
+      }
+      if (!branch) lines+='<path d="M-55 19h110v5h-110zM-48 24v6M48 24v6M-54 19v-9M54 19v-9"/>';
+      if (id==='hoop') lines+='<path stroke-width="4" d="M-2 -10q15 -1 16 12M6 -20q13 0 16 10"/>';
+      if (id==='lightLog') lines+='<path d="M-37 -8h22M-34 1h15M-28 9h9"/>';
+      if (id==='gel') lines+='<path d="M25 -18c0 9 -9 14 -9 22a10 10 0 0 0 20 0c0 -7 -9 -13 -11 -22zM21 3q0 5 4 6"/>';
+      if (id==='pressure') lines+='<path d="M18 -11l9 -13 1 15 14 -7 -9 13 12 3 -15 5 7 10 -18 -7M-18 -11l-10 -12 1 15 -15 -6 10 11 -9 4 14 4 -10 12 18 -9"/>';
+      return lines;
+    };
+    const node = (id,x,y) => {
+      const p=PLANS[id], ok=S.labDone(id), lock=S.labWhy(id), on=[S.cur,S.cur2].includes(id);
+      const status = ok ? '已解锁' : on ? '研究中 ' + pct(id) + '%' : lock ? '未解锁' : pct(id) ? pct(id)+'%' : tim(S.labT(id));
+      return `<button class="device-plan ${ok?'done':on?'working':lock?'locked':''}" style="left:${x}px;top:${y}px" data-plan="${id}" data-t="txt:${p.name}|${p.desc}"><svg viewBox="-64 -33 128 68">${sketch(id)}</svg><b>${p.name}</b><span>${status}</span></button>`;
+    };
+    let art='', buttons='';
+    for (const [i,k] of ['log','drum'].entries()) {
+      const d=DEVICES[k], y=158+340*i, branch=i?['gel','pressure']:['hoop','lightLog'];
+      const choices=branch.filter(key=>!S.plans[PLANS[key].other]);
+      const qty=S.deviceMax(k);
+      art+=txt(82,y-100,d.name,32,'middle')+txt(82,y+92,qty?'齐放 '+qty+' '+d.unit:'待研究',22,'middle');
+      buttons+=`<button class="device-sample" style="top:${y}px" data-kind="${k}" data-t="txt:${d.name}|${qty?'库存 '+S.deviceStock[k]+' '+d.unit:!S.bLv('shop')?'需要工坊':'需要研究燃烧桶'}">${im(d.icon)}</button>`;
+      let prev=164;
+      d.levels.forEach((key,j)=>{
+        const x=292+222*j, end=x-82;
+        art+=ln([[prev,y],[end,y]],j+7,S.labDone(key)?'':dash)+arrow(end,y,0,10);
+        buttons+=node(key,x,y);
+        prev=x+82;
+      });
+      choices.forEach((id,j)=>{
+        const dy=y+(choices.length===1?0:(j?78:-78)), end=918, by=y+(j?126:-126);
+        art+=ln([[514,y+(j?70:-70)],[514,by],[860,by],[860,dy],[end,dy]],i+5,S.labDone(id)?'':dash)+arrow(end,dy,0,10);
+        buttons+=node(id,1005,dy);
+      });
+    }
+    dr.innerHTML=`<svg viewBox="0 0 1130 700">${art}${ln([[0,325],[1130,325]],24,'opacity=".3" '+dash)}${rat_(207,670,1,HOLD.pen)}${rat_(294,670,.86,HOLD.pack,-1)}</svg>`+buttons;
+    for(const b of $$('[data-kind]',dr)) b.onclick=()=>{
+      if(!S.bLv('shop')) return toast('需要工坊');
+      if(!S.hasSk(b.dataset.kind)) return $('[data-plan="barrel"]',dr).click();
+      go('shop'); PG.shop.bps(b.dataset.kind);
+    };
+    for(const b of $$('[data-plan]',dr)) b.onclick=()=>{
+      hintOff();
+      const id=b.dataset.plan,p=PLANS[id],ok=S.labDone(id),why=S.labWhy(id),on=[S.cur,S.cur2].includes(id);
+      const kind = DEVICES.log.levels.includes(id) || ['hoop','lightLog'].includes(id) ? 'log':'drum';
+      const label=ok?(S.bLv('shop')?'制造':''):!why&&!on?'优先研究':'';
+      const detail=why?row('状态',why):row(on?'剩余':'用时',tim(S.labT(id)));
+      const warn = p.other&&!ok ? '<p class="w">完成后放弃'+PLANS[p.other].name+'</p>' : '';
+      put_(b,detail+warn+(label?'<footer><button class="b2">'+label+'</button></footer>':''),()=>{
+        if(ok){ go('shop'); PG.shop.bps(kind); return; }
+        if (!S.labOn()) return toast('需要研究所');
+        if (S.study(id)) { snd.buy?.(); upd(); }
+      });
+    };
+  };
+  const draw = (e, w) => {
+    if (PAGES[w].q === defense) { sig = sigOf(); return drawDefense(e); }
+     const { q, G, off, i: pi } = PAGES[w], l = LN[q], ak = S.cur, mine = keyL(ak) === q, all = atL(q), at = clamp(all - off, -1, G.length), L = G.map((g, i) => pos(i)), key = at >= 0 && at < G.length ? G[at] : null, c = key ? L[at] : null, inPg = mine && G.includes(S.labOf(ak)[0]), am = mine && S.labOf(ak)[1]; sig = sigOf(); let d = '';
     for (let i = 1; i < L.length; i++) { const [a, b] = [L[i - 1], L[i]], y0 = a[1] + 64, y1 = b[1] + 64, right = a[0] > 565, xe = right ? 1138 : 12, A = Math.abs(a[1] - b[1]) < 9 ? [[a[0] + (b[0] > a[0] ? 14 : -14), y0], [b[0] + (b[0] > a[0] ? -14 : 14), y1]] : [[a[0] + (right ? 14 : -14), y0], [xe, y0], [xe, y1], [b[0] + (right ? 14 : -14), y1]]; d += ln(A, i * 7 + q, S.know(G[i]) && S.know(G[i - 1]) || i <= at ? 'stroke-width="2.6"' : 'stroke-dasharray="3 10" opacity=".6"'); }
     // 接着上一页、下一页
     if (pi) d += ln([[4, L[0][1] + 64], [L[0][0] - 14, L[0][1] + 64]], 3, 'stroke-width="2.6"'); if (off + G.length < l.G.length) { const z = L[L.length - 1]; d += ln([[z[0] - 14, z[1] + 64], [24, z[1] + 64]], 4, 'stroke-dasharray="3 10" opacity=".6"') + arrow(20, z[1] + 64, Math.PI); }
@@ -44,14 +114,21 @@ export const initLab = () => {
     $$('.ab', dr).forEach(b => b.onclick = () => { const key = b.dataset.k, g = key.split(':')[0], v = pct(key), sh = !S.know(g) && !S.ownN(g), ok = S.amHas(g, +key.split(':')[1]), on = ak === key; hintOff(); put_(b, `${row('状态', sh ? lockTx(g) : ok ? '已解锁' : on ? `研究中 ${v}%` : `待研究${v ? ` ${v}%` : ''}`)}${sh || ok ? '' : need(key)}${ok || sh || on ? '' : '<footer><button class="b2" data-a="top">优先研究</button></footer>'}`, () => top(key)); });
     $$('.nd', dr).forEach(b => b.onclick = () => { const i = +b.dataset.i, id = G[i], ok = S.know(id), on = ak === id, cu = i === at; hintOff(); const st_ = ok ? '已解锁' : l.out ? '需要图纸' : !cu ? '未解锁' : on ? `研究中 ${pct(id)}%` : `待研究 ${pct(id)}%`, pre = l.G[off + i - 1]; put_(b, `${row('状态', st_)}${!ok && !cu && pre && !l.out ? row('前置', nameOf(pre)) : ''}${cu && !ok && !l.out ? need(id) : ''}${l.out && !ok && S.frag[id] ? row('残页', Math.floor(S.frag[id] * 100) + '%') : ''}<footer>${ok ? '<button class="b2" data-a="mk">制造</button>' : cu && l.out ? outOf(id).filter(kn).map(k => `<button class="b2" data-k="${k}">${PLACE[k].n}</button>`).join('') : cu && !on ? '<button class="b2" data-a="top">优先研究</button>' : ''}</footer>`, k => { if (k.dataset.k) { go('map'); PG.map.open(k.dataset.k); } else if (k.dataset.a === 'mk') { go('shop'); PG.shop.bps(id); } else top(id); }); }); };
   const put_ = (b, h, f) => { const r = rc(b); card.innerHTML = im('c_pin', 'pn') + tipOf(b) + h; card.classList.add('on'); const q = card.offsetHeight; card.style.left = clamp(r.x + r.w + 4 > 1210 ? r.x - 292 : r.x + r.w - 6, 60, 1290) + 'px'; card.style.top = clamp(r.y - 20, 60, 830 - q) + 'px'; $$('button', card).forEach(k => k.onclick = () => { card.classList.remove('on'); f(k); }); };
-  const marks = () => { const { q, i } = PAGES[now], act = keyL(S.cur), n = PAGES.filter(p => p.q === q).length; $('.lines', P.e).innerHTML = LN.map((l, k) => { const a = atL(k), g = l.G[a]; return `<button data-i="${k}" class="${k === q ? 'on' : ''} ${k === act ? 'act' : ''}" data-t="txt:${l.n}${l.fit ? '|适合：' + l.fit : ''}|${l.G.filter(g => S.know(g)).length} / ${l.G.length} 已解锁${g ? `|${nameOf(g)}：${l.out ? '需要图纸' : pct(g) + '%'}` : ''}">${l.n}${l.out && g ? im('c_lock') : ''}</button>`; }).join(''); $$('.lines button', P.e).forEach(b => b.onclick = () => show(pageAt(+b.dataset.i))); $('.pgd', P.e).innerHTML = n > 1 ? `<button data-d="-1" class="${i ? '' : 'off'}">‹</button><span class="n">${i + 1} / ${n}</span><button data-d="1" class="${i < n - 1 ? '' : 'off'}">›</button>` : ''; $$('.pgd button', P.e).forEach(b => b.onclick = () => { if (!b.classList.contains('off')) show(now + +b.dataset.d); }); };
+  const marks = () => { const { q, i } = PAGES[now], act = keyL(S.cur), n = PAGES.filter(p => p.q === q).length; $('.lines', P.e).innerHTML = LN.map((l, k) => { if (k===defense) return `<button data-i="${k}" class="${k===q?'on':''} ${k===act?'act':''}">${l.n}</button>`; const a = atL(k), g = l.G[a]; return `<button data-i="${k}" class="${k === q ? 'on' : ''} ${k === act ? 'act' : ''}" data-t="txt:${l.n}${l.fit ? '|适合：' + l.fit : ''}|${l.G.filter(g => S.know(g)).length} / ${l.G.length} 已解锁${g ? `|${nameOf(g)}：${l.out ? '需要图纸' : pct(g) + '%'}` : ''}">${l.n}${l.out && g ? im('c_lock') : ''}</button>`; }).join(''); $$('.lines button', P.e).forEach(b => b.onclick = () => show(pageAt(+b.dataset.i))); $('.pgd', P.e).innerHTML = n > 1 ? `<button data-d="-1" class="${i ? '' : 'off'}">‹</button><span class="n">${i + 1} / ${n}</span><button data-d="1" class="${i < n - 1 ? '' : 'off'}">›</button>` : ''; $$('.pgd button', P.e).forEach(b => b.onclick = () => { if (!b.classList.contains('off')) show(now + +b.dataset.d); }); };
   const show = w => { const d = w - now, old = box; if (old && !d) { marks(); return draw(box, w); } card.classList.remove('on'); now = w; marks(); box = el('div', 'bpw', '<div class="draft"></div>'); W.append(box); draw(box, w); if (old) { $$('.bpw', W).forEach(e => { if (e !== old && e !== box) e.remove(); }); const o = { duration: 520, easing: 'cubic-bezier(.45,.05,.2,1)', fill: 'both' }, s = Math.sign(d) * 1580; old.animate([{ transform: 'none' }, { transform: `translateX(${-s}px)` }], o).onfinish = () => old.remove(); setTimeout(() => old.remove(), 700); box.animate([{ transform: `translateX(${s}px)` }, { transform: 'none' }], { ...o, fill: 'backwards' }); } };
   let wt = 0; P.e.onwheel = e => { if (Date.now() - wt < 420) return; wt = Date.now(); show(clamp(now + Math.sign(e.deltaY || e.deltaX), 0, PAGES.length - 1)); };
   // 进度走着：百分数和剩余时间当场改，换了项目、画完一件才整张重画
-  const sigOf = () => [S.cur, S.done.size, Object.values(S.amk).flat().length, DESK().map(r => r.id + ':' + r.lv).join(), S.bLv('lab')].join('|'), upd = () => { sci(); marks(); draw(box, now); }, tick = () => { if (sigOf() !== sig) return upd(); const k = S.cur; if (!k) return; const p = pct(k), t = $('.lft', box); if (t && keyL(k) === PAGES[now].q) t.textContent = `剩余 ${tim(S.labT(k))}`; $$('.nd,.ab', box).forEach(b => { if ((b.dataset.k || PAGES[now].G[b.dataset.i]) === k) { b.style.setProperty('--p', p + '%'); const n = $('em.n', b) || !b.dataset.k && $('.pc', box); if (n) n.textContent = p + '%'; } }); };
+  const sigOf = () => [S.cur,S.cur2,Object.keys(S.plans).length,S.bLv('shop'), S.done.size, Object.values(S.amk).flat().length, DESK().map(r => r.id + ':' + r.lv).join(), S.bLv('lab')].join('|'), upd = () => { sci(); marks(); draw(box, now); }, tick = () => { if (sigOf() !== sig) return upd(); if (PAGES[now].q === defense) {
+      for (const id of [S.cur,S.cur2]) if (PLANS[id]) {
+        const n = $(`[data-plan="${id}"] span`,box);
+        if (n) n.textContent = '研究中 ' + pct(id) + '%';
+      }
+      return;
+    }
+    const k = S.cur; if (!k) return; const p = pct(k), t = $('.lft', box); if (t && keyL(k) === PAGES[now].q) t.textContent = `剩余 ${tim(S.labT(k))}`; $$('.nd,.ab', box).forEach(b => { if ((b.dataset.k || PAGES[now].G[b.dataset.i]) === k) { b.style.setProperty('--p', p + '%'); const n = $('em.n', b) || !b.dataset.k && $('.pc', box); if (n) n.textContent = p + '%'; } }); };
   P.focusGun = id => {
     const at = PAGES.findIndex(p => p.G.includes(id));
     if (at >= 0) show(at);
   };
-  P.show = show; P.pct = k => (S.pts[k] || 0) / LAB[k] * 100; P.in = () => { if (!box || S.cur && keyL(S.cur) >= 0 && !P.seen) { P.seen = 1; const q = keyL(S.cur); if (box) box.remove(); box = null; show(q >= 0 ? first(q) + (LN[q].G.indexOf(S.labOf(S.cur)[0]) / PER | 0) : 0); sci(); } else upd(); clearInterval(tm); tm = setInterval(tick, 500); }; P.out = () => { clearInterval(tm); card.classList.remove('on'); }; hooks.push(() => { if (cur === 'lab') upd(); });
+  P.show = show; P.pct = k => (S.pts[k] || 0) / LAB[k] * 100; P.in = () => { if (!box || S.cur && keyL(S.cur) >= 0 && !P.seen) { P.seen = 1; const q = keyL(S.cur); if (box) box.remove(); box = null; show(q===defense ? first(q) : q >= 0 ? first(q) + (LN[q].G.indexOf(S.labOf(S.cur)[0]) / PER | 0) : 0); sci(); } else upd(); clearInterval(tm); tm = setInterval(tick, 500); }; P.out = () => { clearInterval(tm); card.classList.remove('on'); }; hooks.push(() => { if (cur === 'lab') upd(); });
 };

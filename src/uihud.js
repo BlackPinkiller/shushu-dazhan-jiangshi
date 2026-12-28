@@ -1,3 +1,4 @@
+import { DEVICES, spreadLane } from './defense.js';
 // 平视的几页：白天、夜里，底下就是实景。塔顶小窗、点墙上的鼠鼠弹出来的小窗、支援和技能、过热小环、绝活图标、头顶记号、路上的工事、喊话
 import { $, $$, el, S, G, K, OX, OY, AS, im, R, NM, face, page, PG, go, cur, menu, menuOn, pop, toast, hintOff, hintAt, hudTick, rc, pt, scr, clamp, num, tim, row, pmTx, wxPic, DOCK, dockOn, costs, lackOf, lackTx, PIC, have, ME, picOf, heavyAt, pickSide, swap, crewBox, put, bdAt, bdOff, TIPS, shakeE, bodyOf, moraleOverview, st, back, wallOf, homeOf, can1, GN, SW } from './uikit.js';
 import { Talk } from './uitalk.js';
@@ -62,11 +63,29 @@ Object.assign(Hud, { zz: (x, y) => puffE(x, y, 'zz', '<i>z</i><i>Z</i><i>z</i>',
   say(a, b, t = 3, c = '') { sayE.className = c; sayE.innerHTML = `<b>${a}</b>${b ? `<p>${b}</p>` : ''}`; void sayE.offsetWidth; sayE.classList.add('on'); sayT = t; } });
 /* ---------- 支援、技能 ---------- */
 export const aim = k => { G.aim = k; document.body.classList.toggle('aiming', !!k); for (const b of $$('.sp', N.e)) b.classList.toggle('sel', b.dataset.k === k); if (k && !touch) hintOff(); };
-const fire = (k, b) => { if (S.cd[k] > 0) return shakeE(b); if (S.phase !== 'night') { toast('夜晚才能使用'); return shakeE(b); } const w = S.wk.nofly && S.sk(k).fly ? '暴风雨，飞机无法支援' : S.skWhy(k); if (w) { toast(w); return shakeE(b); } if (SKILLS[k].items || SKILLS[k].aim) return aim(G.aim === k ? null : k); S.use(k, 0, 0); };
-const skTip = k => { const q = S.sk(k), it = SKILLS[k].items; return `txt:${it ? q.name : SKILLS[k].name}|${SKILLS[k].desc}${it ? `|${k === 'air' ? '汽油：1' : '炮弹：' + S.supShell(k)}|到达：${q.wait.toFixed(0)} 秒` : ''}|冷却：${q.once ? '每夜 1 次' : Math.round(q.cd) + ' 秒'}${it ? pmTx(q.id) : ''}|右键：${G.auto[k] ? '关闭' : '开启'}自动使用`; };
-const SKIC = { log: 'i_wood', drum: 'i_drum', flare: 'i_flare', rally: 'i_book', lure: 'i_boom', hose: 'i_can', glare: 'i_flare', rapid: 'i_shell', dozer: 'i_pick' };
-const setSk = () => { const big = S.sups().filter(k => S.sk(k).once), L = S.sups().filter(k => !S.sk(k).once), P = S.deck.filter(k => S.hasSk(k)), sig = [...L.map(k => k + S.sup[k]), ...P, ...big, ...Object.keys(G.auto).filter(k => G.auto[k])].join(); if (sig === skSig) return; skSig = sig; const btn = (k, c, pic, key) => `<button class="sp ${c} ${G.auto[k] ? 'au' : ''}" data-k="${k}"><i class="cv"></i>${im(pic)}<span class="n"></span><kbd>${key}</kbd></button>`; $('.sups', N.e).innerHTML = L.map((k, i) => btn(k, '', 'g_' + S.sup[k], i + 1)).join('') + (P.length ? '<span class="gap"></span>' : '') + P.map((k, i) => btn(k, 'sk', SZK(k), 'QWE'[i])).join('') + (big.length ? '<span class="gap"></span>' + btn(big[0], 'big', 'g_' + S.sup[big[0]], 'R') : ''); };
-export const SZK = k => AS['i_k_' + k] ? 'i_k_' + k : SKIC[k] || 'i_boom';
+const fire = (k, b) => { if (G.aim===k) return aim(null); if (S.cd[k] > 0) return shakeE(b); if (S.phase !== 'night') { toast('夜晚才能使用'); return shakeE(b); } const w = S.wk.nofly && S.sk(k).fly ? '暴风雨，飞机无法支援' : S.skWhy(k); if (w) { toast(DEVICES[k] && S.hasSk(k) ? lackTx(S.deviceCost(k)) || w : w); return shakeE(b); } if (SKILLS[k].items || SKILLS[k].aim) return aim(k); S.use(k, 0, 0); };
+const emergency = k => Object.entries(S.deviceCost(k)).map(([r,n]) => GN[r]+' '+n).join('　');
+const skTip = k => {
+  if (DEVICES[k]) {
+    const q=S.sk(k), d=DEVICES[k], price=emergency(k);
+    return `txt:${d.name}|${q.desc}|库存：${S.deviceStock[k]} ${d.unit}|本次投放：${q.n} ${d.unit}|冷却：${q.cd} 秒${price?'|应急补做：'+price:''}|自动只用成品|右键：${G.auto[k]?'关闭':'开启'}自动投放`;
+  }
+  const q = S.sk(k), it = SKILLS[k].items; return `txt:${it ? q.name : SKILLS[k].name}|${SKILLS[k].desc}${it ? `|${k === 'air' ? '汽油：1' : '炮弹：' + S.supShell(k)}|到达：${q.wait.toFixed(0)} 秒` : ''}|冷却：${q.once ? '每夜 1 次' : Math.round(q.cd) + ' 秒'}${it ? pmTx(q.id) : ''}|右键：${G.auto[k] ? '关闭' : '开启'}自动使用`; };
+const SKIC = { flare: 'i_flare', rally: 'i_book', lure: 'i_boom', hose: 'i_can', glare: 'i_flare', rapid: 'i_shell', dozer: 'i_pick' };
+const setSk = () => { const D=S.devices(), big = S.sups().filter(k => S.sk(k).once), L = S.sups().filter(k => !S.sk(k).once), P = S.deck.filter(k => S.hasSk(k)), sig = [...D.map(k=>k+S.deviceMax(k)+'/'+S.deviceCount(k)), ...L.map(k => k + S.sup[k]), ...P, ...big, ...Object.keys(G.auto).filter(k => G.auto[k])].join(); if (sig === skSig) return; skSig = sig; const btn = (k, c, pic, key) => `<button class="sp ${c} ${G.auto[k] ? 'au' : ''}" data-k="${k}"><i class="cv"></i>${im(pic)}<span class="n"></span><kbd>${key}</kbd></button>`;
+  const bar = $('.sups', N.e);
+  bar.classList.toggle('dense', D.length + L.length + P.length + big.length > 8);
+  const kit = D.map(k => {
+    const d=DEVICES[k], n=S.deviceCount(k), max=S.deviceMax(k);
+    return `<div class="thrower">${btn(k,'tool',d.icon,k==='log'?'Z':'X')}<output></output>${max>1?`<button class="volley" data-v="${k}" aria-label="${d.name}投放数量" data-t="txt:投放数量|最多 ${max} ${d.unit}">×${n}</button>`:''}<small></small></div>`;
+  }).join('');
+  bar.innerHTML = kit + (D.length && L.length ? '<span class="gap"></span>' : '') + L.map((k, i) => btn(k, '', 'g_' + S.sup[k], i + 1)).join('') + (P.length ? '<span class="gap"></span>' : '') + P.map((k, i) => btn(k, 'sk', SZK(k), 'QWE'[i])).join('') + (big.length ? '<span class="gap"></span>' + btn(big[0], 'big', 'g_' + S.sup[big[0]], 'R') : ''); };
+const updateKit = (k,b) => {
+  const t=b.parentElement, stock=S.deviceStock[k], need=stock<S.deviceCount(k);
+  txt($('output',t),num(stock)); cls(t,'low',need); cls(b,'sel',G.aim===k);
+  txt($('small',t),G.aim===k && need?'应急补做　'+emergency(k):'');
+};
+export const SZK = k => AS['i_k_' + k] ? 'i_k_' + k : DEVICES[k]?.icon || SKIC[k] || 'i_boom';
 /* ---------- 路上的工事 ---------- */
 const FLP = { wire: 'i_rope', mine: 'i_boom', trench: 'i_fuel' }, field = s => { const T = s.type, W = T && FIELD[T], [x, y] = scr(s.x + .5 * SHX, 60); bdAt(x, y - 20, 1); const costT = k => { const c = S.fldC(s, k); return c ? costs(c) : ''; };
   if (T) { const c = S.fldC(s), b = put(420, `<h3>${W.name}<small>${s.lv} 级</small></h3><p>${W.line(S.fst(s))}</p>${c ? `<p class="dim">下一级：${W.line(S.fst(s, 1))}</p>` : ''}<footer>${c ? `<div class="cost">${costs(c)}</div><button class="btn" ${lackOf(c) ? 'disabled' : ''}>升级</button>` : '<p class="dim">已满级</p>'}</footer>`), q = $('.btn', b); if (q) q.onclick = () => { if (S.buyField(s, T)) { snd.buy?.(); field(s); } }; return; }
@@ -152,7 +171,7 @@ Hud.frame = dt => {
   }
   if (cur === 'camp' && C) { if (sayT > 0 && (sayT -= dt) <= 0) sayE.classList.remove('on'); if (over.style.display !== 'none') over.style.display = 'none'; hov = -9; const nt = S.phase !== 'day'; cls(C.e, 'nt', nt); if ((slow -= dt) <= 0) { slow = .25; dayUp(C); wxNext(C); sgUp(C, nt); if (nt) elUp(C); } sgNear(C); return skyUp(C, nt); }
   if (sayT > 0 && (sayT -= dt) <= 0) sayE.classList.remove('on'); const night = S.phase !== 'day'; if (!hud()) { if (over.style.display !== 'none') over.style.display = 'none'; hov = -9; return; } if (over.style.display) over.style.display = ''; const want = night ? 'night' : 'day'; if (cur !== want) return go(want); const P = night ? N : D; if ((slow -= dt) <= 0) { slow = .25; togUp(P); wxNext(P); sgUp(P, night); if (night) { nightUp(); elUp(N); } else dayUp(D); } skyUp(P, night); sgNear(P);
-  if (night) { cls($('.cue', N.e), 'on', S.intro && !S.intro.sh && !S.intro.s && S.intro.t > .8); $$('.sp', N.e).forEach(b => { const k = b.dataset.k, c = S.cd[k] || 0, T = S.sk(k).cd; cls(b, 'cd', c > 0); sty(b, '--c', c > 0 ? c > 900 ? 0 : Math.round(100 - c / T * 100) : 100); txt($('.n', b), c > 0 && c < 900 ? String(Math.ceil(c)) : ''); cls(b, 'no', !(c > 0) && !!S.skWhy(k)); });
+  if (night) { cls($('.cue', N.e), 'on', S.intro && !S.intro.sh && !S.intro.s && S.intro.t > .8); $$('.sp', N.e).forEach(b => { const k = b.dataset.k, c = S.cd[k] || 0, T = S.sk(k).cd; if (DEVICES[k]) updateKit(k,b); cls(b, 'cd', c > 0); sty(b, '--c', c > 0 ? c > 900 ? 0 : Math.round(100 - c / T * 100) : 100); txt($('.n', b), c > 0 && c < 900 ? String(Math.ceil(c)) : ''); cls(b, 'no', !(c > 0) && !!S.skWhy(k)); });
     const b = S.boss, e = $('.boss', N.e); cls(e, 'on', !!b); cls($('.arc', N.e), 'up_', !!b); if (b) { const u = clamp(b.hp / b.mhp, 0, 1), id = BK[b.k]; if (e.dataset.k !== id) { e.dataset.k = id; $$('.hp u', e).forEach((q, j) => sty(q, 'left', gateOf(b.k)[j] * 100 + '%')); $('img', e).src = AS['z_' + FPIC[id]]; txt($('b', e), b.name); txt($('small', e), S.foe[id] ? '弱点：' + FOES[id].weak[0] : ''); } sty($('.hp i', e), 'width', (u * 100).toFixed(1) + '%'); const c = b.ch, bk = $('.brk', e); cls(bk, 'on', !!c || b.sta > 0); cls(bk, 'ok', b.sta > 0); if (c) { txt($('b', bk), `蓄力：${c.n}`); sty($('i', bk), 'width', (clamp(1 - c.got / c.need, 0, 1) * 100).toFixed(1) + '%'); sty(bk, '--t', (c.t / c.T).toFixed(2)); } else if (b.sta > 0) { txt($('b', bk), '已打断　受到伤害 +50%'); sty($('i', bk), 'width', '0%'); } } }
   else sty($('.sun', D.e), '--p', (Math.max(0, S.dayLen - S.pt) / S.dayLen * 100).toFixed(1));
   // 头顶：过热小环、绝活图标、疲劳记号
@@ -168,6 +187,16 @@ Hud.frame = dt => {
   else { const [x, y] = wallAt(), n = S.nextOf('wall'), u = S.upOf('wall'), e = hang('wall', 'skm fld', `${im('i_brick')}<b class="n"></b>`, x, y, e => { e.onclick = () => { hintOff(); wallc(); }; }); txt($('b', e), S.wall ? String(S.wall) : '+'); cls(e, 'up_', !!n && !u && !S.upWhy('wall')); e.dataset.t = `txt:城墙|等级：${S.wall}|${u ? u.cr.length ? `升级中，剩余 ${tim(S.upT(u))}` : '缺少鼠鼠，已停工' : n ? S.upWhy('wall') || '可升级' : '已满级'}`; }
   if (S.truckOn && !S.truck) { const [x, y] = scr(WK.x + 26 + WK.z * SHX, WK.z * SHY + 70), w = S.truckT > 0, e = hang('truck', 'skm fld', im('g_vickers'), x, y, e => { e.onclick = () => { hintOff(); goal({ go: 'truck' }); }; }); const why = w ? '' : S.truckWhy(); cls(e, 'up_', !w && !why); e.style.opacity = why ? '.68' : ''; e.dataset.t = `txt:抛锚的卡车|${w ? `拆卸中，剩余 ${tim(S.truckT)}` : why || '派鼠鼠拆下车顶的维克斯重机枪'}`; }
   if (!night) for (const s of S.fslots) if (S.fldOpen(s)) { const [x, y] = scr(s.x + .5 * SHX, 42), e = hang('f' + s.i, 'skm fld', `${im(FLP[s.type] || 'i_pick')}<b class="n"></b>`, x, y, e => { e.dataset.t = 'txt:' + (s.type ? FIELD[s.type].name : '工事|布置铁丝网、地雷、燃烧壕'); e.onclick = () => { hintOff(); field(s); }; }), k = s.type + s.lv; if (e.k_ !== k) { e.k_ = k; $('img', e).src = AS[FLP[s.type] || 'i_pick']; txt($('b', e), s.type ? String(s.lv) : '+'); e.dataset.t = s.type ? `txt:${FIELD[s.type].name}|等级：${s.lv}` : 'txt:工事|布置铁丝网、地雷、燃烧壕'; } }
+  if (night && DEVICES[G.aim] && G.mouse) {
+    const z=G.toWorld(...G.mouse)[1]/SHY, n=S.deviceCount(G.aim), oil=G.aim==='drum';
+    for (let j=0;j<n;j++) {
+      const lane=spreadLane(z,j,n,oil ? .09 : .185);
+      const [x,y]=scr(18+SHX*lane,SHY*lane);
+      const end=scr((oil?202:510)+SHX*lane,SHY*lane)[0];
+      const e=hang('lane'+j,'device-guide','',x,y);
+      cls(e,'oil',oil); sty(e,'width',Math.round(end-x)+'px');
+    }
+  }
   sweep(); if (ratI !== null) heatBar();
   // 移上去：谁，或者准星
   const q = G.mouse, on = q && !G.aim && !G.trig && !touch && document.body.dataset.over === '1' && ratI === null ? near(...q) : -9; if (on !== hov) { hov = on; if (on > -9) hintAt(() => {
@@ -201,7 +230,11 @@ export const initHud = () => {
   N = page('night', `<div class="shade t"></div><div class="shade b"></div>${arcN()}<div class="boss">${im('z_iron')}<b></b><small></small><div class="hp"><i></i><u></u><u></u></div><div class="brk"><b></b><p><i></i></p></div></div>${MNB}${sgnH('camp')}<div class="cue"><svg viewBox="0 0 40 56"><rect x="2" y="2" width="36" height="52" rx="18" fill="#1b1f20cc" stroke="#f0eadb" stroke-width="3"/><path d="M19 3.500A16.500 16.500 0 0 0 3.500 20v4H19z" fill="#f5b84e"/><path d="M20 3v21M3 24h34" stroke="#f0eadb" stroke-width="2.500"/></svg><b>按住左键射击</b></div><div class="mor"><b class="n"></b><div></div></div><div class="tog">${togH([0, 1, 2, 3])}</div>${pauseButton}<div class="sups"></div>`, 1);
   D = page('day', `<div class="shade t"></div><div class="shade b"></div>${goalH()}${arcD()}${MNB}${sgnH('camp')}<div class="tog">${togH([3])}</div>${pauseButton}<nav class="dock">${DOCK.filter(d => d[0] !== 'camp').map(d => `<button class="dk" data-p="${d[0]}">${im(d[2])}<span>${d[1]}</span><i class="tape pr"></i><u></u></button>`).join('')}</nav><button class="sun" data-t="txt:开始守夜|提前进入夜晚"><div><b>守夜</b></div><span class="dial"><i></i></span></button>`, 1);
   sayE = el('div'); sayE.id = 'say'; st.append(sayE); twr = el('div', 'twr'); rat = el('div', 'rat'); $('.nchip').before(twr, rat); pop(twr, () => twr.classList.remove('on')); pop(rat, popShut);
-  for (const P of [N, D]) { P.out = () => { twr.classList.remove('on'); popShut(); bdOff(); aim(null); hov = -9; }; P.e.addEventListener('click', onTop(P)); P.e.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.classList.contains('sgn')) return; if (b.closest('.tog')) { TOG[b.dataset.g][3](); snd.click?.(); togUp(P); } else if (b.classList.contains('sp')) fire(b.dataset.k, b); else if (b.classList.contains('sun')) { if (S.truckT>0) toast('拆车小队还没回来'); else if (S.ring()) snd.bell?.(); } else if (b.dataset.p) go(b.dataset.p); }); }
+  for (const P of [N, D]) { P.out = () => { twr.classList.remove('on'); popShut(); bdOff(); aim(null); hov = -9; }; P.e.addEventListener('click', onTop(P)); P.e.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.classList.contains('sgn')) return; if (b.closest('.tog')) { TOG[b.dataset.g][3](); snd.click?.(); togUp(P);  } else if (b.dataset.v) {
+      const k=b.dataset.v;
+      S.volley[k] = S.deviceCount(k) % S.deviceMax(k) + 1;
+      hintOff(); snd.click?.(); nightUp();
+    } else if (b.classList.contains('sp')) fire(b.dataset.k, b); else if (b.classList.contains('sun')) { if (S.truckT>0) toast('拆车小队还没回来'); else if (S.ring()) snd.bell?.(); } else if (b.dataset.p) go(b.dataset.p); }); }
   N.in = () => { slow = 0; elSet(); }; D.in = () => { slow = 0; }; $('.sups', N.e).addEventListener('contextmenu', e => { e.preventDefault(); const b = e.target.closest('.sp'); if (!b) return; const k = b.dataset.k; G.auto[k] = !G.auto[k]; skSig = ''; setSk(); slow = 0; hintOff(); toast(`${S.sk(k).name || SKILLS[k].name} 自动使用已${G.auto[k] ? '开启' : '关闭'}`); });
   rat.onclick = e => { const i = ratI, r = R(i), b = e.target.closest('.am button'); if (!r) return; if (b && b.classList.contains('lk')) { shakeE(b); toast(`${b.textContent} 需要研究`); } else if (b) { S.setAm(r, +b.dataset.k); $$('.am button', rat).forEach(x => x.classList.toggle('on', x === b)); } else if (e.target.closest('.sdw')) pickSide(i, () => popr(i)); else if (e.target.dataset.go) { go('rats'); PG.rats.show(i); } else if (e.target.closest('footer button')) { const h = cur; swap(i, () => { go(h); setTimeout(() => popr(i), 30); }); } };
   bindScene();
@@ -229,5 +262,5 @@ const gdAt = g => {
   if (kt) return cp ? C.at('cook') : sg(); if (k === 'wall' || g.go === 'truck') return hd ? POOL[k || 'truck'] || null : cp ? $('.sgn .tb', C.e) : null;
   if (k && k !== 'wall' && S.upOf(k)) return cp ? $(`.tm[data-k="${k}"]`, C.e) : sg(); if (k) return !cp ? sg() : $('.shelf', C.e).classList.contains('on') ? $(`.it[data-k="${k}"]`, C.e) : S.bLv(k) || BLD[k].fix ? C.at(k) : $('.tg', C.e); if (cur === g.go) return inPg(g); return cur === g.go ? null : hd ? $(`.dk[data-p="${g.go}"]`, D.e) : $(`.rail [data-p="${g.go}"]`); };
 Hud.pause = () => { G.paused = !G.paused; snd.hold(G.paused); $$('.spd button').forEach(b => { txt(b, G.paused ? '▶' : 'Ⅱ'); b.dataset.t = 'txt:' + (G.paused ? '继续' : '暂停') + '|空格键'; }); document.body.classList.toggle('paused', G.paused); if (!pz) { pz = el('button', 'pz', '<b>已暂停</b><small>按空格键或点击继续</small>'); st.append(pz); pz.onclick = () => Hud.pause(); } pz.classList.toggle('on', G.paused); }; let pz;
-Hud.key = e => { const k = e.key.toLowerCase(); if (cur === 'night') { if (k === 'g') return $('.tog button', N.e)?.click(); if (k === 'b') return POOL.bell?.click(); const n = '123456789'.indexOf(k), q = 'qwe'.indexOf(k), L = $$('.sp:not(.sk):not(.big)', N.e), P = $$('.sp.sk', N.e), b = n >= 0 && k ? L[n] : q >= 0 ? P[q] : k === 'r' ? $('.sp.big', N.e) : null; if (b) return b.click(); } if (k === ' ') { e.preventDefault(); if (!e.repeat) Hud.pause(); } };
+Hud.key = e => { const k = e.key.toLowerCase(); if (cur === 'night') { if (k === 'g') return $('.tog button', N.e)?.click(); if (k === 'b') return POOL.bell?.click(); const n = '123456789'.indexOf(k), q = 'qwe'.indexOf(k), L = $$('.sp:not(.sk):not(.big):not(.tool)', N.e), P = $$('.sp.sk', N.e), b = k==='z' || k==='x' ? $('.sp[data-k="'+(k==='z'?'log':'drum')+'"]',N.e) : n >= 0 && k ? L[n] : q >= 0 ? P[q] : k === 'r' ? $('.sp.big', N.e) : null; if (b) return b.click(); } if (k === ' ') { e.preventDefault(); if (!e.repeat) Hud.pause(); } };
 Hud.newNight = () => { skSig = ''; elSet(); slow = 0; };
