@@ -156,7 +156,7 @@ export function bandH(id, am = 0, K) {
   });
   return `<div class="r rg_"><span>${G && heavy(id) ? '对地射程' : '射程'}</span>${bars.join('')}</div>`;
 }
-const gunHead = (g, owner) => { const r = owner && S.gid(owner) === g ? owner : null, d = GUN[g] || SUP[g]; return `<h5>${d.name}<small>${d.year || ''}</small></h5>${d.cal ? row('口径', d.cal) : ''}${d.rate ? row('射速', d.rate) : ''}${d.feed ? row('供弹', d.feed) : ''}${GUN[g] ? bandH(g, r ? S.bestAm(r) : 0, r ? S.kOf(r, g) : null) : ''}${SUP[g]?row('支援',SUP[g].desc):pmRow(g)}`; };
+const gunHead = (g, owner) => { const r = owner && S.gid(owner) === g ? owner : null, d = GUN[g] || SUP[g]; return `<h5>${d.name}<small>${d.year || ''}</small></h5>${d.cal ? row('口径', d.cal) : ''}${d.rate ? row('射速', d.rate) : ''}${d.feed ? row('供弹', d.feed) : ''}${GUN[g] ? bandH(g, r ? S.bestAm(r) : 0, r ? S.kOf(r, g) : null) : ''}${pmRow(g)}`; };
 export const TIPS = {
   txt: a => { const [t, ...L] = a.split('|'); return (t ? `<h5>${t}</h5>` : '') + L.map(l => l.includes('：') && l.length < 26 ? row(...l.split('：')) : `<p>${l}</p>`).join(''); },
   res: k => `<h5>${GN[k]}</h5>${row('库存', `${num(have(k))} / ${num(S.capR(k))}`)}${k === 'wood' && S.woodSpd ? row('每分钟', '+' + (S.woodSpd * 60).toFixed(1)) : ''}${G.inY?.[k] >= 1 ? row('昨日收入', '+' + num(G.inY[k])) : ''}${useN(k)}<p>${WHENCE[k]}</p><p>${WHITHER[k]}</p>`,

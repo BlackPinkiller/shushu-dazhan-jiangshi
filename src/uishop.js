@@ -1,4 +1,3 @@
-import { POSTS, MODES } from './outposts.js';
 import { DEVICES } from './defense.js';
 // 工坊页：工作台（正在造的那件、排队、制造人员、品质）、图纸抽屉（武器、弹药）、武器库（一件件挂墙上，能拖给鼠鼠）
 import { bindWorker } from './uistaff.js';
@@ -6,7 +5,7 @@ import { $, $$, el, S, AS, SZ, im, R, NM, ME, face, page, PG, go, cur, pop, toas
 import { GUN } from './arms.js'; import { SUP } from './support.js'; import { nameOf, clsOf, atOf, jobOf, heavy, CL, QN, workOf, shellGun, lockTx } from './goods.js'; import { snd } from './audio.js'; import { QMAX } from './shop.js';
 const CAT = [['步枪', ['rifle']], ['冲锋枪、霰弹枪', ['smg', 'shot']], ['轻机枪', ['lmg']], ['狙击枪', ['snip']], ['投掷、喷火', ['gren', 'fire']], ['重机枪', ['hmg']], ['防空', ['aa']], ['火炮', ['mort']], ['支援', ['sup']]], ALL = () => [...Object.keys(GUN), ...Object.keys(SUP)].filter(g => g !== 'c96'), PER = 12;
 export const initShop = () => {
-  const J = () => S.jobs, T_ = j => j.k === 'device' ? '城防' : j.k === 'gun' ? CL[clsOf(j.g)].n : j.k === 'fix' ? '维修' : '弹药', jn = j => j.k==='restore' ? S.postStep(j.g)?.title || POSTS[j.g].name : j.k==='kit' ? SUP[j.g].btn.replace('<br>','')+'补给' : j.k === 'device' ? DEVICES[j.g].name : j.k === 'ammo' ? GN[j.g] : nameOf(j.g), pc = j => (1 - j.left / j.w) * 100, cnt = j => j.k === 'ammo' ? '×' + num(j.q * j.n) : j.k === 'fix' ? '维修' : j.n > 1 ? '×' + j.n : '', ip = j => j.k==='restore' ? picOf(POSTS[j.g].id) : j.k==='kit' ? 'i_abox' : j.k === 'device' ? DEVICES[j.g].icon : j.k === 'ammo' ? PIC[j.g] : picOf(j.g), bp = j => j.k !== 'kit' && j.k !== 'ammo' && SZ['big_' + j.g] ? 'big_' + j.g : ip(j), lf = j => j.left / S.shopPw;
+  const J = () => S.jobs, T_ = j => j.k === 'device' ? '城防' : j.k === 'gun' ? CL[clsOf(j.g)].n : j.k === 'fix' ? '维修' : '弹药', jn = j => j.k === 'device' ? DEVICES[j.g].name : j.k === 'ammo' ? GN[j.g] : nameOf(j.g), pc = j => (1 - j.left / j.w) * 100, cnt = j => j.k === 'ammo' ? '×' + num(j.q * j.n) : j.k === 'fix' ? '维修' : j.n > 1 ? '×' + j.n : '', ip = j => j.k === 'device' ? DEVICES[j.g].icon : j.k === 'ammo' ? PIC[j.g] : picOf(j.g), bp = j => j.k !== 'ammo' && SZ['big_' + j.g] ? 'big_' + j.g : ip(j), lf = j => j.left / S.shopPw;
   const P = page('shop', `<div class="v0">${bgx('bench')}<div class="on-cloth"></div><div class="who"></div><div class="q4"></div></div><div class="v1">${bgx('rack')}<div class="pgs"></div><nav class="lines"></nav><div class="note"></div></div><div class="shade t"></div><h1 class="ttl">工坊</h1><nav class="sw"><button data-s="0">工作台</button><button data-s="1">武器库</button></nav><div class="rs"></div><div class="swb"></div><div class="sheet"><div class="hd"><b>图纸</b><nav class="lines bp-tabs" aria-label="图纸分类"></nav><span class="bp-total">队列 <span class="n"></span></span><button class="lnk">收起</button></div><div class="bps"></div><button class="sa l"><svg viewBox="0 0 34 34"><path d="M21 6 10 17l11 11"/></svg></button><button class="sa r"><svg viewBox="0 0 34 34"><path d="M13 6l11 11-11 11"/></svg></button></div>`);
   const sheet = $('.sheet', P.e), note = $('.note', P.e), res = () => { const k = ['part', 'wood', 'fuel', 'build', 'ammo', 'shell'].map(k => k + have(k)).join() + '/' + S.deviceStock.log + '/' + S.deviceStock.drum; if (res.k !== k) { res.k = k; $('.rs', P.e).innerHTML = resBar(['part', 'wood', ...(S.hasSk('drum') ? ['fuel'] : []), ...(S.res.build >= 1 ? ['build'] : []), 'ammo', 'shell']); if (sheet.classList.contains('on')) bpUpdate(); } }, shut = () => sheet.classList.remove('on'); pop(sheet, shut, t => t.closest('.qt.add')); pop(note, () => note.classList.remove('on'), t => t.closest('.peg'));
   const bx = $('.bps', P.e), sa = () => { const m = bx.scrollWidth - bx.clientWidth; $('.sa.l', P.e).classList.toggle('on', bx.scrollLeft > 8); $('.sa.r', P.e).classList.toggle('on', bx.scrollLeft < m - 8); }; bx.onscroll = sa; bx.onwheel = e => { e.preventDefault(); bx.scrollLeft += (e.deltaY || e.deltaX) * 1.4; }; $$('.sa', P.e).forEach((b, i) => b.onclick = () => bx.scrollBy({ left: i ? 820 : -820, behavior: 'smooth' }));
@@ -45,38 +44,6 @@ export const initShop = () => {
       };
     }
   };
-  const packCards=ids=>ids.map(id=>{
-    const a=S.loadFor(id), q=SUP[id], r=S.kitRecipe(id);
-    const setting=(key,title,tip)=>`<div class="stock-goal"><label data-t="txt:${title}|${tip}">${title}</label>
-      <button data-by="-1" aria-label="减少${title}">−</button>
-      <input aria-label="${title}" data-setting="${key}" type="number" min="0" max="99" value="${a[key]}">
-      <button data-by="1" aria-label="增加${title}">+</button></div>`;
-    return `<div class="bp pack-card" data-pack="${id}">
-      <button class="pack-make" data-t="txt:${q.name}|每次装箱 1 份|${tim(r.work/S.shopPw)}">
-        ${im(picOf(id),'l')}<b>${q.btn.replace('<br>','')}补给</b>
-        <div class="c">${costs(r.cost).replace(/ data-t="[^"]*"/g,'')}</div></button>
-      <div class="pack-mode">库存 <b class="n"></b><button data-t="txt:自动呼叫|首领战每阶段最多呼叫一次|紧急防守也会在防线吃紧时呼叫|每条支援线每夜自动呼叫一次">${MODES[a.mode]}　›</button></div>
-      ${setting('target','自动补至','工坊空闲时补到目标库存')}${setting('keep','手动留用','自动呼叫不会动用这几份')}</div>`;
-  }).join('');
-  const bindPacks=()=>{
-    for (const e of $$('.pack-card',bx)) {
-      const id=e.dataset.pack, a=S.loadFor(id), b=$('.pack-make',e), mode=$('.pack-mode button',e);
-      mode.onclick=()=>{ a.mode=(a.mode+1)%MODES.length;mode.textContent=MODES[a.mode]+'　›';snd.click?.(); };
-      for(const input of $$('input',e)) {
-        const key=input.dataset.setting, set=v=>{input.value=a[key]=clamp(Math.floor(+v||0),0,99);};
-        input.onfocus=()=>input.select();
-        input.onchange=()=>set(input.value);
-        input.onkeydown=ev=>{ev.stopPropagation();if(ev.key==='Enter')input.blur();};
-        for(const step of $$('[data-by]',input.parentElement)) step.onclick=()=>set(a[key]+Number(step.dataset.by));
-      }
-      b.onclick=()=>{
-        const n=J().length, why=S.order('kit',{g:id});
-        if(why){shakeE(e);return toast(why==='材料不足'?lackTx(S.kitRecipe(id).cost):why);}
-        if(J().length>n) return drop(im('i_abox'),rc($('.l',b)));
-        res();que();bpUpdate();if(J()[0].g===id)cloth();
-      };
-    }
-  };
   const tabs = [['全部'], ['弹药'], ['维修'], ['城防'], ...CAT];
   const labels = $('.bp-tabs', sheet);
   labels.innerHTML = tabs.map(([n], i) => `<button data-i="${i}">${n}</button>`).join('');
@@ -87,11 +54,6 @@ export const initShop = () => {
   };
   const bpUpdate = () => {
     amUp();
-    for (const e of $$('.pack-card',bx)) {
-      const id=e.dataset.pack;
-      $('.pack-mode b',e).textContent=S.loadFor(id).stock;
-      $('.pack-make',e).classList.toggle('lack',!!lackOf(S.kitRecipe(id).cost));
-    }
     for (const e of $$('.make-device',bx)) {
       const k=e.dataset.device;
       $('small .n', e).textContent = num(S.deviceStock[k]);
@@ -111,9 +73,8 @@ export const initShop = () => {
   const bps = to => {
     hintOff();
     if (to) tab = DEVICES[to] ? 3 : tabs.findIndex(([, C]) => C?.includes(clsOf(to)));
-    const packs=Object.keys(SUP).filter(id=>S.linked(id) && S.ownN(id)).sort((a,b)=>Number(S.sup[SUP[b].line]===b)-Number(S.sup[SUP[a].line]===a));
-    const all = ALL().filter(g => S.know(g)), fix = S.inv.filter(q => (GUN[q.g] && q.hp < 40 || SUP[q.g] && q.hp < 100) && !q.fx).sort((a, b) => a.hp - b.hp || atOf(b.g) - atOf(a.g));
-    const show = tabs.map(([, C], i) => i < 2 || (i === 2 ? fix.length : i === 3 ? S.devices().length : C.includes('sup') && packs.length || all.some(g => C.includes(clsOf(g)))));
+    const all = ALL().filter(g => S.know(g)), fix = S.inv.filter(q => GUN[q.g] && q.hp < 40 && !q.fx).sort((a, b) => a.hp - b.hp || atOf(b.g) - atOf(a.g));
+    const show = tabs.map(([, C], i) => i < 2 || (i === 2 ? fix.length : i === 3 ? S.devices().length : all.some(g => C.includes(clsOf(g)))));
     if (!show[tab]) tab = 0;
     for (const b of labels.children) {
       const i = +b.dataset.i;
@@ -123,16 +84,16 @@ export const initShop = () => {
     }
     const L = all.filter(g => !tab || tabs[tab][1]?.includes(clsOf(g))).sort((a, b) => !!S.makeWhy(a) - !!S.makeWhy(b) || atOf(b) - atOf(a));
     const FX_ = (!tab || tab === 2 ? fix : []).map(q => { const c = { part: S.fixCost(q) }; return `<button class="bp fix_ ${lackOf(c) ? 'lack' : ''}" data-u="${q.u}" data-t="it:${q.u}">${im(picOf(q.g), 'l')}<b>${nameOf(q.g)}</b><small>${CL[clsOf(q.g)].n}　耐久 <span class="n">${Math.round(q.hp)}%</span></small><i>维修</i><div class="c">${costs(c).replace(/ data-t="[^"]*"/g, '')}<em>${tim(S.fixWork(q) / S.shopPw)}</em></div></button>`; }).join('');        // 坏了的枪排在最前面，点一下就修
-    bx.innerHTML = (tab < 2 ? amC() : '') + (!tab || tab === 3 ? defenseCards() : '') + (tab===tabs.length-1 || tab===1 || !tab ? packCards(packs) : '') + FX_ + L.map(g => { const c = S.costOf(g), w = S.makeWhy(g); return `<button class="bp ${w ? 'lk_' : lackOf(c) ? 'lack' : ''}" data-g="${g}" data-t="gun:${g},0">${im('b_' + g, 'l')}<b>${nameOf(g)}</b><small>${CL[clsOf(g)].n}　已拥有 ${S.ownN(g)}</small><div class="c">${w ? `<span class="no">${w}</span>` : costs(c).replace(/ data-t="[^"]*"/g, '')}<em>${tim(workOf(g) / S.shopPw)}</em></div></button>`; }).join('');
-    bindDevices(); bindPacks();
+    bx.innerHTML = (tab < 2 ? amC() : '') + (!tab || tab === 3 ? defenseCards() : '') + FX_ + L.map(g => { const c = S.costOf(g), w = S.makeWhy(g); return `<button class="bp ${w ? 'lk_' : lackOf(c) ? 'lack' : ''}" data-g="${g}" data-t="gun:${g},0">${im('b_' + g, 'l')}<b>${nameOf(g)}</b><small>${CL[clsOf(g)].n}　已拥有 ${S.ownN(g)}</small><div class="c">${w ? `<span class="no">${w}</span>` : costs(c).replace(/ data-t="[^"]*"/g, '')}<em>${tim(workOf(g) / S.shopPw)}</em></div></button>`; }).join('');
+    bindDevices();
     bx.scrollLeft = 0;
     bpUpdate();
     requestAnimationFrame(sa);
-    if (to) { const e = $(`[data-pack="${to}"],[data-g="${to}"]`, bx); if (e) bx.scrollLeft = e.offsetLeft - (e.offsetParent===bx?0:bx.offsetLeft) - 60; }
+    if (to) { const e = $(`[data-g="${to}"]`, bx); if (e) bx.scrollLeft = e.offsetLeft - 40; }
     $$('button.bp', bx).forEach(e => e.onclick = () => { if (e.dataset.am) { const k = e.dataset.am, from = rc($('.l', e)), n0 = J().length, w = S.order('ammo', { g: k }); if (w) { shakeE(e); return toast(w === '材料不足' ? lackTx({ part: S.batch(k).part }) : w); } if (J().length > n0) return drop(im(PIC[k]), from); res(); que(); bpUpdate(); if (J()[0].g === k) cloth(); return toast(`${GN[k]} 已加入队列`); } if (e.dataset.u) { const it = S.itm(+e.dataset.u), from = rc($('.l', e)), w = S.order('fix', { u: it.u }); if (w) { shakeE(e); return toast(w === '材料不足' ? lackTx({ part: S.fixCost(it) }) : w); } drop(im(picOf(it.g)), from); return bps(); } const g = e.dataset.g, from = rc($('.l', e)), w = S.order('gun', { g }); if (w) { shakeE(e); return toast(w === '材料不足' ? lackTx(S.costOf(g)) : w); } drop(im('b_' + g), from); }); };
   const odn = v => v > .45 ? '很可能' : v > .18 ? '有可能' : '少见';
-  const cloth = () => { const j = J()[0], W = S.seated('工坊').map(r => r.id), cap = S.seatCap('工坊'), o = S.odds, L = $('.on-cloth', P.e); cloth.id = j ? j.id : 0; let fix = 0, am = 0; if (j) { const b = bp(j), big = SZ[b], zz = Math.min(790 / big[0], 285 / big[1], big[0] < 200 ? 230 / big[1] : big[0] < 400 ? 560 / big[0] : 1), z = `width:${Math.round(big[0] * zz)}px;height:${Math.round(big[1] * zz)}px`; fix = j.k === 'fix'; am = ['kit','restore','ammo','device'].includes(j.k); L.innerHTML = `<h2>${jn(j)}<small>${am ? cnt(j) : T_(j)}</small></h2><div class="gunw ${fix ? 'fix' : ''}"><div style="--p:${pc(j)}%" ${am ? '' : `data-t="gun:${j.g},0" data-s="r"`}>${im(b, 'g0', z)}${im(b, 'g1', z)}<i class="sp1"></i></div></div><div class="pbar"><b class="n"></b><div>剩余 <b class="n lf" style="font-size:20px"></b></div><button class="b2 quit" data-t="txt:取消制造|返还剩余材料">取消制造</button></div>`; $('.quit', L).onclick = () => { hintOff(); flip(() => S.jobDrop(j.id), 1); res(); }; } else L.innerHTML = '<div class="nil">制造队列为空</div>';
-    $('.who', P.e).innerHTML = `<h4>制造人员<b class="n">${W.length} / ${cap}</b></h4><div class="wks ${cap > 4 ? 'sm' : ''}">${W.map(i => `<button class="wk" data-i="${i}" data-t="rat:${i}" data-s="l">${face(i)}<span><b>${NM(i)}</b><small>工匠 <span class="n">${lvOf(i, '工匠')}</span> 级</small></span><u class="n">+${Math.max(0, Math.round((unit(i, '工坊') - 1) * 100))}%</u></button>`).join('')}${Array.from({ length: Math.min(cap, W.length + 1) - W.length }, () => `<button class="wk emp" data-t="txt:空位|增加制造速度" data-s="l"><i>+</i></button>`).join('')}</div>${fix ? `<h4 class="mt" data-t="txt:维修|修好后存入武器库" data-s="l">耐久<b class="n dv"></b></h4><div class="odds dq"><i style="--q:#7fa06a"></i><em></em></div>` : j?.k==='restore' ? `<h4 class="mt">${POSTS[j.g].name}</h4>` : j?.k==='kit' ? `<h4 class="mt">库存<b class="n">${S.loadFor(j.g).stock}</b></h4>` : j?.k === 'device' ? `<h4 class="mt">库存<b class="n">${num(S.deviceStock[j.g])}</b></h4>` : am ? `<h4 class="mt">每批<b class="n">${num(j.q)}</b></h4>` : `<h4 class="mt" data-t="txt:预计品质|由等级最高的工匠决定|高品质：精准、耐久提高" data-s="l">预计品质</h4><div class="odds">${o.map((v, i) => v > .004 ? `<i style="flex:${v};--q:${QC[i]}" data-t="txt:${QN[i]}|${odn(v)}" data-s="b"></i>` : '').join('')}</div><div class="oddt">${o.map((v, i) => v > .05 ? `<span><i style="background:${QC[i]}"></i>${QN[i]}</span>` : '').join('')}</div>`}`;
+  const cloth = () => { const j = J()[0], W = S.seated('工坊').map(r => r.id), cap = S.seatCap('工坊'), o = S.odds, L = $('.on-cloth', P.e); cloth.id = j ? j.id : 0; let fix = 0, am = 0; if (j) { const b = bp(j), big = SZ[b], zz = Math.min(790 / big[0], 285 / big[1], big[0] < 200 ? 230 / big[1] : big[0] < 400 ? 560 / big[0] : 1), z = `width:${Math.round(big[0] * zz)}px;height:${Math.round(big[1] * zz)}px`; fix = j.k === 'fix'; am = j.k === 'ammo' || j.k === 'device'; L.innerHTML = `<h2>${jn(j)}<small>${am ? cnt(j) : T_(j)}</small></h2><div class="gunw ${fix ? 'fix' : ''}"><div style="--p:${pc(j)}%" ${am ? '' : `data-t="gun:${j.g},0" data-s="r"`}>${im(b, 'g0', z)}${im(b, 'g1', z)}<i class="sp1"></i></div></div><div class="pbar"><b class="n"></b><div>剩余 <b class="n lf" style="font-size:20px"></b></div><button class="b2 quit" data-t="txt:取消制造|返还剩余材料">取消制造</button></div>`; $('.quit', L).onclick = () => { hintOff(); flip(() => S.jobDrop(j.id), 1); res(); }; } else L.innerHTML = '<div class="nil">制造队列为空</div>';
+    $('.who', P.e).innerHTML = `<h4>制造人员<b class="n">${W.length} / ${cap}</b></h4><div class="wks ${cap > 4 ? 'sm' : ''}">${W.map(i => `<button class="wk" data-i="${i}" data-t="rat:${i}" data-s="l">${face(i)}<span><b>${NM(i)}</b><small>工匠 <span class="n">${lvOf(i, '工匠')}</span> 级</small></span><u class="n">+${Math.max(0, Math.round((unit(i, '工坊') - 1) * 100))}%</u></button>`).join('')}${Array.from({ length: Math.min(cap, W.length + 1) - W.length }, () => `<button class="wk emp" data-t="txt:空位|增加制造速度" data-s="l"><i>+</i></button>`).join('')}</div>${fix ? `<h4 class="mt" data-t="txt:维修|修好后存入武器库" data-s="l">耐久<b class="n dv"></b></h4><div class="odds dq"><i style="--q:#7fa06a"></i><em></em></div>` : j?.k === 'device' ? `<h4 class="mt">库存<b class="n">${num(S.deviceStock[j.g])}</b></h4>` : am ? `<h4 class="mt">每批<b class="n">${num(j.q)}</b></h4>` : `<h4 class="mt" data-t="txt:预计品质|由等级最高的工匠决定|高品质：精准、耐久提高" data-s="l">预计品质</h4><div class="odds">${o.map((v, i) => v > .004 ? `<i style="flex:${v};--q:${QC[i]}" data-t="txt:${QN[i]}|${odn(v)}" data-s="b"></i>` : '').join('')}</div><div class="oddt">${o.map((v, i) => v > .05 ? `<span><i style="background:${QC[i]}"></i>${QN[i]}</span>` : '').join('')}</div>`}`;
     for (const b of $$('.wk', P.e)) bindWorker(b, '工坊', cloth, '制造人员');
     tick();
   };
@@ -170,8 +131,8 @@ export const initShop = () => {
       if (SW) { if (clsOf(g) === 'sup') return toast('支援武器不能装备'); const { i, from } = SW, r = R(i); if (S.gid(r) === g) return; if (g === 'c96') { S.unequip(r); toast(`${r.n} 已装备 ${nameOf(g)}`); refresh(); endSwap(); return from(); } const w = whyNot(i, g); if (w) { shakeE(b); return toast(w); } if (S.freeIt(g).length || !users(g).length) { if (!equip(i, g)) return; endSwap(); return from(); } }
       if (g === 'c96') return; card(b, g, Q); }; });
   // 点开一件：每把各自的品质、耐久、谁拿着
-  const card = (b, g, Q) => { const x = b.offsetLeft, y = b.offsetTop, w = b.offsetWidth, sup = clsOf(g) === 'sup'; note.innerHTML = `<h3>${nameOf(g)}<small>${CL[clsOf(g)].n}</small></h3><div class="its">${Q.slice().sort((a, b) => b.q - a.q || b.hp - a.hp).map(q => { const h = S.holder(q.u), lo = q.hp < 50, c = S.fixCost(q); return `<div class="it_ ${q.hp <= 0 ? 'brk' : ''}" data-u="${q.u}"><span class="ql" style="color:${['#6d675a', '#6d675a', '#4d6b34', '#2f6385', '#9a5f10'][q.q]}" data-t="it:${q.u}" data-s="r">${QN[q.q]}</span><div class="dur" data-t="txt:耐久|${Math.ceil(q.hp)} / 100|低于 50：故障率提高"><i class="${lo ? 'lo' : ''}" style="--p:${q.hp}%"></i></div>${h ? `<button class="hd_" data-x="${h.id}" data-t="rat:${h.id}">${face(h.id)}</button>` : ''}${q.fx ? '<small>维修中</small>' : SW ? h && h.id !== SW.i ? '<button class="b2" data-c="1">交换</button>' : '' : `${!h && !sup && q.hp > 0 ? '<button class="b2" data-w="1">装备</button>' : ''}${q.hp < 96 ? `<button class="b2" data-f="1" data-t="txt:维修|零件：${c}|用时：${tim(S.fixWork(q) / S.shopPw)}">维修</button>` : ''}${!h ? `<button class="b2 dl" data-d="1" data-t="txt:拆解|零件：+${Math.round(S.costOf(g).part * .3)}">拆解</button>` : ''}`}</div>`; }).join('')}</div>${sup ? `<footer><button class="b2" data-s="1" ${!S.linked(g) || !S.supportUnits(g).length || S.sup[SUP[g].line]===g ? 'disabled' : ''}>${!S.linked(g)?'据点未接通':S.sup[SUP[g].line]===g?'使用中':'使用'}</button></footer>` : ''}`; note.classList.add('on'); const h = note.offsetHeight; note.style.left = clamp(x > 800 ? x - 400 : x + w - 10, 100, 1170) + 'px'; note.style.top = clamp(y - 10, 90, 800 - h) + 'px';
-    $$('button', note).forEach(q => q.onclick = () => { hintOff(); const u = +(q.closest('.it_') || { dataset: {} }).dataset.u; if (q.dataset.s) { if (!S.useSup(g)) return toast('支援装备不可用'); toast(`支援已更换：${nameOf(g)}`); return card(b, g, Q); } if (q.dataset.x && !SW) { go('rats'); return PG.rats.show(+q.dataset.x); } if (q.dataset.x || q.dataset.c) { const { i, from } = SW; if (!equip(i, g, -9, u)) return; endSwap(); return from(); } if (q.dataset.f) { const w = S.order('fix', { u }); if (w) { shakeE(q); return toast(w === '材料不足' ? lackTx({ part: S.fixCost(S.itm(u)) }) : w); } toast(`${nameOf(g)} 已加入维修队列`); res(); return card(b, g, S.inv.filter(q => q.g === g)); } if (q.dataset.d) { if (!q.sure) { q.sure = 1; q.textContent = '确定'; return; } const n = S.scrapIt(u); toast(n ? `零件 +${n}` : '无法拆解'); note.classList.remove('on'); res(); return pegs(); } note.classList.remove('on'); pickRat(nameOf(g), jobOf(g), i => { equip(i, g, -9, u); pegs(); }, canTw(g) ? users(g) : [...users(g), ME], i => lvOf(i, jobOf(g)) >= NEED(g)[1] ? '' : `<span class="w">需要 ${NEED(g)[1]} 级</span>`, 1); }); };
+  const card = (b, g, Q) => { const x = b.offsetLeft, y = b.offsetTop, w = b.offsetWidth, sup = clsOf(g) === 'sup'; note.innerHTML = `<h3>${nameOf(g)}<small>${CL[clsOf(g)].n}</small></h3><div class="its">${Q.slice().sort((a, b) => b.q - a.q || b.hp - a.hp).map(q => { const h = S.holder(q.u), lo = q.hp < 50, c = S.fixCost(q); return `<div class="it_ ${q.hp <= 0 ? 'brk' : ''}" data-u="${q.u}"><span class="ql" style="color:${['#6d675a', '#6d675a', '#4d6b34', '#2f6385', '#9a5f10'][q.q]}" data-t="it:${q.u}" data-s="r">${QN[q.q]}</span><div class="dur" data-t="txt:耐久|${Math.ceil(q.hp)} / 100|低于 50：故障率提高"><i class="${lo ? 'lo' : ''}" style="--p:${q.hp}%"></i></div>${h ? `<button class="hd_" data-x="${h.id}" data-t="rat:${h.id}">${face(h.id)}</button>` : ''}${q.fx ? '<small>维修中</small>' : SW ? h && h.id !== SW.i ? '<button class="b2" data-c="1">交换</button>' : '' : `${!h && !sup && q.hp > 0 ? '<button class="b2" data-w="1">装备</button>' : ''}${q.hp < 96 ? `<button class="b2" data-f="1" data-t="txt:维修|零件：${c}|用时：${tim(S.fixWork(q) / S.shopPw)}">维修</button>` : ''}${!h ? `<button class="b2 dl" data-d="1" data-t="txt:拆解|零件：+${Math.round(S.costOf(g).part * .3)}">拆解</button>` : ''}`}</div>`; }).join('')}</div>${sup ? `<footer><button class="b2" data-s="1" ${S.sup[SUP[g].line] === g ? 'disabled' : ''}>${S.sup[SUP[g].line] === g ? '使用中' : '使用'}</button></footer>` : ''}`; note.classList.add('on'); const h = note.offsetHeight; note.style.left = clamp(x > 800 ? x - 400 : x + w - 10, 100, 1170) + 'px'; note.style.top = clamp(y - 10, 90, 800 - h) + 'px';
+    $$('button', note).forEach(q => q.onclick = () => { hintOff(); const u = +(q.closest('.it_') || { dataset: {} }).dataset.u; if (q.dataset.s) { S.useSup(g); toast(`支援已更换：${nameOf(g)}`); return card(b, g, Q); } if (q.dataset.x && !SW) { go('rats'); return PG.rats.show(+q.dataset.x); } if (q.dataset.x || q.dataset.c) { const { i, from } = SW; if (!equip(i, g, -9, u)) return; endSwap(); return from(); } if (q.dataset.f) { const w = S.order('fix', { u }); if (w) { shakeE(q); return toast(w === '材料不足' ? lackTx({ part: S.fixCost(S.itm(u)) }) : w); } toast(`${nameOf(g)} 已加入维修队列`); res(); return card(b, g, S.inv.filter(q => q.g === g)); } if (q.dataset.d) { if (!q.sure) { q.sure = 1; q.textContent = '确定'; return; } const n = S.scrapIt(u); toast(n ? `零件 +${n}` : '无法拆解'); note.classList.remove('on'); res(); return pegs(); } note.classList.remove('on'); pickRat(nameOf(g), jobOf(g), i => { equip(i, g, -9, u); pegs(); }, canTw(g) ? users(g) : [...users(g), ME], i => lvOf(i, jobOf(g)) >= NEED(g)[1] ? '' : `<span class="w">需要 ${NEED(g)[1]} 级</span>`, 1); }); };
   const sw = v => { $('.v0', P.e).style.display = v ? 'none' : ''; $('.v1', P.e).style.display = v ? '' : 'none'; $$('.sw button', P.e).forEach((b, i) => b.classList.toggle('on', i === v)); note.classList.remove('on'); shut(); if (v) pegs(); }; $$('.sw button', P.e).forEach((b, i) => b.onclick = () => { if (!i && SW) endSwap(); sw(i); }); $('.sheet .lnk', P.e).onclick = shut;
   const choose = $('.ttl', P.e);
   const runSite = () => {
