@@ -29,10 +29,25 @@ export class Scene {
     for (let i = this.ref.length - 1; i >= 0; i--) { const r = this.ref[i], F = r; const y = r.y ?? F.path[0][1], c = depS(y); r.d += r.sp * dt * c * (ph === 'night' ? 1.2 : 1); let d = Math.max(0, r.d), k = 0; for (; k < F.path.length - 1; k++) { const [a, b] = [F.path[k], F.path[k + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d < l) { r.x = lerp(a[0], b[0], d / l) + r.k * c; r.y = lerp(a[1], b[1], d / l) + r.k * .6 * c; r.left = b[0] < a[0]; r.a = Math.min(1, r.d < 0 ? 0 : (r.d + 4) / 30) * (k === F.path.length - 2 ? clamp((l - d) / 14) : 1); break; } d -= l; } if (k === F.path.length - 1) this.ref.splice(i, 1); else r.ph += r.sp * dt / 28 / r.sc; }
   }
   // 小分队出门、回来：沿着逃过来的那条路反着走；桥炸了以后走河这边的大路
-  march(s, sim, out) {
-    const F = this.m.flee.path, g = F[F.length - 1], P = this.blown ? [g, [690, 105], [1500, 101]] : [...F].reverse(), L = out ? P : [...P].reverse(), era = Math.min(3, 1 + (sim.siN > 9) + (sim.siN > 18)); s.ids.forEach((id, j) => { const r = sim.ratOf(id), two = j % 2, gap = 25, c = r ? clsOf(sim.gid(r)) : ''; this.sq.push({ out, path: L, d: -(j >> 0) * gap - (j > 4 ? 26 : 0) - 6, k: (two ? -7 : 6), kx: rr(-3, 3), ph: Math.random(), f: `x.sq${era}${c === 'smg' || c === 'shot' ? 's' : c === 'lmg' ? 'm' : c === 'gren' ? 'g' : 'r'}`, w: r ? r.coat : 3, sp: out ? 78 : 118, bag: !out }); });
+  march(s, sim, out, ready) {
+    // 提前召回、立即再派遣都接管原队员，走散的队员不再出现在返程队列。
+    this.sq = this.sq.filter(m=>!s.ids.includes(m.id));
+    const F = this.m.flee.path, g = F[F.length - 1], P = this.blown ? [g, [690, 105], [1500, 101]] : [...F].reverse(), L = out ? P : [...P].reverse(), era = Math.min(3, 1 + (sim.siN > 9) + (sim.siN > 18)); s.ids.map(id=>sim.ratOf(id)).filter(Boolean).forEach((r, j) => {
+      const two = j % 2, gap = 25, c = clsOf(sim.gid(r));
+      this.sq.push({ id:r.id, ready, out, path: L, d: -(j >> 0) * gap - (j > 4 ? 26 : 0) - 6, k: (two ? -7 : 6), kx: rr(-3, 3), ph: Math.random(), f: `x.sq${era}${c === 'smg' || c === 'shot' ? 's' : c === 'lmg' ? 'm' : c === 'gren' ? 'g' : 'r'}`, w: r.coat, sp: out ? 78 : 118, bag: !out }); });
   }
-  sqGo(dt, spd) { for (let i = this.sq.length - 1; i >= 0; i--) { const r = this.sq[i], P = r.path, c = depS(r.y ?? P[0][1]); r.d += r.sp * dt * (.35 + .65 * c); let d = Math.max(0, r.d), k = 0; for (; k < P.length - 1; k++) { const [a, b] = [P[k], P[k + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d < l) { r.x = lerp(a[0], b[0], d / l) + r.kx * c; r.y = lerp(a[1], b[1], d / l) + r.k * c; r.left = b[0] < a[0] - 1; r.a = r.d < 0 ? 0 : Math.min(1, k ? 1 : (r.d + 3) / 22, k === P.length - 2 ? (l - d) / 18 : 1); break; } d -= l; } if (k === P.length - 1) this.sq.splice(i, 1); else r.ph += r.sp * dt / 34; } }
+  sqGo(dt, sim) {
+    for (let i = this.sq.length - 1; i >= 0; i--) {
+      const r = this.sq[i], member = sim.ratOf(r.id);
+      const transferred = !r.out && member && (!member.hurt && member.at!=='探索队' ||
+        sim.slots.some(s=>s.r===member || s.lds.includes(member)));
+      if (!member || !!member.out !== r.out || transferred) {
+        this.sq.splice(i,1);
+        continue;
+      }
+      if (r.ready && !r.ready()) continue;
+      r.ready = null;
+      const P = r.path, c = depS(r.y ?? P[0][1]); r.d += r.sp * dt * (.35 + .65 * c); let d = Math.max(0, r.d), k = 0; for (; k < P.length - 1; k++) { const [a, b] = [P[k], P[k + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d < l) { r.x = lerp(a[0], b[0], d / l) + r.kx * c; r.y = lerp(a[1], b[1], d / l) + r.k * c; r.left = b[0] < a[0] - 1; r.a = r.d < 0 ? 0 : Math.min(1, k ? 1 : (r.d + 3) / 22, k === P.length - 2 ? (l - d) / 18 : 1); break; } d -= l; } if (k === P.length - 1) this.sq.splice(i, 1); else r.ph += r.sp * dt / 34; } }
   box(n, dy = 0) { const b = this.J.box[n]; return [(b[0] + b[2]) / 2 - (n === 'camp' || n === 'yard' || n === 'west' ? 146 : 0), (b[1] + b[3]) / 2 + dy, b[2] - b[0], b[3] - b[1]]; }
   rc(r, dx = 0) { return [(r[0] + r[2]) / 2 + dx, (r[1] + r[3]) / 2, r[2] - r[0], r[3] - r[1]]; }
   // 一条横着的地：下沿、上沿各挪各的，中间斜着拉过去（m 每高一单位多挪几成，y0 从哪儿起，k0 那儿挪几成）

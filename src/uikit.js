@@ -168,9 +168,34 @@ export const TIPS = {
   wx: n => { const w = S.wxOf(+n), W = WX[w]; return `<h5 class="wxTitle">${+n === S.night ? '今天' : '明天'}　${W.n}<small>${SEASON[seasonOf(+n)].n}季</small></h5>${W.fx.map(q => row(...q)).join('')}`; } };
 export const SPN = { barrel: '精选枪管，精准 +5%', scope: '校准准星，爆头率 +4%', rust: '发蓝处理，耐久下降 −30%', light: '减重，换弹速度 +10%' };
 let hint, hT, hO, hE = null, hold = null;
-export const hintAt = (r, h, side) => { hint.innerHTML = h; const w = hint.offsetWidth, q = hint.offsetHeight, L = 10 - OX, W = 1590 + OX, T = 10 - OY, B = 890 + OY; let x = r.x + r.w / 2 - w / 2, y = r.y - q - 10; if (side === 'r') { x = r.x + r.w + 12; y = r.y + r.h / 2 - q / 2; if (x + w > W) x = r.x - w - 12; } else if (side === 'l') { x = r.x - w - 12; y = r.y + r.h / 2 - q / 2; } else if (y < T || side === 'b') { y = r.y + r.h + 10; if (y + q > B) y = r.y - q - 10; } hint.style.left = clamp(x, L, W - w) + 'px'; hint.style.top = clamp(y, T, B - q) + 'px'; hint.classList.add('on'); }, hintOff = () => { clearTimeout(hT); clearTimeout(hO); hE = null; hint.classList.remove('on'); };
+// 只跟踪正在看的那一张卡。内容不变时保留节点，避免反复排版和重启动画。
+let activeHint, hintHTML, hintW, hintH, hintClock;
+function drawHint() {
+  const data = activeHint();
+  if (!data?.h) return hintOff();
+  const {r,h,side} = data;
+  if (hintHTML !== h) {
+    hint.innerHTML = hintHTML = h;
+    hintW = hint.offsetWidth;
+    hintH = hint.offsetHeight;
+  }
+  const w = hintW, q = hintH, L = 10 - OX, W = 1590 + OX, T = 10 - OY, B = 890 + OY; let x = r.x + r.w / 2 - w / 2, y = r.y - q - 10; if (side === 'r') { x = r.x + r.w + 12; y = r.y + r.h / 2 - q / 2; if (x + w > W) x = r.x - w - 12; } else if (side === 'l') { x = r.x - w - 12; y = r.y + r.h / 2 - q / 2; } else if (y < T || side === 'b') { y = r.y + r.h + 10; if (y + q > B) y = r.y - q - 10; } hint.style.left = clamp(x, L, W - w) + 'px'; hint.style.top = clamp(y, T, B - q) + 'px'; hint.classList.add('on');
+}
+export function hintAt(read) {
+  activeHint = read;
+  hintClock = .12;
+  drawHint();
+}
+export function hudTick(dt) {
+  if (activeHint && (hintClock -= dt) <= 0) {
+    hintClock = .12;
+    drawHint();
+  }
+  if (bdOn()) $('.upb',bd)?.update?.();
+}
+export const hintOff = () => { activeHint = null; hintHTML = null; clearTimeout(hT); clearTimeout(hO); hE = null; hint.classList.remove('on'); };
 export const tipOf = e => { const t = e.dataset.t, i = t.indexOf(':'), a = t.slice(i + 1); return TIPS[t.slice(0, i)](...(t.startsWith('gun:') ? a.split(',') : [a])); };
-const over = e => { const t = e.target.closest && e.target.closest('[data-t]'); clearTimeout(hO); if (t === hE) return; if (document.body.classList.contains('dragging')) return hintOff(); if (!t) { if (hE) hO = setTimeout(hintOff, 90); return; } clearTimeout(hT); hE = t; hT = setTimeout(() => { const h = t.isConnected && tipOf(t); if (h) hintAt(rc(t), h, t.dataset.s); else hintOff(); }, hint.classList.contains('on') ? 30 : 130); };
+const over = e => { const t = e.target.closest && e.target.closest('[data-t]'); clearTimeout(hO); if (t === hE) return; if (document.body.classList.contains('dragging')) return hintOff(); if (!t) { if (hE) hO = setTimeout(hintOff, 90); return; } clearTimeout(hT); activeHint = null; hE = t; hT = setTimeout(() => hintAt(() => t === hE && t.isConnected && { r:rc(t), h:tipOf(t), side:t.dataset.s }), hint.classList.contains('on') ? 30 : 130); };
 // ---- 弹出来的都一样：点外面就收 ----
 export const POP = [], pop = (e, close, keep) => POP.push([e, close, keep]);
 let toastT; export const toast = t => { const e = $('.toast'); e.innerHTML = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 2200); };
@@ -342,14 +367,17 @@ export const crewBox = (put, o) => {
   const spd = () => S.upSpd({ cr: P, lv: u ? u.lv : o.lv || 1 }, 1), paint = () => { const v = spd(), left = (u ? u.left : o.sec) / v, same = u && P.length === u.cr.length && P.every(i => u.cr.includes(i)), bd = put(470, `<h3>${o.title}<small>${o.sub}</small></h3>${u ? `<div class="upb" style="--p:${(1 - u.left / u.w) * 100}%"><i class="tape"></i><b class="n">${Math.floor((1 - u.left / u.w) * 100)}%</b></div>` : ''}<div class="cw">${[0, 1, 2, 3].map(q => P[q] === undefined ? `<i class="e ${P.length ? '' : 'wnt'}" data-t="txt:空位|建造速度 +${[100, 30, 20, 15][q]}%">+</i>` : `<button data-o="${q}" data-t="rat:${P[q]}">${face(P[q])}<small>${NM(P[q])}</small></button>`).join('')}<div class="tme"><small>${u ? '剩余' : '用时'}</small><b class="n">${v > 0 ? tim(left) : '—'}</b></div></div>${C.length ? `<div class="cd_">${C.map(r => { const v = Math.max(S.lvOf(r, '工匠'), S.lvOf(r, '伐木')); return `<button data-i="${r.id}" class="${P.includes(r.id) ? 'in' : ''}" data-t="rat:${r.id}">${face(r.id)}${v ? `<u data-t="txt:工匠、伐木：${v} 级">${im('i_hammer')}${v}</u>` : ''}<small>${mine(r) ? '工地' : where(r)}</small></button>`; }).join('')}</div>` : '<p class="dim">没有空闲的鼠鼠</p>'}${P.length ? '' : '<p class="ndr">需要至少 1 只鼠鼠</p>'}<footer>${u ? `<button class="b2 quit" data-t="txt:取消${u.k === 'land' ? '开拓' : u.expand ? '扩建' : u.mod ? '改造' : '建造'}|返还部分材料">取消${u.k === 'land' ? '开拓' : u.expand ? '扩建' : u.mod ? '改造' : '建造'}</button>` : o.co ? `<div class="cost">${costs(o.co)}</div>` : ''}<button class="btn" ${same || !P.length || !u && o.co && lackOf(o.co) ? 'disabled' : ''}>${u ? '确定' : o.btn || '开始建造'}</button></footer>`);
     $$('.cd_ button', bd).forEach(e => e.onclick = async () => { const i = +e.dataset.i, q = P.indexOf(i); hintOff(); if (q >= 0) { P.splice(q, 1); return paint(); } if (P.length > 3) return toast('最多 4 只'); const to = $('.cw .e', bd), a = rc($('.fc', e)); P.push(i); if (to) await fly(face(i), a, rc(to), 200); if (bd.classList.contains('on')) paint(); }); $$('.cw button', bd).forEach(e => e.onclick = () => { hintOff(); P.splice(+e.dataset.o, 1); paint(); });
     if (u) {
-      const bar = $('.upb',bd);
+      const bar = $('.upb',bd), pct = $('b',bar), time = $('.tme b',bd);
       bar.update = () => {
         if (S.upOf(u.k)!==u) return o.done?.();
         const value = (1-u.left/u.w)*100;
-        bar.style.setProperty('--p',value+'%');
-        $('b',bar).textContent=Math.floor(value)+'%';
-        const v = spd();
-        $('.tme b',bd).textContent=v>0 ? tim(u.left/v) : '—';
+        if (bar.progress!==value) {
+          bar.progress=value;
+          bar.style.setProperty('--p',value.toFixed(3)+'%');
+        }
+        const percent = Math.floor(value)+'%', v = spd(), left = v>0 ? tim(u.left/v) : '—';
+        if (pct.textContent!==percent) pct.textContent=percent;
+        if (time.textContent!==left) time.textContent=left;
       };
     }
     $('.btn', bd).onclick = () => { if (P.some(id=>!S.canBuild(S.ratOf(id)))) return toast('请重新选择工人'); if (u) { S.crew(u, P); G.save?.(); refresh(); o.done?.(); } else o.go([...P]); }; const x = $('.quit', bd); if (x) x.onclick = () => { if (S.upOf(u.k)!==u) return o.done?.(); S.upDrop(u.k); G.save?.(); snd.no?.(); toast(u.k === 'land' ? '已取消开拓' : u.expand ? '已取消扩建' : u.mod ? '已取消改造' : '已取消建造'); refresh(); o.done?.(); }; }; paint(); };

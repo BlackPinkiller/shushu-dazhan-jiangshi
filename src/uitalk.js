@@ -2,13 +2,20 @@ import { $, el, S, G, R, st, face, cur, bdOn, menuOn, scr, clamp, OX, OY, PG } f
 import { SHX, SHY } from './base.js';
 import { chapter, chatter } from './dialogue.js';
 
-let box, current, pending, gap = 6, turn = 0;
+let box, stumble, current, pending, gap = 6, turn = 0;
 const recent = [];
 const available = r => r && !r.hurt && !r.out && !r.rt;
 const safe = ([x,y]) => x>145-OX && x<1455+OX && y>(x<415 ? 300 : 208)-OY && y<755+OY;
 // 跨场景按地图方向，同场景按镜头投影。只有气泡能完整放下时才跟随头顶。
 function locate(r) {
-  const wall = G.all.find(m=>m.actorId===r.id && m.act!=='gone') || G.yard.cooks.find(c=>c.id===r.id);
+  const returning = G.scene.sq.find(m=>!m.out && m.id===r.id);
+  if (returning) {
+    if (cur==='camp' || !returning.a) return {right:true};
+    const p = scr(returning.x,returning.y+42);
+    return {point:safe(p) ? p : null, right:p[0]>800};
+  }
+  const walking = G.yard.life.departing.find(f=>f.id===r.id);
+  const wall = G.all.find(m=>m.actorId===r.id && m.act!=='gone') || !walking && G.yard.cooks.find(c=>c.id===r.id);
   const onWall = wall || S.slots.some(s=>s.r===r || s.lds.includes(r));
   if (cur==='camp' && onWall) return {right:true};
   if (cur!=='camp' && !onWall) return {right:false};
@@ -18,7 +25,7 @@ function locate(r) {
     p = scr(wall.x + wall.z*SHX, S.wallH + wall.h + wall.dy + wall.z*SHY + 55);
     visible = wall.dy>=0 && !(wall.wait>0);
   } else {
-    const f = G.yard.life.L.find(q=>q.r===r);
+    const f = walking || G.yard.life.L.find(q=>q.r===r);
     if (!f) return {right:false};
     p = scr(f.x,f.y+(f.up || 0)+42);
     visible = !f.hide && (f.walk || !['in','nap','sick'].includes(f.act));
@@ -49,6 +56,21 @@ export const Talk = {
     hide();
   },
   frame(dt,busy) {
+    // 这时点点还没加入营地，气泡直接跟着他摔倒的动作。
+    const runner = S.intro?.r;
+    if (runner?.act === 'trip' && G.started && !G.paused && cur === 'night' && !menuOn()) {
+      hide();
+      if (!stumble) {
+        stumble = el('div','ratTalk','<p>哎呀</p>');
+        st.append(stumble);
+      }
+      const [x,y] = scr(runner.x + runner.z*SHX, runner.y + runner.z*SHY + 48);
+      stumble.style.left = x+'px';
+      stumble.style.top = y+'px';
+      stumble.hidden = x < -OX || x > 1600+OX;
+      return;
+    }
+    if (stumble) { stumble.remove(); stumble = null; }
     if (!G.started || S.intro || !['camp','day','night'].includes(cur) || bdOn() || menuOn() ||
         PG.camp?.shelfOpen || document.body.matches('.dragging,.dim_') || G.staffView || busy) {
       hide();

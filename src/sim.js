@@ -97,7 +97,10 @@ export class Sim {
   // ---------- 一步 ----------
   step(last) {
     if (this.pend) this.reap(); const dt = DT; this.t += dt; this.wxStep(dt); this.wallH += (wallHOf(this.wall) - this.wallH) * .06;
-    this.phaseStep(dt); this.spawnStep(dt); this.lightStep(dt); this.eliteStep(dt); this.bossStep(dt); this.weaponStep(dt); this.myStep(dt); this.supStep(dt); this.actStep(dt); this.foeStep(dt); this.birdStep(dt); this.truckStep(dt); if (this.tick % 30 === 0) { this.ecoStep(dt * 30, false); if (this.phase === 'day') this.enTo(0, Math.min(1, this.pt / this.dayLen)); else if (this.phase === 'night') this.enTo(1, Math.min(1, this.pt / this.plan.T)); } this.fieldStep(dt); if (this.gasQ.length) for (const q of this.gasQ.splice(0, 6)) this.bang(...q, .03, 0, 'gas'); this.physics(dt, last);
+    this.phaseStep(dt); this.spawnStep(dt); this.lightStep(dt); this.eliteStep(dt); this.bossStep(dt); this.weaponStep(dt); this.myStep(dt); this.supStep(dt); this.actStep(dt); this.foeStep(dt); this.birdStep(dt); this.truckStep(dt);
+    // 施工和拆车都按模拟帧推进。离线由 ecoStep 一次补齐，在线不能重复结算。
+    if (this.ups.length) this.upStep(dt * this.workK);
+    if (this.tick % 30 === 0) { this.ecoStep(dt * 30, false); if (this.phase === 'day') this.enTo(0, Math.min(1, this.pt / this.dayLen)); else if (this.phase === 'night') this.enTo(1, Math.min(1, this.pt / this.plan.T)); } this.fieldStep(dt); if (this.gasQ.length) for (const q of this.gasQ.splice(0, 6)) this.bang(...q, .03, 0, 'gas'); this.physics(dt, last);
   }
   smallWave(w) { this.queue.push({ n: w.n, rate: w.n / (3.2 - 1.4 * young(this.lv)), small: 1 }); }
   phaseStep(dt) {
@@ -125,7 +128,7 @@ export class Sim {
   }
   // 后勤：半秒算一次。画面外的、离线的也走这儿，dt 可以很大
   // 在线拆车跟随每帧行走。离线和快进直接按传入的整段时间结算。
-  ecoStep(dt, advanceTruck = true) { this.playT += dt; const wk = dt * this.workK; this.add1('wood', this.woodSpd * wk); this.postOut(dt); this.labStep(wk); this.shopStep(wk); this.upStep(wk); this.comeStep(dt); this.folkStep(dt); this.farmStep(dt); this.ratXP(dt / 3600); if (advanceTruck) this.truckStep(dt); if ((this.ecoT = (this.ecoT || 0) - dt) <= 0) { this.ecoT = 4; this.shopAuto(); this.goalStep(); if (this.auto.act2 && this.phase === 'day') this.autoPlay?.(); } }
+  ecoStep(dt, advanceTimed = true) { this.playT += dt; const wk = dt * this.workK; this.add1('wood', this.woodSpd * wk); this.postOut(dt); this.labStep(wk); this.shopStep(wk); if (advanceTimed) this.upStep(wk); this.comeStep(dt); this.folkStep(dt); this.farmStep(dt); this.ratXP(dt / 3600); if (advanceTimed) this.truckStep(dt); if ((this.ecoT = (this.ecoT || 0) - dt) <= 0) { this.ecoT = 4; this.shopAuto(); this.goalStep(); if (this.auto.act2 && this.phase === 'day') this.autoPlay?.(); } }
   // 今晚还剩多少只：场上的加上还没来的
   get foesLeft() { let n = this.alive; for (const q of this.queue) n += Math.max(0, q.n); return this.phase === 'night' && !this.horde ? n + this.plan.H : n; }
   setCap(k = this.capK) { this.capK = k; this.cap = this.capFix || Math.min(this.capM, capOf(this.night, k)); }

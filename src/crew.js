@@ -58,6 +58,26 @@ export class Mate {
   vault(s, z) { this.old = 0; this.seat(s); this.who = this.kin(s); this.q.length = 0; this.joy = this.dy = this.h = 0; this.x = -12; this.z = z; this.q.push({ sp: 104 }); this.go(...this.post(s)); this.q.push({ do: 'wash', t: 2.1 }, { do: 'post', t: 1e9 }); }
   // 装填手直接过来顶上：从炮边上走到枪后头。w：原来那只受了伤，自己跑下去（借装填手那个位置画）
   shift(h, s, w) { const { x, z, h: y } = h, me = [this.x, this.z, this.h, this.coat, this.who, this.actorId]; if (w && this.act !== 'gone' && !(this.dy < 0)) { h.old = h.dy = h.joy = 0; [h.x, h.z, h.h, h.coat, h.who, h.actorId] = me; h.act = 'run'; h.flee(s); } else { h.q.length = 0; h.q.push({ do: 'gone', t: 1e9 }); h.act = 'gone'; } this.old = this.dy = this.joy = 0; this.seat(s); this.who = this.kin(s); this.x = x; this.z = z; this.h = y; this.act = 'run'; this.q.length = 0; this.q.push({ sp: 150 }); this.go(...this.post(s)); this.q.push({ do: 'post', t: 1e9 }); if (!h.rat(s)) return; if (h.act === 'gone') return h.climbUp(s, .6, 150, 'post'); h.old = 1; h.q.pop(); h.q.push({ do: 'gone', t: .5, seat: 1 }, { climb: 1 }, { sp: 150 }); h.go(...h.post(s)); h.q.push({ do: 'post', t: 1e9 }); }        // 最后那段：又有装填手补上来了，等受伤的下去再爬上来
+  // 墙上直接调岗，沿用离开旧岗位的本人，避免他还没下梯子就又爬上来。
+  takePost(sim, all, wait, sp) {
+    const s = sim.slots[this.i], r = this.rat(s);
+    if (!r) return;
+    const from = all.find(m => m !== this && m.actorId === r.id && m.act !== 'gone' && !m.rat(sim.slots[m.i]));
+    if (!from) return this.climbUp(s,wait,sp,'post');
+    from.act = 'gone';
+    from.q = [{do:'gone',t:1e9}];
+    if (s.row === 'tower' || sim.slots[from.i].row === 'tower' || from.dy < 0) {
+      this.climbUp(s,wait,sp,'post');
+      if (s.row !== 'tower' && from.dy < 0) this.dy = from.dy;
+      return;
+    }
+    this.old = this.cy = this.more = this.joy = this.dy = 0;
+    this.seat(s);
+    this.who = this.kin(s);
+    this.x = from.x; this.z = from.z; this.h = from.h; this.wk = from.wk;
+    this.act = 'run'; this.sp = sp; this.q = [];
+    this.go(...this.post(s),{do:'post',t:1e9});
+  }
   climbUp(s, wait, sp, act) { this.old = this.cy = 0; this.seat(s); this.who = this.kin(s); this.q.length = 0; this.joy = 0; this.h = 0; if (s.row === 'tower') { [this.x, this.z] = this.post(s); this.dy = 0; this.h = s.y; this.q.push({ do: act, t: 1e9 }); return; } [this.x, this.z] = LADDER; this.dy = -DEEP; this.q.push({ do: 'gone', t: wait }, { climb: 1 }, { sp }); this.go(...this.post(s)); this.q.push({ do: act, t: 1e9 }); }
   update(dt, sim) {
     this.t += dt; const s = sim.slots[this.i]; if (s.G) this.K = { hat: s.G.hat, id: s.g, c: CARRY[clsOf(s.g)] || '', i: ['rifle', 'lmg', 'snipe'].includes(s.G.kind) }; if (this.rat(s)) { if (!this.old) this.seat(s); } else if (this.act !== 'gone' && (!this.q.length || this.act === 'post')) this.flee(s); const c = this.q[0]; this.who = this.kin(s); if (s.row === 'tower') this.h = s.y; else this.h += (floorY(this.x, this.z) - this.h) * Math.min(1, dt * 16);

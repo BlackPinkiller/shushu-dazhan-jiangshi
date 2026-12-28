@@ -492,13 +492,13 @@ export const initCamp = () => {
     if (cur==='camp' && !drag && !Road.moved && performance.now()-skip>=80 && q) tapAt(q);
   });
   G.canvas.addEventListener('pointermove', e => { if (cur !== 'camp') return; hot = drag ? null : hit(...W(e)); G.canvas.style.cursor = hot ? 'pointer' : ''; hov(hot); }); G.canvas.addEventListener('pointerleave', () => { hot = null; hov(null); });
-  const hov = q => { const k = q ? q.t + (q.k || '') + (q.i ?? '') : ''; if (k === hk) return; hk = k; clearTimeout(ht); hintOff(); if (!q || bdOn()) return; ht = setTimeout(() => { if (cur !== 'camp' || drag || bdOn()) return; let r, h; if (q.t === 'guest') {
+  const hov = q => { const k = q ? q.t + (q.k || '') + (q.i ?? '') : ''; if (k === hk) return; hk = k; clearTimeout(ht); hintOff(); if (!q || bdOn()) return; ht = setTimeout(() => hintAt(() => { if (cur !== 'camp' || drag || bdOn()) return; let r, h; if (q.t === 'guest') {
       const v = S.visitor(q.i), f = G.yard.life.L.find(f => f.id === q.i);
       if (!v || !f) return;
       const [x,y] = scr(f.x,f.y+f.up);
       r = { x:x-18, y:y-42, w:36, h:44 };
       h = `<h5>${v.n}<small>访客</small></h5>${v.job ? row(v.job,v.lv+' 级') : ''}`;
-    } else if (q.t === 'b') { const b = BLD[q.k], u = S.upOf(q.k), lv = S.bLv(q.k); r = q.k === 'farm' ? (g => g ? box(g[0] - 30, g[1] - 10, g[0] + 30, g[1] + 50) : box(...at(...PLOTS[1]), ...at(...PLOTS[0])))(G.yard.sign()) : box(...rectOf(q.k)); h = `<h5>${b.n}<small>${b.L.length > 1 && lv ? lv + ' 级' : ''}</small></h5>${u ? row(u.mod ? S.modName(u.mod) : u.lv > 1 ? '升级中' : '建造中', tim(S.upT(u))) + '<p>点击更换工人</p>' : lv ? `<p>${b.d[lv - 1]}</p>` : row('地块', OPEN[1])}`; } else if (q.t === 'p') { const [u, v] = PLOTS[q.i], p = S.plots[q.i], a = scr(...at(u, v + 30)); r = { x: a[0] - 60, y: a[1], w: 120, h: 80 }; h = p.c ? `<h5>${CROP[p.c].n}</h5>${row('生长', Math.floor(p.g * 100) + '%')}` : '<h5>空地</h5><p>可种植</p>'; } else if (q.t === 'k') { r = box(...KIT); h = `<h5>伙房</h5>${S.seeds.length ? row(next(), cooked()) : ''}${S.seeds.length ? feed() : ''}${row('烹饪', S.seated('伙房').length + ' 只')}`; } else if (q.t === 'h') { r = box(...COOP); h = `<h5>鸡舍</h5>${row('母鸡', `${S.hens} / 12`)}${S.hens ? row('每日鸡蛋', '+' + S.hens) + row('鸡蛋', `${Math.floor(S.larder.egg || 0)} / ${num(S.larCap)}`) : '<p>来源：探索橡树农场</p>'}`; } hintAt(r, h, ''); }, q.t === 'p' ? 260 : 160); };
+    } else if (q.t === 'b') { const b = BLD[q.k], u = S.upOf(q.k), lv = S.bLv(q.k); r = q.k === 'farm' ? (g => g ? box(g[0] - 30, g[1] - 10, g[0] + 30, g[1] + 50) : box(...at(...PLOTS[1]), ...at(...PLOTS[0])))(G.yard.sign()) : box(...rectOf(q.k)); h = `<h5>${b.n}<small>${b.L.length > 1 && lv ? lv + ' 级' : ''}</small></h5>${u ? row(u.mod ? S.modName(u.mod) : u.lv > 1 ? '升级中' : '建造中', tim(S.upT(u))) + '<p>点击更换工人</p>' : lv ? `<p>${b.d[lv - 1]}</p>` : row('地块', OPEN[1])}`; } else if (q.t === 'p') { const [u, v] = PLOTS[q.i], p = S.plots[q.i], a = scr(...at(u, v + 30)); r = { x: a[0] - 60, y: a[1], w: 120, h: 80 }; h = p.c ? `<h5>${CROP[p.c].n}</h5>${row('生长', Math.floor(p.g * 100) + '%')}` : '<h5>空地</h5><p>可种植</p>'; } else if (q.t === 'k') { r = box(...KIT); h = `<h5>伙房</h5>${S.seeds.length ? row(next(), cooked()) : ''}${S.seeds.length ? feed() : ''}${row('烹饪', S.seated('伙房').length + ' 只')}`; } else if (q.t === 'h') { r = box(...COOP); h = `<h5>鸡舍</h5>${row('母鸡', `${S.hens} / 12`)}${S.hens ? row('每日鸡蛋', '+' + S.hens) + row('鸡蛋', `${Math.floor(S.larder.egg || 0)} / ${num(S.larCap)}`) : '<p>来源：探索橡树农场</p>'}`; } return {r,h}; }), q.t === 'p' ? 260 : 160); };
   /* ---------- 每帧：工地牌子、空地圈、格子亮边 ---------- */
   const poly = (i, c) => `<polygon class="${c}" points="${[[-48, -30], [48, -30], [48, 30], [-48, 30]].map(([a, b]) => scr(...at(PLOTS[i][0] + a, PLOTS[i][1] + b)).map(v => v.toFixed(1)).join()).join(' ')}"/>`; let osig = '';
   const badge = $('.visitorPin', P.e);
@@ -542,7 +542,6 @@ export const initCamp = () => {
     if ((slow -= dt) <= 0) {
       slow = .4;
       if (bdOn()) {
-        $('.bd .upb')?.update?.();
         const callers = $('.bd .guests');
         if (callers && callers.dataset.list !== visitorKey()) visit('fire');
         const profile=$('.bd .calling');
@@ -574,7 +573,7 @@ export const initCamp = () => {
           if (Math.abs(x-other.x)<246 && Math.abs(y-other.y)<115) y = other.y-115;
       }
       labels.push({x,y});        // 别压着上头的目标、天色条、材料
-      const t = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; if (e.t_ !== t) e.style.transform = e.t_ = t; const p = ((1 - u.left / u.w) * 100).toFixed(1); if (e.p_ !== p) { e.p_ = p; $('.tape', e).style.setProperty('--p', p + '%'); } { const s = $('p span', e), t = u.cr.length ? tim(S.upT(u)) : '缺少鼠鼠'; if (s.textContent !== t) { s.textContent = t; e.classList.toggle('lk', !u.cr.length); } } });
+      const t = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; if (e.t_ !== t) e.style.transform = e.t_ = t; const p = ((1 - u.left / u.w) * 100).toFixed(3); if (e.p_ !== p) { e.p_ = p; $('.tape', e).style.setProperty('--p', p + '%'); } { const s = $('p span', e), t = u.cr.length ? tim(S.upT(u)) : '缺少鼠鼠'; if (s.textContent !== t) { s.textContent = t; e.classList.toggle('lk', !u.cr.length); } } });
     let o = '';
     if (drag) {
       const { rings,mask } = S.lotPlan(drag.k);

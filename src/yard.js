@@ -13,7 +13,7 @@ const ROOF = [['fback', 42], ['ftop', 3]];        // 篝火的雨棚：背后那
 // 这张房子图上横几成、竖几成（从上往下）的地方是不是实的（A.a：main.js 装图的时候缩成八分之一留的一份透明度）
 const solid = (f, u, v) => { if (u < 0 || v < 0 || u >= 1 || v >= 1) return false; const { w, h, d } = f.A.a; return d[((f[1] + v * (f[3] - f[1])) * h | 0) * w + ((f[0] + u * (f[2] - f[0])) * w | 0)] > 120; };
 export class Yard {
-  constructor(sim) { this.sim = sim; this.hens = []; this.cooks = []; this.t = 0; this.sm = 0; this.life = new Life(sim, this); this.C = {}; this.part = null; this.posts = POSTS.map(q => ({ ...q, t0: q.k ? -9 : 1e9, fl: false, on: 0, hid: false })); }
+  constructor(sim) { this.sim = sim; this.hens = []; this.cooks = []; this.crossing = new Set(); this.t = 0; this.sm = 0; this.life = new Life(sim, this); this.C = {}; this.part = null; this.posts = POSTS.map(q => ({ ...q, t0: q.k ? -9 : 1e9, fl: false, on: 0, hid: false })); }
   get folk() { return this.cooks; }
   // 一张房子图，按这个大小缩放好
   pic(farm, n, z = 1) { const k = n + z; if (this.C[k]) return this.C[k]; const A = farm[SHEET[n] || (n[1] === 'k' && n[0] === 'p' || n[0] === 'd' && n[1] === 't' ? 'life' : 'site')], f = A?.f[n]; if (!f) return null; const q = f.slice(); q.o = f.o.map(v => v * 1.2 * z); q.t = A.t; q.A = A; return this.C[k] = q; }
@@ -28,10 +28,11 @@ export class Yard {
   fr(c, T) { return c.act === 's' ? `x.cooks${(T * 3 + c.n) % 3 | 0}` : `x.cookw${((c.wk % 1) * 8) | 0}`; }
   // 开饭：伙房的一只一排，从梯子上来，挨着送。nt：夜里送饭上墙，去一两只，不坐下来吃
   serve(mates, nt = 0) {
-    this.nt = nt; this.off = 0; const S = this.sim, own = S.seated('伙房'), n = Math.min(nt ? 2 : 6, own.length), run = [[], [], []]; this.cooks = []; if (!n) return; for (const s of S.slots) if (s.r && s.row !== 'tower') run[{ front: 0, mid: 1, back: 2 }[s.row]].push(s); const X = [-62, -196, -284];
+    this.nt = nt; this.off = 0; const S = this.sim, own = S.seated('伙房').filter(r=>!S.slots.some(s=>s.r===r || s.lds.includes(r))), n = Math.min(nt ? 2 : 6, own.length), run = [[], [], []]; this.cooks = []; if (!n) return; for (const s of S.slots) if (s.r && s.row !== 'tower') run[{ front: 0, mid: 1, back: 2 }[s.row]].push(s); const X = [-62, -196, -284];
     const L = []; run.forEach((r, k) => { if (!r.length) return; r.sort((a, b) => a.z - b.z); const m = k === 0 ? n > 2 ? Math.max(2, Math.round(n * .5)) : 1 : n > 5 ? Math.round(n * .25) : 1, h = Math.ceil(r.length / m); for (let i = 0; i < m; i++) { const p = r.slice(i * h, i * h + h); if (p.length) L.push([X[k], p]); } });
     for (let i = 0; i < n; i++) { const q = []; L.forEach((l, j) => { if (j % n === i) q.push(l); }); if (!q.length) continue; const c = { x: LADDER[0], z: LADDER[1], dy: -DEEP, h: 0, q: [], dir: 1, wk: R(), act: 'w', wait: i * Math.min(.9, 5 / n), coat: own[i].coat, id: own[i].id, n: i, sp: 0 }; let p = [LADDER[0], LADDER[1]], len = 0; const go = to => { for (const w of way(p, to)) { len += Math.hypot(w[0] - p[0], (w[1] - p[1]) * SHY); c.q.push({ x: w[0], z: w[1] }); p = w; } };
       c.q.push({ climb: 1 }); for (const [x, S2] of q) { for (let j = 0; j < S2.length; j += 2) { const a = S2[j], b = S2[j + 1] || a; go([x, (a.z + b.z) / 2]); c.q.push({ give: [a.i, b.i] }); } } go(LADDER); c.q.push({ climb: -1 }); const stops = c.q.filter(o => o.give).length; c.sp = clamp(len / Math.max(5, 17 - i * .9 - stops * .75), 60, 175); this.cooks.push(c); }
+    if (!this.life.off) this.life.toGate(this.cooks.map(c=>c.id));
   }
   clear(crew = this.cooks) {
     for (const c of crew) {
@@ -40,27 +41,43 @@ export class Yard {
       c.wait = 0;
     }
   }
-  gatherTruck(all) {
-    const S = this.sim, ids = S.truckL;
-    if (!S.truckT) return;
+  // 每支出城队伍独立等自己的成员。离岗时岗位已经清空，要看仍在走动的角色。
+  assemble(ids, all) {
     const wall = all.filter(m => ids.includes(m.actorId) && m.act !== 'gone');
     const cooks = this.cooks.filter(c => ids.includes(c.id));
     this.clear(cooks);
     this.life.toGate(ids.filter(id => !wall.some(m => m.actorId === id) && !cooks.some(c => c.id === id)));
-    this.gathering = wall;
+    return () => !this.life.departing.some(f=>ids.includes(f.id)) &&
+      !wall.some(m => m.act !== 'gone' && ids.includes(m.actorId)) &&
+      !this.cooks.some(c => ids.includes(c.id));
+  }
+  gatherTruck(all) {
+    const S = this.sim;
+    if (!S.truckT) return;
+    this.gathering = this.assemble(S.truckL,all);
     this.waitAtGate();
   }
   waitAtGate() {
     const S = this.sim;
     // 记录出门时的剩余时间，只从拆卸动画里借用集合时间，读档后继续同一段路。
     S.truckExit = Math.max(0,S.truckT - .35);
-    if (!S.truckT || !this.life.departing.length &&
-        !this.gathering.some(m => m.act !== 'gone' && S.truckL.includes(m.actorId)) &&
-        !this.cooks.some(c => S.truckL.includes(c.id))) this.gathering = null;
+    if (!S.truckT || this.gathering()) this.gathering = null;
   }
-  step(dt, mates, vis) {
+  step(dt, mates, vis, wall = mates, road = []) {
     this.t += dt; const S = this.sim, A = this.cooks;
-    for (let i = A.length - 1; i >= 0; i--) { const c = A[i], q = c.q[0]; if (c.wait > 0) { c.wait -= dt; continue; } if (!q) { A.splice(i, 1); continue; } c.h += (floorY(c.x, c.z) - c.h) * Math.min(1, dt * 14);
+    // 返程、下墙和撤伤途中仍有本人在画面上，走完才交还营地。
+    this.crossing.clear();
+    for (const m of wall) if (m.act!=='gone') this.crossing.add(m.actorId);
+    for (const r of road) if (!r.out) this.crossing.add(r.id);
+    for (let i = A.length - 1; i >= 0; i--) {
+      const c = A[i], rat = S.ratOf(c.id);
+      if (!rat || rat.hurt || rat.at!=='伙房' || this.crossing.has(c.id)) {
+        if (c.wait>0 || c.dy<=-DEEP || this.crossing.has(c.id)) { A.splice(i,1); continue; }
+        if (c.q.at(-1)?.climb!==-1 || c.q.length>2) this.clear([c]);
+      }
+      if (this.life.departing.some(f=>f.id===c.id)) { c.wait=Math.max(c.wait,.05); continue; }
+      const q = c.q[0];
+      if (c.wait > 0) { c.wait -= dt; continue; } if (!q) { A.splice(i, 1); continue; } c.h += (floorY(c.x, c.z) - c.h) * Math.min(1, dt * 14);
       if (q.climb) { c.act = 'w'; c.wk += dt * 2.2; c.dy = clamp(c.dy + q.climb * 120 * dt, -DEEP, 0); if (c.dy === (q.climb > 0 ? 0 : -DEEP)) { c.q.shift(); if (q.climb < 0) A.splice(i, 1); } }
       else if (q.give) { c.act = 's'; c.dir = 1; q.t = (q.t || 0) + dt; if (!q.on) { q.on = 1; for (const k of new Set(q.give)) { const m = mates[k]; if (m && m.act !== 'gone' && !(m.dy < 0)) this.nt ? this.fed?.(m) : m.meal(S); } } if (q.t > .75) c.q.shift(); }
       else { const dx = q.x - c.x, dz = (q.z - c.z) * SHY, d = Math.hypot(dx + dz * .47, dz), st = c.sp * dt; c.act = 'w'; if (d <= st + .3) { c.x = q.x; c.z = q.z; c.q.shift(); } else { const k = st / d, vx = dx + dz * .47; c.x += dx * k; c.z += (q.z - c.z) * k; if (Math.abs(vx) > 3) c.dir = vx < 0 ? -1 : 1; c.wk += st / 26; } } }

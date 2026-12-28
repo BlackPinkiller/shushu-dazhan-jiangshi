@@ -1,5 +1,5 @@
 // 平视的几页：白天、夜里，底下就是实景。塔顶小窗、点墙上的鼠鼠弹出来的小窗、支援和技能、过热小环、绝活图标、头顶记号、路上的工事、喊话
-import { $, $$, el, S, G, K, OX, OY, AS, im, R, NM, face, page, PG, go, cur, menu, menuOn, pop, toast, hintOff, hintAt, rc, pt, scr, clamp, num, tim, row, pmTx, wxPic, DOCK, dockOn, costs, lackOf, lackTx, PIC, have, ME, picOf, heavyAt, pickSide, swap, crewBox, put, bdAt, bdOff, TIPS, shakeE, bodyOf, moraleOverview, st, back, wallOf, homeOf, can1, GN, SW } from './uikit.js';
+import { $, $$, el, S, G, K, OX, OY, AS, im, R, NM, face, page, PG, go, cur, menu, menuOn, pop, toast, hintOff, hintAt, hudTick, rc, pt, scr, clamp, num, tim, row, pmTx, wxPic, DOCK, dockOn, costs, lackOf, lackTx, PIC, have, ME, picOf, heavyAt, pickSide, swap, crewBox, put, bdAt, bdOff, TIPS, shakeE, bodyOf, moraleOverview, st, back, wallOf, homeOf, can1, GN, SW } from './uikit.js';
 import { Talk } from './uitalk.js';
 import { XPH } from './rats.js'; import { SLV } from './jobs.js';
 import { WK } from './base.js'; import { BLD } from './site.js'; import { GUN } from './arms.js'; import { SKILLS, SKW } from './support.js'; import { BELL } from './bell.js'; import { gateOf } from './bossact.js'; import { GRACE } from './hold.js'; import { nameOf, heavy, heatOf } from './goods.js'; import { WX, SEASON } from './weather.js'; import { FOES, TYK } from './foe.js'; import { KDK } from './foe2.js'; import { FIELD, areaRound } from './fire.js'; import { SHX, SHY, fmt } from './base.js'; import { snd } from './audio.js'; import { Road } from './road.js'; import { amSvg, amShort } from './uiam.js'; import { bossAt } from './boss.js';
@@ -82,7 +82,7 @@ const trainee = () => {
   const xp = r => r.px[r.job] || 0;
   return team.find(r => S.canLearn(r)) || team.filter(r => !r.out && !r.hurt).sort((a,b) => xp(b) - xp(a))[0];
 };
-const gst = g => { if (g.ok) return ['已完成', 100, 0]; const k = g.bk; if (k) { const u = S.upOf(k), n = S.nextOf(k), w = k === 'wall' || S.bLv(k); if (u) return [u.cr.length ? `${u.expand ? '扩建中' : u.mod ? '改造中' : w ? '升级中' : '建造中'}　${tim(S.upT(u))}` : '缺少鼠鼠', (1 - u.left / u.w) * 100, +!u.cr.length]; if (n && n.lk) return ['需要' + n.lk, 0, 0]; const q = n && lackOf(n.c); if (!q && !S.rats.some(r => can1(r) && !r.lock && r.at !== '工地')) return ['没有空闲的鼠鼠', 100, 0]; return q && S.capLack(n.c) ? ['仓库容量不足', S.res[q[0]] / q[1] * 100, 0] : q ? [`${GN[q[0]]} <b class="n">${num(have(q[0]))} / ${num(q[1])}</b>`, S.res[q[0]] / q[1] * 100, 0] : [w ? '可升级' : k === 'farm' ? '可开垦' : '可建造', 100, 1]; }
+const gst = g => { if (g.ok) return ['已完成', 100, 0]; const k = g.bk; if (k) { const u = S.upOf(k), n = S.nextOf(k), w = k === 'wall' || S.bLv(k); if (u) return [u.cr.length ? `${u.expand ? '扩建中' : u.mod ? '改造中' : w ? '升级中' : '建造中'}　${tim(S.upT(u))}` : '缺少鼠鼠', (1 - u.left / u.w) * 100, +!u.cr.length, u]; if (n && n.lk) return ['需要' + n.lk, 0, 0]; const q = n && lackOf(n.c); if (!q && !S.rats.some(r => can1(r) && !r.lock && r.at !== '工地')) return ['没有空闲的鼠鼠', 100, 0]; return q && S.capLack(n.c) ? ['仓库容量不足', S.res[q[0]] / q[1] * 100, 0] : q ? [`${GN[q[0]]} <b class="n">${num(have(q[0]))} / ${num(q[1])}</b>`, S.res[q[0]] / q[1] * 100, 0] : [w ? '可升级' : k === 'farm' ? '可开垦' : '可建造', 100, 1]; }
   if (g.learn) {
     const r = trainee(), level = SLV[0];
     if (r && S.canLearn(r)) return [r.n + ' 可学习',100,1];
@@ -111,14 +111,14 @@ const gst = g => { if (g.ok) return ['已完成', 100, 0]; const k = g.bk; if (k
   if (g.target === 'farm') return ['生长中', 100 * Math.max(0, ...S.plots.map(p => p.g)), 0];
   if (g.target === 'refit') {
     const u = S.ups.find(o => o.mod);
-    return u ? [u.cr.length ? (u.expand ? '扩建中　' : '改造中　') + tim(S.upT(u)) : '缺少鼠鼠', (1-u.left/u.w)*100, +!u.cr.length] : [S.bLv('radio') ? '电台' : '营地', 0, 1];
+    return u ? [u.cr.length ? (u.expand ? '扩建中　' : '改造中　') + tim(S.upT(u)) : '缺少鼠鼠', (1-u.left/u.w)*100, +!u.cr.length, u] : [S.bLv('radio') ? '电台' : '营地', 0, 1];
   }
   if (g.go === 'truck') return S.truckT > 0 ? [`拆卸中　${tim(S.truckT)}`, (1 - S.truckT / WK.T) * 100, 0] : S.truckWhy() ? [S.truckWhy(), 0, 0] : ['可派出', 100, 1]; const p = Math.min(100, g.n / g.need * 100), t = `<b class="n">${num(Math.floor(g.n))} / ${g.need}</b>`; if (g.sk) return !S.seatCap(g.sk) ? ['未开放', 0, 0] : g.sk === '机枪位' && !S.inv.some(q => q.hp > 0 && GUN[q.g]?.cl === 'hmg') ? ['缺少重机枪', 0, 0] : S.rats.some(can1) ? ['可安排', p, 1] : ['没有空闲的鼠鼠', p, 0];
   if (g.eq) return S.freeIt(q => GUN[q.g]?.cl === g.eq).length && eqRat() ? ['可装备', p, 1] : [t, p, 0];
   if (g.cl && S.bLv('shop')) { const j = S.jobs.find(j => GUN[j.g]?.cl === g.cl), own = j || S.inv.some(q => GUN[q.g]?.cl === g.cl) || [...S.done].some(id => GUN[id]?.cl === g.cl); if (!own) return [S.seatCap('研究所') && S.seated('研究所').length ? '研究中' : '需要研究', 0, 0]; if (j) return S.shopPw > 0 ? [`${j.k === 'fix' ? '维修中' : '制造中'}　${tim(j.left / S.shopPw)}`, (1 - j.left / j.w) * 100, 0] : ['缺少制造人员', 0, +S.rats.some(can1)]; const it = S.inv.find(q => q.hp <= 0 && GUN[q.g]?.cl === g.cl), c = it ? { part: S.fixCost(it) } : S.costOf([...S.done].filter(id => GUN[id]?.cl === g.cl)[0]), q = lackOf(c); return q ? [`${GN[q[0]]} <b class="n">${num(have(q[0]))} / ${num(q[1])}</b>`, S.res[q[0]] / q[1] * 100, 0] : [it ? '可维修' : '可制造', 100, 1]; } if (g.go === 'map' && S.sqMax && !S.sqs.some(q => q.st === 'out')) return S.rats.filter(can1).length > 1 ? ['可派出', p, 1] : ['缺少空闲的鼠鼠', p, 0]; return [t, p, g.go === 'shop' && S.bLv('shop') && !S.jobs.length ? 1 : 0]; };
 const gic = g => AS[g.target === 'visitors' ? 's_fire' : g.target === 'refit' ? 's_radio' : g.bk === 'wall' ? 'i_wallg' : g.bk === 'farm' ? 'i_seeds' : g.bk ? BLD[g.bk].im[0] : g.sk === '林地' ? 's_saw' : g.sk === '伙房' ? 'f_d_carrot' : TGT[g.go] || 'i_wood'];
 const dayUp = P => { const L = S.goals, m = (S.tutN >= 0 && L.find(g => !g.ok && gst(g)[2])) || L.find(g => !g.ok) || L[0], w = $('.want', P.e); txt($('.goal .n', P.e), `第 ${S.night} 夜`); txt($('.goal em', P.e), S.sub.n);
-  const wl = L.filter(g => g !== m).map(g => `<button data-g="${g.i}" class="${g.ok ? 'ok' : ''}"><i></i>${g.t}<small>${g.ok ? '' : gst(g)[0]}</small></button>`).join(''); if (P.wl_ !== wl) $('.wl_', P.e).innerHTML = P.wl_ = wl; if (m) { const [t, p, go_] = gst(m); w.style.display = ''; w.dataset.g = m.i; sty(w, '--p', p.toFixed(1) + '%'); const u = gic(m), i = $('img', w); if (i.src !== u) i.src = u; txt($('span>b', w), m.t); const q = $('small', w); if (q.h_ !== t) q.innerHTML = q.h_ = t; cls(w, 'ok', m.ok); cls(w, 'rdy', go_); } else w.style.display = 'none';
+  const wl = L.filter(g => g !== m).map(g => `<button data-g="${g.i}" class="${g.ok ? 'ok' : ''}"><i></i>${g.t}<small>${g.ok ? '' : gst(g)[0]}</small></button>`).join(''); if (P.wl_ !== wl) $('.wl_', P.e).innerHTML = P.wl_ = wl; P.goalWork = null; if (m) { const [t, p, go_, work] = gst(m); P.goalWork = work; P.workMeter = w; w.style.display = ''; w.dataset.g = m.i; sty(w, '--p', p.toFixed(3) + '%'); const u = gic(m), i = $('img', w); if (i.src !== u) i.src = u; txt($('span>b', w), m.t); const q = $('small', w); if (q.h_ !== t) q.innerHTML = q.h_ = t; cls(w, 'ok', m.ok); cls(w, 'rdy', go_); } else w.style.display = 'none';
   const R6 = ST6.filter((k, i) => i < 3 || more && (S.res[k] >= 1 || i < 6)), sg = R6.map(k => k + have(k)).join() + more; if (sg !== P.st_) { P.st_ = sg; $('.stock', P.e).innerHTML = R6.map(k => `<span data-t="res:${k}" data-s="b">${im(PIC[k])}<b class="n">${num(have(k))}</b></span>`).join('') + `<button class="mo" data-t="txt:${more ? '收起' : '全部材料'}">${more ? '‹' : '›'}</button>`; }
   const T = dockInfo(); $$('.dk', P.e).forEach(b => { const k = b.dataset.p, [p, n, t] = T[k]; cls(b, 'off_', !dockOn(k)); sty(b, '--p', p.toFixed(1) + '%'); $('.pr', b).style.visibility = p > .1 ? '' : 'hidden'; txt($('u', b), n ? String(n) : ''); $('u', b).style.display = n ? '' : 'none'; b.dataset.t = t; }); $('.ad_ .sky_', P.e).dataset.t = `txt:${SEASON[S.season].n}季　${WX[S.wxId].n}|${WX[S.wxId].d}`; };
 // 路边的牌子：今晚来过的高级丧尸排在天色表上
@@ -133,7 +133,18 @@ const sgNear = P => { const b = $('.sgn', P.e), x = G.mouse && G.mouse[0]; cls(b
 const TOG = [['塔顶武器', '手动：鼠标瞄准，按住左键射击', () => S.myAuto, () => { S.myAuto = S.myAuto ? 0 : 1; if (S.intro) S.intro.set = 1; }, '自动', '手动'], ['探照灯', '自动照向高级丧尸', () => G.lamp !== 'off', () => { G.lamp = G.lamp === 'off' ? 'auto' : 'off'; }, '自动', '关闭'], ['鼠鼠技能', '手动：点击头顶图标释放', () => S.auto.act, () => { S.auto.act = S.auto.act ? 0 : 1; }, '自动', '手动'], ['守夜方式', '推进：守住后进入下一夜|驻守：重复当前夜晚，零件 −20%', () => S.adv, () => { S.adv = S.adv ? 0 : 1; }, '推进', '驻守']];
 const togH = L => L.map(i => `<button data-g="${i}" data-t="txt:${TOG[i][0]}|${TOG[i][1]}" data-s="r"><span class="sw_">${im('sw1', 'a')}${im('sw0', 'z')}</span><span>${TOG[i][0]}<b></b></span></button>`).join(''), togUp = P => $$('.tog button', P.e).forEach(b => { const t = TOG[b.dataset.g], on = !!t[2](); cls(b, 'off', !on); txt($('b', b), on ? t[4] : t[5]); b.style.display = +b.dataset.g === 2 && !S.rats.some(r => S.act(r)) && !S.act(S.me) || +b.dataset.g === 1 && !S.truck ? 'none' : ''; });
 Hud.chapter = stage => Talk.chapter(stage);
-Hud.frame = dt => { Talk.frame(dt,sayT>0); cls(document.body, 'intro', !!S.intro); guide(dt); if (!hud() || G.paused) cross(null);
+Hud.frame = dt => {
+  hudTick(dt);
+  const panel = cur==='camp' ? C : cur==='day' ? D : null;
+  if (panel && (panel.siteCount !== S.ups.length || panel.goalWork && !S.ups.includes(panel.goalWork))) {
+    panel.siteCount = S.ups.length;
+    slow = 0;
+  }
+  if (panel?.goalWork && S.ups.includes(panel.goalWork)) {
+    const u = panel.goalWork;
+    sty(panel.workMeter,'--p',((1-u.left/u.w)*100).toFixed(3)+'%');
+  }
+  Talk.frame(dt,sayT>0); cls(document.body, 'intro', !!S.intro); guide(dt); if (!hud() || G.paused) cross(null);
   if (morning && (cur !== morning.page || S.phase !== 'day' || performance.now() >= morning.until)) {
     morning.old.inert = false;
     morning = null;
@@ -159,7 +170,13 @@ Hud.frame = dt => { Talk.frame(dt,sayT>0); cls(document.body, 'intro', !!S.intro
   if (!night) for (const s of S.fslots) if (S.fldOpen(s)) { const [x, y] = scr(s.x + .5 * SHX, 42), e = hang('f' + s.i, 'skm fld', `${im(FLP[s.type] || 'i_pick')}<b class="n"></b>`, x, y, e => { e.dataset.t = 'txt:' + (s.type ? FIELD[s.type].name : '工事|布置铁丝网、地雷、燃烧壕'); e.onclick = () => { hintOff(); field(s); }; }), k = s.type + s.lv; if (e.k_ !== k) { e.k_ = k; $('img', e).src = AS[FLP[s.type] || 'i_pick']; txt($('b', e), s.type ? String(s.lv) : '+'); e.dataset.t = s.type ? `txt:${FIELD[s.type].name}|等级：${s.lv}` : 'txt:工事|布置铁丝网、地雷、燃烧壕'; } }
   sweep(); if (ratI !== null) heatBar();
   // 移上去：谁，或者准星
-  const q = G.mouse, on = q && !G.aim && !G.trig && !touch && document.body.dataset.over === '1' && ratI === null ? near(...q) : -9; if (on !== hov) { hov = on; if (on > -9) { const s = on === ME ? null : S.slots.find(q => q.r && q.r.id === on), [x, y] = on === ME ? meAt(20) : headAt(s, 20); hintAt({ x: x - 34, y: y - 30, w: 68, h: 60 }, TIPS.rat(on), 'r'); } else if (hov === -9) hintOff(); } const sel = ratI ?? (hov > -9 ? hov : twr.classList.contains('on') ? ME : null); if (sel !== null) { const s = S.slots.find(q => q.r && q.r.id === sel); if (sel === ME || s) { const [x, y] = sel === ME ? meAt(64) : headAt(s, 64); hang('mk', 'mk3', '', x, y); } }
+  const q = G.mouse, on = q && !G.aim && !G.trig && !touch && document.body.dataset.over === '1' && ratI === null ? near(...q) : -9; if (on !== hov) { hov = on; if (on > -9) hintAt(() => {
+      const s = on === ME ? null : S.slots.find(q=>q.r?.id===on);
+      if (on!==hov || on!==ME && !s) return;
+      const [x,y] = on===ME ? meAt(20) : headAt(s,20);
+      return {r:{x:x-34,y:y-30,w:68,h:60},h:TIPS.rat(on),side:'r'};
+    });
+    else hintOff(); } const sel = ratI ?? (hov > -9 ? hov : twr.classList.contains('on') ? ME : null); if (sel !== null) { const s = S.slots.find(q => q.r && q.r.id === sel); if (sel === ME || s) { const [x, y] = sel === ME ? meAt(64) : headAt(s, 64); hang('mk', 'mk3', '', x, y); } }
   G.canvas.style.cursor = hov > -9 ? 'pointer' : G.aim || q && canFire(...q) ? cross(q) ? 'none' : 'crosshair' : cross(null) || '';
 };
 const acts = (r, at, dx) => { const a = S.actOf(r); if (!a) return; const [x, y] = at(), k = 'a' + r.id, e = hang(k, 'skm on', `${im(a.ic || 'i_boom')}<b class="n"></b>`, x + dx, y, e => { e.dataset.t = `sk:${r.job},${a.n},3`; e.onclick = () => { hintOff(); if (!S.useAct(r)) shakeE(e); }; }); cls(e, 'cd', a.left > 0); txt($('b', e), a.left > 0 ? String(Math.ceil(a.left)) : ''); };
