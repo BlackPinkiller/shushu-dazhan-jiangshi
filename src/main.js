@@ -32,11 +32,13 @@ async function boot() {
   if (!touch) snd.start();        // 手机上等点开始再创建音频上下文
  
   R = makeGL(canvas);
-  // 电脑并行读图。手机按使用顺序解码，避免同时留着整套场景和人物的原图。
+  // 手机也并行下载压缩图片，等实际用到时才解码。单文件版已经有全部图片。
   const read = (u, raw) => {
-    const load = () => one(img(u, raw));
-    if (touch) return load;
-    const p = load();
+    if (touch) {
+      const compressed = PK ? null : blobOf(u).catch(() => null);
+      return async () => one(img(u, raw, await compressed));
+    }
+    const p = one(img(u, raw));
     return () => p;
   };
   const names = ['boss', 'zomb', 'elite', 'support', 'rats', 'units', 'flame', 'blast', 'foe2', 'boss2'];
@@ -72,8 +74,8 @@ async function boot() {
 }
 const PK = globalThis.PK, LD = globalThis.LD; let got = 0;        // PK 是打包以后拆图的（index.html）
 const json = async u => PK ? PK.json(u) : (await fetch(u)).json(), blobOf = async u => PK ? PK.blob(u) : (await fetch(u)).blob(), one = async p => { const r = await p; if (!ready) LD.set(.2 + .28 * Math.min(1, ++got / 46)); return r; };
-async function img(u, raw) {
-  const b = await blobOf(u);
+async function img(u, raw, downloaded) {
+  const b = downloaded ?? await blobOf(u);
   if (typeof createImageBitmap === 'function') {
     try { return await createImageBitmap(b, { premultiplyAlpha: raw ? 'none' : 'premultiply', colorSpaceConversion: 'none' }); }
     catch { /* 部分浏览器能用 img 读取 WebP，但不能直接从 Blob 创建位图 */ }
