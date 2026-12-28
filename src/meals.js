@@ -38,6 +38,8 @@ export const Meals = {
   get larCap() { return Math.round(60 * this.depK); },
   get larSum() { return sum(this.larder); },
   get dishSum() { return sum(this.dishes); },
+  // 手动做菜时暂时停用，切回自动后沿用玩家填的份数。
+  get dryReserve() { return this.auto.cook ? clamp(Math.trunc(this.auto.dryReserve) || 0, 0, this.capR('food')) : 0; },
   larIn(c, n) { if (n > 0) this.larder[c] = Math.max(this.larder[c] || 0, Math.min(this.larCap, (this.larder[c] || 0) + n)); },
   // 装包清单保留顺序和小数份。预览和出发共用，途中先吃干粮，再吃低档菜。
   foodPack(n) {
@@ -104,7 +106,7 @@ export const Meals = {
       if (grade >= 0 || target > 0) demand[target] += this.needOf(r) * portion;
     }
     for (const [c, n] of Object.entries(this.dishes)) demand[GRADE[c]] -= n;
-    const dry = this.auto.cook ? demand[0] > this.res.food + EPS : [this.dishW, this.dishW2].slice(0, this.menuSize).includes('dry');
+    const dry = this.auto.cook ? demand[0] + this.dryReserve > this.res.food + EPS : [this.dishW, this.dishW2].slice(0, this.menuSize).includes('dry');
     return c => (dry && STAPLES.includes(c)) || (demand[GRADE[c]] > EPS && (c !== 'tomato' || this.hens || this.larder.egg)) ? 3 : 0;
   },
   // 预览和结算共用同一份计划。手动只做指定菜，自动优先补指定档次的缺口，再按品质和可做份数选。
@@ -119,6 +121,7 @@ export const Meals = {
       const grade = this.diet[this.onWall(r) ? 'wall' : 'camp'];
       if (grade >= 0) gap[grade] += this.needOf(r) * portion;
     }
+    const dryMeal = gap[0], reserve = this.dryReserve;
     gap[0] -= this.res.food;
     for (const [c, v] of Object.entries(this.dishes)) gap[GRADE[c]] -= v;
     const score = c => (gap[GRADE[c]] > EPS ? 20 : 0) + dishPoints(c);
@@ -146,10 +149,20 @@ export const Meals = {
       return v;
     };
     if (this.auto.cook) {
-      // 先补指定档次，干粮只补当餐缺口，余下产能继续做菜。
+      // 先补两组指定的伙食。储备不参与按比例分配，以免压缩正餐的产能。
       const total = gap.reduce((a, v) => a + Math.max(0, v), 0);
       if (total > cap) for (let g = 0; g < gap.length; g++) gap[g] *= cap / total;
       for (const c of choices) gap[GRADE[c]] -= make(c, gap[GRADE[c]]);
+      const missing = reserve + dryMeal - this.res.food - (made.dry || 0);
+      if (reserve && missing > EPS) {
+        // 先给未指定干粮的鼠鼠备齐成菜，再用剩余主粮补到餐后目标。
+        let dinner = need - dryMeal - this.dishSum - (n - (made.dry || 0));
+        for (const c of choices) {
+          if (dinner <= EPS) break;
+          if (c !== 'dry') dinner -= make(c, dinner);
+        }
+        make('dry', missing);
+      }
     } else if (choices.length > 1) {
       // 指定菜先取自己的原料，干粮可用其他主粮补足。共用的原料不够时平分产量。
       if (choices[0] === 'dry') choices.reverse();
@@ -177,6 +190,9 @@ export const Meals = {
       if (v > 0) { d.left -= v; const key = rate === 1 ? c : 'raw_' + c; d.items[key] = (d.items[key] || 0) + v; }
     };
     for (const d of diners) if (d.grade >= 0) for (const c of order) if (GRADE[c] === d.grade) give(d, c, pool);
+    // 指定吃干粮的先领。其余优先吃成菜或多出的干粮，缺饭可以动用储备。
+    const saved = { dry: Math.min(pool.dry, this.dryReserve) };
+    pool.dry -= saved.dry;
     const ingredients = Object.keys(raw).sort((a, b) => raw[b] - raw[a]);
     for (const d of diners) {
       if (d.left <= EPS) continue;
@@ -191,6 +207,7 @@ export const Meals = {
         }
       }
       for (const c of order) give(d, c, pool);
+      if (d.left > EPS) give(d, 'dry', saved);
       if (d.left > EPS) for (const c of ingredients) give(d, c, raw, 2);
     }
     const boost = 1 + .06 * this.cookLv + this.dishFx('sig');
@@ -199,7 +216,7 @@ export const Meals = {
       d.mor = moraleScore(d.r, d.meal);
     }
     const { dry, ...dishes } = pool;
-    return { diners, dry, dishes, raw };
+    return { diners, dry: dry + saved.dry, dishes, raw };
   },
   // 菜品的额外士气和调味按实际份额算，混餐只在最后取整一次。厨艺强化其他菜品效果。
   mealOf(items, need, camp, boost, spice) {

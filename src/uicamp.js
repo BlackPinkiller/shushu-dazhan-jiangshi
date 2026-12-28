@@ -75,12 +75,23 @@ export const initCamp = () => {
       ${['自动', ...GRADES].map((name, i) => `<button data-grade="${i - 1}" aria-pressed="${S.diet[group] === i - 1}" data-t="txt:${label}伙食|${i ? '优先供应' + name + '|基础士气：' + TASTE[i - 1] + ' 格|缺货时用其他食物补足' : '自动分餐|需求高的先分好菜，同等需求先补上餐缺口'}">${pen}${name}</button>`).join('')}
       <span class="dinner${short || low.length ? ' short' : ''}" data-t="txt:${next()}${label}伙食|${rule}|${foods.join('|') || '暂无供餐'}|${forecast.join('|') || (L.length ? '士气全部达标' : '无人用餐')}">${short ? short + ' 只吃不饱' : low.length ? low.length + ' 只士气不足' : dishes.map(dishName).join('、') || '—'}</span></div>`;
   };
-  const kitchenKey = () => JSON.stringify([S.larder, S.dishes, S.res.food, S.auto.cook, S.season, S.cookN, S.eatN(), S.phase, S.campMorale(), S.diet, S.menuSize, S.dishFx('mor'), S.rats.map(r => [r.at, r.lv, r.mor, r.out, r.hurt])]);
+  const reserveRow = dry => {
+    const target = S.dryReserve, missing = target - dry > 1e-7;
+    const tip = '干粮储备|分餐后尽量留下这么多干粮|先备正餐，主粮和产能有余再补储备|缺饭时仍会动用储备|点数字可直接输入，设为 0 关闭';
+    return `<div class="dry-reserve">
+      <label for="dry-target" data-t="txt:${tip}">干粮储备</label>
+      <button data-dry="-1" aria-label="减少一份储备" ${target ? '' : 'disabled'}>−</button>
+      <input id="dry-target" type="number" inputmode="numeric" min="0" max="${S.capR('food')}" step="1" value="${target}">
+      <button data-dry="1" aria-label="增加一份储备" ${target >= S.capR('food') ? 'disabled' : ''}>+</button>份
+      <span class="${missing ? 'short' : ''}" data-t="txt:${tip}">预计餐后 <b class="n">${qty(dry)}</b> 份</span>
+    </div>`;
+  };
+  const kitchenKey = () => JSON.stringify([S.larder, S.dishes, S.res.food, S.auto.cook, S.dryReserve, S.capR('food'), S.season, S.cookN, S.eatN(), S.phase, S.campMorale(), S.diet, S.menuSize, S.dishFx('mor'), S.rats.map(r => [r.at, r.lv, r.mor, r.out, r.hurt])]);
   let shownMeal = '';
   const kitchen = () => {
     open_ = kitchen; shownMeal = kitchenKey();
     const q = box(...KIT); bdAt(q.x + q.w / 2, q.y + q.h + 12);
-    const plan = S.cookPlan(), { diners } = S.serve(plan), has = c => S.larder[c] || 0;
+    const plan = S.cookPlan(), { diners, dry } = S.serve(plan), has = c => S.larder[c] || 0;
     const seeds = S.seeds, stock = c => c === 'dry' ? S.res.food : S.dishes[c] || 0;
     const shelves = GRADES.map(() => []);
     for (const c of Object.keys(CROP)) {
@@ -116,9 +127,27 @@ export const initCamp = () => {
         <div class="bill-head"><b>${next()}${plan.M.length > 1 ? '' : '菜单'}</b><span class="menu-plan n" data-t="txt:${next()}做菜|${cooking.replace(/<[^>]*>/g, '').split('、').join('|')}">${cooking}</span>
           ${moraleOverview()}</div>
         ${dietRow('wall', '前线', diners)}${dietRow('camp', '后勤', diners)}
+        ${S.auto.cook ? reserveRow(dry) : ''}
       </div>${hand_('伙房')}</div>`);
     const update = () => { hintOff(); snd.click?.(); kitchen(); };
     for (const b of $$('[data-mode]', bd)) b.onclick = () => { S.auto.cook = +b.dataset.mode; update(); };
+    const input = $('#dry-target', bd);
+    if (input) {
+      const set = n => { S.auto.dryReserve = clamp(Math.trunc(n), 0, S.capR('food')); };
+      input.onfocus = () => input.select();
+      input.onchange = () => {
+        if (Number.isFinite(input.valueAsNumber)) set(input.valueAsNumber);
+        input.value = S.dryReserve;
+      };
+      input.onkeydown = e => {
+        if (e.key !== 'Enter' && e.key !== 'Escape') return;
+        e.preventDefault();
+        if (e.key === 'Escape') input.value = S.dryReserve;
+        input.blur();
+        update();
+      };
+      for (const b of $$('[data-dry]', bd)) b.onclick = () => { set(S.dryReserve + +b.dataset.dry); update(); };
+    }
     for (const b of $$('[data-grade]', bd)) b.onclick = () => {
       const group = b.parentNode.dataset.group;
       if (S.diet[group] === +b.dataset.grade) return;
@@ -168,7 +197,7 @@ export const initCamp = () => {
             $('.bd .growth i').style.setProperty('--p', p.g * 100 + '%');
             $('.bd .growth b').textContent = Math.floor(p.g * 100) + '%';
           }
-        } else if (open_ === kitchen && $('.bd .kitchen') && kitchenKey() !== shownMeal) kitchen();
+        } else if (open_ === kitchen && $('.bd .kitchen') && !$('#dry-target:focus') && kitchenKey() !== shownMeal) kitchen();
       }
       const s = ['wood', 'part', 'build', 'food'].map(have).join() + S.tripN + Object.keys(S.b).map(k => S.b[k]).join() + S.ups.map(u => u.k).join(); if (s !== sig) { sig = s; res(); if (up && !drag) items(); } }
     const A = S.ups, key = A.map(u => u.k + u.lv + ':' + u.cr).join(); if (tms.dataset.k !== key) { tms.dataset.k = key; tms.innerHTML = A.map(u => `<button class="tm" data-k="${u.k}"><span class="cr">${u.cr.length ? u.cr.map(i => face(i)).join('') : '<i class="e">+</i>'}</span><p><b>${nmOf(u.k)}${u.lv > 1 ? ` ${u.lv} 级` : ''}</b><span class="n"></span></p><span class="tp">${im('c_tapec')}<i class="tape"></i></span></button>`).join(''); $$('.tm', tms).forEach(b => b.onclick = () => { hintOff(); site(b.dataset.k); }); }

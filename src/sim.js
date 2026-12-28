@@ -122,12 +122,36 @@ export class Sim {
   setCap(k = this.capK) { this.capK = k; this.cap = this.capFix || Math.min(this.capM, capOf(this.night, k)); }
   replan() { this.plan = nightPlan(this.night); }
   startNight() { if (this.truckT > 4.4) this.truckT = 4.4; this.enDusk(); this.eat(); this.pt = 0; this.phase = 'night'; this.setCap(); this.plan = nightPlan(this.night); this.partK = partNight(this.hourN) * (this.adv ? 1 : .8) / this.plan.all; if (this.dusk) this.plan.small.shift(); this.dusk = 0; this.bell = this.horde = false; this.clr = this.over = this.dent = 0; this.holdNight(); this.pileMax = 0; this.sunX = 9999; this.nk = this.kills; this.ratNight(); this.bossNight(); this.wxNight(); this.emit('night', { n: this.night }); }
+  // 清理战场和结算胜负分开，离线中断的夜战不算赢也不算输。
+  clearBattle(keepBodies) {
+    this.musEnd(); this.phase = 'day'; this.pt = 0; this.over = this.dusk = this.dent = this.gone = 0; this.brZ = -1; this.sunX = 9999;
+    for (let i = this.n - 1; i >= 0; i--) if (!keepBodies || !this.st[i]) this.del(i);
+    this.gridN = 0; this.lumT = 0; this.queue.length = this.gasQ.length = this.pools.length = this.shells.length = this.birds.length = this.acid.length = this.hurl.length = this.subs.length = this.lures.length = this.planes.length = this.marks.length = this.doz.length = this.craters.length = 0; this.tmp = null; this.warnT = this.dlH = this.accT = 0; this.rally = this.rapid = this.hoseT = 0;
+  }
+  prepareDay() {
+    for (const s of this.slots) { if (s.main) this.mainBack(s); this.idle(s); }
+    this.replan(); this.dayLen = this.dayOf();
+  }
+  leaveBattle() {
+    // 已经播报的结果按原规则结算一次。尚未打完的只撤场，保留未击败的 Boss 和本夜进度。
+    this.pend = null;
+    if (this.phase === 'dawn' || this.phase === 'lost') this.toDay(this.phase === 'dawn', false);
+    else { this.clearBattle(false); this.prepareDay(); }
+    this.cs.fill(0); this.top.fill(0); this.hotC[0] = 0;
+    this.boss = null; this.bossUp = this.horde = this.bell = false;
+    this.logs.length = this.tops.length = this.el.length = this.boltQ.length = 0;
+    if (this.rocks) this.rocks.length = 0;
+    this.alive = this.pile = this.pileMax = this.nigh = this.dark = this.clr = 0;
+    this.enF = this.enN = this.musC = this.partK = this.hold = 0;
+    this.my.on = this.my.fire = 0;
+    this.holdNight();
+  }
   // 天亮。推进就往下一夜走，驻守就再守一夜一样的；丢了城退回上一夜，自动改成驻守。Boss 没打死也退回上一夜，过一夜它再来
-  toDay(won) {
-    this.musEnd(); this.phase = 'day'; this.pt = 0; this.over = this.dusk = this.dent = this.gone = 0; this.brZ = -1; this.sunX = 9999; this.won = won; for (let i = this.n - 1; i >= 0; i--) if (!won || !this.st[i]) this.del(i); this.gridN = 0; this.lumT = 0; this.queue.length = this.gasQ.length = this.pools.length = this.shells.length = this.birds.length = this.acid.length = this.hurl.length = this.subs.length = this.lures.length = this.planes.length = this.marks.length = this.doz.length = this.craters.length = 0; this.tmp = null; this.warnT = this.dlH = this.accT = 0; this.rally = this.rapid = this.hoseT = 0;
+  toDay(won, keepBodies = won) {
+    this.clearBattle(keepBodies); this.won = won;
     this.cycH = (this.playT - (this.cyc0 || 0)) / 3600; this.cyc0 = this.playT; if (won) { this.best = Math.max(this.best, this.night); if (this.night > (this.lostAt || 0) - 1) this.lose2 = 0; if (this.bossQ.length) this.night = Math.max(1, this.night - 1); else if (this.adv) this.night++; } else { this.lose2 = this.lostAt === this.night ? this.lose2 + 1 : 1; this.lostAt = this.night; this.night = Math.max(1, this.night - 1); this.adv = 0; for (const s of this.fslots) if (s.type === 'mine') s.armed = 1; }
     if (this.bossQ.length) { this.bossQ.length = 0; this.bossK = 0; }        // 没打死的 Boss 回去养伤，再走到这一夜它满血再来
-    this.cycEnd(won); for (const s of this.slots) { if (s.main) this.mainBack(s); this.idle(s); } this.plan = nightPlan(this.night); this.dayLen = this.dayOf(); this.emit('day', { won, n: this.night });
+    this.cycEnd(won); this.prepareDay(); this.emit('day', { won, n: this.night });
   }
   // 过了一昼夜，后勤这边要结的账（离线也用）
   cycEnd(won) { const was = this.siN; this.setNight(); this.wxDay(); this.scoutDay(); this.ratDay(won); this.siteDay(); if (this.siN > was) { this.subUp = this.siN; this.emit('sub', { i: this.siN }); } }

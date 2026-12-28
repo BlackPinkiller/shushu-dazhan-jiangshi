@@ -146,18 +146,28 @@ width:1600px;height:900px;position:absolute;left:50%;top:50%;transform-origin:0 
 .compact .bill-head{gap:10px}
 .meal-slip .no,.meal-slip .short{color:#96331e}
 .diet-row{display:grid;grid-template-columns:92px repeat(5,60px) minmax(0,1fr);align-items:center;padding:3px 0}
-.diet-row+.diet-row{border-top:1px dashed #5636144d}
-.diet-row>b{font:700 20px var(--kai);white-space:nowrap}
+.diet-row+.diet-row,.dry-reserve{border-top:1px dashed #5636144d}
+.diet-row>b,.dry-reserve label{font:700 20px var(--kai);white-space:nowrap}
 .diet-row small{margin-left:8px;font:15px var(--zh);color:#6b512d}
 #st .diet-row button{position:relative;height:35px;text-align:center;font:700 19px/35px var(--kai);color:#584129;transition:color .14s}
 #st .diet-row button:is(:hover,[aria-pressed=true]){color:#992b18}
 .diet-row svg{position:absolute;top:1px;left:50%;margin-left:-28px;width:56px;height:34px;fill:none;stroke:#a0361b;stroke-width:2.2;stroke-linecap:round;stroke-dasharray:160;opacity:0;transition:opacity .15s}
 .compact .diet-row{grid-template-columns:84px repeat(5,54px) minmax(0,1fr)}
 .compact .dinner{margin-left:6px;padding-left:6px}
-.diet-row:last-child svg{transform:scale(-1,1)}
+.diet-row[data-group=camp] svg{transform:scale(-1,1)}
 .diet-row button:hover svg{opacity:.32}
 .diet-row button[aria-pressed=true] svg{opacity:.95}
 .dinner{margin-left:12px;padding-left:10px;border-left:1px solid #5636144d;font-size:15px;text-align:right}
+.dry-reserve{display:flex;align-items:center;padding:4px 0 1px;font:700 18px/34px var(--kai);color:#584129}
+.dry-reserve label{width:100px;color:#362715;cursor:text}
+#st .dry-reserve button{width:38px;font:600 24px/34px var(--num);text-align:center;color:#8a311d}
+#st .dry-reserve button:hover{color:#c03a15;transform:scale(1.12)}
+#st .dry-reserve button:disabled{color:#58412966;cursor:default;transform:none}
+.dry-reserve input{width:68px;text-align:center;appearance:textfield;user-select:text;-webkit-user-select:text;color:#922f18;font:600 19px/27px var(--num);background:none;border:0;border-bottom:1px solid #784322aa;border-radius:0;outline:0}
+.dry-reserve input::-webkit-inner-spin-button,.dry-reserve input::-webkit-outer-spin-button{appearance:none;margin:0}
+.dry-reserve input:focus{background:#fff7d785;border-color:#99371f}
+.dry-reserve>span{margin-left:auto;font:15px var(--zh)}
+.dry-reserve .n{font-size:17px}
 /* 仓库按食物、食材各列一本清单 */
 .mst .larder{display:grid;grid-template-columns:1fr 1fr;gap:48px}
 .mst .larder section:only-child{grid-column:1/-1}

@@ -124,22 +124,48 @@ const packs = {}, pack = game.pack = n => packs[n] ||= (async () => {
 const wantS = game.wantS = id => { const n = sheets[id]; if (n && !packs[n]) pack(n); return n ? packs[n] : null; }; let wantT = 0;
 const wantAll = () => { for (const s of sim.slots) { if (s.g) wantS(s.g); if (s.main) wantS(s.main.g); } wantS(sim.gid(sim.me)); if (!packs.u_me) pack('u_me'); if (!packs.camp) pack('camp'); };
 function resize() { const d = Math.min(devicePixelRatio || 1, touch ? 1.5 : 2), w = innerWidth, h = innerHeight, k = Math.min(1, 2560 / (w * d)); R.size(Math.max(2, Math.round(w * d * k)), Math.max(2, Math.round(h * d * k))); }
-function save() { if (!game.started || game.dead || sim.intro || Q.has('new')) return false; try { localStorage.setItem(KEY, JSON.stringify({ ...sim.save(), lamp: game.lamp, skA: game.auto, inY: game.inY })); return true; } catch (e) { if (!game.nosave) { game.nosave = 1; Hud.say('无法保存进度', '当前浏览器不支持本地存档，关闭后进度会丢失', 4, 'red'); } } }
+function save() { if (!game.started || game.dead || hid || sim.intro || Q.has('new')) return false; try { localStorage.setItem(KEY, JSON.stringify({ ...sim.save(), lamp: game.lamp, skA: game.auto, inY: game.inY })); return true; } catch (e) { if (!game.nosave) { game.nosave = 1; Hud.say('无法保存进度', '当前浏览器不支持本地存档，关闭后进度会丢失', 4, 'red'); } } }
 function reset() {
   try { if (!Q.has('new')) localStorage.removeItem(KEY); }
   catch { return toast('无法删除存档'); }
   game.dead = true; // 阻止重新加载触发的 pagehide 把刚删除的存档写回去
   location.reload();
 }
-// 关掉再开、切到别的标签页再回来：后勤照常干，最多八小时；夜里切走是停着的，回来接着守
+// 关页和切后台共用离线结算。短暂切走保留战场，满 90 秒后按驻守算。
 let off = null, offAt = 0;        // 打开游戏那一次在加载的时候就算好（八小时要算三百毫秒），点了开始再说
-const gone = at => { const s = (Date.now() - at) / 1000; return s < 90 || sim.phase !== 'day' ? null : sim.offline(s); };
-function away(at, o = gone(at)) { if (!o) return; dayMark(); refresh(); campArt(sim.townLv); const g = Object.entries(o.got).filter(q => q[1] > 0 && GN[q[0]]).map(([k, v]) => `${GN[k]} +${num(v)}`), L = [g.join('　'), o.rats > 0 ? `新来 ${o.rats} 只鼠鼠` : '', o.done.length ? `研究完成：${o.done.map(k => sim.labName(k)).join('、')}` : '', o.made.length ? `制造完成：${o.made.map(nameOf).join('、')}` : ''].filter(Boolean); Hud.say(`离开 ${tim(o.t)}`, L.join('<br>'), 7, 'sun_'); save(); }
+const gone = at => sim.offline((Date.now() - at) / 1000);
+function away(at, o = gone(at)) {
+  if (!o) return;
+  if (o.leftBattle) {
+    acc = game.ate = yard.off = game.trig = game.tap = 0;
+    yard.cooks.length = 0; rags.reset(sim); sim.freed.length = 0; tidy(3);
+    for (const m of game.all) {
+      const s = sim.slots[m.i];
+      m.old = m.dy = m.joy = 0;
+      if (on(m)) { [m.x, m.z] = m.post(s); m.h = s.y; m.seat(s); m.day(sim, game.mates); }
+      else { m.act = 'gone'; m.q = [{ do: 'gone', t: 1e9 }]; }
+    }
+    if (cur === 'night') go('day');
+  }
+  dayMark(); refresh(); campArt(sim.townLv); const g = Object.entries(o.got).filter(q => q[1] > 0 && GN[q[0]]).map(([k, v]) => `${GN[k]} +${num(v)}`), L = [g.join('　'), o.rats > 0 ? `新来 ${o.rats} 只鼠鼠` : '', o.done.length ? `研究完成：${o.done.map(k => sim.labName(k)).join('、')}` : '', o.made.length ? `制造完成：${o.made.map(nameOf).join('、')}` : ''].filter(Boolean); Hud.say(`离开 ${tim(o.t)}`, L.join('<br>'), 7, 'sun_'); save(); }
 let res0 = null; const dayMark = () => { const now = { ...sim.res, food: sim.amountOf('food') }; if (res0) { game.inY = {}; for (const k in now) game.inY[k] = Math.max(0, now[k] - res0[k]); } res0 = now; };        // 一天多了多少，悬停在材料上看得到
-canvas.addEventListener('webglcontextlost', () => { save(); note('显卡连接中断，画面无法显示', '重新载入后恢复', 1); }); let hid = 0; addEventListener('visibilitychange', () => { if (!game.started) return; if (document.hidden) { hid = Date.now(); save(); snd.hold(true); } else if (hid) { away(hid); hid = 0; snd.hold(game.paused); } });
+canvas.addEventListener('webglcontextlost', () => { save(); note('显卡连接中断，画面无法显示', '重新载入后恢复', 1); });
+let hid = 0;
+function suspend() {
+  if (!game.started || game.dead || hid) return;
+  save(); hid = Date.now(); snd.hold(true);
+}
+function resume() {
+  if (!hid || document.hidden || game.dead) return;
+  const at = hid; hid = 0; last = performance.now();
+  away(at); snd.hold(game.paused);
+}
+document.addEventListener('visibilitychange', () => document.hidden ? suspend() : resume());
+addEventListener('pagehide', suspend);
+addEventListener('pageshow', resume);
 const on = m => { const s = sim.slots[m.i]; return s.g && m.rat(s); }, onW = m => sim.slots[m.i].g || m.act !== 'gone';      // 这只在岗
 function start() { if (game.started) return; game.started = true; sim.twin = new Twin(sim.B); if (touch) { sim.capM = sim.cap = 4200; if (innerWidth < 1100) document.documentElement.requestFullscreen?.()?.catch(() => { }); } snd.start(); const fresh = !game.saved && !Q.has('play'); if (fresh) Title.hand(); else { if (!game.saved) sim.introSkip(); Title.go(); } if (!off) res0 = { ...sim.res, food: sim.amountOf('food') }; if (game.saved) { const b = gone(offAt); if (off && b) { off.t += b.t; off.rats += b.rats; off.done.push(...b.done); off.made = [...new Set([...off.made, ...b.made])]; for (const k in b.got) off.got[k] = (off.got[k] || 0) + b.got[k]; } setTimeout(() => away(0, off || b), Title.on ? 420 : 60); } document.body.classList.add('play'); $('#title').classList.add('off'); fit(); for (const m of game.all) if (on(m)) m.day(sim, game.mates); setInterval(() => { if (!document.hidden) save(); }, 5000);
-  addEventListener('pagehide', () => { if (!hid) save(); }); }
+}
 
 // ---------- 事件 → 声音和特效 ----------
 function onEvents() {
@@ -262,7 +288,7 @@ function bridgeFx() { // 桥炸了
 }
 // ---------- 每帧 ----------
 let last = 0, acc = 0;
-function loop(t) { requestAnimationFrame(loop); const dt = Math.min(.1, (t - last) / 1000 || 0); last = t; if (game.hold) return; frame(dt); pace(dt); }
+function loop(t) { requestAnimationFrame(loop); const dt = Math.min(.1, (t - last) / 1000 || 0); last = t; if (game.hold || hid) return; frame(dt); pace(dt); }
 // 人特别多的时候看着帧数：一秒一看，连着跟不上 40 帧就少放一点进来（最少还是 8200 只），宽裕了再慢慢加回去
 let paceN = 0, paceT = 0; function pace(dt) { if (sim.phase !== 'night' || game.paused || document.hidden || dt > .09) { paceN = paceT = 0; return; } paceN++; if ((paceT += dt) < 1) return; const f = paceN / paceT; paceN = paceT = 0; if (sim.n > 8000 && f < 45) sim.setCap(Math.max(0, sim.capK - .1)); else if (f > 54 && sim.capK < 1) sim.setCap(Math.min(1, sim.capK + .03)); }
 let stepK = 4e-4, drawMs = 4;        // 每多一只，算一步多花几毫秒；画一帧大概几毫秒
