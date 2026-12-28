@@ -22,6 +22,7 @@ const icons = {
   sickroom:'i_med', restroom:'c_zz', lodging:'i_tentr', hiring:'i_tags',
   reload:'i_abox', service:'i_retrofit', lumber:'i_wood', joinery:'i_hammer',
   skylight:'i_roll', nightlab:'i_book', silence:'s_radio', dispatch:'i_flare',
+  fastLink:'s_radio', spotNet:'i_comp', supplyNet:'i_abox', dualNet:'i_flare',
   awning:'s_beds', stove:'i_flare', listen:'s_radio', freight:'i_barrow', beacon:'i_comp', survey:'i_roll',
   quiet:'s_beds', bunk:'s_beds2', watch:'i_tags', lamp:'i_flare',
   saws:'s_saw', cart:'i_barrow', shed:'s_table', mill:'i_wood',
@@ -33,8 +34,8 @@ const icons = {
   drill:'g_gew98', class:'i_book', salt:'i_food', dried:'f_d_carrot',
   powder:'i_shell', case:'i_ammo', tea:'s_table', boxed:'i_can'
 };
-const headers = { shop: ['工作台', '车间', '专线'], radio: ['通讯', '导航'], beds: ['铺位', '值夜'], saw: ['工具', '工棚'], farm: ['耕作', '季节'], med: ['门诊', '住院'], lab: ['设备', '协作'], depot: ['储藏', '货架'] };
-const sockets = { shop: ['i_vise','s_bench','g_gew98'], radio: ['s_radio','i_comp'], beds: ['s_beds','i_tags'], saw: ['i_hammer','s_saw'], farm: ['i_seeds','f_carrot'], med: ['i_med','s_med0'], lab: ['i_vise','i_book'], depot: ['i_barrow','i_abox'] };
+const headers = { shop: ['工作台', '车间', '专线'], radio: ['通讯', '导航', '', '火力', '调度'], beds: ['铺位', '值夜'], saw: ['工具', '工棚'], farm: ['耕作', '季节'], med: ['门诊', '住院'], lab: ['设备', '协作'], depot: ['储藏', '货架'] };
+const sockets = { shop: ['i_vise','s_bench','g_gew98'], radio: ['s_radio','i_comp','','i_flare','i_abox'], beds: ['s_beds','i_tags'], saw: ['i_hammer','s_saw'], farm: ['i_seeds','f_carrot'], med: ['i_med','s_med0'], lab: ['i_vise','i_book'], depot: ['i_barrow','i_abox'] };
 // 建筑下沿的尺寸线标注扩建，右侧引线只连改造件。两处都使用原槽位编号。
 function extension(i, mod, current) {
   return `<button class="extension" data-node="${i}" aria-pressed="${current}" aria-label="${mod ? '扩建，'+mod.n : '扩建'}">
@@ -73,7 +74,7 @@ export function improvements(k, back, index) {
   // 菜地牌的木桩在正中，电台的大半幅宽是屋外草地。
   const edge = Math.round(181 + width * (kind==='farm' ? 0 : kind==='radio' ? .17 : .28));
   const lines = parts.map((i,j) => {
-    const y = 105 + (j - (parts.length - 1) / 2) * 62;
+    const y = 105 + (j - (parts.length - 1) / 2) * (parts.length>3?46:62);
     return `<path d="M${edge} 105 H358 L395 ${y} H452" class="${active === i ? 'active' : ''}"/>`;
   }).join('');
   bdAt(800, 164);
@@ -83,7 +84,7 @@ export function improvements(k, back, index) {
         <svg viewBox="0 0 690 210">${lines}<circle cx="${edge}" cy="105" r="5" fill="${active===wing ? '#e2ecea' : '#ffce78'}"/></svg>
         ${im(item,'structure')}
         ${wing>=0 ? extension(wing,installed(wing),active===wing) : ''}
-        <div class="sockets">${nodes}</div>
+        <div class="sockets ${parts.length>3?'four':''}">${nodes}</div>
       </div>
       <div class="plans ${choices.length===1 ? 'single' : ''}">${papers}</div>
       <div class="contract">${locked ? '<span>' + slot.lv + ' 级开放</span>' : fitted ?

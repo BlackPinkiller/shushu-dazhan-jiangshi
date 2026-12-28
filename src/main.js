@@ -239,6 +239,8 @@ function onEvents() {
     else if (e.t === 'strike') { const x = e.x + (e.rod ? ROD : e.z) * SHX, g = (e.rod ? ROD : e.z) * SHY + (e.rod ? 0 : e.y), y = g + (e.rod ? 176 : 0); Sky.strike(x, y); flash(x, y + 10, 460, [.72, .82, 1], 3.2, .35); decal(X.scorch[0], e.x, e.z, 120, .8, 30); part({ k: 'wv', x, y: g, life: .5, r: 210, w: 5 }); for (let i = 0; i < 16; i++) { const a = rr(.2, 2.94), v = rr(120, 420); part({ k: 'cl', x, y: g + 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 620, life: rr(.6, 1.4), s: rr(2, 6), r: 0, vr: rr(-9, 9), fy: e.z * SHY + 2 }); } for (let i = 0; i < 9; i++) part({ k: 'sm', x: x + rr(-46, 46), y: g + rr(0, 26), vx: rr(-16, 16), vy: rr(16, 52), life: rr(1, 2.4), s: rr(14, 30), gr: 20, a: .42, f: i & 3 }); cam.sh = Math.max(cam.sh, 5); }
     
     else if (e.t === 'launch') FX.launch(e);
+    else if (e.t === 'railStory') Hud.relay(e.text);
+    else if (e.t === 'railShot') { snd.thud(360); Hud.relay('捂耳朵！',true); }
     else if (e.t === 'flare') { const [x, y] = sxy(e.x, 0, e.z), z = lerp(.86, 1.2, clamp((e.K.wait - 2) / 5)) * rr(.9, 1.12); flares.push({ x, y, z0: e.z, m: e.mark, t: 0, z, wd: rr(1.5, 8), gu: rr(4, 9), tw: rr(6, 15), h: [rr(0, 6), rr(0, 6), rr(0, 6)], f: [rr(.35, .8), rr(1.2, 2.2), rr(.016, .026)], vy: rr(56, 72) * z }); }
     else if (e.t === 'gunfar') snd.gunfar(e.K); else if (e.t === 'inc') snd.inc(e.K);
     else if (e.t === 'muster') { refresh(); bellT = 0; snd.bell(); setTimeout(() => snd.bell(), 420); Hud.say('集结', [e.n ? `鼠鼠 ${e.n}` : '', e.v ? `民兵 ${e.v}` : ''].filter(Boolean).join('　'), 2.4); } else if (e.t === 'musoff') { refresh(); toast('集结结束'); } else if (e.t === 'bell') { bellT = 0; snd.bell(); Hud.say('尸潮来袭', '', 3.2, 'red'); }
@@ -316,8 +318,13 @@ function wheelScene() {
 function frame(dt) { if (!ready) return; game.T += dt; const t0 = performance.now(); safe('战斗', () => advance(dt), () => { acc = 0; sim.ev.length = 0; }); safe('页面', () => PAGE[cur]?.tick?.(dt)); const t1 = performance.now(), full = !game.staffView && PAGE[cur] && !PAGE[cur].hud && performance.now() - game.pageT > 260; if (!full) safe('画面', () => { view(dt); render(dt); if (cur === 'day' || cur === 'night') Road.draw(dt, Title.on ? 0 : sim.n); }, k => { R.drop(); tidy(k); }); safe('界面', () => { Hud.frame(dt); Debug.frame(dt); }); game.last = performance.now() - t0; drawMs += (performance.now() - t1 - drawMs) * .05; game.ms = lerp(game.ms || 5, game.last, .05); }
 // 技能开着自动的：隔一会儿放一样，别一窝蜂全砸下去
 function autoSkill() {
-  if (sim.phase !== 'night' || !sim.horde || sim.t < autoT) return;
-  for (const k of [...sim.sups(), ...sim.devices(), ...sim.deck]) {
+  if (sim.phase !== 'night' || sim.t < autoT) return;
+  if (sim.t >= (sim.dispatchCheck||0)) {
+    sim.dispatchCheck=sim.t+.25;
+    if (sim.autoSupport(game.aim)) return;
+  }
+  if (!sim.horde) return;
+  for (const k of [...sim.devices(), ...sim.deck]) {
     if (game.aim === k || !game.auto[k] || !sim.ready(k, true) || !wants(k, sim)) continue;
     if (SKILLS[k].device) sim.use(k, undefined, undefined, true);
     else if (k === 'glare') { let l = 0, h = 0; for (let j = 0; j < LANES; j++) { const t = sim.topAt(j, 14); if (t > h) { h = t; l = j; } } const z = (l + .5) / LANES; sim.use(k, 34 + z * SHX, h * .8 + z * SHY); } else { const c = SKILLS[k].aim ? sim.spot(k) : { x: 0, z: 0 }; if (!c) continue; sim.use(k, k === 'lure' ? Math.max(260, c.x) + 45 : c.x + c.z * SHX, k === 'lure' ? .5 * SHY : c.z * SHY); }
@@ -600,6 +607,16 @@ for (let k = 0; k < tossed.length; k += 4) S(tossed[k], tossed[k + 1], tossed[k 
     const cx = Math.cos(angle), cy = Math.sin(angle), b = p.b ?? 1, c = p.c, m = len * .34; if (!c) E(X.trail, X1 - cx * len / 2, Y1 - cy * len / 2, len, p.w * 1.7, angle, [.8, .82, .84], .13 * b); else { E(X.trail, X1 - cx * len / 2, Y1 - cy * len / 2, len, p.w * 2.4, angle, c, .42 * b); E(X.trail, X1 - cx * m / 2, Y1 - cy * m / 2, m, p.w * 1.2, angle, [c[0], c[1] * .5 + .45, c[2] * .5 + .4], .55 * b); } } else if (p.k === 'hit') { const w = p.s * (.45 + .6 * Math.sqrt(u)); if (nl > .02) E(X.burst[p.f], p.x, p.y, w, w * p.q, p.a, BLG, (1 - u) * nl * p.dk); } else if (p.k === 'jt') { const w = p.s * (.35 + .75 * Math.sqrt(u)), o = w * .44; if (nl > .02) E(X.spray[p.f], p.x + Math.cos(p.a) * o, p.y + Math.sin(p.a) * o, w, w * .333 * p.q, p.a, BLG, (1 - u) * nl * p.dk); } else if (p.k === 'du') { const e = 1 - (1 - u) ** 2.4, w = p.s * (.6 + .55 * e) * p.q, h = p.h * (.3 + .8 * e); if (nl > .02) E(X.dust[p.f], p.x - Math.sin(p.r) * h * .31, p.y + Math.cos(p.r) * h * .31, w, h, p.r, [.2, .18, .15], (1 - u) * nl * p.dk, p.fl < 0); } else if (p.k === 'pop') { const w = p.s * (.42 + .75 * Math.sqrt(u)), q = (1 - u) * nl; E(X.pop[p.f], p.x, p.y, w, w * p.q, p.r, [.3, .06, .05], q); } else if (p.k === 'bh') { const v = Math.hypot(p.vx, p.vy), l = Math.min(4.2 - Math.max(0, p.s - 1.6) * 1.1, 1.15 + v / 105), z = p.s * (1 - .45 * u); E(X.dot, p.x, p.y, z * l, z / Math.sqrt(l) * 1.25, Math.atan2(p.vy, p.vx), BLG, clamp(1.15 - u * 1.5) * nl * .3); } else if (p.k === 'hs') { const a = clamp(1 - u * 1.25) ** 1.3, w = p.s * (.8 + .5 * Math.sqrt(u)), l = p.s * (.8 + .8 * Math.sqrt(u)); E(X.star[p.f], p.x, p.y, w, w * p.q, p.r, [1, .86, .62], 1.3 * a); if (p.sl) { const e = p.a + (p.d > 0 ? 0 : Math.PI), m = l * p.sl; E(X.tracer, p.x + Math.cos(e) * m * .16, p.y + Math.sin(e) * m * .16, m, 4.2 * (1 - u * .6), e, [1, .5, .26], .62 * a); } } else if (p.k === 'mz') { const w = 44 * p.s; E(X.muzzle[p.f], p.x + Math.cos(p.a) * w * .4, p.y + Math.sin(p.a) * w * .4, w, w * .62, p.a, [1, .9, .7], 1.1 * (1 - u * .5)); } else if (p.k === 'em') E(X.dot, p.x, p.y, p.s, p.s, 0, [1, .6 - .3 * u, .2], 1 - u); else if (p.k === 'jet') { const c = u < .12 ? [.8, .85, 1] : N3([1, .82, .5], [1, .5, .16], sstep(.12, .8, u)); if (u > .05 && u < .5) E(X.fireball[clamp((u * 5) | 0, 0, 5)], p.x, p.y, p.s * lerp(2.8, 1.5, u * 2), p.s * lerp(1.05, 1.3, u * 2), Math.atan2(p.vy, p.vx), c, .5 * (1 - u * 1.9) * Math.min(1, (u - .05) * 7), p.f & 1); if (u > .25 && p.a > 2.6) E(X.flame[(p.f + p.t * 14 | 0) & 7], p.x, p.y + p.s * .3, p.s * .7, p.s * 1.1, (p.a - Math.PI) * .16, [1, .9, .8], .62 * Math.min(1, (u - .25) * 5) * (1 - u), p.f & 1); } }
   for (const s of sim.slots) if (s.G?.kind === 'fire' && s.on) { const M = sim.muzzle(s), [mx, my] = sxy(M.x, M.y, M.z), l = clamp((s.range || 200) * .5, 80, 270), n = 16; for (let k = 0; k < n; k++) { const q = (k + (T * 11) % 1) / n, a = s.aim + Math.sin(T * 19 + k * 1.9 + s.i) * .05 * q, h = 5 + 9 * q + 26 * q * q; E(X.soft, mx + Math.cos(a) * l * q, my + Math.sin(a) * l * q - (s.sag || 0) * l * .7 * q * q + 3 * Math.sin(T * 27 + k * 2.3) * q, l * .13 + h * 1.1, h * 1.3, a - (s.sag || 0) * q, N3([1, .86, .5], [1, .42, .1], Math.sqrt(q)), .66 * (1 - q * q) * Math.min(1, .5 + q * 6)); } }
   for (const s of sim.slots) if (s.G?.kind === 'hmg' && s.g !== 'vickers' && s.heat > .45) { const M = sim.muzzle(s), [mx, my] = sxy(M.x, M.y, M.z); E(X.soft, mx - Math.cos(s.aim) * 10, my - Math.sin(s.aim) * 10, 25, 5, s.aim, [1, .3, .1], 1.3 * (s.heat - .45)); }
+  // 远方的火光先到，落弹时拖出炽热的长尾。直接使用模拟炮弹的弧线。
+  for (const s of sim.shells) if (s.c==='barrage' && !s.rocket && s.t>0 && s.big>=1) {
+    const u=s.t/s.T,v=Math.max(0,u-(s.big>=4?.23:.115));
+    const x=lerp(s.x0,s.x1,u)+s.z1*SHX,y=sim.shellY(s,u)+s.z1*SHY;
+    const dx=(s.x1-s.x0)*(u-v),dy=y-sim.shellY(s,v)-s.z1*SHY;
+    const a=Math.atan2(dy,dx), len=Math.hypot(dx,dy);
+    E(X.trail,x-dx/2,y-dy/2,len,6*s.big,a,[1,.37,.09],.9);
+    E(X.trail,x-dx/4,y-dy/4,len/2,2*s.big,a,[1,.87,.52],1.6);
+    E(X.glow,x,y,27*s.big,27*s.big,0,[1,.48,.16],1.28);
+  }
   for (const q of flares) E(X.glow, q.x, q.y + 6, 60, 60, 0, [1, .2, .14], (.5 + .4 * nl + .15 * Math.sin(T * 40 + q.x)) * (q.k || 0) * vis(q.x, q.y + 6, q.z0, 40));
   if (ph === 'dawn') { const k = sstep(.2, 2.6, sim.pt); E(X.glow, cam.left + cam.vw * .9, Art.HOR + 8, 1500 * k, 900 * k, 0, [1, .6, .3], .5 * k * (1 - .4 * sstep(4, 6.5, sim.pt))); }
   R.flush(tZ, C, fogc);

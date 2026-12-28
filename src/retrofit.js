@@ -42,6 +42,11 @@ const wings = {
   radio: pair(1, ['silence','静默台','探索隐蔽率 +8%'],['dispatch','救援席','探索战斗受伤概率 −15%'])
 };
 for (const [k, plan] of Object.entries(wings)) PLANS[k].push({...plan, expand:true});
+// 旧存档的第三项是扩建，后续通信设备按原下标追加。
+PLANS.radio.push(
+  pair(1,['fastLink','直通专线','支援响应时间 −20%'],['spotNet','前沿观测','炮击与空袭散布 −25%']),
+  pair(2,['supplyNet','补给调度','支援装箱及保养零件 −20%'],['dualNet','双频联络','不同据点可同时呼叫'])
+);
 const lookup = Object.fromEntries(Object.entries(PLANS).flatMap(([k,L]) => L.flatMap((p,i) => p.options.map(a => [a.id, { k, i, n:a.n, lv:p.lv, expand:p.expand }]))));
 export const Retrofit = {
   modOn(id, k = lookup[id]?.k) {
@@ -61,10 +66,10 @@ export const Retrofit = {
   modPrice(id) {
     const p = lookup[id];
     if (p.expand) return { wood:45, part:12 };
-    return { wood: [18,90,280][p.i], part: [6,42,170][p.i] };
+    return { wood: [18,90,280,150,420][p.i], part: [6,42,170,65,230][p.i] };
   },
   modName(id) { return lookup[id].n; },
-  modTime(id) { return lookup[id].expand ? 90 : [45,150,420][lookup[id].i]; },
+  modTime(id) { return lookup[id].expand ? 90 : [45,150,420,210,540][lookup[id].i]; },
   modWhy(id, k = lookup[id]?.k) {
     const p = lookup[id];
     if (!p || k?.split('_')[0] !== p.k || this.bLv(k) < p.lv) return '等级不足';
@@ -84,7 +89,7 @@ export const Retrofit = {
     // 保持施工前后的订单进度比例，新增批次并入原队列时也按新工时生产。
     if (plan.expand && plan.k === 'shop') {
       for (const j of this.jobs) if ((j.site || 'shop') === u.k) {
-        const scale = this.workFactor(j.k,u.k);
+        const scale = this.workFactor(j.k==='kit'?'ammo':j.k,u.k);
         j.w *= scale;
         j.left *= scale;
       }

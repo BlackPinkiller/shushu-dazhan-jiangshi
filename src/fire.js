@@ -94,6 +94,17 @@ export const Fire = {
       const dead = this.st[i], tm0 = this.tum[i]; if (Z < Z4) { const v = V * Math.exp(-(Z - 1) * .4) * rr(.75, 1.2); if (Z < Z3) { this.push(i, dx, dy, v, d); if (dead) { this.ct[i] += this.life[i] * .3; if (clr && rand() < clr) this.life[i] = .01; } else if (rand() < .6 && Math.abs(dz) > 9) this.lane[i] = clamp(this.lane[i] + Math.sign(dz), 0, LANES - 1); } else if (!big2) { this.vx[i] += Math.sign(dx || 1) * v * im; if (!dead && rand() < 1.15 - .16 * (Z - Z3)) { this.vy[i] += rr(20, 70) * im; this.fl[i] = Math.max(this.fl[i], .22); this.tum[i] = Math.max(this.tum[i], GU + rr(.3, 1.1)); } } }
       if (stun && !dead && !big2 && this.tum[i] > tm0) this.tum[i] += stun; if (h <= 0 || dead) continue; if (gas && this.type[i] === 3) h *= .3; if (inc && rand() < inc) this.ignite(i, 20, .004, by);
       if (Z < Z2 && !big2 && this.type[i] !== 3 && this.hp[i] <= h && nb < 60) { const v = rand(), a = v < .3 ? LEG | LEGF : v < .5 ? HALF : v < .66 ? ARM | ARMF : v < .78 ? HEAD | ARM : v < .92 ? LEG | ARMF : 0; if (a && !(this.mi[i] & HALF)) { nb++; this.shed(i, a, 0, V * .5); this.mi[i] |= a; } this.hit[i] = 1; this.hp[i] -= h; this.kill(i, c); continue; }
+      if (c==='barrage' && ty>=4 && fx) {
+        if (fx.line==='rocket') h*=.3;
+        if (fx.line==='heavy' && d<130) h*=2.4;
+        if (fx.line==='siege' && d<230) {
+          const impact=fx.id==='gustav'?.27:fx.id==='karl'?.16:.1;
+          // hurt 已对首领爆炸伤害乘以 2 或 3，穿甲下限按实际总血比例计算。
+          const blast=this.bossOf(i)?(this.clad(i)?2:3):1;
+          h=Math.max(h*3,this.mhp[i]*impact*(1-.6*d/230)/blast);
+        }
+        if (fx.line==='field' && d<90 && this.bossOf(i)?.ch) h*=2;
+      }
       this.hurt(i, h, c, 0, 0);
     }
     return this.kills - k0;
@@ -396,7 +407,8 @@ export const Fire = {
         this.slT[u] = Math.max(this.slT[u], .65);
       }
     }
-    if (s.K.slow) { this.slT[j] = 1.4; this.slK[j] = this.slT[j] > 0 && this.slK[j] ? Math.min(this.slK[j], s.K.slow) : s.K.slow; } if (s.i < 0 && this.type[j] > 3 && this.meK?.mark) { this.trT = 4; this.trId = this.id[j]; } if (A.inc && rand() < A.inc) this.ignite(j, 18, .004, s.i + 1); const q = d * rr(.35, 1.65) * (A.dep > 4000 ? 1.4 : 1); if (this.apA) this.ap = 1; if (rand() < (s.act === 'sure' || s.cold > 0 || s.i < 0 && this.aceT > 0 ? 1 : this.hsOf(s, j)) && this.headshot(j, G.cl === 'snip' && this.type[j] >= 2 ? q * (1 + s.K.sniper * .45 + (s.K.fx?.weakShot || 0)) : q, G.line, ux * p + 20 * s.dir, 20)) { s.hd = (s.hd || 0) + 1; if (s.cold > 0) s.cold--; if (s.act === 'sure') { s.act = ''; s.actT = 0; } if (s.K.fx?.hot3 && (s.h3 = (s.h3 || 0) + 1) > 2) { s.h3 = 0; s.nrT = this.t + 10; } } else if (s.h3 = 0, s.K.leg && this.type[j] > 3) { this.slT[j] = 3; this.slK[j] = s.K.leg; this.hurt(j, q, G.line, 0, 0); } else this.hurt(j, q, G.line, ux * p + 20 * s.dir, 20); }; hit(i);
+    if (s.K.slow) { this.slT[j] = 1.4; this.slK[j] = this.slT[j] > 0 && this.slK[j] ? Math.min(this.slK[j], s.K.slow) : s.K.slow; } if (s.i < 0 && this.type[j] > 3 && this.meK?.mark) { this.trT = 4; this.trId = this.id[j]; } if (A.inc && rand() < A.inc) this.ignite(j, 18, .004, s.i + 1); const q = d * rr(.35, 1.65) * (A.dep > 4000 ? 1.4 : 1); if (this.apA) this.ap = 1; if (rand() < (s.act === 'sure' || s.cold > 0 || s.i < 0 && this.aceT > 0 ? 1 : this.hsOf(s, j)) && this.headshot(j, G.cl === 'snip' && this.type[j] >= 2 ? q * (1 + s.K.sniper * .45 + (s.K.fx?.weakShot || 0)) : q, G.line, ux * p + 20 * s.dir, 20)) { if(G.cl==='snip' && this.boss?.id===this.id[j]) this.boss.observedUntil=this.t+5;
+      s.hd = (s.hd || 0) + 1; if (s.cold > 0) s.cold--; if (s.act === 'sure') { s.act = ''; s.actT = 0; } if (s.K.fx?.hot3 && (s.h3 = (s.h3 || 0) + 1) > 2) { s.h3 = 0; s.nrT = this.t + 10; } } else if (s.h3 = 0, s.K.leg && this.type[j] > 3) { this.slT[j] = 3; this.slK[j] = s.K.leg; this.hurt(j, q, G.line, 0, 0); } else this.hurt(j, q, G.line, ux * p + 20 * s.dir, 20); }; hit(i);
     let c = 1; if (left > 0) { let m = 0; const { ord, cs } = this, a = this.gridN > 0 ? cs[l * NC + 1] : 0, e = this.gridN > 0 ? (l + 1 < LANES ? cs[(l + 1) * NC + 1] : this.gridN) : this.n; for (let b = a; b < e; b++) { const j = this.gridN > 0 ? ord[b] : b; if (j >= this.n || this.st[j] || j === i || this.lane[j] !== l) continue; const ax = this.x[j] - x0, ay = this.y[j] - y0, t = ax * ux + ay * uy; if (t < 0 || t > (A.dep > 7000 ? 340 : 220) || Math.abs(ax * uy - ay * ux) > this.r[j] * .8) continue; BI[m] = j; BD[m++] = t; }
       while (left-- > 0 && m > 0) { let q = 0; for (let k = 1; k < m; k++) if (BD[k] < BD[q]) q = k; const j = BI[q]; BI[q] = BI[--m]; BD[q] = BD[m]; d *= s.K.fx?.through ? .98 : .85; hit(j); c++; ex = this.x[j]; ey = this.y[j]; } }
     this.ap = 0; s.kills += this.kills - k0; fx(X + ex - x0, Y + ey - y0 + oy, h, X, Y + oy, A.pen > (this.r0[i] > 14 ? 4 : 1) ? 1 + 2 * (c < A.pen) : 0, this.z[i]);        // 身子厚的，能穿五只以上的弹才穿得透

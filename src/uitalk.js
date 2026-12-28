@@ -50,6 +50,14 @@ function hide() {
   if (box) box.hidden = true;
 }
 export const Talk = {
+  relay(text,wall=false) {
+    const crew=S.rats.filter(available);
+    const pick=wall?crew.find(r=>S.onWall(r)):crew.find(r=>r.at==='研究所')||crew.find(r=>r.at==='工坊');
+    const r=pick||crew[0];
+    if(!r)return;
+    const lines=text.split('\n').map((v,i)=>({id:(i&&crew.find(q=>q!==r)||r).id,text:v}));
+    current={lines,battle:wall};
+  },
   chapter(stage) {
     pending = stage;
     current = null;

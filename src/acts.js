@@ -24,7 +24,7 @@ export const Acts = {
       case 'markall': this.tagT = T[a]; for (const i of this.el) if (!this.st[i]) this.hit[i] = 1; break; case 'allguns': this.vol = Math.max(this.vol, 10); this.rapid = Math.max(this.rapid, 8); break;
       case 'repair': { const L = this.inv.filter(i => i.hp > 0 && i.hp < 70 && this.holder(i.u)).sort((a, b) => a.hp - b.hp)[0]; if (L) L.hp = 100; for (const o of this.slots) { o.jam = 0; } } break;
       case 'jab': { const r2 = this.sick()[0]; if (r2) { r2.jab = this.t + 30; this.well(r2); r2.hp = 60; this.sync(); } } break; case 'aidall': this.aidT = 15; break;
-      case 'allout': for (const o of this.rats) if (o !== r && this.act(o)) this.useAct(o, 1); break; case 'freesup': this.freeSup = 1; { const k = this.sups().find(k => this.cd[k] !== Infinity); if (k) this.cd[k] = 0; } break; case 'last': this.lastT = 15; break; case 'ace': this.aceT = 10; break;
+      case 'allout': for (const o of this.rats) if (o !== r && this.act(o)) this.useAct(o, 1); break; case 'freesup': this.freeSup = 1; break; case 'last': this.lastT = 15; break; case 'ace': this.aceT = 10; break;
     }
     this.emit('act', { id: r.id, a, i: s ? s.i : -9, n: q.n }); return true;
   },

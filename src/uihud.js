@@ -1,3 +1,4 @@
+import { MODES } from './outposts.js';
 import { DEVICES, spreadLane } from './defense.js';
 // 平视的几页：白天、夜里，底下就是实景。塔顶小窗、点墙上的鼠鼠弹出来的小窗、支援和技能、过热小环、绝活图标、头顶记号、路上的工事、喊话
 import { $, $$, el, S, G, K, OX, OY, AS, im, R, NM, face, page, PG, go, cur, menu, menuOn, pop, toast, hintOff, hintAt, hudTick, rc, pt, scr, clamp, num, tim, row, pmTx, wxPic, DOCK, dockOn, costs, lackOf, lackTx, PIC, have, ME, picOf, heavyAt, pickSide, swap, crewBox, put, bdAt, bdOff, TIPS, shakeE, bodyOf, moraleOverview, st, back, wallOf, homeOf, can1, GN, SW } from './uikit.js';
@@ -79,16 +80,25 @@ const skTip = k => {
     const q=S.sk(k), d=DEVICES[k], price=emergency(k);
     return `txt:${d.name}|${q.desc}|库存：${S.deviceStock[k]} ${d.unit}|本次投放：${q.n} ${d.unit}|冷却：${q.cd} 秒${price?'|应急补做：'+price:''}|自动只用成品|右键：${G.auto[k]?'关闭':'开启'}自动投放`;
   }
-  const q = S.sk(k), it = SKILLS[k].items; return `txt:${it ? q.name : SKILLS[k].name}|${SKILLS[k].desc}${it ? `|${k === 'air' ? '汽油：1' : '炮弹：' + S.supShell(k)}|到达：${q.wait.toFixed(0)} 秒` : ''}|冷却：${q.once ? '每夜 1 次' : Math.round(q.cd) + ' 秒'}${it ? pmTx(q.id) : ''}|右键：${G.auto[k] ? '关闭' : '开启'}自动使用`; };
+  const q = S.sk(k), it = SKILLS[k].items;
+  if (it) {
+    const a=S.loadFor(q.id), n=S.sortie(q.id);
+    return `txt:${q.name}|${q.desc}|补给 ${a.stock} 份　本次消耗 ${n} 份|抵达 ${q.wait.toFixed(1)} 秒　${q.once?'每夜 1 次':'冷却 '+Math.round(q.cd)+' 秒'}|${MODES[a.mode]}　保留 ${a.keep} 份${S.skWhy(k)?'|'+S.skWhy(k):''}`;
+  }
+  return `txt:${q.name}|${q.desc}|冷却：${Math.round(q.cd)} 秒|右键：${G.auto[k] ? '关闭' : '开启'}自动使用`; };
 const SKIC = { flare: 'i_flare', rally: 'i_book', lure: 'i_boom', hose: 'i_can', glare: 'i_flare', rapid: 'i_shell', dozer: 'i_pick' };
-const setSk = () => { const D=S.devices(), big = S.sups().filter(k => S.sk(k).once), L = S.sups().filter(k => !S.sk(k).once), P = S.deck.filter(k => S.hasSk(k)), sig = [...D.map(k=>k+S.deviceMax(k)+'/'+S.deviceCount(k)), ...L.map(k => k + S.sup[k]), ...P, ...big, ...Object.keys(G.auto).filter(k => G.auto[k])].join(); if (sig === skSig) return; skSig = sig; const btn = (k, c, pic, key) => `<button class="sp ${c} ${G.auto[k] ? 'au' : ''}" data-k="${k}"><i class="cv"></i>${im(pic)}<span class="n"></span><kbd>${key}</kbd></button>`;
+const setSk = () => { const D=S.devices(), big = S.sups().filter(k => S.sk(k).once), L = S.sups().filter(k => !S.sk(k).once), P = S.deck.filter(k => S.hasSk(k)), sig = [...D.map(k=>k+S.deviceMax(k)+'/'+S.deviceCount(k)), ...[...L,...big].map(k=>[S.sup[k],S.loadFor(S.sup[k]).mode,S.sortie(S.sup[k]),S.supportUnits(S.sup[k]).length].join('/')), ...P, ...Object.keys(G.auto).filter(k => G.auto[k])].join(); if (sig === skSig) return; skSig = sig; const btn = (k, c, pic, key) => `<button class="sp ${c} ${(S.sup[k]?S.loadFor(S.sup[k]).mode:G.auto[k]) ? 'au' : ''}" data-k="${k}"><i class="cv"></i>${im(pic)}<span class="n"></span><kbd>${key}</kbd></button>`;
   const bar = $('.sups', N.e);
   bar.classList.toggle('dense', D.length + L.length + P.length + big.length > 8);
   const kit = D.map(k => {
     const d=DEVICES[k], n=S.deviceCount(k), max=S.deviceMax(k);
     return `<div class="thrower">${btn(k,'tool',d.icon,k==='log'?'Z':'X')}<output></output>${max>1?`<button class="volley" data-v="${k}" aria-label="${d.name}投放数量" data-t="txt:投放数量|最多 ${max} ${d.unit}">×${n}</button>`:''}<small></small></div>`;
   }).join('');
-  bar.innerHTML = kit + (D.length && L.length ? '<span class="gap"></span>' : '') + L.map((k, i) => btn(k, '', 'g_' + S.sup[k], i + 1)).join('') + (P.length ? '<span class="gap"></span>' : '') + P.map((k, i) => btn(k, 'sk', SZK(k), 'QWE'[i])).join('') + (big.length ? '<span class="gap"></span>' + btn(big[0], 'big', 'g_' + S.sup[big[0]], 'R') : ''); };
+  const heavyBtn=(k,key,c='')=>{
+    const id=S.sup[k], max=S.supportUnits(id).length;
+    return `<div class="thrower">${btn(k,c,'g_'+id,key)}<output></output>${max>1?`<button class="volley" data-v="${k}" aria-label="出动数量" data-t="txt:出动数量|每件消耗一份补给">×${S.sortie(id)}</button>`:''}</div>`;
+  };
+  bar.innerHTML = kit + (D.length && L.length ? '<span class="gap"></span>' : '') + L.map((k, i) => heavyBtn(k,i+1)).join('') + (P.length ? '<span class="gap"></span>' : '') + P.map((k, i) => btn(k, 'sk', SZK(k), 'QWE'[i])).join('') + (big.length ? '<span class="gap"></span>' + heavyBtn(big[0],'R','big') : ''); };
 const updateKit = (k,b) => {
   const t=b.parentElement, stock=S.deviceStock[k], need=stock<S.deviceCount(k);
   txt($('output',t),num(stock)); cls(t,'low',need); cls(b,'sel',G.aim===k);
@@ -160,6 +170,7 @@ const sgUp = (P, night) => { const b = $('.sgn', P.e); let t = ''; if (P !== C) 
 const sgNear = P => { const b = $('.sgn', P.e), x = G.mouse && G.mouse[0]; cls(b, 'near', x != null && document.body.dataset.touch !== '1' && (P !== C ? x : innerWidth - x) < innerWidth * .075); };
 const TOG = [['塔顶武器', '手动：鼠标瞄准，按住左键射击', () => S.myAuto, () => { S.myAuto = S.myAuto ? 0 : 1; if (S.intro) S.intro.set = 1; }, '自动', '手动'], ['探照灯', '自动照向高级丧尸', () => G.lamp !== 'off', () => { G.lamp = G.lamp === 'off' ? 'auto' : 'off'; }, '自动', '关闭'], ['鼠鼠技能', '手动：点击头顶图标释放', () => S.auto.act, () => { S.auto.act = S.auto.act ? 0 : 1; }, '自动', '手动'], ['守夜方式', '推进：守住后进入下一夜|驻守：重复当前夜晚，零件 −20%', () => S.adv, () => { S.adv = S.adv ? 0 : 1; }, '推进', '驻守']];
 const togH = L => L.map(i => `<button data-g="${i}" data-t="txt:${TOG[i][0]}|${TOG[i][1]}" data-s="r"><span class="sw_">${im('sw1', 'a')}${im('sw0', 'z')}</span><span>${TOG[i][0]}<b></b></span></button>`).join(''), togUp = P => $$('.tog button', P.e).forEach(b => { const t = TOG[b.dataset.g], on = !!t[2](); cls(b, 'off', !on); txt($('b', b), on ? t[4] : t[5]); b.style.display = +b.dataset.g === 2 && !S.rats.some(r => S.act(r)) && !S.act(S.me) || +b.dataset.g === 1 && !S.truck ? 'none' : ''; });
+Hud.relay = (text,wall) => Talk.relay(text,wall);
 Hud.chapter = stage => Talk.chapter(stage);
 Hud.frame = dt => {
   hudTick(dt);
@@ -176,7 +187,7 @@ Hud.frame = dt => {
   if (handoff && (cur !== handoff.page || (S.phase === 'day') !== handoff.day || performance.now() >= handoff.until)) endHandoff();
   if (cur === 'camp' && C) { if (sayT > 0 && (sayT -= dt) <= 0) sayE.classList.remove('on'); if (over.style.display !== 'none') over.style.display = 'none'; hov = -9; const nt = S.phase !== 'day'; cls(C.e, 'nt', nt); if ((slow -= dt) <= 0) { slow = .25; dayUp(C); wxNext(C); sgUp(C, nt); if (nt) elUp(C); } sgNear(C); return skyUp(C, nt); }
   if (sayT > 0 && (sayT -= dt) <= 0) sayE.classList.remove('on'); const night = S.phase !== 'day'; if (!hud()) { if (over.style.display !== 'none') over.style.display = 'none'; hov = -9; return; } if (over.style.display) over.style.display = ''; const want = night ? 'night' : 'day'; if (cur !== want) return go(want); const P = night ? N : D; if ((slow -= dt) <= 0) { slow = .25; togUp(P); wxNext(P); sgUp(P, night); if (night) { nightUp(); elUp(N); } else dayUp(D); } skyUp(P, night); sgNear(P);
-  if (night) { cls($('.cue', N.e), 'on', S.intro && !S.intro.sh && !S.intro.s && S.intro.t > .8); $$('.sp', N.e).forEach(b => { const k = b.dataset.k, c = S.cd[k] || 0, T = S.sk(k).cd; if (DEVICES[k]) updateKit(k,b); cls(b, 'cd', c > 0); sty(b, '--c', c > 0 ? c > 900 ? 0 : Math.round(100 - c / T * 100) : 100); txt($('.n', b), c > 0 && c < 900 ? String(Math.ceil(c)) : ''); cls(b, 'no', !(c > 0) && !!S.skWhy(k)); });
+  if (night) { cls($('.cue', N.e), 'on', S.intro && !S.intro.sh && !S.intro.s && S.intro.t > .8); $$('.sp', N.e).forEach(b => { const k = b.dataset.k, c = S.cd[k] || 0, T = S.sup[k] ? S.cdOf(S.sup[k]) : S.sk(k).cd; if (DEVICES[k]) updateKit(k,b); else if(S.sup[k]) txt($('output',b.parentElement),num(S.loadFor(S.sup[k]).stock)); cls(b, 'cd', c > 0); sty(b, '--c', c > 0 ? c > 900 ? 0 : Math.round(100 - c / T * 100) : 100); txt($('.n', b), c > 0 && c < 900 ? String(Math.ceil(c)) : ''); cls(b, 'no', !(c > 0) && !!S.skWhy(k)); });
     const b = S.boss, e = $('.boss', N.e); cls(e, 'on', !!b); if (b) { const u = clamp(b.hp / b.mhp, 0, 1), id = BK[b.k]; if (e.dataset.k !== id) { e.dataset.k = id; $$('.hp u', e).forEach((q, j) => sty(q, 'left', gateOf(b.k)[j] * 100 + '%')); $('img', e).src = AS['z_' + FPIC[id]]; txt($('b', e), b.name); txt($('small', e), S.foe[id] ? '弱点：' + FOES[id].weak[0] : ''); } sty($('.hp i', e), 'width', (u * 100).toFixed(1) + '%'); const c = b.ch, bk = $('.brk', e); cls(bk, 'on', !!c || b.sta > 0); cls(bk, 'ok', b.sta > 0); if (c) { txt($('b', bk), `蓄力：${c.n}`); sty($('i', bk), 'width', (clamp(1 - c.got / c.need, 0, 1) * 100).toFixed(1) + '%'); sty(bk, '--t', (c.t / c.T).toFixed(2)); } else if (b.sta > 0) { txt($('b', bk), '已打断　受到伤害 +50%'); sty($('i', bk), 'width', '0%'); } } }
   else sty($('.sun', D.e), '--p', (Math.max(0, S.dayLen - S.pt) / S.dayLen * 100).toFixed(1));
   // 头顶：过热小环、绝活图标、疲劳记号
@@ -215,7 +226,7 @@ Hud.frame = dt => {
 };
 const acts = (r, at, dx) => { const a = S.actOf(r); if (!a) return; const [x, y] = at(), k = 'a' + r.id, e = hang(k, 'skm on', `${im(a.ic || 'i_boom')}<b class="n"></b>`, x + dx, y, e => { e.dataset.t = `sk:${r.job},${a.n},3`; e.onclick = () => { hintOff(); if (!S.useAct(r)) shakeE(e); }; }); cls(e, 'cd', a.left > 0); txt($('b', e), a.left > 0 ? String(Math.ceil(a.left)) : ''); };
 /* ---------- 鼠标、手指点在场景上 ---------- */
-const tap = id => { if (id === ME) { hintOff(); return tower(); } popr(id); }, useAt = (x, y) => { const [a, b] = G.toWorld(x, y); if (S.use(G.aim, a, b)) aim(null); else snd.no?.(); };
+const tap = id => { if (id === ME) { hintOff(); return tower(); } popr(id); }, useAt = (x, y) => { const [a, b] = G.toWorld(x, y); if(G.aim==='siege' && S.sup.siege==='gustav' && !S.railCanHit(a,b))return toast('超出列车炮射界'); if (S.use(G.aim, a, b)) aim(null); else snd.no?.(); };
 const bindScene = () => { const c = G.canvas; addEventListener('pointermove', e => { document.body.dataset.over = e.target === c ? '1' : '0'; if (e.isPrimary) G.mouse = [e.clientX, e.clientY]; }); c.addEventListener('contextmenu', e => e.preventDefault()); const stop = () => { G.trig = 0; clearTimeout(holdT); }; addEventListener('pointerup', e => { if (e.isPrimary) stop(); }); addEventListener('pointercancel', stop); addEventListener('blur', stop);
   c.addEventListener('pointerdown', e => { if (!e.isPrimary || !hud()) return; touch = e.pointerType === 'touch'; const X = e.clientX, Y = e.clientY; if (e.button) { if (G.aim) return aim(null); return Road.grab(e); } if (performance.now() - (G.shutT || 0) < 60) return; if (G.aim) { if (touch) { G.mouse = [X, Y]; aimT = 1; return; } return useAt(X, Y); }
     if (touch) { Road.grab(e); tapT = performance.now(); clearTimeout(holdT); holdT = setTimeout(() => { if (tapT && Road.still() && canFire(X, Y)) { Road.drop(); tapT = 0; G.mouse = [X, Y]; G.trig = 1; } }, 250); return; } const i = near(X, Y); if (i > -9) return tap(i); if (canFire(X, Y)) { G.mouse = [X, Y]; G.trig = 1; G.tap = 4; } else Road.grab(e); });
@@ -237,10 +248,11 @@ export const initHud = () => {
   sayE = el('div'); sayE.id = 'say'; st.append(sayE); twr = el('div', 'twr'); rat = el('div', 'rat'); $('.nchip').before(twr, rat); pop(twr, () => twr.classList.remove('on')); pop(rat, popShut);
   for (const P of [N, D]) { P.out = () => { twr.classList.remove('on'); popShut(); bdOff(); aim(null); hov = -9; }; P.e.addEventListener('click', onTop(P)); P.e.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.classList.contains('sgn')) return; if (b.closest('.tog')) { TOG[b.dataset.g][3](); snd.click?.(); togUp(P);  } else if (b.dataset.v) {
       const k=b.dataset.v;
-      S.volley[k] = S.deviceCount(k) % S.deviceMax(k) + 1;
+      if (S.sup[k]) { const id=S.sup[k]; S.loadFor(id).qty=S.sortie(id)%Math.max(1,S.supportUnits(id).length)+1; }
+      else S.volley[k] = S.deviceCount(k) % S.deviceMax(k) + 1;
       hintOff(); snd.click?.(); nightUp();
     } else if (b.classList.contains('sp')) fire(b.dataset.k, b); else if (b.classList.contains('sun')) { if (S.truckT>0) toast('拆车小队还没回来'); else if (S.ring()) snd.bell?.(); } else if (b.dataset.p) go(b.dataset.p); }); }
-  N.in = () => { slow = 0; elSet(); }; D.in = () => { slow = 0; }; $('.sups', N.e).addEventListener('contextmenu', e => { e.preventDefault(); const b = e.target.closest('.sp'); if (!b) return; const k = b.dataset.k; G.auto[k] = !G.auto[k]; skSig = ''; setSk(); slow = 0; hintOff(); toast(`${S.sk(k).name || SKILLS[k].name} 自动使用已${G.auto[k] ? '开启' : '关闭'}`); });
+  N.in = () => { slow = 0; elSet(); }; D.in = () => { slow = 0; }; $('.sups', N.e).addEventListener('contextmenu', e => { e.preventDefault(); const b = e.target.closest('.sp'); if (!b) return; const k = b.dataset.k; const on=S.sup[k]?S.toggleSupport(k):(G.auto[k] = !G.auto[k]); skSig = ''; setSk(); slow = 0; hintOff(); toast(`${S.sk(k).name || SKILLS[k].name} 自动使用已${on ? '开启' : '关闭'}`); });
   rat.onclick = e => { const i = ratI, r = R(i), b = e.target.closest('.am button'); if (!r) return; if (b && b.classList.contains('lk')) { shakeE(b); toast(`${b.textContent} 需要研究`); } else if (b) { S.setAm(r, +b.dataset.k); $$('.am button', rat).forEach(x => x.classList.toggle('on', x === b)); } else if (e.target.closest('.sdw')) pickSide(i, () => popr(i)); else if (e.target.dataset.go) { go('rats'); PG.rats.show(i); } else if (e.target.closest('footer button')) { const h = cur; swap(i, () => { go(h); setTimeout(() => popr(i), 30); }); } };
   bindScene();
 };

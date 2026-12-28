@@ -65,6 +65,17 @@ export function makeShots({ part, flash, decal, cam, sim, snd, chutes }) {
     const k = R / 62, big = Math.max(e.big || 0, W < .15 ? 0 : Math.min(1.7, Math.cbrt(W))), S = W < .15 ? .55 : 1, sk = Math.sqrt(Math.min(k, 2.4)), hot = e.N === 0 && W >= 1; if (low && W > .04) decal(e.x, e.z, R * (big > 1.5 ? 2.6 : 2.1), big > 1 ? 160 : 60);
     cam.sh = Math.min(big > 2 ? 15 : 9, cam.sh + (W < .15 ? .9 : 1.8 + big * 1.6) * Math.min(1.5, k + .2)); snd.boom(W, x);
     flash(x, y + 24, R * 7 + 60, [1, .72, .42], S * 2.3 + big * .5, .13 + .08 * k); if (W > .03) part({ k: 'wv', x, y: y + R * .2, r: R * 2.5, life: .17 + R / 520, w: Math.min(13, 5 * Math.cbrt(W)) });
+    if (e.c==='barrage' && big>=3.5) {
+      // 重弹炸起的两翼土浪沿地表推开，中心留给主爆心。
+      const rail=W>=700, span=Math.min(R,210);
+      if(rail){snd.thud(800);part({k:'wv',x,y:y+7,r:span*4,life:1.16,w:9})}
+      for(const side of [-1,1])for(let j=0;j<(rail?3:1);j++){
+        const d=side*(.36+.34*j);
+        part({k:'bf',n:side<0?'plume0':'plume1',x:x+d*span,y:y-6,up:1,life:1.6+.26*j,
+          s:span*(1.55-.28*j),vx:d*155,a:.82,r:-d*.73,fl:side<0});
+        part({k:'sm',x:x+d*span,y:y+6,vx:d*520,vy:17,dg:2.5,life:2.2,s:span*.52,gr:35,sq:.36,a:.58,f:j,dirt:1});
+      }
+    }
     // 火球大小照装药（一公斤约三米半），云爆弹、温压弹的火大一圈、烧得久
     ball(x, y + R * .24, R * (hot ? 3.1 : 1.75) * rr(.92, 1.1), (.55 + .2 * sk + .12 * big) * (hot ? 2 : 1), hot ? 1.35 : 1.05, .9); if (big > 1) ball(x + rr(-.35, .35) * R, y + R * .55, R * 1.25, .7 + .12 * big, .9, .75);
     // 土柱：一公斤的掀六七米，一百五十五毫米的十几米。炸在尸堆上掀不起土，矮一截、发暗发红
@@ -90,4 +101,4 @@ export const shellArt = (X, s) => {
   const G = GUN[s.g]; if (!G) return [X.shell, 17, 6.8]; if (G.kind === 'stick') return [X.stick, 13, 5]; if (G.kind === 'tube') return [X.rocket, 24, 5.6]; if (G.kind === 'gun') return [X.round, 13 + 4 * (G.k || 1), 4 + 1.6 * (G.k || 1)]; if (G.line === 'gren') return [X.gren, 8, 4.8]; const k = s.k || 1; return [X.shell, 14.5 * k, 5.2 * k]; };
 export const isStick = s => !s.sk && GUN[s.g]?.kind === 'stick';
 // 自动放技能：k 该不该放
-export const wants = (k, sim) => { const a = sim.alive, p = sim.pile; switch (k) { case 'log': return p > .5; case 'drum': return p > .3 && a > 120; case 'flare': return !(sim.lumT > 0) && a > 120; case 'glare': return p > .5; case 'field': return a > 90; case 'rocket': case 'air': return a > 320; case 'siege': return a > 1100; case 'heavy': return a > 450; case 'hmort': return a > 700 || p > .6; case 'hose': return p > .55; case 'dozer': return p > .5; case 'rally': return a > 300 || p > .55; case 'rapid': return a > 400; case 'lure': return a > 150; default: return a > 900; } };
+export const wants = (k, sim) => { const a = sim.alive, p = sim.pile; switch (k) { case 'log': return p > .5; case 'drum': return p > .3 && a > 120; case 'flare': return !(sim.lumT > 0) && a > 120; case 'glare': return p > .5; case 'hose': return p > .55; case 'dozer': return p > .5; case 'rally': return a > 300 || p > .55; case 'rapid': return a > 400; case 'lure': return a > 150; default: return a > 900; } };

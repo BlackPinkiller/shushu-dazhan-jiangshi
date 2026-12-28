@@ -1,10 +1,18 @@
-import { PLANS } from './defense.js';
+import { PLANS as DEFENSE } from './defense.js';
+import { BRANCHES,INDUSTRY } from './industry.js';
+import { SUP } from './support.js';
+import { siteKey } from './outposts.js';
+const PLANS={...DEFENSE,...INDUSTRY};
 // 研究所：武器一把把画，枪有了才研究它的特殊弹药。研究出来的是图纸，东西还得工坊造。挂在 Sim 上用
 import { moraleOf } from './rats.js'; import { GUN } from './arms.js'; import { rand, clamp } from './base.js'; import { RL, atOf, lineOf, clsOf, jobOf, nameOf, heavy } from './goods.js';
 // 一份研究要多少活：那时候的研究所大约正好在 AT 那个钟点画完。SPD 是第几小时研究所大概多快（1 = 一只没练过的）。几条线到手的钟点常常挤在一起，一件多少活取前后五件的平均，不然挨着别人的那把几乎白送
 export const LAB = {}, ST = [[0, 1.1], [2, 1.4], [4, 1.9], [9, 3.4], [18, 5], [30, 7], [40, 9.5], [50, 11], [65, 12.5], [100, 13.6]], SPD = h => { let i = 0; while (i < ST.length - 2 && h > ST[i + 1][0]) i++; const [a, x] = ST[i], [b, y] = ST[i + 1]; return x + (y - x) * Math.min(1, (h - a) / (b - a)); };
 { const L = RL.filter(l => !l.out).flatMap(l => l.G).sort((a, b) => atOf(a) - atOf(b)); let t = .3; const D = L.map(id => { const d = Math.max(.12, Math.min(2.6, atOf(id) - t)); t = Math.max(t, atOf(id)); return d; }), n4 = L.findIndex(id => atOf(id) > 4); L.forEach((id, i) => { const W = i < n4 ? [D[i]] : D.slice(Math.max(n4, i - 2), i + 3); LAB[id] = Math.round(W.reduce((a, b) => a + b, 0) / W.length * 3600 * SPD(atOf(id)) * .6); }); for (const l of RL) for (const id of l.G) { const h = atOf(id), b = Math.min(1.5, .09 + h * .028) * 3600 * SPD(h); GUN[id].ammo.forEach((q, k) => { if (k) LAB[id + ':' + k] = Math.round(b * (.5 + .14 * k)); }); } for (const id in GUN) if (GUN[id].bp) GUN[id].ammo.forEach((q, k) => { if (k) LAB[id + ':' + k] = Math.round((.09 + atOf(id) * .028) * 1800 * SPD(atOf(id))); }); }
 for (const [id, p] of Object.entries(PLANS)) LAB[id] = p.work;
+for(const id of Object.keys(BRANCHES)){
+  const h=atOf(id);
+  LAB[id]=Math.round((.15+h*.012)*3600*SPD(h));
+}
 const labHour = id => PLANS[id]?.at ?? atOf(id);
 export const HIGH = 21;        // 第几小时往后的算高级项目，要科学家
 const split = key => { const [id, k] = key.split(':'); return [id, +k || 0]; };
@@ -14,9 +22,24 @@ export const Lab = {
   labDone(key) { if (PLANS[key]) return !!this.plans[key]; const [id, k] = split(key); return k ? this.amHas(id, k) : this.know(id); },
   // 能不能研究，不能就说缺什么
   labWhy(key) {
+    const parents=BRANCHES[key];
+    if(parents){
+      if(this.know(key))return '已解锁';
+      if(!this.bLv('shop'))return '需要工坊';
+      if(this.ownN(key)||this.brokeN(key))return '';
+      if(parents.length)return parents.some(id=>this.know(id))?'':'先研究 '+parents.map(id=>SUP[id].btn.replace('<br>','')).join(' 或 ');
+      if(key==='m240fr' && this.know('stokes'))return '';
+      if(key==='bertha'&&!this.plans.hoist)return '需要重型起吊';
+      if(!this.posts[siteKey(SUP[key])])return {gun75:'探索废弃哨站',s1917:'探索采石场',m240fr:'取得斯托克斯图纸',nbw41:'探索军械库',il2:'探索机场',bertha:'探索造船厂'}[key];
+      return '';
+    }
     const p = PLANS[key];
     if (p) {
       if (this.plans[key]) return '已解锁';
+      if (key==='haul' && !this.relays.rail)return '尚未发现货运站';
+      if (key==='siding' && !this.relays.identified)return '尚未发现列车炮';
+      if (key==='propellant' && !this.know('nbw41') && !this.ownN('katyusha'))return '需要火箭炮技术';
+      if (key==='aviation' && !this.know('il2') && !this.sup.air)return '需要航空技术';
       if (p.other && this.plans[p.other]) return '已选' + PLANS[p.other].name;
       if (!this.bLv('shop')) return '需要工坊';
       if (p.pre && !this.plans[p.pre]) return '先研究' + PLANS[p.pre].name;
@@ -44,7 +67,14 @@ export const Lab = {
     });
     return base ? total / base : 1;
   },
-  labK(key) { const [id] = split(key), h = labHour(id), lead = Math.max(0, h - this.hourN * 1.06 - .35) / (.7 + .14 * this.hourN); let v = 1 / (1 + (this.topFx('研究所', 'ahead') ? .35 : 1) * lead); if (h >= HIGH && !this.seated('研究所').some(r => r.sci)) v *= .25; v *= this.labBoost(key); if (this.lackB?.[key]) v *= .5; if (this.topFx('研究所', 'insp') && (this.pts[key] || 0) < LAB[key] * .3) v *= 2; return v; },
+  labK(key) { const [id] = split(key), h = labHour(id), lead = Math.max(0, h - this.hourN * 1.06 - .35) / (.7 + .14 * this.hourN); // 已经缴获的原型能直接测绘。超前的支援研究有额外工时，但不会卡住研究队列数百小时。
+    const support=SUP[id]||INDUSTRY[id], model=SUP[id]&&(this.ownN(id)||this.brokeN(id));
+    const gap=model?0:support?Math.min(1.5,lead):lead;
+    let v=1/(1+(this.topFx('研究所','ahead')?.35:1)*gap);
+    if(h>=HIGH && !this.seated('研究所').some(r=>r.sci))v*=support?.6:.25;
+    if(model)v*=2;
+    if(id==='m240fr' && this.relays.survey)v*=1.6;
+    v *= this.labBoost(key); if (this.lackB?.[key]) v *= .5; if (this.topFx('研究所', 'insp') && (this.pts[key] || 0) < LAB[key] * .3) v *= 2; return v; },
   labT(key) { const v = this.labSpd * this.labK(key) * (this.cur2 && this.topFx('研究所', 'dual') && (key === this.cur || key === this.cur2) ? .6 : 1); return v > 0 ? (LAB[key] - (this.pts[key] || 0)) / v : Infinity; },
   labBegin(key) {
     if (this.pts[key] !== undefined) return;
@@ -96,6 +126,7 @@ export const Lab = {
     if (PLANS[key]) {
       if (this.labWhy(key)) return;
       this.plans[key] = 1;
+      if(INDUSTRY[key])this.checkRail();
       for (const k of [key, PLANS[key].other]) if (k) {
         delete this.pts[k];
         if (this.lackB) delete this.lackB[k];
