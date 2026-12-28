@@ -1,6 +1,7 @@
 // 界面底子（照 设计/界面.html 那套拟物的样子）：取图、鼠鼠上毛色、悬停信息、弹窗、飞过去的动画、左边那条、换页、挑鼠鼠、挑岗位、换枪。各页在 uihud uirats uishop uilab uimap uicamp uimenu
 import { GUN } from './arms.js'; import { SUP } from './support.js'; import { COATS } from './coats.js'; import { mealText, shortMeal } from './meals.js'; import { SEAT, moraleOf, moraleNeed, moraleGap, MOR_CAP } from './rats.js'; import { JOBS, SKD, SLV, STN, WAR } from './jobs.js'; import { fmt } from './base.js';
-import { RES, CL, reach, clsOf, jobOf, needLv, heavy, heatOf, nameOf, QN, twOk } from './goods.js'; import { WX, SEASON, seasonOf } from './weather.js'; import { snd } from './audio.js'; import { safe } from './guard.js';
+import { RES, CL, clsOf, jobOf, needLv, heavy, heatOf, nameOf, QN, twOk } from './goods.js'; import { WX, SEASON, seasonOf } from './weather.js'; import { snd } from './audio.js'; import { safe } from './guard.js';
+import { rangeBands } from './range.js';
 // 一行放不下就把字缩小一点，最多缩到七成
 export const fitTx = e => { e.style.fontSize = ''; const w = e.clientWidth, n = e.scrollWidth; if (w && n > w + 1) e.style.fontSize = Math.max(.7, w / n) * parseFloat(getComputedStyle(e).fontSize) - .2 + 'px'; };
 export const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)], el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h !== undefined) e.innerHTML = h; return e; };
@@ -97,12 +98,23 @@ export const QC = ['#8f8878', '#d9cfae', '#7fa06a', '#5d9cc0', '#e2a03c'];
 export const row = (a, b) => `<p class="r"><span>${a}</span><b>${b}</b></p>`;
 export const pmTx = (g, k) => { const v = S.perMin(g, k); return v >= 1 ? `|每分钟杀伤：约 ${num(Math.round(v))} 只` : ''; };
 export const pmRow = (g, k) => { const v = S.perMin(g, k); return v >= 1 ? row('每分钟杀伤', `约 ${num(Math.round(v))} 只`) : ''; };
-const gunHead = g => { const d = GUN[g] || SUP[g]; return `<h5>${d.name}<small>${d.year || ''}</small></h5>${d.cal ? row('口径', d.cal) : ''}${d.rate ? row('射速', d.rate) : ''}${d.feed ? row('供弹', d.feed) : ''}${GUN[g] ? row('射程', reach(g)[0]) : ''}${d.cl === 'aa' || d.cl === 'hmg' ? row('对地射界', '墙根有死角，随墙高变化') : ''}${pmRow(g)}`; };
+export function bandH(id, am = 0, K) {
+  const G = GUN[id], A = G?.ammo[am];
+  if (A?.lum) return row('用途', '照明');
+  const bands = G ? rangeBands(S, G, A, K) : Array(3).fill({ start: 0, end: 1, power: 1 });
+  const bars = bands.map(({ start, end, power }, i) => {
+    const tag = '近中远'[i], off = end <= start;
+    const text = off ? '不可达' : start > 0 || end < 1 ? '部分可达' : '可达';
+    return `<u aria-label="${tag}程${text}" style="--from:${start * 100}%;--to:${(1 - end) * 100}%;--power:${.25 + .75 * power}"></u>`;
+  });
+  return `<div class="r rg_"><span>${G && heavy(id) ? '对地射程' : '射程'}</span>${bars.join('')}</div>`;
+}
+const gunHead = (g, owner) => { const r = owner && S.gid(owner) === g ? owner : null, d = GUN[g] || SUP[g]; return `<h5>${d.name}<small>${d.year || ''}</small></h5>${d.cal ? row('口径', d.cal) : ''}${d.rate ? row('射速', d.rate) : ''}${d.feed ? row('供弹', d.feed) : ''}${GUN[g] ? bandH(g, r ? S.bestAm(r) : 0, r ? S.kOf(r, g) : null) : ''}${pmRow(g)}`; };
 export const TIPS = {
   txt: a => { const [t, ...L] = a.split('|'); return (t ? `<h5>${t}</h5>` : '') + L.map(l => l.includes('：') && l.length < 26 ? row(...l.split('：')) : `<p>${l}</p>`).join(''); },
   res: k => `<h5>${GN[k]}</h5>${row('库存', `${num(have(k))} / ${num(S.capR(k))}`)}${k === 'wood' && S.woodSpd ? row('每分钟', '+' + (S.woodSpd * 60).toFixed(1)) : ''}${G.inY?.[k] >= 1 ? row('昨日收入', '+' + num(G.inY[k])) : ''}${useN(k)}<p>${WHENCE[k]}</p><p>${WHITHER[k]}</p>`,
   gun: (g, x) => { const A = GUN[g], n = S.ownN(g), H = heatOf(g), [k, l] = NEED(g); return gunHead(g) + (S.gunK[g] ? row('已击杀', num(S.gunK[g])) : '') + (k && l ? row('等级要求', `${k} ${l} 级`) : '') + (g !== 'c96' && x !== '0' && n ? row('已拥有', n) + (clsOf(g) === 'sup' ? '' : row('已装备', S.inv.filter(q => q.g === g && S.holder(q.u)).length)) : '') + (H ? row('过热', `连续射击 ${H[0]} 秒`) + row('冷却', `${H[1]} 秒（${H[2]}）`) : '') + (A?.note || SUP[g]?.note ? `<p>${A?.note || SUP[g].note}</p>` : ''); },
-  it: u => { const q = S.itm(+u); if (!q) return ''; const h = S.holder(q.u); return gunHead(q.g) + row('品质', `<u class="q${q.q}">${QN[q.q]}</u>`) + row('耐久', q.hp > 0 ? `${Math.ceil(q.hp)} / 100` : '损坏') + (q.by ? row('制造', q.by) : '') + (q.sp ? row('特点', SPN[q.sp]) : '') + (h ? row('使用者', h.n) : ''); },
+  it: u => { const q = S.itm(+u); if (!q) return ''; const h = S.holder(q.u); return gunHead(q.g, h) + row('品质', `<u class="q${q.q}">${QN[q.q]}</u>`) + row('耐久', q.hp > 0 ? `${Math.ceil(q.hp)} / 100` : '损坏') + (q.by ? row('制造', q.by) : '') + (q.sp ? row('特点', SPN[q.sp]) : '') + (h ? row('使用者', h.n) : ''); },
   rat: i => { const r = R(i); if (!r) return ''; const g = S.gid(r); return `<h5>${r.n}<small>${where(r)}</small></h5>${r.job ? row(r.job, r.lv + ' 级') : row('等级', '新手')}${r.job2 ? row(r.job2, r.lv2 + ' 级') : ''}${row('武器', nameOf(g))}${heavy(g) ? row('随身武器', nameOf(S.sid(r))) : ''}<h6>属性</h6>${attOf(r).map(a => row(a[0], a[1])).join('')}<h6>状态</h6>${vitOf(r).map(a => `<p class="r vt ${a[2]} ${a[1] < 30 ? 'low' : ''}"><span>${a[0]}</span><i style="--p:${a[1]}%"></i><b>${a[1]}%</b></p>`).join('')}${r.me ? '' : row('士气', moraleGrid(r.mor, moraleNeed(r))) + row('上餐', shortMeal(r))}${S.tired(r) ? '<p class="w">疲劳：射速、工作速度 −15%</p>' : ''}${r.hurt ? `<p class="w">${r.sev ? '重伤' : '受伤'}：${S.restN(r)} 夜后恢复</p>` : ''}${S.canLearn(r) ? '<p class="u">可学习技能</p>' : ''}`; },
   sk: n => { const [j, t, k] = n.split(','), q = SKD[j + '.' + t]; return `<h5>${t}<small>${STN[k] || ''}</small></h5><p>${q ? q.d : ''}</p>${q?.k.cd ? row('冷却', q.k.cd + ' 秒') : ''}`; },
   job: k => { const J = SEAT[k]; return `<h5>${k}</h5><p>${J[4]}</p>${J[1] ? row('适合', J[1]) : ''}${k === '休息' ? '' : row('岗位', `${S.seated(k).length} / ${S.seatCap(k)}`)}`; },

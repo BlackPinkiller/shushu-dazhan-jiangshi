@@ -18,8 +18,6 @@ const BD = {
 for (const id in GUN) GUN[id].bd = BD[GUN[id].cl] || null;
 // u：离墙多远，整条路算 3
 export const fallK = (T, u) => { const i = u < 0 ? 0 : u > 2.999 ? 2 : u | 0, d = u - i; return i < 2 && d > .84 ? T[i] + (T[i + 1] - T[i]) * (d - .84) / .32 : i && d < .16 ? T[i - 1] + (T[i] - T[i - 1]) * (d + .16) / .32 : T[i]; };
-// 写给人看的射程：[叫法, [近, 中, 远] 各剩几成]。打不到那么远的段是 0
-export const reach = id => { const G = GUN[id]; if (!G) return ['全程', [1, 1, 1]]; const B = G.bd, r = Math.max(G.rng || 0, ...G.ammo.map(a => a.rng || 0)) || 9999, c = [0, 1, 2].map(i => Math.max(0, Math.min(1, (r - i * 700) / 700)) * (B ? B.h[i] * B.d[i] : 1)); return [B ? B.n : r < 750 ? '近程' : r < 1450 ? '中近程' : '远程', c.map(v => Math.min(1, v))]; };
 export const clsOf = id => GUN[id]?.cl || (SUP[id] ? 'sup' : 'pistol'), heavy = id => !!CL[clsOf(id)].hv, nameOf = id => (GUN[id] || SUP[id] || GUN.c96).name, jobOf = id => CL[clsOf(id)].job, shellGun = id => ['aa', 'mort', 'sup'].includes(clsOf(id));
 // 第几小时前后到手。图纸独有的那几件排在同类里靠后
 const LATE = { fg42: 48, an94: 82, aa12: 86, ks23: 62, bar: 55, m45: 44, carlg: 72, livens: 58, lahti: 60, pj11: 94, nap12: 30, ontos: 78, amos: 95, bertha: 60, karl: 80, gustav: 92 };

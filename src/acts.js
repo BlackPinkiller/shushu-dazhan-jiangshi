@@ -1,5 +1,6 @@
 // 绝活：鼠鼠十级那一档里带动作的技能，点头顶的图标或者自动放。挂在 Sim 上用
 import { rand, rr, clamp, LANES } from './base.js'; import { SKD } from './jobs.js'; import { clsOf } from './goods.js';
+import { lobMin, lobPath, maxRange } from './range.js';
 const T = { stand: 12, focus: 10, guer: 15, nohot: 12, block: 10, sweep: 5, nore: 10, ice: 6, haul: 1, man: 20, fireline: 8, firewall: 10, blaze: 8, nofly: 12, barr: 10, allguns: 10, markall: 12, sure: 8, reap: 10, aidall: 15, jab: 30, repair: 1 };
 export const Acts = {
   // 这只现在有没有绝活能放，还要等几秒
@@ -30,7 +31,20 @@ export const Acts = {
   actStep(dt) {
     for (const k of ['blockT', 'tagT', 'lastT', 'aceT', 'aidT', 'focT', 'accT', 'nfT', 'warnT']) if (this[k] > 0) this[k] -= dt; for (const s of this.slots) { if (s.actT > 0 && (s.actT -= dt) <= 0) s.act = ''; if (s.lastT > 0) s.lastT -= dt; }
     if (this.tmp && (this.tmp.t -= dt) <= 0) { this.tmp = null; this.sync(); }
-    for (const s of this.slots) if (s.act === 'barr' && s.r && s.actT > .6) { s.bq -= dt; while (s.bq <= 0) { s.bq += .4; const G = s.G, A = G.ammo[0], Q = this.muzzle(s); this.shells.push({ T: 1.1, t: 0, x0: Q.x, y0: Q.y, z0: s.z, x1: s.bx + rr(-34, 34), z1: rr(.03, .97), fx: { W: clamp(A.W || 1, .9, 3), N: clamp(A.N || 0, 500, 1500) }, c: G.line, g: G.id, s: s.i, arc: 330, k: G.k || 1 }); s.bl = (s.bl || 0) + 1; if (s.bl % 3 === 0) this.emit(G.kind === 'gun' ? 'toss' : 'launch', { i: s.i, g: G.id, x: Q.x, y: Q.y, z: s.z, a: s.aim }); } }        // 拦阻射击：一条线上不停地落炮弹
+    // 拦阻射击也要越过墙沿。炮手拔枪自卫时不再从原来的炮位发射。
+    for (const s of this.slots) if (s.act === 'barr' && s.r && s.actT > .6 && s.G.cl === 'mort') {
+      s.bq -= dt;
+      while (s.bq <= 0) {
+        s.bq += .4;
+        const G = s.G, A = G.ammo[0], min = lobMin(s, this.wallH, A), far = maxRange(this, G, A, s.K);
+        if (min > far) break;
+        const x1 = clamp(s.bx + rr(-34, 34), min, far), { q, angle, arc } = lobPath(s, this.wallH, x1);
+        s.aimT = angle;
+        this.shells.push({ T: 1.1, t: 0, x0: q.x, y0: q.y, z0: s.z, x1, z1: rr(.03, .97), fx: { W: clamp(A.W || 1, .9, 3), N: clamp(A.N || 0, 500, 1500) }, c: G.line, g: G.id, s: s.i, arc, k: G.k || 1 });
+        s.bl = (s.bl || 0) + 1;
+        if (s.bl % 3 === 0) this.emit(G.kind === 'gun' ? 'toss' : 'launch', { i: s.i, g: G.id, x: q.x, y: q.y, z: s.z, a: angle });
+      }
+    }
     // 送饭上墙：尸潮来了以后隔半分钟送一趟，吃上的慢慢回血
     if (this.phase === 'night' && this.horde && this.dlvK && (this.dlT = (this.dlT ?? 5) - dt) <= 0) { this.dlT = 30; this.dlH = 12; this.emit('serve', {}); } if (this.dlH > 0) { this.dlH -= dt; for (const s of this.slots) for (const r of [s.r, s.lds[0]]) if (r && !(s.du && !s.tmp)) r.hp = Math.min(100, r.hp + dt * 2.6); }
     if (this.aidT > 0) for (const s of this.slots) if (s.r) s.r.hp = Math.min(100, s.r.hp + dt * 4); if (this.phase !== 'night') return; if ((this.actQ = (this.actQ || 0) - dt) > 0 || !this.auto.act) return; this.actQ = .7;

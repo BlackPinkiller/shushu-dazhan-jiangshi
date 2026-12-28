@@ -71,7 +71,7 @@ export class Life {
     const u = f.u, S = this.sim; f.wk += dt; f.on = 0; f.up = 0;
     if (f.haul === 1) { f.full = !f.full; f.box = f.full; f.q = f.full ? [[...WALLGATE]] : route(f.x, f.y, toW(1240, 330)[0] + rr(-20, 20), toW(1240, 330)[1]); return; }
     if (f.haul === 2) { const [x, y] = this.yard.pos(u.k) || [f.x, f.y]; f.full = !f.full; f.box = f.full; if (!f.full) this.yard.dust(f.x, f.y, 3, 12, .6); f.q = f.full ? [[x + 14, y - 46]] : [[x + (x < -1600 ? 172 : -172), y - 56]]; return; }
-    f.act = f.sp[4]; f.dir = f.sp[3] ? -1 : 1; if (f.act === 'knock') { const D = BLD[u.k], p = 1 - u.left / u.w; if (f.ix === 3 && D?.S === 'L' && p > .18) { f.on = u; f.up = 48; } const n = (f.wk % .8) > .44; if (n && !f.hit) { f.hit = 1; if (R() < .5) this.yard.dust(f.x + 16 * f.dir, f.y + 14 + f.up, 1, 3, .35); } else if (!n) f.hit = 0; }
+    f.act = f.sp[4]; f.dir = f.sp[3] ? -1 : 1; if (f.act === 'knock') { const D = BLD[u.k], p = 1 - u.left / u.w; if (!u.compact && f.ix === 3 && D?.S === 'L' && p > .18) { f.on = u; f.up = 48; } const n = (f.wk % .8) > .44; if (n && !f.hit) { f.hit = 1; if (R() < .5) this.yard.dust(f.x + 16 * f.dir, f.y + 14 + f.up, 1, 3, .35); } else if (!n) f.hit = 0; }
   }
   step(dt, on) {
     if (!on) { this.off = 1; return; } const W = this.who(), M = new Map(W.map(q => [q[0].id, q])), first = this.off || !this.L.length, night = this.sim.phase !== 'day'; if (this.off) this.L.length = 0; this.off = 0; if (night !== this.nt) { this.nt = night; for (const f of this.L) if (!f.q.length && f.role !== '工地') f.t = Math.min(f.t, rr(.5, 9)); }

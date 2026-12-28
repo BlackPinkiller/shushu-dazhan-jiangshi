@@ -10,7 +10,7 @@ for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
 const masks = new Map();
 export function occupies(s, k, x, y) {
   const u = s.upOf(k), p = s.spotOf(k);
-  const mask = footprint(k, u?.lv || s.bLv(k) || 1, !!u);
+  const mask = footprint(k, u?.lv || s.bLv(k) || 1, !!u, u?.compact);
   const [a, b] = toW(p.x, p.y);
   const col = Math.floor((x - a) * PXU / STEP), row = Math.floor((b - y) * PXU / STEP);
   for (let i = 0; i < mask.length; i += 3) {
@@ -18,19 +18,41 @@ export function occupies(s, k, x, y) {
   }
   return false;
 }
-export function footprint(k, lv, work = false) {
+export function footprint(k, lv, work = false, compact = false) {
   const type = k.split('_')[0];
   const key = type + Math.min(lv, ({ shop: 3, saw: 1, radio: 1 })[type] || lv);
-  const id = type + lv + (work ? 'work' : '');
+  const id = type + lv + (work ? compact ? 'compact' : 'work' : '');
   if (!masks.has(id)) {
     const layers = [SHAPE[key]];
     if (work) {
-      layers.push(SHAPE[key + 'work']);
+      if (!compact) layers.push(SHAPE[key + 'work']);
       if (lv > 1) layers.push(footprint(k, lv - 1));
     }
     masks.set(id, layers.flat());
   }
   return masks.get(id);
+}
+
+// 各级并不互相包含。合并同一行的轮廓，保留空隙和低级建筑伸出来的部分。
+// 同图升级沿用已有轮廓，仓库各级附房已经包含在对应的 SHAPE 里。
+export function reserved(k) {
+  const type = k.split('_')[0], key = type + 'reserved';
+  if (!masks.has(key)) {
+    const runs = [];
+    for (let lv = 1; SHAPE[type + lv]; lv++) {
+      const a = SHAPE[type + lv];
+      for (let j = 0; j < a.length; j += 3) runs.push(a.slice(j, j + 3));
+    }
+    runs.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const union = [];
+    for (const [y, l, r] of runs) {
+      const n = union.length;
+      if (n && union[n-3] === y && union[n-1] >= l) union[n-1] = Math.max(union[n-1], r);
+      else union.push(y, l, r);
+    }
+    masks.set(key, union);
+  }
+  return masks.get(key);
 }
 
 // 每行做前缀和，一次查询整段是否为空。已摆的建筑四周额外留一格。
@@ -90,20 +112,22 @@ function closest(check, mask, origin) {
 }
 
 const cache = new WeakMap();
-function current(s, skip) {
+function current(s, skip, reserve = false) {
   return Object.entries(s.at_).filter(([k]) => k !== skip).map(([k, i]) => {
     const u = s.upOf(k), lv = u?.lv || s.bLv(k) || 1;
-    return { k, i, ...s.spotOf(k), mask: footprint(k, lv, !!u) };
+    let mask = reserve ? reserved(k) : footprint(k, lv, !!u, u?.compact);
+    if (reserve && u && !u.compact) mask = mask.concat(footprint(k, lv, true));
+    return { k, i, ...s.spotOf(k), mask };
   });
 }
 function cached(s, k) {
-  const sig = JSON.stringify([s.at_, s.lotXY, s.b, s.ups.map(u => [u.k, u.lv])]);
+  const sig = JSON.stringify([s.at_, s.lotXY, s.b, s.ups.map(u => [u.k, u.lv, u.compact])]);
   let c = cache.get(s);
   if (c?.sig !== sig) {
     c = { sig, spots: new Map() };
     cache.set(s, c);
   }
-  if (!c.spots.has(k)) c.spots.set(k, { check: field(current(s, k)), choices: [] });
+  if (!c.spots.has(k)) c.spots.set(k, { check: field(current(s, k, true)), choices: [] });
   return c.spots.get(k);
 }
 
@@ -111,7 +135,8 @@ function cached(s, k) {
 export function optionsFor(s, k, size) {
   const c = cached(s, k);
   if (c.ready) return c.choices;
-  const taken = Object.values(s.at_), lv = s.bLv(k), mask = footprint(k, lv || 1, !lv);
+  const taken = Object.values(s.at_), lv = s.bLv(k);
+  const mask = lv ? reserved(k) : reserved(k).concat(footprint(k, 1, true));
   const free = SITE.map((_, i) => i).filter(i => !taken.includes(i));
   free.sort((a, b) => (SITE[b].S === size) - (SITE[a].S === size));
   // 一次找全能容纳当前轮廓的位置。d 是到最近推荐点的距离平方，初始取舞台对角线。
@@ -156,8 +181,20 @@ export function optionsFor(s, k, size) {
 
 export function upgradeSpot(s, k) {
   const c = cached(s, k);
-  if (!('upgrade' in c)) c.upgrade = closest(c.check, footprint(k, s.bLv(k) + 1, true), s.spotOf(k));
+  if (c.upgrade) return c.upgrade;
+  const p = s.spotOf(k), mask = footprint(k, s.bLv(k) + 1, true, true);
+  if (c.check(mask, p.x, p.y)) return p;
+  // 旧档没有预留区。原址没碰到邻居就不动，必须换位时优先避开其他建筑的预留区。
+  const check = field(current(s, k));
+  if (check(mask, p.x, p.y)) return p;
+  c.upgrade = closest(c.check, reserved(k), p) || closest(c.check, mask, p) ||
+    closest(check, mask, p) || vacant(c.check, { ...p, mask }, 0) ||
+    vacant(check, { ...p, mask }, 0) || leastOverlap(check, mask, p);
   return c.upgrade;
+}
+
+export function needsCompactSite(s, k, p) {
+  return !cached(s, k).check(footprint(k, s.bLv(k) + 1, true), p.x, p.y);
 }
 
 // 施工牌宽 236、高约 80。邻屋占了上方时往工地内部让，避免盖住另一座建筑。
@@ -173,6 +210,17 @@ export function workLabel(s, k, lift) {
     }
   }
   return c.label;
+}
+
+// 极度拥挤的旧档只求遮挡最少，不拆除建筑或取消升级。
+function leastOverlap(check, mask, p) {
+  let pos = p, cost = Infinity;
+  for (let y = 20; y < 900; y += STEP * 2) for (let x = 20; x < 1600; x += STEP * 2) {
+    if (fixedAt(...toW(x, y))) continue;
+    const score = check(mask, x, y, true) + Math.hypot(x - p.x, y - p.y) / 100;
+    if (score < cost) { pos = { x, y }; cost = score; }
+  }
+  return pos;
 }
 
 // 老存档只记了地块号。优先保留原址，修正互相遮挡的位置，不删除建筑或施工进度。
@@ -201,14 +249,7 @@ export function settleCamp(s) {
   }
   // 原版允许十九座大轮廓建筑同时挤在同一屏。实在放不下的旧建筑只求遮挡最少，不拆除。
   for (const b of buildings) if (!best.some(q => q.i === b.i)) {
-    const check = field(best);
-    let pos = b, cost = Infinity;
-    for (let y = 20; y < 900; y += STEP * 2) for (let x = 20; x < 1600; x += STEP * 2) {
-      if (fixedAt(...toW(x, y))) continue;
-      const score = check(b.mask, x, y, true) + Math.hypot(x - b.x, y - b.y) / 100;
-      if (score < cost) { pos = { ...b, x, y }; cost = score; }
-    }
-    best.push(pos);
+    best.push({ ...b, ...leastOverlap(field(best), b.mask, b) });
   }
   for (const b of best) s.lotXY[b.i] = { x: b.x, y: b.y };
 }

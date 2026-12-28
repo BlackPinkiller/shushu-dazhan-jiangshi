@@ -1,9 +1,8 @@
 // 武器图鉴（12-27 她要的：“里面写上他们的背景故事, 也在图鉴里记录上他们的数据, 比如他们的每分钟杀伤, 已经用它击杀多少了”）。版式跟怪物图鉴一样：左边一格格，右边一张纸。
 // 故事在 lore.js，每分钟杀伤是 tools/power.mjs 量的（power.js），击杀按武器累计在 S.gunK（sim.js 的 kill）
-import { $, $$, S, fitTx, im, SZ, num, row, pmRow, pmTx, picOf } from './uikit.js'; import { GUN } from './arms.js'; import { SUP } from './support.js'; import { VOLLEY } from './power.js'; import { LORE } from './lore.js'; import { clsOf, atOf, reach, needBp, lockTx } from './goods.js';
+import { $, $$, S, fitTx, im, SZ, num, row, pmRow, pmTx, bandH, picOf } from './uikit.js'; import { GUN } from './arms.js'; import { SUP } from './support.js'; import { VOLLEY } from './power.js'; import { LORE } from './lore.js'; import { clsOf, atOf, needBp, lockTx } from './goods.js';
 const bp = id => (GUN[id] || SUP[id]).bp ? 1 : 0, KD = [['手枪、步枪', ['pistol', 'rifle']], ['冲锋枪、霰弹枪', ['smg', 'shot']], ['轻机枪', ['lmg']], ['狙击枪', ['snip']], ['投掷', ['gren']], ['喷火器', ['fire']], ['重机枪', ['hmg']], ['防空', ['aa']], ['火炮', ['mort']], ['支援', ['sup']]].map(([n, c]) => ({ n, L: [...Object.keys(GUN), ...Object.keys(SUP)].filter(id => c.includes(clsOf(id))).sort((a, b) => bp(a) - bp(b) || atOf(a) - atOf(b)) })), ALL = KD.flatMap(k => k.L);
 export const known = id => id === 'c96' || S.know(id) || S.ownN(id) > 0 || S.gunK[id] > 0, gunsN = () => `${ALL.filter(known).length} / ${ALL.length}`;
-export const bandH = id => { const [n, v] = reach(id); return `<div class="r rg_"><span>射程</span><i>${v.map((q, i) => `<u style="--v:${Math.max(.06, q).toFixed(2)}"></u>`).join('')}</i><b>${n}</b></div>`; };
 let kind = 0, sel = 'c96';
 export const gunBook = (open, hd) => {
   const K = KD[kind]; if (!K.L.includes(sel)) sel = K.L.find(known) || K.L[0]; const d = GUN[sel] || SUP[sel], ok = known(sel), sup = !!SUP[sel], V = VOLLEY[sel], n = S.gunK[sel] || 0, own = S.ownN(sel);
