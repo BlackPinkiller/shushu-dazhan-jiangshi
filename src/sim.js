@@ -39,7 +39,13 @@ export const nightPlan = N => {
   const fl = Math.max(0, n - pace(FN.crow)), vu = on('vult') ? 1 + ((n - pace(FN.vult)) * 1.2 | 0) : 0, cr = k => Math.min(18, Math.round(k * (1.6 + 1.7 * fl))), birds = !on('crow') ? [] : [{ t: tH * .3, c: cr(1), v: 0 }, { t: tH + 1, c: cr(1.4), v: vu }, { t: tH + (T - tH) * .5, c: cr(1), v: vu }]; if (on('float')) { const g = Math.min(9, 2 + ((n - pace(FN.float)) * 2 | 0)); birds[0].g = Math.ceil(g / 2); birds[1].g = g; }
   for (let t = 1.5, i = 0; t < tH - 7; t += 7.5 - TU.sm[4] * young(n) + rr(-1, 1), i++) sm.push({ t, n: Math.round(Math.max(Math.min(TU.sm[0] * n / 2, H * .12), H * .05) * (.7 + .3 * young(n) + (.4 - .05 * young(n)) * i)) });
   const E = elitePlan(N, tH, T);
-  return { n: N, T, late: TU.late2 ?? 150, tH, H, birds, el: E.list, elT: E.types, small: sm, small0: sm.map(q => q.t), all: H + sm.reduce((a, q) => a + q.n, 0), dur: TU.dur + Math.min(n, 12) * .8,
+  // 原本黄昏的先头部队随入夜到达，后续各波仍按原时刻出场。
+  const lead = N > 1 && sm.length && young(n) ? TU.sm[3] : 0;
+  if (lead) {
+    for (const wave of [sm, birds, E.list]) for (const q of wave) q.t += lead;
+    sm[0].t = 0;
+  }
+  return { n: N, T: T + lead, late: TU.late2 ?? 150, tH: tH + lead, H, birds, el: E.list, elT: E.types, small: sm, small0: sm.map(q => q.t), all: H + sm.reduce((a, q) => a + q.n, 0), dur: TU.dur + Math.min(n, 12) * .8,
     run: on('run') ? Math.min(.05 + TU.rn[0] * n, TU.rn[1]) : 0, brute: on('brute') ? Math.min(.004 + TU.br[0] * n, TU.br[1]) : 0, gas: on('gas') ? Math.min(.012 + .0018 * n, .03) : 0, helm: on('helm') ? Math.min(.06 + .035 * (n - pace(FN.helm)), .22) : 0, dog: on('dog') ? Math.min(.05 + .02 * (n - pace(FN.dog)), .14) : 0, split: on('split') ? .012 : 0, fireman: on('fireman') ? .02 : 0 };
 };
 
@@ -105,7 +111,7 @@ export class Sim {
   smallWave(w) { this.queue.push({ n: w.n, rate: w.n / (3.2 - 1.4 * young(this.lv)), small: 1 }); }
   phaseStep(dt) {
     this.pt += dt; this.musStep(dt); if (this.intro) this.introStep(dt); const P = this.plan; for (const k in this.cd) if (this.cd[k] > 0) this.cd[k] = Math.max(0, this.cd[k] - dt); if (this.lumT > 0) this.lumT -= dt;
-    if (this.phase === 'day') { if (!this.dusk && P.small.length && young(this.lv) && this.pt > this.dayLen - TU.sm[3]) { this.dusk = 1; this.smallWave(P.small[0]); } if (this.pt >= this.dayLen) this.startNight(); }
+    if (this.phase === 'day') { if (this.pt >= this.dayLen) this.startNight(); }
     else if (this.phase === 'night') {
       while (P.small.length && P.small[0].t <= this.pt) this.smallWave(P.small.shift());
       if (this.warnK && P.birds.length && !P.birds[0].w && P.birds[0].t - this.pt < 8) { P.birds[0].w = 1; this.warnT = 16; this.emit('warn', { n: Math.max(1, Math.round(P.birds[0].t - this.pt)) }); for (const s of this.slots) if (s.r && s.row === 'mid' && !s.main && s.G.mag > 1 && s.mag < s.G.mag) { s.rl = 0; s.mag = s.G.mag; } }        // 警戒：提前把防空炮装满，飞来的一露头就打
@@ -133,9 +139,11 @@ export class Sim {
   get foesLeft() { let n = this.alive; for (const q of this.queue) n += Math.max(0, q.n); return this.phase === 'night' && !this.horde ? n + this.plan.H : n; }
   setCap(k = this.capK) { this.capK = k; this.cap = this.capFix || Math.min(this.capM, capOf(this.night, k)); }
   replan() { this.plan = nightPlan(this.night); }
-  startNight() { this.nightAt = this.t; this.enDusk(); this.eat(); this.pt = 0; this.phase = 'night'; this.setCap(); this.plan = nightPlan(this.night); this.partK = partNight(this.hourN) * (this.adv ? 1 : .8) / this.plan.all; if (this.dusk) this.plan.small.shift(); this.dusk = 0; this.bell = this.horde = false; this.clr = this.over = this.dent = 0; this.holdNight(); this.pileMax = 0; this.sunX = 9999; this.nk = this.kills;
+  startNight() { this.nightAt = this.t; this.enDusk(); this.eat(); this.pt = 0; this.phase = 'night'; this.setCap(); this.plan = nightPlan(this.night); this.partK = partNight(this.hourN) * (this.adv ? 1 : .8) / this.plan.all; this.dusk = 0; this.bell = this.horde = false; this.clr = this.over = this.dent = 0; this.holdNight(); this.pileMax = 0; this.sunX = 9999; this.nk = this.kills;
     for (const k in this.cd) if (this.cd[k] === Infinity) this.cd[k] = 0;
-    this.ratNight(); this.bossNight(); this.wxNight(); this.emit('night', { n: this.night }); }
+    this.ratNight(); this.bossNight(); this.wxNight(); this.emit('night', { n: this.night });
+    if (this.plan.small[0]?.t === 0) this.smallWave(this.plan.small.shift());
+  }
   // 清理战场和结算胜负分开，离线中断的夜战不算赢也不算输。
   clearBattle(keepBodies) {
     this.musEnd(); this.phase = 'day'; this.pt = 0; this.over = this.dusk = this.dent = this.gone = 0; this.brZ = -1; this.sunX = 9999;
@@ -198,6 +206,15 @@ export class Sim {
   }
   pickL(L) {
     const a = L.k ? this.midL : 20, b = L.k ? this.spawnX - 30 : this.midL, NX = 9, NY = 5, cw = (b - a) / NX, ch = (this.wallH + SHY) / NY, W = this.gl || (this.gl = new Float32Array(NX * NY)); W.fill(0); let any = 0; const q0 = Math.max(1, (this.n / 3000) | 0), i0 = (rand() * q0) | 0; L.hold = (L.hold || 0) - .33;
+    // 枪械的命中点会沿身体上下变化。近灯只跟随首领躯干，避免扫过头顶又折返。
+    if (!L.k && this.boss && !this.boss.bird) {
+      const i = this.el.find(j => !this.st[j] && this.id[j] === this.boss.id);
+      if (i !== undefined && this.sx(i) <= b && this.sx(i) >= a) {
+        L.id = 1; L.hold = 0; L.tx = this.sx(i);
+        L.ty = this.y[i] + this.z[i] * SHY + (this.es[i] >= 4 ? 14 * this.gk() : .43 * this.tall(i));
+        return;
+      }
+    }
     const o = L.k && this.lights[0].id >= 0 ? this.lights[0] : null, O2 = (L.r * 1.7) ** 2;        // 里面那盏已经照着的，外面这盏往后找
     const wt = i => { const u = Math.max(0, this.y[i] - 26) / this.wallH, t = this.type[i]; return (o && (this.sx(i) - o.tx) ** 2 + (this.sy(i) - o.ty) ** 2 < O2 ? .15 : 1) * (1 + 7 * u * u) * (t > 8 ? 14 : t > 3 ? 5 : t === 2 ? 2 : 1) * (L.k ? 1.5 - .8 * (this.sx(i) - a) / (b - a) : 1.7 - 1.4 * (this.sx(i) - a) / (b - a)); };
     for (let i = i0; i < this.n; i += q0) { if (this.st[i]) continue; const X = this.sx(i); if (X < a || X > b) continue; W[clamp(((X - a) / cw) | 0, 0, NX - 1) + NX * clamp((this.sy(i) / ch) | 0, 0, NY - 1)] += wt(i); any = 1; }

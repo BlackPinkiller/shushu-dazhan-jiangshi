@@ -43,7 +43,7 @@ const LINES5 = {
 const am = (w, n, txt, o) => ({ w, n, txt, ...o }), P = (name, rank, rp, cd, desc, o) => ({ name, full: name, rank, rp, cd, desc, ...o });
 export const SKILLS = {
   ...Object.fromEntries(Object.entries(LINES5).map(([k, L]) => [k, { ...L, line: k, aim: 1, rank: L.items[0].rank }])),
-  log: P('滚木', 1, 0, 32, '撞飞沿途的丧尸', { aim:1, device:1, n:1 }),
+  log: P('滚木', 1, 0, 32, '撞飞沿途的丧尸', { device:1, n:1 }),
   drum: P('燃烧桶', 1, 0, 45, '落地爆炸，留下火场', { aim:1, device:1, n:1 }),
   flare: P('照明弹', 1, 0, 70, '照亮整个战场，期间无需探照灯', { n: 3, T: 34, up: am('弹药', [3, 4, 5, 6], ['照明弹 +1，持续时间 +10 秒', '照明弹 +1，持续时间 +16 秒', '照明弹 +1，持续时间 +20 秒'], { T: [34, 44, 60, 80] }) }),
   rally: P('鼓舞士气', 1, 0, 80, '全体伤害 +30%，且不受尖啸影响', { T: 20, art: 'horn', btn: '鼓舞<br>士气', up: am('广播', 0, ['持续时间 +5 秒', '持续时间 +5 秒', '持续时间 +6 秒'], { T: [20, 25, 30, 36] }) }),

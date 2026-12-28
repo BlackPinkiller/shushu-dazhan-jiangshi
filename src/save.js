@@ -4,9 +4,45 @@ import { SLEN } from './weather.js';
 import { dietGrade } from './meals.js';
 import { existingLand } from './placement.js';
 import { CLEAR } from './lot.js';
+// 据点版存档的专用补给拆回材料，取消失效的订单和电台施工。已取得的武器照常保留。
+function retireOutposts(s, d) {
+  const crates = {
+    gun75:[5,10], m101:[12,16], d30:[20,24], m777:[32,30],
+    s1917:[15,20], gun203:[28,26], gun152:[32,32], s7:[54,42], pzh:[78,50],
+    m240fr:[20,15], mort240:[36,24], s4:[80,40],
+    nbw41:[24,18,2], katyusha:[35,30,4], m270:[95,54,7], bm21:[120,60,8], tos1:[155,80,10],
+    il2:[36,8,6,180], ju87:[54,28,7], ac47:[70,0,10,800], a10:[90,0,12,400],
+    bertha:[190,48,0,0,4], karl:[290,64,0,0,7], gustav:[450,80,0,0,10]
+  };
+  const refund = (cost, n = 1) => {
+    for (const k in cost) if (Object.hasOwn(s.res, k) && cost[k] > 0) s.res[k] += cost[k] * n;
+  };
+  const radio = {fastLink:[150,65], spotNet:[150,65], supplyNet:[420,230], dualNet:[420,230]};
+  const discount = s.mods.radio?.includes('supplyNet') ? .8 : 1;
+  for (const [id, [part,shell,fuel,ammo,build]] of Object.entries(crates)) {
+    const n = d.loads?.[id]?.stock;
+    if (n > 0) refund({part:Math.ceil(part*discount), shell, fuel, ammo, build}, n);
+  }
+  for (const id of s.mods.radio?.splice(3) || []) if (radio[id]) {
+    const [wood, part] = radio[id];
+    refund({wood, part});
+  }
+  s.jobs = s.jobs.filter(j => {
+    if (j.k !== 'kit' && j.k !== 'restore') return true;
+    refund(j.c, j.n);
+    return false;
+  });
+  s.ups = s.ups.filter(u => {
+    if (!Object.hasOwn(radio, u.mod)) return true;
+    refund(u.c);
+    for (const id of u.cr) s.offSite(s.ratOf(id));
+    return false;
+  });
+}
+
 const KEYS = ['deviceStock', 'deviceTarget', 'volley', 'plans', 'landLevel', 'night', 'best', 'adv', 'lose2', 'lostAt', 'wall', 'playT', 'kills', 'gunK', 'losses', 'res', 'got', 'inv', 'iuid', 'amk', 'frag', 'auto', 'made', 'madeN', 'jobs', 'jid', 'cur', 'cur2', 'pts', 'lackB', 'b', 'at_', 'lotXY', 'ups', 'plots', 'hens', 'larder', 'dishW', 'dishW2', 'dishes', 'diet', 'hungry', 'rawN', 'rats', 'ruid', 'guests', 'visitProgress', 'visitMiss', 'welcomed', 'hiredN', 'oldMap', 'mods', 'shopSite', 'guideV', 'milestones', 'folk', 'folkQ', 'folkT', 'townN', 'me', 'sqs', 'kn', 'stk', 'exp', 'jumped', 'clue', 'lostR', 'tripN', 'cyc', 'cycT', 'guardDelay', 'known1', 'newP', 'supW', 'deck', 'cd0', 'bossN', 'bossQ', 'bossK', 'foe', 'gdone', 'opd', 'truck', 'truckT', 'truckL', 'truckExit', 'cropN', 'wx', 'autoSh', 'myAuto', 'autoSk', 'autoP', 'noSci', 'bigN', 'spk', 'tip'];
 export const Save = {
-  save() { const o = { v: 22, at: Date.now(), done: [...this.done], f: this.fslots.map(s => [s.type, s.lv]), sk: this.slots.map(s => Math.round(s.kills)), si: this.rats.filter(r => r.si !== undefined).map(r => [r.id, r.si]) }; for (const k of KEYS) if (this[k] !== undefined) o[k] = this[k];
+  save() { const o = { v: 24, at: Date.now(), done: [...this.done], f: this.fslots.map(s => [s.type, s.lv]), sk: this.slots.map(s => Math.round(s.kills)), si: this.rats.filter(r => r.si !== undefined).map(r => [r.id, r.si]) }; for (const k of KEYS) if (this[k] !== undefined) o[k] = this[k];
     // 胜负已定、过场还没播完时关页，读档时补上这一次天亮结算。
     if (this.phase === 'dawn' || this.phase === 'lost') o.pendingDay = { won: this.phase === 'dawn', downs: this.downs, enF: this.enF, enN: this.enN };
     return o; },
@@ -44,6 +80,7 @@ export const Save = {
     const oldLand = !Number.isInteger(d.landLevel) || d.landLevel<0 || d.landLevel>CLEAR.length;
     if (oldLand) this.landLevel=CLEAR.length;
     else if ((d.v||0)<22) this.landLevel=[0,2,3,4][d.landLevel] ?? CLEAR.length;
+    if (d.posts || d.loads || d.v === 23) retireOutposts(this, d);
     this.settleCamp(d.attached);
     if (oldLand) this.landLevel=existingLand(this);
     this.auto.cook ??= this.dishW ? 0 : 1;
@@ -64,8 +101,20 @@ export const Save = {
     }
   },
   // 离开的时候：后勤接着干，最多八小时，城墙照驻守算。返回这段时间多了什么
-  offline(sec) {
-    if (!Number.isFinite(sec) || sec < 90 || this.intro) return null;
+  offline(sec, paused = false) {
+    if (!Number.isFinite(sec) || !(sec > 0) || this.intro) return null;
+    // 短暂切走只走营地工时。按秒结算，让刚完工的工人能接着做原来的工作。
+    if (sec < 90) {
+      if (!paused) for (let t = 0; t < sec; t++) {
+        const dt = Math.min(1, sec - t), wk = dt * this.workK;
+        this.labStep(wk);
+        this.shopStep(wk);
+        this.farmStep(dt);
+        this.upStep(wk);
+        this.truckStep(dt);
+      }
+      return null;
+    }
     const T = Math.min(sec, 8 * 3600), leftBattle = this.phase !== 'day' || !!this.dusk;
     if (leftBattle) this.leaveBattle();
     const was = { ...this.res, food: this.amountOf('food') }, n0 = this.rats.length, v0 = this.guests.length, g0 = { ...this.made }, D = new Set([...this.done, ...Object.keys(this.plans)]), push = this.adv; this.adv = 0; this.quiet = 1; let t = 0, aid = 0;

@@ -164,7 +164,7 @@ export const TIPS = {
   it: u => { const q = S.itm(+u); if (!q) return ''; const h = S.holder(q.u); return gunHead(q.g, h) + row('品质', `<u class="q${q.q}">${QN[q.q]}</u>`) + row('耐久', q.hp > 0 ? `${Math.ceil(q.hp)} / 100` : '损坏') + (q.by ? row('制造', q.by) : '') + (q.sp ? row('特点', SPN[q.sp]) : '') + (h ? row('使用者', h.n) : ''); },
   rat: i => { const r = R(i); if (!r) return ''; const g = S.gid(r); return `<h5>${r.n}<small>${S.visitor(r.id) ? '访客' : where(r)}</small></h5>${r.me ? '' : row(gradeText(r), gradeEffect(r))}${r.job ? row(r.job, r.lv + ' 级') : row('等级', '新手')}${r.job2 ? row(r.job2, r.lv2 + ' 级') : ''}${row('武器', nameOf(g))}${heavy(g) ? row('随身武器', nameOf(S.sid(r))) : ''}<h6>属性</h6>${attOf(r).map(a => row(a[0], a[1])).join('')}<h6>状态</h6>${vitOf(r).map(a => `<p class="r vt ${a[2]} ${a[1] < 30 ? 'low' : ''}"><span>${a[0]}</span><i style="--p:${a[1]}%"></i><b>${a[1]}%</b></p>`).join('')}${r.me ? '' : row('士气', moraleGrid(r.mor, moraleNeed(r))) + row('上餐', shortMeal(r))}${S.tired(r) ? '<p class="w">疲劳：射速、工作速度 −15%</p>' : ''}${r.hurt ? `<p class="w">${r.sev ? '重伤' : '受伤'}：${S.restN(r)} 夜后恢复</p>` : ''}${S.canLearn(r) ? '<p class="u">可学习技能</p>' : ''}`; },
   sk: n => { const [j, t, k] = n.split(','), q = SKD[j + '.' + t]; return `<h5>${t}<small>${STN[k] || ''}</small></h5><p>${q ? q.d : ''}</p>${q?.k.cd ? row('冷却', q.k.cd + ' 秒') : ''}`; },
-  job: k => { const J = SEAT[k]; return `<h5>${k}</h5><p>${J[4]}</p>${J[1] ? row('适合', J[1]) : ''}${k === '休息' ? '' : row('岗位', `${S.seated(k).length} / ${S.seatCap(k)}`)}`; },
+  job: k => { const J = SEAT[k]; return `<h5>${k}</h5><p>${J[4]}</p>${J[1] ? row('适合', J[1]) : ''}${k === '休息' ? '' : row('岗位', `${S.staff(k).length} / ${S.seatCap(k)}`)}`; },
   wx: n => { const w = S.wxOf(+n), W = WX[w]; return `<h5 class="wxTitle">${+n === S.night ? '今天' : '明天'}　${W.n}<small>${SEASON[seasonOf(+n)].n}季</small></h5>${W.fx.map(q => row(...q)).join('')}`; } };
 export const SPN = { barrel: '精选枪管，精准 +5%', scope: '校准准星，爆头率 +4%', rust: '发蓝处理，耐久下降 −30%', light: '减重，换弹速度 +10%' };
 let hint, hT, hO, hE = null, hold = null;
@@ -237,19 +237,20 @@ export const jobGroup = (i, camp, best = '') => {
   return jobs.map(k => jobCard(i, k, best)).join('');
 };
 const jobCard = (i, k, best = '', landed = -1) => {
-  const [, sp, pic, ef] = SEAT[k], cap = S.seatCap(k), L = S.seated(k), here = R(i).at === k;
-  const full = !here && L.length >= cap, low = full && L.filter(can1).sort((a, b) => S.lvOf(a, sp) - S.lvOf(b, sp))[0];
+  const [, sp, pic, ef] = SEAT[k], cap = S.seatCap(k), L = S.staff(k), busy = S.busyAt(R(i)) === k, here = busy || R(i).at === k;
+  const full = !here && L.length >= cap, low = full && L.filter(r => can1(r) && !S.busyAt(r)).sort((a, b) => S.lvOf(a, sp) - S.lvOf(b, sp))[0];
   const lv = sp ? lvOf(i, sp) : 0, n = Math.min(8, k === '休息' ? L.length + 1 : cap), focus = here ? +i : low?.id;
   const ids = L.map(r => r.id).filter(id => id !== focus).slice(0, full && !low ? n : n - 1);
   if (focus != null) ids.splice(landed >= 0 ? landed : Math.min(L.findIndex(r => r.id === focus), ids.length), 0, focus);
   const slots = ids.map(id => {
     const r = R(id), target = !here && k !== '休息';
+    if (S.busyAt(r) === k) return face(id, 'busy-face', 'data-away data-t="rat:' + id + '"');
     const attrs = !target ? '' : can1(r) ? `data-relieve="${id}" data-t="txt:替换${r.n}"` : 'data-away data-t="txt:外出中"';
     return face(id, id === +i ? 'me' : id === low?.id ? 'out' : '', attrs);
   }).join('') +
     Array.from({ length: n - ids.length }, (_, q) => `<i class="${!q && !here ? 'nx' : ''}"></i>`).join('');
   const effect = !here && k !== '休息' ? gain(i, k, low) : '';
-  const status = here ? '当前岗位' : full && !low ? '外出中' : k === '休息' ? SEAT[k][4] : `${ef} <b class="n ${effectClass(effect)}">${effect}</b>`;
+  const status = busy || full && !low ? '忙碌中' : here ? '当前岗位' : k === '休息' ? SEAT[k][4] : `${ef} <b class="n ${effectClass(effect)}">${effect}</b>`;
   return `<button class="jc ${here ? 'cur' : ''}" data-k="${k}" data-o="${low?.id ?? ''}" data-t="job:${k}" ${full && !low ? 'disabled' : ''}>
     ${im(pic, 'p')}<div><b>${k}</b><small>${sp ? `${sp} ${lv || 0} 级` : ''}</small></div>
     <span class="ef ${here ? 'lo' : ''}">${status}</span><div class="sl">${slots}</div>
@@ -265,9 +266,9 @@ export const postJob = async (i, b, from, active, to) => {
   const slot = [...to.parentElement.children].indexOf(to);
   await fly(face(i), from, rc(to), 300, 65);
   if (!active() || !b.isConnected) return;
-  const prev = r.at, g0 = S.gid(r), L = S.seated(k);
+  const prev = S.busyAt(r) || r.at, g0 = S.gid(r), L = S.staff(k);
   // 动画期间人数可能变化，不能临时挤掉另一只鼠鼠。
-  const other = o ? L.find(q => q.id === +o && can1(q)) : null;
+  const other = o ? L.find(q => q.id === +o && !S.busyAt(q) && can1(q)) : null;
   if ((o ? !other : L.length >= S.seatCap(k)) || !S.post(r, k, other)) {
     toast(r.out ? '外出中，返回后才能安排' : '无法安排');
     return;

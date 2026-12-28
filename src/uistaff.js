@@ -5,7 +5,15 @@ import { SEAT } from './rats.js';
 export function bindWorker(b, job, redraw, title = job) {
   const id = +(b.dataset.w || b.dataset.i || 0);
   const other = id ? S.ratOf(id) : null;
-  const valid = () => id ? can1(other) && S.seated(job).includes(other) : S.seated(job).length < S.seatCap(job);
+  if (other && S.busyAt(other) === job) {
+    b.setAttribute('aria-disabled','true');
+    b.setAttribute('aria-label',other.n + (other.out ? '正在拆车' : other.at === '工地' ? '正在施工' : '集结中'));
+    b.classList.add('on-loan');
+    $('.fc',b).classList.add('busy-face');
+    b.onclick = e => e.stopPropagation();
+    return;
+  }
+  const valid = () => id ? can1(other) && !S.busyAt(other) && S.seated(job).includes(other) : S.staff(job).length < S.seatCap(job);
   const update = ok => {
     hintOff();
     if (!ok) toast('无法安排');
@@ -18,7 +26,7 @@ export function bindWorker(b, job, redraw, title = job) {
     event.stopPropagation();
     if (!valid()) return update(false);
     hintOff();
-    const skip = S.rats.filter(r => r.at === job || (b.dataset.sc && !r.sci)).map(r => r.id);
+    const skip = S.rats.filter(r => r.at === job || S.busyAt(r) === job || (b.dataset.sc && !r.sci)).map(r => r.id);
     pickRat(other ? '更换' + other.n : title, SEAT[job][1],
       i => update(valid() && S.post(S.ratOf(i), job, other)), skip,
       i => gain(i, job, other), false, other ? rest : null);
@@ -34,7 +42,7 @@ export function bindWorker(b, job, redraw, title = job) {
 
 // 更多工位仍在当前建筑内管理。
 export function allWorkers(job, redraw) {
-  const list = S.seated(job), key = SEAT[job][1], p = $('.pkr');
+  const list = S.staff(job), key = SEAT[job][1], p = $('.pkr');
   p.className = 'pkr rts staff-all';
   p.onclick = null;
   p.innerHTML = `<header><b>${job}</b><small>${list.length} / ${S.seatCap(job)}</small></header>

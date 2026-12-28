@@ -37,7 +37,7 @@ export const initCamp = () => {
   const near = (r, w) => { const q = box(...r); bdAt(q.x + q.w / 2 > 800 ? q.x - w / 2 - 26 : q.x + q.w + w / 2 + 26, q.y - 40); };
   const lvs = (k, lv) => k === 'farm' ? `<div class="lv fm">${OPEN.slice(1).map((n, i) => `<div class="${i > lv ? 'f' : ''} ${i === lv - 1 ? 'c' : ''}" data-t="txt:${i + 1} 级|地块：${n}"><span style="--n:${Math.min(4, Math.ceil(n / 2))}">${'<i></i>'.repeat(n)}</span></div>`).join('')}</div>` : `<div class="lv">${BLD[k].im.map((m, i) => `<div class="${i > lv ? 'f' : ''} ${i === lv - 1 ? 'c' : ''}" data-t="txt:${i + 1} 级　${BLD[k].L[i]}|${BLD[k].d[i]}">${im(m)}</div>`).join('')}</div>`;
   const hand_ = job => {
-    const L = S.seated(job), cap = S.seatCap(job), key = SEAT[job][1];
+    const L = S.staff(job), cap = S.seatCap(job), key = SEAT[job][1];
     if (!cap) return '';
     return `<div class="hd_ staff-row">
       <span>${job}<b class="n">${L.length} / ${cap}</b><button class="lnk" data-all="1" hidden>全部</button></span>
@@ -45,15 +45,19 @@ export const initCamp = () => {
       ${L.length < cap ? `<button class="q" data-t="txt:空位|${SEAT[job][4]}">+</button>` : ''}
     </div>`;
   };
+  let staffRefresh;
   const hands = (bd, job, re) => {
     const row = $('.staff-row', bd);
     if (!row) return;
+    const roster = () => S.staff(job).map(r => r.id + r.at + S.busyAt(r)).join();
+    const shown = roster();
+    staffRefresh = () => { if (row.isConnected && bdOn() && shown !== roster()) re(); };
     const all = $('[data-all]', row);
     const L = $$('[data-w]', row);
     all.onclick = () => allWorkers(job, re);
     // 留出加号的位置。满员或名字较长时，余下的工位从同一座建筑打开。
     while (L.length && row.scrollWidth > row.clientWidth + 1) L.pop().remove();
-    all.hidden = L.length >= S.seated(job).length;
+    all.hidden = L.length >= S.staff(job).length;
     for (const b of $$('[data-w],.q', row)) bindWorker(b, job, re);
   };
   const lockT = n => n && n.lk ? '需要' + n.lk : '';
@@ -592,6 +596,6 @@ export const initCamp = () => {
     if (pv) { const p = previewAt(pv.p); if (p) setG(pv.g, pv.k, 1, ...p); }
   };
   P.in = () => { previousWest=S.campWest; pan(P.pan,true); sig = ''; slow = 0; res(); items(); }; P.out = () => { clearTimeout(ht); if (drag) drop(true); Road.drop(); if (pv) { pv.g.remove(); pv = null; } bdOff(); shelf(false); hot = null; hk = ''; G.canvas.style.cursor = ''; if (G.yard) G.yard.hot = ''; ovl.innerHTML = osig = ''; };
-  P.key = () => { if (drag) { drop(true); return true; } if (bdOn()) { bdOff(); return true; } if (up) { shelf(false); return true; } }; hooks.push(() => { if (cur === 'camp') { sig = ''; slow = 0; } });
+  P.key = () => { if (drag) { drop(true); return true; } if (bdOn()) { bdOff(); return true; } if (up) { shelf(false); return true; } }; hooks.push(() => { if (cur === 'camp') { sig = ''; slow = 0; staffRefresh?.(); } });
   Hud.camp(P);
 };

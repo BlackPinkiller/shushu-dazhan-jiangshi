@@ -11,18 +11,27 @@ const SKX = t => 22 + 398 * t, H1 = i => Math.abs(Math.sin(i * 78.233 + 4.1) * 4
 const skyBar = day => { const id = day ? 'd' : 'n', C = day ? [[0, '#e0a070'], [.1, '#e6c39b'], [.24, '#a9cade'], [.5, '#76abd4'], [.72, '#a8bfca'], [.88, '#e0a566'], [1, '#c9583a']] : [[0, '#c8663a'], [.06, '#8a4a50'], [.15, '#35305c'], [.32, '#121c40'], [.68, '#0f1a3c'], [.84, '#2b3868'], [.93, '#8a6372'], [1, '#eaa866']]; return `<div class="skyb"><div class="sky_" data-s="b"><svg viewBox="0 0 442 50"><defs><linearGradient id="sg${id}">${C.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join('')}</linearGradient><linearGradient id="sv${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${day ? '#2d6aa8' : '#050a1c'}" stop-opacity="${day ? .35 : .6}"/><stop offset=".75" stop-color="${day ? '#fff2d6' : '#7a86b8'}" stop-opacity="${day ? .3 : .16}"/></linearGradient><radialGradient id="sl${id}"><stop offset="0" stop-color="${day ? '#fff0bd' : '#eef0ff'}" stop-opacity=".75"/><stop offset=".35" stop-color="${day ? '#ffd98a' : '#c9d4ff'}" stop-opacity=".28"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><rect width="442" height="50" fill="url(#sg${id})"/><rect width="442" height="50" fill="url(#sv${id})"/>${day ? [[92, 15, 1], [196, 11, .8], [300, 17, 1.1], [372, 12, .7]].map(([x, y, k]) => `<g transform="translate(${x} ${y}) scale(${k})" fill="#fff" opacity=".66" style="filter:blur(.7px)"><ellipse rx="19" ry="3.600"/><ellipse cx="-4" cy="-3" rx="8" ry="4.500"/><ellipse cx="6" cy="-2" rx="6" ry="3.400"/></g>`).join('') : Array.from({ length: 52 }, (_, i) => { const x = 40 + H1(i) * 350, e = Math.min(1, Math.min(x - 34, 396 - x) / 80); return `<circle cx="${x.toFixed(1)}" cy="${(3 + H1(i + 60) * 32).toFixed(1)}" r="${(.4 + H1(i + 9) ** 3 * .9).toFixed(2)}" fill="#fff" opacity="${(e * (.35 + .6 * H1(i + 30))).toFixed(2)}"/>`; }).join('')}<g class="orb"><circle r="${day ? 26 : 21}" fill="url(#sl${id})"/>${day ? '<circle r="8.500" fill="#ffd777"/><circle cx="-2" cy="-2" r="5" fill="#fff1c4" opacity=".8"/>' : '<path d="M3.500-8.800a9.400 9.400 0 1 0 5.300 12.400A7.800 7.800 0 0 1 3.500-8.800z" fill="#fbf4d8"/>'}</g><path d="M0 43c30-5 52-1 84-4s44-6 78-2 60 3 92-1 62-1 90 1 60-2 98 1v12H0z" fill="${day ? '#7f8d74' : '#1a2446'}" opacity=".85"/><path d="M0 47c24-3 40-1 60-2l1-5 3-3 3 3v4c26 1 40 2 66 0l1-4h9v4c30 0 52 2 84 1l2-9 2-5 2 5 1 9c30 1 44-1 74 0l1-6 5-3 5 3v6c40-1 70 0 120-1v6H0z" fill="${day ? '#3f4a35' : '#080d1c'}"/></svg></div><div class="wx_" data-s="b"></div>${im('skyf', 'fr')}<span class="els"></span><span class="wl">明天<b></b></span></div>`; }, orbAt = (e, t, day) => e.setAttribute('transform', `translate(${SKX(t).toFixed(1)} ${((day ? 27 : 28) - 15 * Math.sin(Math.PI * t)).toFixed(1)})`), wxNext = P => { const n = S.night + 1, k = S.wxOf(n); $$('.wx_', P.e).forEach((e, i) => { if (e.dataset.k === k && e.dataset.t === 'wx:' + n) return; e.dataset.t = 'wx:' + n; e.dataset.k = k; e.innerHTML = wxPic(k); $$('.wl b', P.e)[i].textContent = WX[k].n; }); };
 const txt = (e, v) => { if (e.textContent !== v) e.textContent = v; }, sty = (e, k, v) => { if (e['_' + k] !== v) { e['_' + k] = v; e.style.setProperty(k, v); } }, cls = (e, c, v) => { v = !!v; if (e['c_' + c] !== v) { e['c_' + c] = v; e.classList.toggle(c, v); } };
 export const Hud = {};
-// 只在守夜结算时交接两套界面。切场、打开其他页面或立刻再守夜时结束过渡。
-let morning;
-Hud.toDay = () => {
-  const wall = cur === 'night';
-  if (wall) go('day');
+let handoff;
+function endHandoff() {
+  if (!handoff) return;
+  handoff.old.inert = false;
+  st.classList.remove(handoff.name);
+  handoff = null;
+}
+function changeSky(day) {
+  endHandoff();
+  const wall = cur === (day ? 'night' : 'day');
+  if (wall) go(day ? 'day' : 'night');
   else if (cur !== 'camp') return;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const old = wall ? N.e : $('.an_', C.e);
+  const old = wall ? (day ? N : D).e : $(day ? '.an_' : '.ad_', C.e);
   old.inert = true;
-  st.classList.add('morning');
-  morning = { old, page: cur, until: performance.now() + 780 };
-};
+  const name = day ? 'morning' : 'evening';
+  st.classList.add(name);
+  handoff = { name, day, old, page: cur, until: performance.now() + (day ? 780 : 480) };
+}
+Hud.toDay = () => changeSky(true);
+Hud.toNight = () => changeSky(false);
 let over, sayE, sayT = 0, twr, rat, N, D, C = null, C_ = 0, ratI = null, hov = -9, elN = [], skSig = '', dkSig = '', slow = 0, touch = 0, holdT = 0, tapT = 0, aimT = 0;
 /* ---------- 塔顶：夜里、白天点塔都是这一张 ---------- */
 export const tower = () => {
@@ -63,7 +72,7 @@ Object.assign(Hud, { zz: (x, y) => puffE(x, y, 'zz', '<i>z</i><i>Z</i><i>z</i>',
   say(a, b, t = 3, c = '') { sayE.className = c; sayE.innerHTML = `<b>${a}</b>${b ? `<p>${b}</p>` : ''}`; void sayE.offsetWidth; sayE.classList.add('on'); sayT = t; } });
 /* ---------- 支援、技能 ---------- */
 export const aim = k => { G.aim = k; document.body.classList.toggle('aiming', !!k); for (const b of $$('.sp', N.e)) b.classList.toggle('sel', b.dataset.k === k); if (k && !touch) hintOff(); };
-const fire = (k, b) => { if (G.aim===k) return aim(null); if (S.cd[k] > 0) return shakeE(b); if (S.phase !== 'night') { toast('夜晚才能使用'); return shakeE(b); } const w = S.wk.nofly && S.sk(k).fly ? '暴风雨，飞机无法支援' : S.skWhy(k); if (w) { toast(DEVICES[k] && S.hasSk(k) ? lackTx(S.deviceCost(k)) || w : w); return shakeE(b); } if (SKILLS[k].items || SKILLS[k].aim) return aim(k); S.use(k, 0, 0); };
+const fire = (k, b) => { if (G.aim===k) return aim(null); if (S.cd[k] > 0) return shakeE(b); if (S.phase !== 'night') { toast('夜晚才能使用'); return shakeE(b); } const w = S.wk.nofly && S.sk(k).fly ? '暴风雨，飞机无法支援' : S.skWhy(k); if (w) { toast(DEVICES[k] && S.hasSk(k) ? lackTx(S.deviceCost(k)) || w : w); return shakeE(b); } if (k === 'log') { aim(null); return S.use(k); } if (SKILLS[k].items || SKILLS[k].aim) return aim(k); S.use(k, 0, 0); };
 const emergency = k => Object.entries(S.deviceCost(k)).map(([r,n]) => GN[r]+' '+n).join('　');
 const skTip = k => {
   if (DEVICES[k]) {
@@ -164,15 +173,11 @@ Hud.frame = dt => {
     sty(panel.workMeter,'--p',((1-u.left/u.w)*100).toFixed(3)+'%');
   }
   Talk.frame(dt,sayT>0); cls(document.body, 'intro', !!S.intro); guide(dt); if (!hud() || G.paused) cross(null);
-  if (morning && (cur !== morning.page || S.phase !== 'day' || performance.now() >= morning.until)) {
-    morning.old.inert = false;
-    morning = null;
-    st.classList.remove('morning');
-  }
+  if (handoff && (cur !== handoff.page || (S.phase === 'day') !== handoff.day || performance.now() >= handoff.until)) endHandoff();
   if (cur === 'camp' && C) { if (sayT > 0 && (sayT -= dt) <= 0) sayE.classList.remove('on'); if (over.style.display !== 'none') over.style.display = 'none'; hov = -9; const nt = S.phase !== 'day'; cls(C.e, 'nt', nt); if ((slow -= dt) <= 0) { slow = .25; dayUp(C); wxNext(C); sgUp(C, nt); if (nt) elUp(C); } sgNear(C); return skyUp(C, nt); }
   if (sayT > 0 && (sayT -= dt) <= 0) sayE.classList.remove('on'); const night = S.phase !== 'day'; if (!hud()) { if (over.style.display !== 'none') over.style.display = 'none'; hov = -9; return; } if (over.style.display) over.style.display = ''; const want = night ? 'night' : 'day'; if (cur !== want) return go(want); const P = night ? N : D; if ((slow -= dt) <= 0) { slow = .25; togUp(P); wxNext(P); sgUp(P, night); if (night) { nightUp(); elUp(N); } else dayUp(D); } skyUp(P, night); sgNear(P);
   if (night) { cls($('.cue', N.e), 'on', S.intro && !S.intro.sh && !S.intro.s && S.intro.t > .8); $$('.sp', N.e).forEach(b => { const k = b.dataset.k, c = S.cd[k] || 0, T = S.sk(k).cd; if (DEVICES[k]) updateKit(k,b); cls(b, 'cd', c > 0); sty(b, '--c', c > 0 ? c > 900 ? 0 : Math.round(100 - c / T * 100) : 100); txt($('.n', b), c > 0 && c < 900 ? String(Math.ceil(c)) : ''); cls(b, 'no', !(c > 0) && !!S.skWhy(k)); });
-    const b = S.boss, e = $('.boss', N.e); cls(e, 'on', !!b); cls($('.arc', N.e), 'up_', !!b); if (b) { const u = clamp(b.hp / b.mhp, 0, 1), id = BK[b.k]; if (e.dataset.k !== id) { e.dataset.k = id; $$('.hp u', e).forEach((q, j) => sty(q, 'left', gateOf(b.k)[j] * 100 + '%')); $('img', e).src = AS['z_' + FPIC[id]]; txt($('b', e), b.name); txt($('small', e), S.foe[id] ? '弱点：' + FOES[id].weak[0] : ''); } sty($('.hp i', e), 'width', (u * 100).toFixed(1) + '%'); const c = b.ch, bk = $('.brk', e); cls(bk, 'on', !!c || b.sta > 0); cls(bk, 'ok', b.sta > 0); if (c) { txt($('b', bk), `蓄力：${c.n}`); sty($('i', bk), 'width', (clamp(1 - c.got / c.need, 0, 1) * 100).toFixed(1) + '%'); sty(bk, '--t', (c.t / c.T).toFixed(2)); } else if (b.sta > 0) { txt($('b', bk), '已打断　受到伤害 +50%'); sty($('i', bk), 'width', '0%'); } } }
+    const b = S.boss, e = $('.boss', N.e); cls(e, 'on', !!b); if (b) { const u = clamp(b.hp / b.mhp, 0, 1), id = BK[b.k]; if (e.dataset.k !== id) { e.dataset.k = id; $$('.hp u', e).forEach((q, j) => sty(q, 'left', gateOf(b.k)[j] * 100 + '%')); $('img', e).src = AS['z_' + FPIC[id]]; txt($('b', e), b.name); txt($('small', e), S.foe[id] ? '弱点：' + FOES[id].weak[0] : ''); } sty($('.hp i', e), 'width', (u * 100).toFixed(1) + '%'); const c = b.ch, bk = $('.brk', e); cls(bk, 'on', !!c || b.sta > 0); cls(bk, 'ok', b.sta > 0); if (c) { txt($('b', bk), `蓄力：${c.n}`); sty($('i', bk), 'width', (clamp(1 - c.got / c.need, 0, 1) * 100).toFixed(1) + '%'); sty(bk, '--t', (c.t / c.T).toFixed(2)); } else if (b.sta > 0) { txt($('b', bk), '已打断　受到伤害 +50%'); sty($('i', bk), 'width', '0%'); } } }
   else sty($('.sun', D.e), '--p', (Math.max(0, S.dayLen - S.pt) / S.dayLen * 100).toFixed(1));
   // 头顶：过热小环、绝活图标、疲劳记号
   for (const s of S.slots) { const r = s.r; if (!r || !s.g) continue; const m = matOf(s); if (!m || m.act === 'gone') continue; const o = s.cooling || s.main?.why === 'hot'; if (night && (o || s.hot > .45 && !s.main)) { const [x, y] = headAt(s, 62), e = hang('h' + s.i, 'ht w', `<i></i>${im(picOf(s.g))}`, x, y); if (e.g_ !== s.g) { e.g_ = s.g; $('img', e).src = AS[picOf(s.g)]; } sty(e, '--p', Math.round(s.hot * 100) + '%'); cls(e, 'o', o); }
@@ -187,14 +192,14 @@ Hud.frame = dt => {
   else { const [x, y] = wallAt(), n = S.nextOf('wall'), u = S.upOf('wall'), e = hang('wall', 'skm fld', `${im('i_brick')}<b class="n"></b>`, x, y, e => { e.onclick = () => { hintOff(); wallc(); }; }); txt($('b', e), S.wall ? String(S.wall) : '+'); cls(e, 'up_', !!n && !u && !S.upWhy('wall')); e.dataset.t = `txt:城墙|等级：${S.wall}|${u ? u.cr.length ? `升级中，剩余 ${tim(S.upT(u))}` : '缺少鼠鼠，已停工' : n ? S.upWhy('wall') || '可升级' : '已满级'}`; }
   if (S.truckOn && !S.truck) { const [x, y] = scr(WK.x + 26 + WK.z * SHX, WK.z * SHY + 70), w = S.truckT > 0, e = hang('truck', 'skm fld', im('g_vickers'), x, y, e => { e.onclick = () => { hintOff(); goal({ go: 'truck' }); }; }); const why = w ? '' : S.truckWhy(); cls(e, 'up_', !w && !why); e.style.opacity = why ? '.68' : ''; e.dataset.t = `txt:抛锚的卡车|${w ? `拆卸中，剩余 ${tim(S.truckT)}` : why || '派鼠鼠拆下车顶的维克斯重机枪'}`; }
   if (!night) for (const s of S.fslots) if (S.fldOpen(s)) { const [x, y] = scr(s.x + .5 * SHX, 42), e = hang('f' + s.i, 'skm fld', `${im(FLP[s.type] || 'i_pick')}<b class="n"></b>`, x, y, e => { e.dataset.t = 'txt:' + (s.type ? FIELD[s.type].name : '工事|布置铁丝网、地雷、燃烧壕'); e.onclick = () => { hintOff(); field(s); }; }), k = s.type + s.lv; if (e.k_ !== k) { e.k_ = k; $('img', e).src = AS[FLP[s.type] || 'i_pick']; txt($('b', e), s.type ? String(s.lv) : '+'); e.dataset.t = s.type ? `txt:${FIELD[s.type].name}|等级：${s.lv}` : 'txt:工事|布置铁丝网、地雷、燃烧壕'; } }
-  if (night && DEVICES[G.aim] && G.mouse) {
-    const z=G.toWorld(...G.mouse)[1]/SHY, n=S.deviceCount(G.aim), oil=G.aim==='drum';
+  if (night && G.aim === 'drum' && G.mouse) {
+    const z=G.toWorld(...G.mouse)[1]/SHY, n=S.deviceCount('drum');
     for (let j=0;j<n;j++) {
-      const lane=spreadLane(z,j,n,oil ? .09 : .185);
+      const lane=spreadLane(z,j,n,.09);
       const [x,y]=scr(18+SHX*lane,SHY*lane);
-      const end=scr((oil?202:510)+SHX*lane,SHY*lane)[0];
+      const end=scr(202+SHX*lane,SHY*lane)[0];
       const e=hang('lane'+j,'device-guide','',x,y);
-      cls(e,'oil',oil); sty(e,'width',Math.round(end-x)+'px');
+      sty(e,'width',Math.round(end-x)+'px');
     }
   }
   sweep(); if (ratI !== null) heatBar();

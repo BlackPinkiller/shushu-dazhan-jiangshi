@@ -133,7 +133,7 @@ function reset() {
 }
 // 关页和切后台共用离线结算。短暂切走保留战场，满 90 秒后按驻守算。
 let off = null, offAt = 0;        // 打开游戏那一次在加载的时候就算好（八小时要算三百毫秒），点了开始再说
-const gone = at => sim.offline((Date.now() - at) / 1000);
+const gone = at => sim.offline((Date.now() - at) / 1000, game.paused);
 function away(at, o = gone(at)) {
   if (!o) return;
   scene.sq.length = yard.life.departing.length = 0;
@@ -159,7 +159,10 @@ function suspend() {
 function resume() {
   if (!hid || document.hidden || game.dead) return;
   const at = hid; hid = 0; last = performance.now();
-  away(at); snd.hold(game.paused);
+  const report = gone(at);
+  if (report) away(at, report);
+  else if (!game.paused) { refresh(); save(); }
+  snd.hold(game.paused);
 }
 document.addEventListener('visibilitychange', () => document.hidden ? suspend() : resume());
 addEventListener('pagehide', suspend);
@@ -238,9 +241,9 @@ function onEvents() {
     else if (e.t === 'launch') FX.launch(e);
     else if (e.t === 'flare') { const [x, y] = sxy(e.x, 0, e.z), z = lerp(.86, 1.2, clamp((e.K.wait - 2) / 5)) * rr(.9, 1.12); flares.push({ x, y, z0: e.z, m: e.mark, t: 0, z, wd: rr(1.5, 8), gu: rr(4, 9), tw: rr(6, 15), h: [rr(0, 6), rr(0, 6), rr(0, 6)], f: [rr(.35, .8), rr(1.2, 2.2), rr(.016, .026)], vy: rr(56, 72) * z }); }
     else if (e.t === 'gunfar') snd.gunfar(e.K); else if (e.t === 'inc') snd.inc(e.K);
-    else if (e.t === 'muster') { bellT = 0; snd.bell(); setTimeout(() => snd.bell(), 420); Hud.say('集结', [e.n ? `鼠鼠 ${e.n}` : '', e.v ? `民兵 ${e.v}` : ''].filter(Boolean).join('　'), 2.4); } else if (e.t === 'musoff') toast('集结结束'); else if (e.t === 'bell') { bellT = 0; snd.bell(); Hud.say('尸潮来袭', '', 3.2, 'red'); }
+    else if (e.t === 'muster') { refresh(); bellT = 0; snd.bell(); setTimeout(() => snd.bell(), 420); Hud.say('集结', [e.n ? `鼠鼠 ${e.n}` : '', e.v ? `民兵 ${e.v}` : ''].filter(Boolean).join('　'), 2.4); } else if (e.t === 'musoff') { refresh(); toast('集结结束'); } else if (e.t === 'bell') { bellT = 0; snd.bell(); Hud.say('尸潮来袭', '', 3.2, 'red'); }
     else if (e.t === 'horde') { cam.sh = Math.max(cam.sh, 3); }
-    else if (e.t === 'night') { const B = sim.sub.boss, k = sim.bossQ[0]; Hud.say(`第 ${e.n} 夜`, `${sim.adv ? '' : '驻守　'}${WX[sim.wxId].n}`, 2.8); Hud.newNight(); if (cur === 'day') go('night'); }
+    else if (e.t === 'night') { const B = sim.sub.boss, k = sim.bossQ[0]; Hud.say(`第 ${e.n} 夜`, `${sim.adv ? '' : '驻守　'}${WX[sim.wxId].n}`, 2.8); Hud.newNight(); Hud.toNight(); }
     else if (e.t === 'foe') { const f = FOES[e.k]; if (f && f.c !== 'b') toast(`发现新丧尸：${f.n}`); }
     else if (e.t === 'dawn') { snd.dawn(); Hud.say('防守成功', `第 ${sim.night} 夜`, 4.4, 'sun_'); for (const m of game.all) if (on(m)) { m.idle = 9; m.joy = rr(3, 4.6); m.t = Math.random() * 9; } }
     else if (e.t === 'day') { game.ate = yard.off = 0; yard.cooks.length = 0; dayMark(); Hud.toDay(); refresh(); if (e.won) { for (const m of game.all) if (on(m)) m.day(sim, game.mates); } else { let k = 0; for (const m of game.all) if (on(m)) m.climbUp(sim.slots[m.i], .6 + k++ * .3, 84, 'idle'); } save(); }
