@@ -28,6 +28,31 @@ export const FIELD = {
   trench: { name: '燃烧壕', desc: '尸潮到来时点燃，持续灼烧经过的丧尸', cost: 60, unlock: 8, lv: [{ n: '废机油燃烧壕', dps: 18, p: .1 }, { n: '柴油燃烧壕', dps: 24, p: .2 }, { n: '凝固汽油燃烧壕', dps: 32, p: .4 }], line: s => `${s.n}：每秒伤害 ${s.dps}` },
 };
 const FCOST = [1, 5, 18], FPOS = [1, 1.8, 3, 4.6, 6.4];
+// 原木素材的半轴沿纵深方向，先随贴图旋转，再投回地面。尺寸见 tools/scene/logs.py 和 kit.py。
+const LOG_DEPTH = 230, LOG_HALF = 85 / (2 * 13);
+export function logAxis(L) {
+  const a = L.r * LOG_HALF / LOG_DEPTH, c = Math.cos(L.yaw), s = Math.sin(L.yaw);
+  const z = a * (SHY*c + SHX*s) / SHY;
+  const dx = a * (SHX*c - SHY*s) - z*SHX, dz = z*LOG_DEPTH;
+  const half = Math.hypot(dx,dz);
+  return {x:dx/half, z:dz/half, half, reach:Math.abs(dx)+L.r, depth:Math.abs(z)};
+}
+
+function logTouches(S, i, L, axis) {
+  const dx = S.x[i]-L.x, r = S.r[i];
+  if (Math.abs(dx) > axis.reach+r) return false;
+  const dz = (S.z[i]-L.z)*LOG_DEPTH;
+  if (Math.abs(dx*axis.x + dz*axis.z) > axis.half+r) return false;
+  const across = dx*axis.z - dz*axis.x;
+  const R = L.r+r;
+  if (Math.abs(across) > R) return false;
+  // 站立时从脚到头检测，倒地后只用物理球，避免滚木从上空经过也命中。
+  const bottom = S.y[i], flat = S.st[i] || S.tum[i]>0 || S.fl[i]>0;
+  const top = flat ? bottom : bottom + Math.max(0, S.bodyH(i)-2*r);
+  const dy = L.y - clamp(L.y,bottom,top);
+  return across*across + dy*dy <= R*R;
+}
+
 export const Fire = {
   ...Flight,
   // 三段射程：离墙 x 的地方，这把枪打得准多少（记在 s.hk）、威力剩多少（s.fk）。射程技能把三段一起推远
@@ -459,7 +484,7 @@ export const Fire = {
     for (let k = 0; k < n; k++) {
       this.logs.push({ x:-14, y:this.wallH+22, z:spreadLane(z,k,n,hl), hl, wait:k*.2+rr(0,.06),
         vx:rr(215,270), vy:rr(120,180), r:giant ? 25 : rr(15.5,18.5), rot:rr(0,6), yaw:rr(-.07,.07),
-        vyaw:rr(-.12,.12), t:0, dmg, giant, hoop, light, fire:0, v:k&1, rest:0 });
+        vyaw:rr(-.12,.12), t:0, dmg, giant, hoop, light, struck:new Set(), fire:0, v:k&1, rest:0 });
     }
     this.emit('log', {n}); return true;
   },
@@ -484,10 +509,35 @@ export const Fire = {
     for (let k = this.logs.length - 1; k >= 0; k--) {
       const L = this.logs[k]; if (L.wait > 0) { L.wait -= dt; if (L.wait <= 0) this.emit('logoff', { x: L.x, y: L.y, z: L.z }); continue; } L.t += dt;
       if (L.rest) { L.rest += dt; L.y += (Math.max(0, this.topIn(L, L.x) * .5) + L.r * .8 - L.y) * .1; if (L.rest > 7) this.logs.splice(k, 1); continue; }
-      L.vy -= GRAV * .62 * dt; L.x += L.vx * dt; L.y += L.vy * dt; L.yaw += L.vyaw * dt; const av = this.topIn(L, L.x), fl = (L.x < 4 ? this.wallH : av * .72) + L.r * .92;
+      L.vy -= GRAV * .62 * dt; L.x += L.vx * dt; L.y += L.vy * dt; L.yaw += L.vyaw * dt;
+      const axis = L.drum ? null : logAxis(L);
+      if (axis) L.hl = axis.depth;
+      const av = this.topIn(L, L.x), fl = (L.x < 4 ? this.wallH : av * .72) + L.r * .92;
       if (L.y < fl) { const imp = -L.vy; if (L.drum && L.x > 10 && (imp > 130 || L.t > 1.6)) { this.burst(L); this.logs.splice(k, 1); continue; } L.y += (fl - L.y) * .6; if (imp > 130) { this.emit('thud', { x: L.x, y: fl - L.r, z: L.z, p: imp, log: 1 }); L.vyaw = rr(-.5, .5) * Math.min(1, imp / 500); } L.vy = imp > 130 ? imp * rr(.22, .36) : 0; const sl = (this.topIn(L, L.x - 16) - this.topIn(L, L.x + 16)) / 32; L.vx += clamp(sl, -.25, 1.6) * 1250 * dt; L.w = L.vx / L.r; if (av < 14 && L.x > 10) L.vx *= .9955; }
-      L.vx = Math.min(L.vx, 640); L.w = L.w === undefined ? 8 : L.w; L.rot += L.w * dt; const R = L.r + 9;
-      for (let i = 0; i < this.n; i++) { const dx = this.x[i] - L.x; if (dx > R + 8 || dx < -R) continue; const dy = this.y[i] - L.y; if (dy > R || dy < -R - 12) continue; const dz = this.z[i] - L.z; if (dz > L.hl + .03 || dz < -L.hl - .03 || dx * dx + dy * dy > (R + 5) * (R + 5)) continue; if (this.hit[i] > .75 && !this.st[i]) continue; const v = Math.max(120, L.vx), up = dy > -4, was = this.st[i]; this.fl[i] = up ? .55 : .3; this.tum[i] = GU + rr(.5, 1.2); this.hurt(i, L.dmg * (v / 380) * (L.light && this.im[i] < .3 ? .65 : 1), 'log', 0, 0); const j = Math.min(1, this.im[i] * 1.1); if (up && rand() < .75) { this.vx[i] = v * rr(.7, 1.5) * j; this.vy[i] = rr(140, 430) * j; } else { this.vx[i] += v * .4 * j; this.vy[i] += rr(-30, 60); } if (!was) L.vx *= this.im[i] < .3 ? (L.hoop ? .94 : .88) : .9975; }
+      L.vx = Math.min(L.vx, 640); L.w = L.w === undefined ? 8 : L.w; L.rot += L.w * dt;
+      for (let i=0; i<this.n; i++) {
+        const dy = this.y[i] - L.y;
+        if (axis) {
+          // hit 是所有伤害共用的受击闪光。按每根木头和丧尸的稳定编号去重。
+          if (!logTouches(this,i,L,axis) || L.struck.has(this.id[i])) continue;
+          L.struck.add(this.id[i]);
+        } else {
+          const R = L.r + 9, dx = this.x[i]-L.x;
+          if (dx > R+8 || dx < -R || dy > R || dy < -R-12 || Math.abs(this.z[i]-L.z) > L.hl+.03 ||
+              dx*dx + dy*dy > (R+5)**2 || (this.hit[i] > .75 && !this.st[i])) continue;
+        }
+        const v = Math.max(120,L.vx), up = dy > -4, was = this.st[i];
+        this.fl[i] = up ? .55 : .3;
+        this.tum[i] = GU + rr(.5,1.2);
+        this.hurt(i, L.dmg * (v / 380) * (L.light && this.im[i] < .3 ? .65 : 1), 'log', 0, 0);
+        const j = Math.min(1,this.im[i]*1.1);
+        if (up && rand() < .75) {
+          this.vx[i] = v * rr(.7,1.5) * j; this.vy[i] = rr(140,430) * j;
+        } else {
+          this.vx[i] += v * .4 * j; this.vy[i] += rr(-30,60);
+        }
+        if (!was) L.vx *= this.im[i] < .3 ? (L.hoop ? .94 : .88) : .9975;
+      }
       if ((L.t > .8 && L.vx < 46) || L.t > 9) { L.rest = .001; this.emit('logend', { x: L.x, y: L.y, z: L.z }); } if (L.x > this.spawnX + 60) this.logs.splice(k, 1);
     }
   },
