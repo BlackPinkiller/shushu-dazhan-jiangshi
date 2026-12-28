@@ -43,7 +43,22 @@ export const Road = {
   shift(d) { this.x += d; tgt += d; h0 += d; if (drag) drag.p += d; },
   to(x) { tgt = clamp(x - G.cam.left0 - G.cam.vw / 2, 0, this.max); },
   back(t) { drag = null; held = 0; soft = t; tgt = h0 = this.home; },        // 标题页点了开始：慢一点挪回平时那儿
-  step(dt, busy) { soft -= dt; if (held && !busy) tgt = clamp(tgt + held * dt * 1150, 0, this.max); if (tgt === h0 && h0 !== this.home) { if (Math.abs(this.x - h0) < 1) this.x = this.home; tgt = this.home; } h0 = this.home; if (!drag && !held && Math.abs(tgt - h0) < 16) tgt = h0; tgt = clamp(tgt, 0, this.max); this.y = clamp(this.y, 0, this.maxY); this.x += (tgt - this.x) * Math.min(1, dt * (soft > 0 && !held && !drag && tgt === h0 ? 4.6 : 12)); if (Math.abs(tgt - this.x) < .3) this.x = tgt; },
+  step(dt, busy) {
+    soft -= dt;
+    if (held && !busy) tgt = clamp(tgt + held * dt * 1150, 0, this.max);
+    if (tgt === h0 && h0 !== this.home) {
+      if (Math.abs(this.x - h0) < 1) this.x = this.home;
+      tgt = this.home;
+    }
+    h0 = this.home;
+    if (!drag && !held && Math.abs(tgt - h0) < 16) tgt = h0;
+    // 从标题进入游戏或改变窗口大小时，当前镜头也可能落在新边界外。
+    tgt = clamp(tgt, 0, this.max);
+    this.x = clamp(this.x, 0, this.max);
+    this.y = clamp(this.y, 0, this.maxY);
+    this.x += (tgt - this.x) * Math.min(1, dt * (soft > 0 && !held && !drag && tgt === h0 ? 4.6 : 12));
+    if (Math.abs(tgt - this.x) < .3) this.x = tgt;
+  },
   // 小地图：城墙、丧尸有多密、boss 和高级丧尸在哪、现在看着哪一段
   draw(dt, n) {
     if ((acc += dt) < .1) return; acc = 0; const full = this.full(), L = G.cam.left0, k = W / full, X = x => (x - L) * k; g.clearRect(0, 0, W, H); g.fillStyle = '#17120fdd'; g.fillRect(0, 0, W, H); g.fillStyle = '#5d5140'; g.fillRect(0, H - 5, W, 1.5);

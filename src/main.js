@@ -348,10 +348,19 @@ function view(dt) {
   cam.vw = vw; cam.vh = vh; const left = -lerp(330, 420, cam.p) - (ph === 2 ? 60 : 130), low = ph === 2 ? -Math.min(152 * u + 12, 270) : -Math.min(136 * u + 10, 146); Road.maxY = ph ? Math.max(0, need + 40 - (vh * (1 - (ph === 2 ? 130 : 40) / H) + low)) : 0; const bottom = low + Road.y; cam.sh *= Math.exp(-dt * 5.5); cam.kx = rr(-1, 1) * cam.sh * u; cam.ky = rr(-1, 1) * cam.sh * u;
   cam.x = left + vw / 2 + push * 0 + cam.kx; cam.y = bottom + vh / 2 + cam.ky; cam.bottom = bottom;
   // 路长是一屏的一倍半：丧尸从路尽头来，镜头往右挪着看。城外的底图画到 2500 为止
-  // 按参考画面把墙基放在宽度约 39% 处，最多挪两格，避免低级城墙的塔顶正对时间条。
-  const shift = game.started && ph !== 2 ? Road.wallOffset(u, vw, left) : 0;
-  const P0 = game.started ? Math.min(Math.max(270, shift), left + 1000) : vw * .1;
-   if (P0 !== game.pad0) { Road.shift(P0 - (game.pad0 || 0)); game.pad0 = P0; } const L0 = left - P0; cam.left0 = L0; Road.home = P0 - shift; scene.yard = false; sim.spawnX = Math.min(2460, (vw0 - lerp(330, 420, cam.p) - 90) * ROAD); sim.viewR = sim.spawnX - 140; Road.max = Math.max(0, sim.spawnX - 40 - L0 - vw); if (dt) Road.step(dt, cur !== 'day' && cur !== 'night'); if (!game.started && Title.on) Road.x = Title.cam(Road.home, Road.max, vw); cam.left = L0 + (game.staffView ? Road.home : Road.x); cam.x += cam.left - left; cam.right = sim.spawnX + 60;
+  // 城墙的默认构图就是道路和小地图的左边界。只有标题巡镜需要额外的左侧空间。
+  const pad = !game.started ? vw * .1 : ph === 2 ? 0 : Road.wallOffset(u, vw, left);
+  if (pad !== game.pad0) { Road.shift(pad - (game.pad0 || 0)); game.pad0 = pad; }
+  cam.left0 = left - pad;
+  Road.home = game.started ? 0 : pad;
+  scene.yard = false;
+  sim.spawnX = Math.min(2460, (vw0 - lerp(330, 420, cam.p) - 90) * ROAD);
+  sim.viewR = sim.spawnX - 140;
+  Road.max = Math.max(0, sim.spawnX - 40 - cam.left0 - vw);
+  if (dt) Road.step(dt, cur !== 'day' && cur !== 'night');
+  if (!game.started && Title.on) Road.x = Title.cam(Road.home, Road.max, vw);
+  cam.left = cam.left0 + (game.staffView ? Road.home : Road.x);
+  cam.x += cam.left - left; cam.right = sim.spawnX + 60;
   // 营地页：镜头平平地挪到后院，大小正好对上舞台；拉开架子的时候往下让一截
   { const T = (game.staffView || cur) === 'camp' ? 1 : 0; game.cz = (game.cz || 0) + (T - (game.cz || 0)) * Math.min(1, dt * 7.5); if (Math.abs(T - game.cz) < .002) game.cz = T; const L = PAGE.camp?.lift || 0; game.cl = (game.cl || 0) + (L - (game.cl || 0)) * Math.min(1, dt * 10); if (game.cz > 0) { const a = 1600 / 900, q = W / H, vw1 = q > a ? CAMV.vw * q / a : CAMV.vw, vh1 = vw1 / q, l1 = Math.max(-2246, CAMV.left - (vw1 - CAMV.vw) / 2), b1 = CAMV.bottom - (vh1 - CAMV.vw / a) / 2 - game.cl * CAMV.vw / 1600, e = sstep(0, 1, game.cz); cam.vw = lerp(cam.vw, vw1, e); cam.vh = cam.vw * H / W; cam.u = cam.vw / W; cam.left = lerp(cam.left, l1, e) + cam.kx * 0; cam.bottom = lerp(cam.bottom, b1, e); cam.x = cam.left + cam.vw / 2; cam.y = cam.bottom + cam.vh / 2; } }
   scene.yard = cam.left < EDGE + 20;
