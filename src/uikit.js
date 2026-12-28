@@ -11,13 +11,30 @@ export let S = null, G = null, K = 1, OX = 0, OY = 0, st = null;
 // ---- 图：名字 → 地址。打包以后图是塞在页里的，先换成 blob 地址，免得一遍遍往页面里写几十 KB 的长串 ----
 export const SZ = {}; const URLS = {}, PX = {}, SKIN = {}, HEADS = {};
 export const AS = new Proxy({}, { get: (_, n) => URLS[n] || '' }), im = (n, c = '', s = '') => `<img class="${c}" src="${AS[n]}" alt="" draggable="false" decoding="sync" style="${s}">`;
+// 升级用与原金属加号同色的上箭头，空位和装备添加仍用加号。
+URLS.c_learn = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <defs>
+    <linearGradient id="gold" x2=".5" y2="1">
+      <stop stop-color="#fff0a7"/><stop offset=".47" stop-color="#edb74c"/><stop offset="1" stop-color="#bc7923"/>
+    </linearGradient>
+    <path id="arrow" d="M24 2 45 23H32V42H16V23H3Z" stroke-linejoin="round"/>
+  </defs>
+  <use href="#arrow" y="3" fill="#6e4115" stroke="#482b14" stroke-width="2"/>
+  <use href="#arrow" fill="url(#gold)" stroke="#754617" stroke-width="1.6"/>
+  <path d="M6 22 24 4 42 22M17 24V40" fill="none" stroke="#ffdd87" stroke-width="2"/>
+  <path d="M21 8 11 18M33 22H43L39 18M18 41H31V26" fill="none" stroke="#9e611d" stroke-width="1.6"/>
+  <path d="M24 11h2v2h-2zM27 33h2v4h-2zM25 36h2v2h-2zM19 18h2v1h-2zM20 29h1v2h-1zM32 17h2v2h-2z" fill="#75400d" opacity=".55"/>
+</svg>`);
 const loadI = u => new Promise((r, no) => { const q = new Image(); q.onload = () => r(q); q.onerror = no; q.src = u; }), KEPT = [];
 export async function loadKit(url, json, preload = true) {
   const J = await json('art/ui.json'); Object.assign(SZ, J.S); const pose = Object.keys(SZ).filter(n => n.startsWith('k_') && n !== 'k_dd' && n !== 'k_ny'), L = [...Object.keys(SZ), ...pose.flatMap(n => [n + '_w', n + '_t'])];
   await Promise.all(L.map(async n => { URLS[n] = await url(`art/ui/${n}.webp`); }));
   const px = async n => { const q = await loadI(URLS[n]), c = el('canvas'); c.width = q.width; c.height = q.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(q, 0, 0); const pixels = x.getImageData(0, 0, c.width, c.height); c.width = 1; return pixels; };
   await Promise.all(pose.map(async n => { const [a, w, t] = await Promise.all([px(n), px(n + '_w'), px(n + '_t')]); PX[n.slice(2)] = { a, w: w.data, t: t.data }; }));
-  if (preload) for (const n in SZ) { const q = new Image(); q.src = URLS[n]; KEPT.push(q); }        // 先都读好，换图不会空一下
+  // 两名老友不走换色流程。即使触屏端跳过预加载，也要先备好裁切头像的原图。
+  const friends = ['k_dd', 'k_ny'];
+  KEPT.push(...await Promise.all(friends.map(n => loadI(URLS[n]))));
+  if (preload) for (const n in SZ) { if (friends.includes(n)) continue; const q = new Image(); q.src = URLS[n]; KEPT.push(q); }        // 先都读好，换图不会空一下
 }
 // 底图加上这只的毛色（跟 gl.js 里的算法一样），每样姿势每种毛色只算一次
 const paint = (t, coat) => { const { a, w, t: T } = PX[t], c = el('canvas'); c.width = a.width; c.height = a.height; const x = c.getContext('2d'), A = new ImageData(new Uint8ClampedArray(a.data), a.width, a.height), o = A.data, Q = COATS[coat % COATS.length]; for (let p = 0; p < o.length; p += 4) { const al = o[p + 3] / 255; if (!al) continue; const u = T[p] / 255, hi = Math.max(0, 2 * u - 1), lo = Math.max(0, 1 - 2 * u); for (let k = 0; k < 3; k++) { const q = Q[0][k] + (Q[3][k] - Q[0][k]) * hi + (Q[4][k] - Q[0][k]) * lo; o[p + k] = Math.min((o[p + k] / 255 * al + 1.6 * (w[p] * q + w[p + 1] * Q[1][k] + w[p + 2] * Q[2][k]) / 255) * 1.16, al) / al * 255; } } x.putImageData(A, 0, 0); return c; };
@@ -53,7 +70,7 @@ export const heavyAt = r => heavy(S.gid(r)), can1 = r => r && !r.hurt && !r.out 
 const HP = { rifle: 'rifle', smg: 'smg', shot: 'shot', lmg: 'lmg', gren: 'gren', snip: 'snip', fire: 'fire', pistol: 'pistol' }, AP = { 工坊: 'tool', 工地: 'ham', 林地: 'wood', 研究所: 'read', 训练场: 'teach', 菜地: 'farm', 伙房: 'cook' };
 export const poseOf = r => { if (r.core) return r.core; if (r.hurt) return 'nap'; if (AP[r.at]) return AP[r.at]; if (r.at === '医务室') return r.lv > 4 ? 'doc' : 'nurse'; if (r.at === '休息' && !r.gun) return 'idle'; return HP[clsOf(S.gid(r))] || 'idle'; };
 export const picOf = g => 'g_' + (g && g !== 'c96' ? g : 'c96'), slotOf = (i, g) => sideJob(R(i)) && !heavy(g) ? 1 : 0;
-export const face = (i, c = '') => { const r = R(i); return `<span class="fc ${c}"><img src="${!r ? '' : r.me ? AS.hy : headOf(poseOf(r), r.coat)}" alt="" draggable="false"></span>`; };
+export const face = (i, c = '', attrs = '') => { const r = R(i); return `<span class="fc ${c}" ${attrs}><img src="${!r ? '' : r.me ? AS.hy : headOf(poseOf(r), r.coat)}" alt="" draggable="false"></span>`; };
 // 整只：k 多大，脚踩在 (x, y)；bottom 从下往上量
 export const bodyOf = (i, k, x, y, c = '', bottom) => { const r = R(i); let q, u, z = k; if (r.me) { const g = clsOf(S.gid(r)); q = 'y_' + (SZ['y_' + g] ? g : g === 'snip' ? 'rifle' : 'hmg'); u = AS[q]; } else { const t = poseOf(r); q = 'k_' + t; u = skin(t, r.coat); z = k / .8; } const [w, h, ox, oy] = SZ[q]; return `<img class="${c}" src="${u}" alt="" draggable="false" decoding="sync" style="width:${w * z}px;left:${x - ox * z}px;${bottom ? `bottom:${y - (h - oy) * z}px` : `top:${y - oy * z}px`}">`; }, tallOf = r => { const q = r.me ? SZ.y_hmg : SZ['k_' + poseOf(r)]; return q[3] / (r.me ? 1 : .8); };
 // 旁边单画一件家伙的：拿重武器的、点点和奶油
@@ -144,7 +161,15 @@ const mask = () => { const on = pkr.classList.contains('on') || $('.menu').class
 export const pk = on => { pkr.classList.toggle('on', !!on); mask(); }, menu = on => { $('.menu').classList.toggle('on', !!on); if (on) PG.menu_?.(); if (!on) pkr.classList.remove('on'); mask(); }, menuOn = () => pkr.classList.contains('on') || $('.menu').classList.contains('on');
 export const wxPic = k => { const dk = k === 'storm' || k === 'bolt', cl = (y, a, b) => `<g transform="translate(0 ${y})"><path d="M13 29a8 8 0 0 1 1-16 11.500 11.500 0 0 1 21.500-2.500A9.500 9.500 0 0 1 41 29z" fill="url(#wc${k})"/><path d="M13 29a8 8 0 0 1-6-4c6 2 28 2 41-1a9.500 9.500 0 0 1-7 5z" fill="${b}" opacity=".55"/><path d="M16 14.500a9.500 9.500 0 0 1 17-3" fill="none" stroke="#fff" stroke-width="1.600" stroke-linecap="round" opacity="${a}"/></g>`, drop = (n, v) => `<g class="wd ${v}">${Array.from({ length: n }, (_, i) => `<path d="M${13 + i * 27 / (n - 1)} ${33 + i % 2 * 4}l-2.600 6.500"/>`).join('')}</g>`; return `<svg viewBox="0 0 54 54"><defs><linearGradient id="wb${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${{ sun: '#4f8fc4', snow: '#7d93a8' }[k] || (dk ? '#20293a' : '#39485c')}"/><stop offset="1" stop-color="${{ sun: '#bfe0f0', snow: '#cfdbe4' }[k] || (dk ? '#4a5670' : '#7f909f')}"/></linearGradient><linearGradient id="wc${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${dk ? '#8d99a8' : '#f2f4f5'}"/><stop offset="1" stop-color="${dk ? '#4a5563' : '#9dabb8'}"/></linearGradient></defs><rect width="54" height="54" fill="url(#wb${k})"/>${k === 'sun' ? '<g stroke="#ffd978" stroke-width="2.600" stroke-linecap="round">' + Array.from({ length: 8 }, (_, i) => `<path d="M27 8v4.500" transform="rotate(${i * 45} 27 27)"/>`).join('') + '</g><circle cx="27" cy="27" r="10" fill="#ffc94f"/><circle cx="24" cy="24" r="5" fill="#ffe9a8" opacity=".7"/>' : cl(2, dk ? .25 : .75, dk ? '#1d2430' : '#6d7d8c') + (k === 'snow' ? `<g class="wd s">${[13, 21, 29, 37].map((x, i) => `<circle cx="${x}" cy="${36 + i % 2 * 5}" r="1.900"/>`).join('')}</g>` : k === 'bolt' ? '<path d="M29 29 21 40h5.500L23 50l10.500-13H28l4-8z" fill="#ffd34d" stroke="#7a4d08" stroke-width=".7"/>' : drop(k === 'storm' ? 6 : 4, k))}</svg>`; };
 // ---- 岗位、挑鼠鼠 ----
-export const unit = (i, k) => S.unit(R(i), k), gain = (i, k) => { const s = S.seated(k).filter(q => q.id !== +i).reduce((a, q) => a + S.unit(q, k), 0); return s ? Math.round(unit(i, k) / s * 100) : 100; };
+export const unit = (i, k) => S.unit(R(i), k);
+export function gain(i, k, other) {
+  const worth = r => k === '研究所' ? S.labOne(r) : S.unit(r, k);
+  const base = S.seated(k).filter(q => q.id !== +i).reduce((a, q) => a + worth(q), 0);
+  const delta = worth(R(i)) - (other ? worth(other) : 0);
+  const n = base ? Math.round(delta / base * 100) : 100;
+  return (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n) + '%';
+}
+const effectClass = value => value.startsWith('−') ? 'loss' : value === '0%' ? 'flat' : '';
 const HID = new Set(['休息', '工地']); export const seatsOn = () => Object.keys(SEAT).filter(k => !HID.has(k) && S.seatCap(k) > 0);
 export const refresh = () => hooks.forEach(f => f());
 // 点选和拖放共用同一张岗位卡。人多时也要让落点或被替换的鼠鼠留在可见的格子里。
@@ -159,24 +184,33 @@ const jobCard = (i, k, best = '', landed = -1) => {
   const lv = sp ? lvOf(i, sp) : 0, n = Math.min(8, k === '休息' ? L.length + 1 : cap), focus = here ? +i : low?.id;
   const ids = L.map(r => r.id).filter(id => id !== focus).slice(0, full && !low ? n : n - 1);
   if (focus != null) ids.splice(landed >= 0 ? landed : Math.min(L.findIndex(r => r.id === focus), ids.length), 0, focus);
-  const slots = ids.map(id => face(id, id === +i ? 'me' : id === low?.id ? 'out' : '')).join('') +
+  const slots = ids.map(id => {
+    const r = R(id), target = !here && k !== '休息';
+    const attrs = !target ? '' : can1(r) ? `data-relieve="${id}" data-t="txt:替换${r.n}"` : 'data-away data-t="txt:外出中"';
+    return face(id, id === +i ? 'me' : id === low?.id ? 'out' : '', attrs);
+  }).join('') +
     Array.from({ length: n - ids.length }, (_, q) => `<i class="${!q && !here ? 'nx' : ''}"></i>`).join('');
-  const status = here ? '当前岗位' : full && !low ? '外出中' : k === '休息' ? SEAT[k][4] : `${ef} <b class="n">+${gain(i, k)}%</b>`;
+  const effect = !here && k !== '休息' ? gain(i, k, low) : '';
+  const status = here ? '当前岗位' : full && !low ? '外出中' : k === '休息' ? SEAT[k][4] : `${ef} <b class="n ${effectClass(effect)}">${effect}</b>`;
   return `<button class="jc ${here ? 'cur' : ''}" data-k="${k}" data-o="${low?.id ?? ''}" data-t="job:${k}" ${full && !low ? 'disabled' : ''}>
     ${im(pic, 'p')}<div><b>${k}</b><small>${sp ? `${sp} ${lv || 0} 级` : ''}</small></div>
     <span class="ef ${here ? 'lo' : ''}">${status}</span><div class="sl">${slots}</div>
     <span class="count n">${L.length}${k === '休息' ? '' : '/' + cap}</span>
     ${k === best ? '<em>推荐</em>' : ''}${low ? im('c_swap', 'sw') : ''}</button>`;
 };
-export const postJob = async (i, b, from, active) => {
-  const r = R(i), { k, o } = b.dataset, to = $('.sl i.nx, .sl .out', b) || b;
+export const jobTarget = (b, hit) => {
+  if (!b || hit?.closest('[data-away]')) return null;
+  return hit?.closest('[data-relieve]') || $('.sl i.nx, .sl .out', b) || b;
+};
+export const postJob = async (i, b, from, active, to) => {
+  const r = R(i), { k } = b.dataset, o = to.dataset.relieve || b.dataset.o;
   const slot = [...to.parentElement.children].indexOf(to);
   await fly(face(i), from, rc(to), 300, 65);
   if (!active() || !b.isConnected) return;
   const prev = r.at, g0 = S.gid(r), L = S.seated(k);
   // 动画期间人数可能变化，不能临时挤掉另一只鼠鼠。
   const other = o ? L.find(q => q.id === +o && can1(q)) : null;
-  if ((L.length >= S.seatCap(k) && !other) || !S.post(r, k, other)) {
+  if ((o ? !other : L.length >= S.seatCap(k)) || !S.post(r, k, other)) {
     toast(r.out ? '外出中，返回后才能安排' : '无法安排');
     return;
   }
@@ -190,7 +224,7 @@ export const postJob = async (i, b, from, active) => {
   b.replaceChildren(...landed.childNodes);
   b.classList.add('cur', 'ok');
   $('.sl .me', b)?.animate([{ transform: 'scale(1.45)' }, { transform: 'scale(1)' }], { duration: 280 });
-  refresh(); snd.buy?.();
+  refresh(); G.save?.(); snd.buy?.();
   toast(`${r.n} → ${k}${g1 !== g0 && g1 !== 'c96' ? '　已装备 ' + nameOf(g1) : ['机枪位', '防空位', '后排'].includes(k) && !heavy(g1) ? '　<span class="w">没有空闲的武器</span>' : ''}`);
   await new Promise(resolve => setTimeout(resolve, 400));
   return true;
@@ -202,18 +236,53 @@ export const pickJob = (i, cb) => {
   pkr.className = 'pkr jobs';
   pkr.innerHTML = `<header>${face(i, 'me')}<div><b>${r.n}</b><small>${r.job ? `${r.job} ${r.lv} 级` : '新手'}${r.job2 ? `　${r.job2} ${r.lv2} 级` : ''}</small></div></header>
     ${group(false, '城墙防务', 'i_wallg')}${group(true, '营地后勤', 'i_camp')}`;
+  for (const f of $$('[data-relieve]', pkr)) {
+    const b = f.closest('.jc'), effect = $('.ef b', b);
+    if (!effect) continue;
+    const original = effect.textContent;
+    const show = value => { effect.textContent = value; effect.className = 'n ' + effectClass(value); };
+    f.onpointerenter = () => show(gain(i, b.dataset.k, R(f.dataset.relieve)));
+    f.onpointerleave = () => show(original);
+  }
   pk(1);
   pkr.onclick = async e => {
     const b = e.target.closest('.jc');
     if (!b || b.disabled || b.classList.contains('cur')) return;
+    const to = jobTarget(b, e.target);
+    if (!to) return;
     pkr.onclick = null;
     const active = () => pkr.classList.contains('on') && pkr.contains(b);
-    await postJob(i, b, rc($('header .me', pkr)), active);
+    await postJob(i, b, rc($('header .me', pkr)), active, to);
     if (active()) { pk(0); cb(); }
   };
 };
 // 就地挑一只：按对这个活有多大用排，写明能涨多少
-export const pickRat = (title, key, cb, no = [], fn, me) => { const wr = r => SEAT[r.at]?.[0] === '墙上', L = [...(me && WAR.has(key) ? [S.me] : []), ...S.rats].filter(r => can1(r) && !no.includes(r.id)).sort((a, b) => S.lvOf(b, key) - S.lvOf(a, key) || (b.at === '休息') - (a.at === '休息') || wr(a) - wr(b)).map(r => r.id); if (!L.length) return toast('没有空闲的鼠鼠'); const nk = Math.max(6, L.filter(i => lvOf(i, key)).length); pkr.className = 'pkr rts'; pkr.innerHTML = `<header><b>${title}</b><small>${key}</small></header><div class="g">${L.map((i, k) => { const r = R(i); return (k === nk ? `</div><button class="lnk rest">其他鼠鼠　${L.length - nk}</button><div class="g more">` : '') + `<button data-i="${i}" data-t="rat:${i}">${face(i)}<b>${r.n}</b><small>${lvOf(i, key) ? `${key} <span class="n">${lvOf(i, key)}</span> 级` : '未训练'}</small>${fn ? `<u class="n">${fn(i)}</u>` : ''}<em>${where(r)}</em>${!k && lvOf(i, key) ? '<q>推荐</q>' : ''}</button>`; }).join('')}</div>`; pk(1); pkr.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.classList.contains('rest')) return pkr.classList.toggle('all'); pk(0); cb(+b.dataset.i); }; };
+export const pickRat = (title, key, cb, no = [], fn, me, off) => {
+  const wr = r => SEAT[r.at]?.[0] === '墙上';
+  const L = [...(me && WAR.has(key) ? [S.me] : []), ...S.rats].filter(r => can1(r) && !no.includes(r.id))
+    .sort((a, b) => S.lvOf(b, key) - S.lvOf(a, key) || (b.at === '休息') - (a.at === '休息') || wr(a) - wr(b));
+  if (!L.length && !off) return toast('没有空闲的鼠鼠');
+  const nk = Math.max(6, L.filter(r => lvOf(r.id, key)).length);
+  const entry = (r, k) => {
+    const i = r.id, lv = lvOf(i, key), value = fn ? fn(i) : '', change = effectClass(value);
+    const more = k === nk ? `</div><button class="lnk rest">其他鼠鼠　${L.length - nk}</button><div class="g more">` : '';
+    return more + `<button data-i="${i}" data-t="rat:${i}">${face(i)}<b>${r.n}</b>
+      <small>${lv ? `${key} <span class="n">${lv}</span> 级` : '未训练'}</small>
+      ${fn ? `<u class="n ${change}">${value}</u>` : ''}<em>${where(r)}</em>
+      ${!k && lv && !change ? '<q>推荐</q>' : ''}</button>`;
+  };
+  pkr.className = 'pkr rts';
+  pkr.innerHTML = `<header><b>${title}</b><small>${key}</small>${off ? '<button class="lnk off-job">撤岗休息</button>' : ''}</header><div class="g">${L.map(entry).join('')}</div>`;
+  pk(1);
+  pkr.onclick = e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.classList.contains('rest')) return pkr.classList.toggle('all');
+    pk(0);
+    if (b.classList.contains('off-job')) return off();
+    cb(+b.dataset.i);
+  };
+};
 export const pickGun = (title, L, now, cb) => { pkr.className = 'pkr gns'; pkr.innerHTML = `<header><b>${title}</b></header><div class="g">${L.map(g => `<button data-g="${g}" data-t="gun:${g}" class="${g === now ? 'on' : ''}">${im(picOf(g))}<b>${nameOf(g)}</b><small>${g === now ? '已装备' : g === 'c96' ? '默认' : '备用 ' + S.freeIt(g).length}</small></button>`).join('')}</div>`; pk(1); pkr.onclick = e => { const b = e.target.closest('button'); if (!b) return; pk(0); if (b.dataset.g !== now) cb(b.dataset.g); }; };
 export const pickSide = (i, cb) => { const r = R(i), now = S.sid(r), L = [...new Set(S.freeIt(q => ['rifle', 'smg', 'shot'].includes(clsOf(q.g))).map(q => q.g))]; if (now !== 'c96' && !L.includes(now)) L.unshift(now); pickGun('随身武器', ['c96', ...L], now, g => { if (g === 'c96') S.unequip(r, 1); else if (!S.equip(r, bestIt(r, g)?.u, 1)) return toast('无法装备'); toast(`${r.n} 随身武器：${nameOf(g)}`); refresh(); cb(); }); };
 // ---- 换枪 ----

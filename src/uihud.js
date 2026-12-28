@@ -112,7 +112,7 @@ Hud.frame = dt => { cls(document.body, 'intro', !!S.intro); guide(dt); if (!hud(
   else sty($('.sun', D.e), '--p', (Math.max(0, S.dayLen - S.pt) / S.dayLen * 100).toFixed(1));
   // 头顶：过热小环、绝活图标、疲劳记号
   for (const s of S.slots) { const r = s.r; if (!r || !s.g) continue; const m = matOf(s); if (!m || m.act === 'gone') continue; const o = s.cooling || s.main?.why === 'hot'; if (night && (o || s.hot > .45 && !s.main)) { const [x, y] = headAt(s, 62), e = hang('h' + s.i, 'ht w', `<i></i>${im(picOf(s.g))}`, x, y); if (e.g_ !== s.g) { e.g_ = s.g; $('img', e).src = AS[picOf(s.g)]; } sty(e, '--p', Math.round(s.hot * 100) + '%'); cls(e, 'o', o); }
-    if (S.tired(r) && !o) { const [x, y] = headAt(s, 60); hang('t' + r.id, 'hic2', im('c_zz'), x, y); } if (!night && S.canLearn(r)) { const [x, y] = headAt(s, 60); hang('u' + r.id, 'hic2', im('c_ups'), x, y); }
+    if (S.tired(r) && !o) { const [x, y] = headAt(s, 60); hang('t' + r.id, 'hic2', im('c_zz'), x, y); } if (!night && S.canLearn(r)) { const [x, y] = headAt(s, 60); hang('u' + r.id, 'hic2', im('c_learn'), x, y); }
     if (night && !S.auto.act) for (const q of [r, s.ldr]) if (q) acts(q, () => headAt(s, 58), q === r ? 0 : -34); }
   if (night && S.dent > .01) { const [x, y] = wallAt(), e = hang('dent', 'dent', `${im('i_brick')}<i></i><b>缺口</b>`, x, y), v = Math.round((1 - S.dent) * 100); sty(e, '--p', v + '%'); cls(e, 'lo', v < 35); cls(e, 'br', v < 1); e.dataset.t = `txt:城墙耐久|${v}%|疾行者、巨汉、重甲丧尸等在墙根砸墙，降到 0 时城墙出现缺口，丧尸从缺口爬上来|天亮后修复`; }
   // 墙上还剩几只：丧尸上来了、有受伤撤下的才显示；一只都没有了，倒数几秒

@@ -1,5 +1,6 @@
 // 研究页：绘图桌上一张张蓝图，一条线一张长卷，八件一页，左右滑着看；枪画完了才研究它自己的特殊弹药。图纸要去哪儿找，也画在蓝图上
-import { $, $$, el, S, SZ, im, R, NM, face, page, PG, go, cur, pop, toast, hintOff, rc, clamp, tim, pmTx, num, row, tipOf, pickRat, lvOf, hooks, fly, shakeE, bgx, refresh } from './uikit.js';
+import { bindWorker } from './uistaff.js';
+import { $, $$, el, S, SZ, im, face, page, PG, go, cur, pop, toast, hintOff, rc, clamp, tim, pmTx, num, row, tipOf, lvOf, hooks, fly, shakeE, bgx } from './uikit.js';
 import { GUN } from './arms.js'; import { nameOf, atOf, clsOf, RL, lineOf, CL, lockTx } from './goods.js'; import { LAB, HIGH } from './lab.js'; import { PLACE } from './scout.js'; import { amSvg, amShort } from './uiam.js'; import { snd } from './audio.js';
 const PER = 8;
 export const initLab = () => {
@@ -11,7 +12,13 @@ export const initLab = () => {
   // 每只鼠各自的加成：研究专精打底，别的专精对上了再加
   const DESK = () => S.seated('研究所'), plus = v => (v < 0 ? '−' : '+') + Math.abs(Math.round(v)) + '%', sci = () => { const D = DESK(), n = D.filter(r => !r.sci), sc = D.filter(r => r.sci), cap = S.seatCap('研究所'), free = S.rats.filter(r => r.sci && r.at !== '研究所' && !r.out && !r.hurt), one = r => `<button class="rc ${r.sci ? 'big' : ''}" data-i="${r.id}" data-t="rat:${r.id}" data-s="l">${im('c_pin', 'pn')}${face(r.id)}<div class="hd3"><b>${r.n}</b><small>${r.sci ? '科学家' : '研究员'}</small></div><strong class="n">${plus((S.labOne(r) - 1) * 100)}</strong><ul>${S.labParts(r).filter(a => a[1]).map(([n, v]) => `<li>${n}<span class="n">${plus(v)}</span></li>`).join('')}</ul></button>`;
     $('.sci', P.e).innerHTML = `<h4 data-t="txt:研究速度|每名研究员：100% + 加成${sc.length ? '|科学家在场：+30%' : ''}" data-s="l">研究速度<b class="n">${Math.round(S.labSpd * 100)}%</b></h4>${sc.map(one).join('')}${n.map(one).join('')}${D.length < cap ? `<button class="rc emp" data-t="txt:研究员空位|适合：研究、工匠专精" data-s="l"><i>+</i><b>研究员</b></button>` : ''}${!sc.length ? `<button class="rc big ${free.length ? 'emp2' : ''}" data-sc="1" data-t="txt:科学家|探索时有概率救回|研究速度：+150%|可研究高级项目" data-s="l">${im('c_pin', 'pn')}<span class="fc lk">${im('c_lock')}</span><div class="hd3"><b>科学家</b><small>${free.length ? '可安排' : '暂无'}</small></div><strong class="n">+150%</strong></button>` : ''}`;
-    $$('button.rc', P.e).forEach(b => b.onclick = () => { if (b.dataset.sc && !free.length) return toast('探索时有概率救回科学家'); if (!cap) return toast('需要先建造研究所'); const o = b.dataset.i; pickRat(o ? `更换${NM(o)}` : '研究员', '研究', i => { S.post(R(i), '研究所', o ? R(o) : D.length >= cap ? n[0] : undefined); refresh(); draw(box, now); }, D.map(r => r.id), i => plus((S.labOne(R(i)) - 1) * 100)); }); };
+    for (const b of $$('button.rc', P.e)) {
+      if (b.dataset.sc && !free.length) b.onclick = () => toast('探索时有概率救回科学家');
+      else if (!cap) b.onclick = () => toast('需要先建造研究所');
+      else if (b.dataset.sc && D.length >= cap) b.onclick = () => toast('研究所已满');
+      else bindWorker(b, '研究所', () => draw(box, now), b.dataset.sc ? '科学家' : '研究员');
+    }
+  };
   /* 蓝图上的白线画：线是手画的，有点抖；鼠鼠是火柴棍小人 */
   const J = k => Math.sin(k * 127.1 + 311.7) * 43758.5453 % 1, wob = (P_, s = 1, j = 1.5) => { const o = []; for (let i = 1; i < P_.length; i++) { const [a, b] = [P_[i - 1], P_[i]], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 34)); for (let k = i > 1 ? 1 : 0; k <= n; k++) { const e = k && k < n ? j : 0; o.push([a[0] + (b[0] - a[0]) * k / n + J(s + o.length) * e, a[1] + (b[1] - a[1]) * k / n + J(s * 3 + o.length + 9) * e]); } } let d = `M${o[0][0].toFixed(1)} ${o[0][1].toFixed(1)}`; for (let i = 1; i < o.length - 1; i++) d += `Q${o[i].map(v => v.toFixed(1))} ${((o[i][0] + o[i + 1][0]) / 2).toFixed(1)} ${((o[i][1] + o[i + 1][1]) / 2).toFixed(1)}`; return d + `L${o[o.length - 1].map(v => v.toFixed(1))}`; };
   const ln = (p, s, a = '') => `<path d="${wob(p, s)}" ${a}/>`, dash = 'stroke-dasharray="11 9"', arrow = (x, y, a, r = 13) => `<path d="M${x - r * Math.cos(a - .5)} ${y - r * Math.sin(a - .5)}L${x} ${y}L${x - r * Math.cos(a + .5)} ${y - r * Math.sin(a + .5)}"/>`, txt = (x, y, t, s = 21, a = 'start', c = '') => `<text x="${x}" y="${y}" font-size="${s}" text-anchor="${a}" class="${c}">${t}</text>`;

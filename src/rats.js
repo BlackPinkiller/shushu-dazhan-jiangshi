@@ -115,13 +115,50 @@ export const Rats = {
   act(r) { for (const n of r.sk) { const q = SKD[r.job + '.' + n]; if (q?.k.act) return q; } return null; },
   // ---- 岗位 ----
   seatCap(k) { const w = Math.min(12, this.wall); if (CAPW[k]) return CAPW[k][w]; const L = q => this.bLv(q); switch (k) { case '装填手': return this.seatCap('机枪位') + this.seatCap('防空位') + this.seatCap('后排');        /* 解锁几个重武器位就有几个，城墙不另外限（12-27 她定的） */ case '林地': return L('saw') ? 3 * this.kin('saw').length + (L('saw') > 1 ? 1 : 0) + (L('saw') > 2 ? 2 : 0) : 0; case '工坊': return this.bSum('shop') * 2 + this.modCount('belt') * 2; case '工地': return 8; case '研究所': return this.bSum('lab') * 2 + (this.sciN ? Math.min(4, this.sciN) : 0); case '训练场': return L('board') ? this.kin('board').length * 2 + (this.bMax('shop') > 2 ? 2 : 0) : 0; case '菜地': return [0, 2, 3, 4, 6][L('farm')]; case '伙房': return L('farm') ? Math.max(this.beds > 24 ? 4 : 3, Math.min(8, 3 + (this.beds / 24 | 0))) : 0; case '医务室': return this.bSum('med') * 2; case '据点': return this.bMax('depot') < 4 ? 0 : L('radio') < 2 ? 4 : 6; case '探索队': return this.sqMax * 9; } return 999; },
-  seated(k) { return this.rats.filter(r => r.at === k && !r.hurt && !r.rt); }, onWall(r) { return SEAT[r.at]?.[0] === '墙上' && !r.hurt && !r.out; },
+  seated(k) {
+    const L = this.rats.filter(r => r.at === k && !r.hurt && !r.rt);
+    // 首位伐木工、工作台等依赖工位顺序，不能为换人重排整个花名册。
+    if (L.length > 1 && L.some(r => r.desk?.job === k)) {
+      const pos = r => r.desk?.job === k ? r.desk.index : Infinity;
+      L.sort((a, b) => pos(a) - pos(b));
+    }
+    return L;
+  },
+  onWall(r) { return SEAT[r.at]?.[0] === '墙上' && !r.hurt && !r.out; },
   // 一只顶几只：等级、手快手慢、困不困、士气
   unit(r, k) { const f = this.fx(r); return (1 + .18 * this.lvOf(r, SEAT[k][1])) * (1 + (f.spd || 0)) * (this.tired(r) ? .85 : 1) * (1 + moraleOf(r).speed) * (r.sci && k === '研究所' ? 2.2 : 1); },
   units(k) { return sum(this.seated(k), r => this.unit(r, k)); }, topFx(k, q) { let m = 0; for (const r of this.seated(k)) m = Math.max(m, this.has(r, q)); return m; }, sumFx(k, q) { return sum(this.seated(k), r => this.has(r, q)); },
-  // 换岗位。满了就跟手艺最差的那只换（o 指定是谁）
-  post(r, k, o) { if (r.me || r.hurt || r.out || r.rt || r.at === k) return false; const L = this.seated(k); if (L.length >= this.seatCap(k)) { if (!this.seatCap(k)) return false; const q = o || [...L].sort((a, b) => this.lvOf(a, SEAT[k][1]) - this.lvOf(b, SEAT[k][1]))[0]; if (q.out) return false; q.bk = q.sb = ''; q.sub = 0; q.at = '休息'; this.stow(q, '休息'); } r.bk = r.sb = ''; r.sub = 0; r.at = k; this.stow(r, k); this.sync(); return true; },
-  free(r) { r.bk = r.sb = ''; r.sub = 0; r.si = undefined; r.at = '休息'; this.stow(r, '休息'); },
+  // 指定头像始终替换本人。没有指定时，满员的岗位才需要自动挑人。
+  post(r, k, other) {
+    if (!r || !SEAT[k] || !this.rats.includes(r) || r.me || r.hurt || r.out || r.rt || r.at === k) return false;
+    const L = this.seated(k), cap = this.seatCap(k);
+    if (!cap) return false;
+    if (other != null) {
+      if (!L.includes(other) || other.out || k === '休息') return false;
+    } else if (L.length >= cap) {
+      const sp = SEAT[k][1];
+      other = L.filter(q => !q.out).sort((a, b) => this.lvOf(a, sp) - this.lvOf(b, sp))[0];
+      if (!other) return false;
+    }
+    if (r.at === '工地') {
+      for (const u of this.ups) u.cr = u.cr.filter(id => id !== r.id);
+      r.bk0 = '';
+    }
+    if (SEAT[k][0] === '后勤' && k !== '休息') {
+      if (other) L[L.indexOf(other)] = r;
+      else L.push(r);
+      L.forEach((q, index) => { q.desk = { job: k, index }; });
+    } else r.desk = undefined;
+    if (other) {
+      r.si = other.si;
+      this.free(other);
+    }
+    r.bk = r.sb = ''; r.sub = 0; r.at = k;
+    this.stow(r, k);
+    this.sync();
+    return true;
+  },
+  free(r) { r.desk = undefined; r.bk = r.sb = ''; r.sub = 0; r.si = undefined; r.at = '休息'; this.stow(r, '休息'); },
   tired(r) { return !r.me && this.tiredOn && r.en < TIRED; }, get tiredOn() { return !!REST; },
   // ---- 把鼠鼠排到墙上的位置 ----
   sync() {

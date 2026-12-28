@@ -1,6 +1,7 @@
+import { bindWorker, allWorkers } from './uistaff.js';
 import { buildingName, modLink, improvements, visitorCard, visitors, visitorKey, arrivals } from './uifacilities.js';
 // 营地页：镜头挪到后院，直接在实景上点房子、点地；上面的目标、天色条、路牌跟城墙那边是同一套（uihud.js 的 Hud.top）；架子上拖一样下来摆到空地上，选谁去盖；工地随时点开换工人
-import { moraleOverview, $, $$, el, S, G, K, SZ, im, R, NM, ME, face, page, PG, cur, pop, toast, hintAt, hintOff, pt, scr, clamp, num, tim, eatTx, row, costs, resBar, lackOf, lackTx, PIC, rewardText, have, pickRat, gain, crewBox, put, bdAt, bdOff, bdOn, lvOf, go, refresh, hooks, shakeE, OX, OY, SW } from './uikit.js';
+import { moraleOverview, $, $$, el, S, G, K, SZ, im, ME, face, page, PG, cur, pop, toast, hintAt, hintOff, pt, scr, clamp, num, tim, eatTx, row, costs, resBar, lackOf, lackTx, PIC, rewardText, have, crewBox, put, bdAt, bdOff, bdOn, lvOf, go, refresh, hooks, shakeE, OX, OY, SW } from './uikit.js';
 import { GRADE, GRADES, dietGrade, TASTE, DISH, STAPLES, DRY_YIELD, dishName, dishPoints } from './meals.js';
 import { workLabel } from './placement.js';
 import { BLD, ANNEX, ZK, KIN, CROP, FORD, OPEN, baseOf, mixOf, ingN } from './site.js'; import { SEAT, moraleNeed } from './rats.js'; import { at, plotAt, toW, PLOTS, PXU, KIT, COOP, inR, buildSpot, spotRadius } from './lot.js'; import { Hud } from './uihud.js'; import { snd } from './audio.js'; import { SUB } from './stage.js';
@@ -34,8 +35,26 @@ export const initCamp = () => {
   /* ---------- 小窗 ---------- */
   const near = (r, w) => { const q = box(...r); bdAt(q.x + q.w / 2 > 800 ? q.x - w / 2 - 26 : q.x + q.w + w / 2 + 26, q.y - 40); };
   const lvs = (k, lv) => k === 'farm' ? `<div class="lv fm">${OPEN.slice(1).map((n, i) => `<div class="${i > lv ? 'f' : ''} ${i === lv - 1 ? 'c' : ''}" data-t="txt:${i + 1} 级|地块：${n}"><span style="--n:${Math.min(4, Math.ceil(n / 2))}">${'<i></i>'.repeat(n)}</span></div>`).join('')}</div>` : `<div class="lv">${BLD[k].im.map((m, i) => `<div class="${i > lv ? 'f' : ''} ${i === lv - 1 ? 'c' : ''}" data-t="txt:${i + 1} 级　${BLD[k].L[i]}|${BLD[k].d[i]}">${im(m)}</div>`).join('')}</div>`;
-  const hand_ = job => { const L = S.seated(job).map(r => r.id), cap = S.seatCap(job), key = SEAT[job][1]; return cap ? `<div class="hd_"><span>${job}<b class="n">${L.length} / ${cap}</b></span>${L.slice(0, 5).map(i => `<button data-w="${i}" data-t="rat:${i}">${face(i)}<small>${key} ${lvOf(i, key)} 级</small></button>`).join('')}${L.length > 5 ? `<button class="q" data-all="1" data-t="txt:查看全部">+${L.length - 5}</button>` : ''}${L.length < cap ? `<button class="q" data-t="txt:空位|${SEAT[job][4]}">+</button>` : ''}</div>` : ''; };
-  const hands = (bd, job, re) => $$('.hd_ button', bd).forEach(b => b.onclick = () => { if (b.dataset.all) { bdOff(); go('rats'); return; } const o = b.dataset.w, key = SEAT[job][1]; pickRat(o ? `更换${NM(o)}` : job, key, i => { const w = S.post(R(i), job, o ? R(o) : undefined); if (!w) toast('无法安排'); refresh(); re(); }, S.seated(job).map(r => r.id), i => '+' + gain(i, job) + '%'); });
+  const hand_ = job => {
+    const L = S.seated(job), cap = S.seatCap(job), key = SEAT[job][1];
+    if (!cap) return '';
+    return `<div class="hd_ staff-row">
+      <span>${job}<b class="n">${L.length} / ${cap}</b><button class="lnk" data-all="1" hidden>全部</button></span>
+      ${L.slice(0, 5).map(({ id }) => `<button data-w="${id}" data-t="rat:${id}">${face(id)}<small>${key} ${lvOf(id, key)} 级</small></button>`).join('')}
+      ${L.length < cap ? `<button class="q" data-t="txt:空位|${SEAT[job][4]}">+</button>` : ''}
+    </div>`;
+  };
+  const hands = (bd, job, re) => {
+    const row = $('.staff-row', bd);
+    if (!row) return;
+    const all = $('[data-all]', row);
+    const L = $$('[data-w]', row);
+    all.onclick = () => allWorkers(job, re);
+    // 留出加号的位置。满员或名字较长时，余下的工位从同一座建筑打开。
+    while (L.length && row.scrollWidth > row.clientWidth + 1) L.pop().remove();
+    all.hidden = L.length >= S.seated(job).length;
+    for (const b of $$('[data-w],.q', row)) bindWorker(b, job, re);
+  };
   const lockT = n => n && n.lk ? '需要' + n.lk : '';
   // 盖好的一处：现在什么样，下一级要什么，谁在这儿干活
   const annexRow = k => {
