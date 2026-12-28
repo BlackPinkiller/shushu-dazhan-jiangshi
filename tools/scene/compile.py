@@ -93,7 +93,7 @@ def dark(n, r=.55):
     return np.dstack([nd.gaussian_filter(v, r), nd.gaussian_filter(o, r)]) * s[..., 3:]
 def puts(name, d): im = (np.clip(np.dstack([d, np.zeros(d.shape[:2])]), 0, 1) * 255 + .5).astype(np.uint8); Image.fromarray(im).save(f'{OUT}/{name}.webp', quality=82, method=5, use_sharp_yuv=True); print(name, im.shape, os.path.getsize(f'{OUT}/{name}.webp') // 1024, 'KB')
 def shade(which): n = {'top': 'wall_top', 'face': 'wall_face'}.get(which, which); puts(n + '_s', dark(n))        # 城外的在 land() 里
-CAMP = ['yard', 'camp0', 'camp1', 'camp2', 'camp3', 'camp4']
+CAMP = ['yard', 'west', 'camp0', 'camp1', 'camp2', 'camp3', 'camp4']
 def town(w): T = ld(w); Y = rs(ld(w + '_y')[..., 0], T.shape[1], T.shape[0], Image.BILINEAR) * 1600; put(w, bleed(haze(sharp(grade(T[..., :3], .78, 1.1, 1.0), T[..., 3]), Y), T[..., 3]), T[..., 3], 84); normal(w + '_n', w + '_n'); e = ld(w + '_e'); put(w + '_e', e[..., :3] * e[..., 3:], None, 84); season(w)
 # ---------- 换季、积雪的遮罩 ----------（kit.season 拍的 *_m：红 朝上几成，绿 草木几成，蓝 是不是地面）半大的一张，跟着原图用
 def season(n):
@@ -157,7 +157,7 @@ def small(out, NS, B, K=2.4, more={}): # 后院的小件：各裁掉空的，拼
     Image.fromarray((np.clip(q, 0, 1) * 255 + .5).astype(np.uint8)).save(p + '_m.webp', quality=80, method=5)
 import sys
 if sys.argv[1:] == ['top']: walltop()  # 只切墙头
-elif sys.argv[1:2] == ['camp']: J = json.load(open(f'{OUT}/scene.json')); J['box'].pop('town', 0); J['box'].update(camp=list(BOX['camp']), yard=list(BOX['yard'])); [(town(w), os.path.exists(f'{RAW}/{w}_s.npy') and shade(w)) for w in sys.argv[2:] or CAMP]; json.dump(J, open(f'{OUT}/scene.json', 'w'), separators=(',', ':'))  # 只切营地四步和后院
+elif sys.argv[1:2] == ['camp']: J = json.load(open(f'{OUT}/scene.json')); J['box'].pop('town', 0); J['box'].update(camp=list(BOX['camp']), yard=list(BOX['yard']), west=list(BOX['west'])); [(town(w), os.path.exists(f'{RAW}/{w}_s.npy') and shade(w)) for w in sys.argv[2:] or CAMP]; json.dump(J, open(f'{OUT}/scene.json', 'w'), separators=(',', ':'))  # 只切营地四步和后院
 elif sys.argv[1:] == ['mask']: masks()  # 只切换季、积雪的遮罩（城外、城墙、菜）
 elif sys.argv[1:] == ['med']: small('med', {f'med{i}': f'med{i}' for i in range(4)}, (-216, -72, 268, 200))  # 医务室四级
 elif sys.argv[1:] == ['site']: small('site', {'site_' + n: n for n in 'scL1b scL1f scL2b scL2f scM1b scM1f scM2b scM2f grL grM beds2 beds3 beds4 shop2 shop3 lab1 lab2 farm'.split()}, (-170, -70, 230, 215))  # 脚手架、往上升的房子

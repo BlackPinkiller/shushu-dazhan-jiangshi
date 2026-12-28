@@ -238,7 +238,7 @@ export const Rats = {
     }
     return '';
   },
-  healV(r, L = this.sick()) { const site = this.quarters(r, L), lv = this.bLv(site), i = L.indexOf(r); if (!lv || i < 0 || i >= this.medN) return 1; const n = this.seated('医务室').length, per = this.topFx('医务室', 'beds') || 3; return (this.modOn('ward', site) ? 1.25 : !r.sev && this.modOn('aid', site) ? 1.45 : 1) * (r.sev && this.modOn('surgery', site) ? 1.4 : 1) * (1 + [0, .25, .5, 1, 1.4][lv] + (n ? Math.min(1, n * per / Math.max(1, Math.min(L.length, 16))) * this.units('医务室') / n * .35 : 0)) * (1 + this.sumFx('医务室', 'heal') + this.topFx('菜地', 'ward') + (this.dishK(r, 'heal') || 0) + (this.has(r, 'heal'))) * (r.sev && this.topFx('医务室', 'sur') ? 2 : 1); },
+  healV(r, L = this.sick()) { const site = this.quarters(r, L), lv = this.bLv(site), i = L.indexOf(r); if (!lv || i < 0 || i >= this.medN) return 1; const n = this.seated('医务室').length, per = this.topFx('医务室', 'beds') || 3; return (this.careNear(site,r) ? 1.2 : 1) * (this.modOn('ward', site) ? 1.25 : !r.sev && this.modOn('aid', site) ? 1.45 : 1) * (r.sev && this.modOn('surgery', site) ? 1.4 : 1) * (1 + [0, .25, .5, 1, 1.4][lv] + (n ? Math.min(1, n * per / Math.max(1, Math.min(L.length, 16))) * this.units('医务室') / n * .35 : 0)) * (1 + this.sumFx('医务室', 'heal') + this.topFx('菜地', 'ward') + (this.dishK(r, 'heal') || 0) + (this.has(r, 'heal'))) * (r.sev && this.topFx('医务室', 'sur') ? 2 : 1); },
   restN(r) { return Math.max(1, Math.ceil((r.hurt - (r.heal || 0)) / this.healV(r) - 1e-6)); },
   // 天黑：记下每个位置打了多少，预装、冷枪、备滚木
   ratNight() { this.saved = 0; this.freeLog = this.topFx('林地', 'log'); for (const s of this.slots) { s.k0 = s.kills; const f = s.K?.fx || {}; s.cold = f.cold || 0; s.pre = s.K?.lf?.pre ? 1 : 0; s.n3 = 0; if (s.r) s.r.ac = 0; } this.me.ac = 0; this.gearDay(); },
@@ -284,7 +284,10 @@ export const Rats = {
   // ---- 天亮 ----
   ratDay(won, protection = 0) {
     if (!this.enN) this.enDusk(); this.enTo(1, 1, protection); this.enF = this.enN = 0;
-    if (!won) this.holdBack(); const med = this.res.med; for (const r of this.sick()) { const v = this.healV(r); if (r.sev && med > 0 && this.bLv('med') && this.res.med >= 1) { this.res.med -= rand() < this.topFx('医务室', 'med') ? 0 : 1; r.heal = (r.heal || 0) + .5; } r.heal = (r.heal || 0) + v; if (r.heal >= r.hurt - 1e-6) this.well(r); }
+    if (!won) this.holdBack();
+    // 同一晚按同一份病床名单结算，不能让先康复的伤员把当晚的病床再算给下一只。
+    const med = this.res.med, patients = this.sick();
+    for (const r of patients) { const v = this.healV(r, patients); if (r.sev && med > 0 && this.bLv('med') && this.res.med >= 1) { this.res.med -= rand() < this.topFx('医务室', 'med') ? 0 : 1; r.heal = (r.heal || 0) + .5; } r.heal = (r.heal || 0) + v; if (r.heal >= r.hurt - 1e-6) this.well(r); }
     for (const r of this.rats) { const w = this.onWall(r); if (!r.hurt) r.hp = Math.min(100, r.hp + 45 + 60 * (this.dishK(r, 'hp') || 0) + 30 * this.topFx('伙房', 'heal')); if (r.rt && !--r.rt) { r.rt = 0; r.at = '休息'; } if (w && won) r.nights = (r.nights || 0) + 1; }
     if (won) for (const s of this.slots) if (s.r) { const k = Math.max(0, s.kills - (s.k0 ?? s.kills)); s.r.kills += k; s.k0 = s.kills; } this.shiftDay(); this.morDay(won); if (this.auto.learn) for (const r of this.rats) if (this.canLearn(r)) this.autoPick(r); this.sync();
   },

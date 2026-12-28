@@ -3,7 +3,7 @@ bash run.sh town.py yard 后院（一张，不带房子） | camp 营地（STAGE
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from things import *
 import waste as W, scrap as S
-TEST = float(os.environ.get('T', 0)); K = TEST or 2.; SPP = 24 if TEST else 80; WHAT_ = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else ['camp']; HUTS = 'camp' in WHAT_; ST_ = W.STAGE if HUTS else 0
+TEST = float(os.environ.get('T', 0)); K = TEST or 2.; SPP = 24 if TEST else 80; WHAT_ = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else ['camp']; WEST = 'west' in WHAT_; HUTS = 'camp' in WHAT_; ST_ = W.STAGE if HUTS else 0
 # 远近跟城外（land.py）用同一套：230 以内是斜投影，再往后往地平线收，东西跟着缩小（12-25 她看出来：“像是角度和远处的透视不太能对的上”，原来这边一直按近处的斜角往上铺）
 HOR = 340.; pp = lambda y: np.where(np.asarray(y, float) <= 230, 1., np.exp(-np.maximum(np.asarray(y, float) - 230, 0) * BY / (HOR - 190)))
 def bend(y): y = np.asarray(y, float); return np.where(y <= 230, 0., 190 + (HOR - 190) * (1 - pp(y)) - BY * y)
@@ -41,7 +41,7 @@ def gz0(x, y):
     x, y = np.asarray(x, float), np.asarray(y, float); e = edge(y); d = np.maximum(0, x - e); z = np.where(x < e, hz0(x, y), hz0(e, y) - d * (.36 + .5 * np.clip(d / 120, 0, 1)) + 6 * fbm(x * .021, y * .017, 0, 41) * np.clip(d / 40, 0, 1)); q = (z + 10) / 9; return np.where(x < e, z, -10 + 9 * np.log1p(np.exp(np.clip(q, -30, 30))))
 gz = lambda x, y: bend(y) + gz0(x, y) * pp(y)
 # 后院：坡顶那块平地往左接一段，菜地、伙房、鸡舍（yard.py 里摆）
-A, B = np.meshgrid(np.r_[-1500 - 1620 / 329 * np.arange(110, 0, -1), np.linspace(-1500, 120, 330)], np.r_[-330 - 750 / 149 * np.arange(90, 0, -1), np.linspace(-330, 420, 150), np.geomspace(428, 1300, 60)], indexing='ij'); g0 = Geo(); V, F = grid(A, B, gz(A, B) + (fbm(A * .03, B * .03) * 4 - 6) * pp(B)); F = F[gz0(V[:, 0], V[:, 1])[F].min(1) > -8.6]; F = F[~((V[F[:, 0], 1] < -331) & (V[F[:, 0], 0] > -470))]; g0.add(V, F, lin('#7a6c50')); g0.obj('坡', mat('土', .95, .9, .1, .4, .45, 900, .5, stretch=(1, 1, 1)))
+A, B = np.meshgrid(np.r_[-1500 - 1620 / 329 * np.arange(465 if WEST else 110, 0, -1), np.linspace(-1500, 120, 330)], np.r_[-330 - 750 / 149 * np.arange(90, 0, -1), np.linspace(-330, 420, 150), np.geomspace(428, 1300, 60)], indexing='ij'); g0 = Geo(); V, F = grid(A, B, gz(A, B) + (fbm(A * .03, B * .03) * 4 - 6) * pp(B)); F = F[gz0(V[:, 0], V[:, 1])[F].min(1) > -8.6]; F = F[~((V[F[:, 0], 1] < -331) & (V[F[:, 0], 0] > -470))]; g0.add(V, F, lin('#7a6c50')); g0.obj('坡', mat('土', .95, .9, .1, .4, .45, 900, .5, stretch=(1, 1, 1)))
 for k in range(20):
     x, y = R(-820, -190), R(-180, 330); z = float(gz(x, y)); u_ = R(1., 1.6)
     if hz0(x, y) < 400 and k % 2 == 0:
@@ -99,5 +99,6 @@ if ST_:
         with W.At2(G, (x, y, float(gz(x, y))), 1.3) as t: W.camp(W.CUR[0])
 place(G, '镇', M); QM = S.mats(); QM.update(tent=mat('篷布', .95, .55, .16, .16, grime=.42, fine=1.5), rope=mat('绳', .9, .2, .2, .2), wood2=mat('牌面', .7, .25, .12, .16, grime=.3), soil=mat('土', .97, 1., .3, .4, grime=.2, fine=1.6), grass=M['grass']); S.place(W.QQ, '废', QM); sky(.62, 2.6, (-.5, -.42, .76), .6)
 box_, nm_ = ((-1090, -160, 60, 800), f'camp{ST_}') if HUTS else ((-2100, -160, -760, 800), 'yard'); ONLY = os.environ.get('ONLY', '')      # ONLY=色 只要颜色那张，看小样用
+if WEST: box_, nm_ = (-3380, -160, -2100, 800), 'west'
 shoot(nm_, box_, K, SPP); ypass(nm_ + '_y', box_, K / 2)
 if not ONLY: normals(nm_ + '_n', box_, K / 2); season(nm_ + '_m', box_, K / 2); lightsoff(M); QM['win'].node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 6.; shoot(nm_ + '_e', box_, K / 2, SPP)

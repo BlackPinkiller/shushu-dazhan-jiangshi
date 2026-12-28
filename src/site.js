@@ -2,7 +2,7 @@
 // 盖房子要派鼠鼠去，多一只只快一点；盖到一半也能换人。位置：空地（SITE），菜地、城墙、塔不占地。有些能盖好几份（MORE），每份自己升级、自己占一块地
 import { Retrofit } from './retrofit.js';
 import { SITE } from './lot.js';
-import { optionsFor, needsCompactSite, upgradeSpot, settleCamp, occupies } from './placement.js';
+import { resolveLot, planFor, aimAt, optionsFor, needsCompactSite, upgradeSpot, settleCamp, occupies } from './placement.js';
 import { rand, rr, clamp, REST } from './base.js'; import { seasonOf, sdayOf, SPR, AUT, WIN } from './weather.js'; import { heavy } from './goods.js'; import { SEAT, moraleOf } from './rats.js'; import { nightLen } from './stage.js';
 const B = (n, pre, L, im, d, c, t, o = {}) => ({ n, pre, L, im, d, c, t, S: 'L', ...o });
 // 没有哪样按第几夜锁（12-27 她定：“应该根据已有资源来解锁”，“可以把资源需求上调, 让他卡在某些天数之后才能轻松解锁, 提前解锁需要付出的资源对于当时状态会稍微多, 再提前就资源不可能够”）。
@@ -46,7 +46,9 @@ export const mixOf = c => CROP[c].w || { [c]: 1 }, ingN = c => c === 'egg' ? '�
 // 种子是小队带回来的：农场、小镇、超市一共探索过几次就有
 export const SEEDN = { potato: 0, carrot: 0, wheat: 1, cabbage: 2, pea: 3, tomato: 5, corn: 7, shroom: 9, berry: 12, pumpkin: 16 };
 
-const near = (a, b) => a && b && Math.hypot(a.x - b.x, (a.y - b.y) * 1.6) < 460;
+// 舞台纵深做等距换算。医务室和鼠窝升满后屋檐很宽，按两座大屋的间距判邻近。
+const near = (a, b, limit = 460) => a && b && Math.hypot(a.x - b.x, (a.y - b.y) * 1.6) < limit;
+const CARE_RANGE = 650;
 const TOWN = [4, 40, 100, 150];
 export const Site = {
   ...Retrofit,
@@ -57,6 +59,30 @@ export const Site = {
   // 同一种的几份：盖好的是哪几份、各几级，加起来几级、最高几级
   kin(k) { return KIN[k].filter(q => this.bLv(q)); }, bSum(k) { return this.kin(k).reduce((a, q) => a + this.bLv(q), 0); }, bMax(k) { return this.kin(k).reduce((a, q) => Math.max(a, this.bLv(q)), 0); },
   by2(a, b) { return this.kin(b).some(q => near(this.spotOf(a), this.spotOf(q))); }, nearK(a, b) { return this.kin(a).some(q => this.by2(q, b)) ? .1 : 0; }, nearBeds(k) { return this.kin(k).some(q => this.by2(q, 'beds')); },
+  careNear(med, r) {
+    return !!near(this.spotOf(med), this.spotOf(this.quarters(r)), CARE_RANGE);
+  },
+  neighbors(k,p) {
+    const around = (type,limit) => this.kin(type).filter(b => near(p,this.spotOf(b),limit));
+    const base = baseOf(k), bonus = [];
+    if (base === 'med' || base === 'beds') {
+      const other = around(base === 'med' ? 'beds' : 'med',CARE_RANGE);
+      if (other.length) bonus.push([other,'养伤速度 +20%']);
+    }
+    if (base === 'fire' || base === 'beds') {
+      const other = around(base === 'fire' ? 'beds' : 'fire');
+      if (other.length) bonus.push([other,'篝火士气 +1']);
+    }
+    if (base === 'shop' || base === 'ammo') {
+      const other = around(base === 'shop' ? 'ammo' : 'shop');
+      if (other.length) bonus.push([other,'制造速度 +10%，每批弹药 +10%']);
+    }
+    if (base === 'shop' || base === 'beds') {
+      const other = around(base === 'shop' ? 'beds' : 'shop');
+      if (other.length) bonus.push([other,'制造速度 −8%']);
+    }
+    return bonus;
+  },
   get medN() { return 3 * this.modCount('cot') + this.kin('med').reduce((a, q) => a + [0, 2, 4, 8, 16][this.bLv(q)], 0); },
   get beds() { return 3 * this.modCount('bunk') + this.kin('beds').reduce((a, q) => a + BEDN[this.bLv(q)], 0); },
   wallMax: 12,
@@ -71,6 +97,8 @@ export const Site = {
     if (this.bLv(k) || this.upOf(k)) return [];
     return Object.keys(this.at_).filter(h => ANNEX[baseOf(h)]?.includes(k) && this.bLv(h) && !this.upOf(h) && !this.annexOf(h));
   },
+  lotPlan(k) { return planFor(this,k,BLD[k].S); },
+  aimLot(k,x,y) { return aimAt(this,k,BLD[k].S,x,y); },
   buildPlaces(k) { return optionsFor(this, k, BLD[k].S); },
   fitsAt(k, i) { return !!this.buildPlaces(k)[i]; },
   // 架子上能不能再来一座：前头几座盖好了或者正在盖
@@ -90,13 +118,14 @@ export const Site = {
     for (const s of ['工坊', '研究所', '林地', '训练场', '医务室', '伙房', '据点']) { const L = this.seated(s).sort((a, b) => this.lvOf(a, SEAT[s][1]) - this.lvOf(b, SEAT[s][1])); for (let n = L.length - this.seatCap(s), i = 0; i < n; i++) this.free(L[i]); } this.sync(); return g; },
   // 开工：第一级要说摆在哪；L 派谁去，至少一只（12-27 她说“没鼠建造不了东西, 至少需要一只鼠”）；盖到一半一只都不剩就停着
   build(k, i, L = []) { const w = this.upWhy(k) || (L.some(id => { const r = this.ratOf(id); return r && !r.hurt && !r.out && !r.rt; }) ? '' : '需要至少 1 只鼠鼠'); if (w) return w; const n = this.nextOf(k), D = BLD[k]; let compact = false; if (D && !D.fix) {
+      if (this.bLv(k) && i != null && typeof i !== 'number') return '已建造';
       if (!this.bLv(k) && typeof i === 'string') {
         if (!this.annexHosts(k).includes(i)) return '无法扩建';
         this.attached[k] = i;
       } else if (!this.bLv(k)) {
-        const p = this.buildPlaces(k)[i];
-        if (!p) return '无法放置';
-        this.at_[k] = i; this.lotXY[i] = p;
+        const lot = resolveLot(this,k,D.S,i);
+        if (!lot) return '此处无法建造';
+        this.at_[k] = lot.id; this.lotXY[lot.id] = lot.p; compact = lot.compact;
       } else if (this.at_[k] !== undefined) {
         const p = upgradeSpot(this, k);
         compact = needsCompactSite(this, k, p);
@@ -118,7 +147,16 @@ export const Site = {
   // 取消：还没盖好的退八成
   upDrop(k) { const i = this.ups.findIndex(u => u.k === k); if (i < 0) return; const u = this.ups.splice(i, 1)[0]; for (const q in u.c) this.add1(q, u.c[q] * .8 * (.2 + .8 * u.left / u.w)); for (const id of u.cr) this.offSite(this.ratOf(id)); if (BLD[k] && !this.bLv(k)) { delete this.lotXY[this.at_[k]]; delete this.at_[k]; delete this.attached[k]; } this.sync(); },
   // 挪地方：盖好的可以搬
-  move(k, i) { if (this.upOf(this.annexOf(k)) || !this.bLv(k) || this.upOf(k) || !this.fitsAt(k, i)) return false; const p = this.buildPlaces(k)[i]; delete this.attached[k]; delete this.lotXY[this.at_[k]]; this.at_[k] = i; this.lotXY[i] = p; return true; },
+  move(k, i) {
+    if (!BLD[k] || BLD[k].fix || this.upOf(this.annexOf(k)) || !this.bLv(k) || this.upOf(k)) return false;
+    const lot = resolveLot(this,k,BLD[k].S,i);
+    if (!lot) return false;
+    delete this.attached[k];
+    delete this.lotXY[this.at_[k]];
+    this.at_[k] = lot.id;
+    this.lotXY[lot.id] = lot.p;
+    return true;
+  },
   // ---- 木料 ----
   // 平时自己就有一份（12-27 她说“木头也别让手动点击了, 自动好了”）：头三小时多给一点，那时候还没几只鼠砍树；派了鼠去林地再往上加
   get woodBase() { return .1 * (!this.bLv('shop') ? 1 : 1 + .25 * this.me.lv) + .25 * this.woodYoung; }, get woodYoung() { return clamp(1 - (this.hourN - 1) / 3); },

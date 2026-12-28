@@ -55,7 +55,7 @@ export class Life {
     const [x,y] = this.by('fire',a,b);
     const act = r.core ? one(['eat','look','idle']) : one(['warm','eat','read','look','play']);
     f.sp = [x,y,i < 2 ? 6 : 0,dir,act];
-    f.home = this.sim.at_.fire;
+    f.home = this.sim.spotOf('fire');
     f.index = i;
     if (now || Math.hypot(x-f.x,y-f.y) < 4) { f.x = x; f.y = y; f.q = []; this.sit(f); }
     else f.q = route(f.x, f.y, x, y);
@@ -101,7 +101,7 @@ export class Life {
   }
   step(dt, on) {
     if (!on) { this.off = 1; return; } const W = this.who(), M = new Map(W.map(q => [q[0].id, q])), first = this.off || !this.L.length, night = this.sim.phase !== 'day'; if (this.off) this.L.length = 0; this.off = 0; if (night !== this.nt) { this.nt = night; for (const f of this.L) if (!f.q.length && f.role !== '工地') f.t = Math.min(f.t, rr(.5, 9)); }
-    for (let i = this.L.length - 1; i >= 0; i--) if (!M.has(this.L[i].id)) this.L.splice(i, 1); for (const [r, role] of W) { let f = this.L.find(f => f.id === r.id); if (!f) { f = { id: r.id, r, role, sd: R(), dir: 1, q: [], wk: 0, act: 'idle', up: 0 }; if (!first) [f.x, f.y] = toW(1590, 330); this.next(f, r, first || role === '访客'); if (first) f.t *= R(); this.L.push(f); } else if (f.role !== role || role === '访客' && (f.home !== this.sim.at_.fire || f.index !== this.sim.guests.indexOf(r)) || role === '工地' && (!f.u || !f.u.cr.includes(f.id) || f.u.cr.indexOf(f.id) !== f.ix)) { const arrived = f.role === '访客' && role === '访客'; f.role = role; f.u = null; this.next(f, r, arrived && f.home !== this.sim.at_.fire); } }
+    for (let i = this.L.length - 1; i >= 0; i--) if (!M.has(this.L[i].id)) this.L.splice(i, 1); for (const [r, role] of W) { let f = this.L.find(f => f.id === r.id); if (!f) { f = { id: r.id, r, role, sd: R(), dir: 1, q: [], wk: 0, act: 'idle', up: 0 }; if (!first) [f.x, f.y] = toW(1590, 330); this.next(f, r, first || role === '访客'); if (first) f.t *= R(); this.L.push(f); } else if (f.role !== role || role === '访客' && (f.home !== this.sim.spotOf('fire') || f.index !== this.sim.guests.indexOf(r)) || role === '工地' && (!f.u || !f.u.cr.includes(f.id) || f.u.cr.indexOf(f.id) !== f.ix)) { const arrived = f.role === '访客' && role === '访客'; f.role = role; f.u = null; this.next(f, r, arrived && f.home !== this.sim.spotOf('fire')); } }
     this.kids(dt); for (const f of this.L) { if (f.q.length) this.walk(f, dt); else if (f.role === '工地' && f.u) this.work(f, dt); else { f.wk += dt; if ((f.t -= dt) <= 0) this.next(f, M.get(f.id)[0], 0); } }
   }
   walk(f, dt) { const [x, y] = f.q[0]; if (x === 'box' || x === 'drop') { f.box = x === 'box' ? 1 : 0; f.q.shift(); if (!f.q.length) this.sit(f); return; } const a = x - f.x, b = y - f.y, d = Math.hypot(a, b), st = (f.box ? 58 : f.u ? 84 + (f.haul ? 0 : Math.min(120, d * .55)) : 66) * dt;        // 去工地是跑过去的，离得远跑得快

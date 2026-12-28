@@ -33,7 +33,7 @@ export class Scene {
     const F = this.m.flee.path, g = F[F.length - 1], P = this.blown ? [g, [690, 105], [1500, 101]] : [...F].reverse(), L = out ? P : [...P].reverse(), era = Math.min(3, 1 + (sim.siN > 9) + (sim.siN > 18)); s.ids.forEach((id, j) => { const r = sim.ratOf(id), two = j % 2, gap = 25, c = r ? clsOf(sim.gid(r)) : ''; this.sq.push({ out, path: L, d: -(j >> 0) * gap - (j > 4 ? 26 : 0) - 6, k: (two ? -7 : 6), kx: rr(-3, 3), ph: Math.random(), f: `x.sq${era}${c === 'smg' || c === 'shot' ? 's' : c === 'lmg' ? 'm' : c === 'gren' ? 'g' : 'r'}`, w: r ? r.coat : 3, sp: out ? 78 : 118, bag: !out }); });
   }
   sqGo(dt, spd) { for (let i = this.sq.length - 1; i >= 0; i--) { const r = this.sq[i], P = r.path, c = depS(r.y ?? P[0][1]); r.d += r.sp * dt * (.35 + .65 * c); let d = Math.max(0, r.d), k = 0; for (; k < P.length - 1; k++) { const [a, b] = [P[k], P[k + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d < l) { r.x = lerp(a[0], b[0], d / l) + r.kx * c; r.y = lerp(a[1], b[1], d / l) + r.k * c; r.left = b[0] < a[0] - 1; r.a = r.d < 0 ? 0 : Math.min(1, k ? 1 : (r.d + 3) / 22, k === P.length - 2 ? (l - d) / 18 : 1); break; } d -= l; } if (k === P.length - 1) this.sq.splice(i, 1); else r.ph += r.sp * dt / 34; } }
-  box(n, dy = 0) { const b = this.J.box[n]; return [(b[0] + b[2]) / 2 - (n === 'camp' || n === 'yard' ? 146 : 0), (b[1] + b[3]) / 2 + dy, b[2] - b[0], b[3] - b[1]]; }
+  box(n, dy = 0) { const b = this.J.box[n]; return [(b[0] + b[2]) / 2 - (n === 'camp' || n === 'yard' || n === 'west' ? 146 : 0), (b[1] + b[3]) / 2 + dy, b[2] - b[0], b[3] - b[1]]; }
   rc(r, dx = 0) { return [(r[0] + r[2]) / 2 + dx, (r[1] + r[3]) / 2, r[2] - r[0], r[3] - r[1]]; }
   // 一条横着的地：下沿、上沿各挪各的，中间斜着拉过去（m 每高一单位多挪几成，y0 从哪儿起，k0 那儿挪几成）
   slant(uv, r, y0, k0, m, c, a = 1) { const w = this.rc(r), sk = m * this.off; w[0] += this.off * (k0 + m * (w[1] - y0)); this.R.spr(uv, ...w, 0, c[0], c[1], c[2], a, 0, false, sk); }
@@ -91,10 +91,15 @@ export class Scene {
     for (const r of this.sq) { if (!(r.a > 0)) continue; const f = rats.f[r.f + (((r.ph % 1) * 8) | 0)]; if (!f) continue; const [ox, oy, w, h] = f.o, c = depS(r.y), fl = r.left, x = r.x + lag(r.y) * this.off; L.push({ x, y: r.y, c, a: r.a, q: [f, x + (w / 2 - ox) * c * (fl ? -1 : 1), r.y + (oy - h / 2) * c, w * c, h * c, 0, 1.12, 1.12, 1.12, r.a, .04, fl, 0, r.w] }); } return L; }
   // 墙后的废土营地，四步长大（12-26 她要的：“后面城镇换成废土风的营地”），用到哪一步装哪一步的图；镜头往左挪了才画后院（菜地、伙房、鸡舍）
   // 后院在的时候，营地那张从左边裁掉五十格：那一条后院的图里也有，留着的话没开田也露着半辆推车
+  // 同一块坡面分开拍摄。颜色、阴影和夜间遮光始终使用同一组地块。
+  grounds(C) {
+    if (!this.yard) return ['camp'];
+    return C[0] - 1/C[2] < this.J.box.yard[0] - 146 ? ['west','yard','camp'] : ['yard','camp'];
+  }
   tb(n) { const [x, y, w, h] = this.box(n), c = n === 'camp' && this.yard ? 52 : 0; return [[c / w, 0, 1, 1], x + c / 2, y, w - c, h]; }
   // 小营地升级（was：换下来的那套图，k 融到几成）：新图叠在旧图上慢慢显出来，影子和灯先暗下去再亮起来
   half(n, q) { const w = n === 'camp' && this.was; return w ? [w.k < .5 ? w.t[q] : this.T[n + q], Math.abs(1 - 2 * w.k)] : [this.T[n + q], 1]; }
-  town(C, fogc, ground) { const R = this.R; for (const n of this.yard ? ['yard', 'camp'] : ['camp']) { const w = n === 'camp' && this.was; if (w) { R.spr(...this.tb(n), 0, .94, .94, .96); R.flush(w.t[''], C, fogc, w.t._n); } R.spr(...this.tb(n), 0, .94, .94, .96, w ? w.k : 1); R.flush(this.T[n], C, fogc, this.T[n + '_n']); const [s, v] = this.half(n, '_s'); R.spr(...this.tb(n), 0, ...this.sw.map(q => q * v), 0); R.flush(s, C, fogc); if (n === 'yard') ground(this.sw); } }
+  town(C, fogc, ground) { const R = this.R; for (const n of this.grounds(C)) { const w = n === 'camp' && this.was; if (w) { R.spr(...this.tb(n), 0, .94, .94, .96); R.flush(w.t[''], C, fogc, w.t._n); } R.spr(...this.tb(n), 0, .94, .94, .96, w ? w.k : 1); R.flush(this.T[n], C, fogc, this.T[n + '_n']); const [s, v] = this.half(n, '_s'); R.spr(...this.tb(n), 0, ...this.sw.map(q => q * v), 0); R.flush(s, C, fogc); if (n === 'yard') ground(this.sw); } }
   wall(C, fogc, H) { const R = this.R, S = R.spr, U = [0, 0, 1, 1]; S(U, ...this.box('wall_face')); R.flush(this.T.wall_face, C, fogc, this.T.wall_face_n, H); S(U, ...this.box('wall_face'), 0, ...this.sw, 0); R.flush(this.T.wall_face_s, C, fogc, this.T.wall_face_n, H); S(U, ...this.box('wall_top', H)); R.flush(this.T.wall_top, C, fogc, this.T.wall_top_n); S(U, ...this.box('wall_top', H), 0, ...this.sw, 0); R.flush(this.T.wall_top_s, C, fogc); }
   // 自己发光的：窗户、火
   glow(C, fogc, H, nl, X, tZ, time) {
@@ -106,7 +111,7 @@ export class Scene {
     for (const r of this.ref) if (r.lan && r.a > 0) { const c = depS(r.y), x = r.x + lag(r.y) * this.off; S(X.glow, x - 7 * c, r.y + 17 * c, 30 * c, 30 * c, 0, .8 * nl * r.a, .5 * nl * r.a, .2 * nl * r.a); S(X.soft, x - 7 * c, r.y + 17 * c, 4.4 * c, 6 * c, 0, r.a, .8 * r.a, .5 * r.a); }
     R.flush(tZ, C, fogc);
     // 营地、城墙挡住后面的亮光，再加上它们自己的灯
-    R.add(0); for (const n of this.yard ? ['yard', 'camp'] : ['camp']) { S(...this.tb(n), 0, 0, 0, 0); R.flush(T[n], C, fogc); } R.add(1); for (const n of this.yard ? ['yard', 'camp'] : ['camp']) { const [e, v] = this.half(n, '_e'), q = nl * .95 * v; S(...this.tb(n), 0, q, q, q); R.flush(e, C, fogc); }
+    R.add(0); for (const n of this.grounds(C)) { S(...this.tb(n), 0, 0, 0, 0); R.flush(T[n], C, fogc); } R.add(1); for (const n of this.grounds(C)) { const [e, v] = this.half(n, '_e'), q = nl * .95 * v; S(...this.tb(n), 0, q, q, q); R.flush(e, C, fogc); }
     for (const A of new Set(this.lit.map(q => q[0].A))) { const L = this.lit.filter(q => q[0].A === A), dr = k => { for (const [f, x, y] of L) { const [ox, oy, w, h] = f.o; S(f, x + w / 2 - ox, y + oy - h / 2, w, h, 0, k, k, k); } }; R.add(0); dr(0); R.flush(A.t, C, fogc); R.add(1); dr(nl); R.flush(A.e, C, fogc); }
     if (this.posts && nl > .02) { R.add(1); for (const p of this.posts) if (p.on && !p.hid) { const v = nl * p.on; S(X.glow, p.bx, p.by, 54, 54, 0, .5 * v, .33 * v, .16 * v); const q = p.bg ? 7 : 9; S(X.soft, p.bx, p.by, q, q, 0, 1.1 * v, .92 * v, .62 * v); } R.flush(tZ, C, fogc); }
     for (const [x, y] of this.hearths || []) { const dk = .5 + .5 * nl; R.add(1); S(X.glow, x, y + 8, 96, 70, 0, .34 * dk, .13 * dk, .03 * dk); for (let k = 0; k < 3; k++) { const e = rnd(k * 7 + 3), s = (.36 + .2 * e) * (.9 + .16 * Math.sin(time * (5 + 3 * e) + k * 2)); S(X.flame[((time * 12 + k * 2.7) % 8) | 0], x + (k - 1) * 5, y + 6 + 17 * s, 26 * s, 48 * s, 0, .5 * dk, .36 * dk, .25 * dk, 1, 0, k & 1); } R.flush(tZ, C, fogc); }

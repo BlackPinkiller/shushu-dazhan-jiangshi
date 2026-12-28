@@ -24,6 +24,7 @@ export const Road = {
       if (dir === coast) return; // 吃掉换场后同一次滚动的惯性
       coast = 0;
       const camp = scene === 'camp';
+      if (camp && G.campWheel?.(d)) { sum = 0; return; }
       if (!camp) tgt = clamp(tgt + d * G.cam.u * WHEEL, 0, this.max);
       if (camp ? d < 0 : d > 0 || tgt > this.home + 1) { sum = 0; return; }
       sum += Math.abs(d) >= 30 ? 100 : Math.abs(d);

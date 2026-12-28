@@ -26,17 +26,6 @@ export const TUT = [
   [step('9.3',{ ...G('补充一批弹药', s => +(s.milestones.ammo || s.res.ammo >= 400),1,'shop'), supply:true }), step('9.0',bl('board'))],
   [step('9.2',{ ...G('学会首个技能', s => +[s.me,...s.rats].some(r => r.sk.length || Object.values(r.learned || {}).some(sk => sk.length)),1,'rats'), learn:1 }), step('9.1',wall(3))]
 ];
-const story = [
-  null, s => s.guests.some(r => r.core === 'ny') ? '点点认出了火边的奶油。' : '',
-  () => '伐木队在路旁找到了一辆废卡车。', () => '机枪的枪架还在，机匣锈死了。',
-  s => s.milestones.manned ? '壕沟前的路终于清出来了。锅里还剩多少？' : '机匣修好了。把枪架上城墙。',
-  () => '卡车上有半张地图。村子旁边写着一个频率。',
-  s => s.tripN ? '' : '电台收到村里的呼叫，断断续续，听不清人数。',
-  s => s.sick().length ? '有鼠鼠受伤了，先把病床腾出来。' : s.sqs.some(q=>q.st === 'out') ? '小队已经出发，仓库得留出地方。' : '',
-  () => '机枪压得住远处的尸群，墙根留给步枪手。',
-  s => s.res.ammo < 200 ? '机枪的弹带见底了。工坊还能赶一批。' : '子弹还够。让老兵轮流去训练场带带新人。',
-  () => '塔上又多了一道刻痕。该给守墙的老手挑个拿手本事了。'
-];
 // 后面的一串：没做完的头三样摆在单子上，做完一样补一样，先做哪样都行，一样卡住不耽误别的
 export const FREE = [
   rats(10), gun(1, '获得迫击炮', cl('mort'), 'map'), G('研究 1 种特殊弹药', s => Object.keys(s.amk).length, 1, 'lab'), bl('beds', 2), trip(4), bl('shop', 2), gun(4, '拥有轻武器', id => !heavy(id)), bl('farm', 2), gun(1, '获得防空武器', cl('aa'), 'map'), wall(4), lv(3, 3), G('获得支援武器', s => Object.keys(s.sup).length, 1, 'map'),
@@ -63,9 +52,8 @@ export const Goal = {
     }
     for (const g of this.goals) if (g.ok && !this.gdone[g.id]) { this.gdone[g.id] = 1; const h = this.hourN; this.add1('part', Math.round(3 + 5 * h ** .8)); this.add1('wood', Math.round(6 + 5 * h ** .7)); this.emit('goal', { n: g.t }); }
     const next = this.tutN;
-    if (stage !== next && story[next] && !TUT[next].every(g => g.now(this) >= g.need)) {
-      const line = story[next](this);
-      if (line) this.emit('chapter', { line });
+    if (stage !== next && next >= 0 && !TUT[next].every(g => g.now(this) >= g.need)) {
+      this.emit('chapter', { stage:next });
     }
     this.opened();
   },

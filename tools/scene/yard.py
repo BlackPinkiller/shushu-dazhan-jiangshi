@@ -88,4 +88,28 @@ tb(G['wood'], np.c_[-2052 + 104 * s_, np.full(10, 54.), Z + 60 - 14 * s_ * (1 - 
 for u0, w, h, c in ((.05, 22, 34, '#c4bda9'), (.29, 23, 36, '#bdb6a4'), (.55, 7, 26, '#cfc8b6'), (.64, 5, 30, '#c9c2b0'), (.73, 21, 33, '#b9b2a0')): A1, B1 = np.meshgrid(np.linspace(0, 1, 12), np.linspace(0, 1, 12), indexing='ij'); V, F = grid(-2052 + 104 * u0 + A1 * w, 53.4 + np.sin(A1 * 7 + u0 * 9) * (.5 + 1.3 * B1), Z + 59 - 14 * u0 * (1 - u0) - B1 * h - np.sin(A1 * math.pi) * .8); G['leaf'].add(V, F, lin(c))
 n = 5200; P = np.c_[yr.uniform(-2420, -1960, n), -640 + 1100 * yr.random(n)]; p_ = pp(P[:, 1]); blades(G['grass'], np.c_[P, gy(P[:, 0], P[:, 1]) - 1], yr.uniform(5, 13, n) * p_, .55 * p_ ** .6, ['#5d6236', '#6f6d3c', '#7d7446', '#4c5530', '#767a42'], r=yr)
 for i in range(34): x, y = yq(-2260, -1700), yq(130, 420) if i % 4 else yq(-600, -300); p = float(pp(y)); s0 = yq(5, 12) * p; V, F = stone((s0 * 1.3, s0 * 1.2, s0), 1., 4, .24, i); (G['leaf'] if i % 3 else G['stone']).add(V + (x, y, float(gy(x, y)) + s0 * .3), F, lin(['#8d877b', '#6a7446', '#5f693f'][i % 3]) * yq(.85, 1.15))
+if WEST:
+    # 围栏顺着坡顶往西延伸，入口留在两段短栅栏之间。可建区域只铺草石。
+    yr = np.random.default_rng(1524)
+    for x in np.arange(-3536,-2294,27):
+        if -2900 < x < -2830: continue
+        y = 128 + 10 * math.sin(x * .011)
+        z = float(gy(x, y))
+        pl((x,y,z-4),(x+yq(-1,1),y,z+yq(25,29)),3.6,3.6,None,(1,0,0))
+        for h in (11,21):
+            if yr.random() < .95:
+                pl((x-1,y-2,z+h),(x+28,126+10*math.sin((x+27)*.011),float(gy(x+27,y))+h+yq(-1,1)),4.4,1.6,None,(0,1,0))
+    for j in range(21):
+        x, y = yq(-3650,-2300), yq(155,420)
+        with At(G, (x,y,float(gy(x,y))-2), yq(.82,1.55)*float(pp(y))) as t:
+            tree(t, 110, sd=2400+j, leaves=1600, spread=.47)
+    n = 21500
+    P = np.c_[yr.uniform(-3770,-2420,n),yr.uniform(-760,480,n)]
+    p_ = pp(P[:,1])
+    blades(G['grass'], np.c_[P,gy(P[:,0],P[:,1])-1],yr.uniform(5,13,n)*p_,.55*p_**.6,['#5d6236','#6f6d3c','#7d7446','#4c5530','#767a42'],r=yr)
+    for j in range(96):
+        x, y = yq(-3480,-2260), yq(-650,230)
+        s0 = yq(3,10) * float(pp(y))
+        V,F = stone((s0*1.3,s0*1.2,s0),1.,4,.24,j)
+        G['stone'].add(V+(x,y,float(gy(x,y))+s0*.28),F,lin(['#8d877b','#6a7446','#5f693f'][j%3])*yq(.85,1.12))
 S.place(Q, '院', QM)

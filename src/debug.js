@@ -8,7 +8,7 @@ const act = fn => () => { bak(); fn(); refresh(); api.save(); };
 const btn = (t, fn, c = '') => { const b = el('button', c, t); b.onclick = fn; return b; };
 const row = (name, ...L) => { const r = el('div', 'dr'); r.append(el('b', '', name), ...L); return r; };
 const night = n => { S.boss = null; S.bossQ.length = 0; S.bossK = 0; S.night = clamp(n | 0, 1, 999); S.setNight(); S.toDay(false); };
-const made = k => { const L = BLD[k].L.length; if (S.at_[k] === undefined && !BLD[k].fix) { for (let i = 0; i < SITE.length; i++) if (S.fitsAt(k, i)) { S.at_[k] = i; break; } if (S.at_[k] === undefined) return; } S.b[k] = L; };
+const made = k => { const L = BLD[k].L.length; if (S.at_[k] === undefined && !BLD[k].fix) { const p = S.buildPlaces(k); for (let i = 0; i < SITE.length; i++) if (p[i]) { S.at_[k] = i; S.lotXY[i] = p[i]; break; } if (S.at_[k] === undefined) return; } S.b[k] = L; };
 const need = () => { if (S.phase !== 'night') S.startNight(); };
 export const Debug = {
   get on() { return !!box; },
