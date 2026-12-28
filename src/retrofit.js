@@ -1,7 +1,7 @@
 // 槽位和互斥组都属于一座建筑，移动时沿用建筑键。
 const pair = (lv, a, b) => ({ lv, options: [a, b].map(([id, n, d]) => ({ id, n, d })) });
 export const PLANS = {
-  fire: [pair(1, ['awning','避雨棚','多留 1 位访客'], ['stove','引路灯','路过的访客抵达速度 +15%'])],
+  fire: [pair(1, ['awning','避雨棚','多留 1 位访客'], ['stove','引路灯','访客更容易找到营地'])],
   radio: [
     pair(1, ['listen','监听台','途中遇袭 −30%，伏击减半'], ['freight','货运频道','搜索物资收益 +15%']),
     pair(2, ['beacon','返航信标','撤退时物资损失率降低 40%'], ['survey','测绘天线','50% 概率多得 1 点熟悉度'])],
@@ -48,17 +48,16 @@ export const Retrofit = {
     return sites.at(-1) || null;
   },
   modCount(id) { return this.kin(lookup[id].k).filter(k => this.modOn(id, k)).length; },
-  modPrice(id, k = lookup[id].k) {
-    const p = lookup[id], mult = this.mods[k]?.[p.i] ? 2 : 1;
-    return { wood: [18,90,280][p.i] * mult, part: [6,42,170][p.i] * mult };
+  modPrice(id) {
+    const p = lookup[id];
+    return { wood: [18,90,280][p.i], part: [6,42,170][p.i] };
   },
   modWhy(id, k = lookup[id]?.k) {
     const p = lookup[id];
     if (!p || k?.split('_')[0] !== p.k || this.bLv(k) < p.lv) return '等级不足';
     if (this.upOf(k)) return '施工中';
     if (this.modOn(id, k)) return '已安装';
-    if (p.k === 'beds' && p.i === 0 && this.modOn('bunk', k) && this.beds - 3 < this.rats.length) return '床位不足';
-    if (this.modOn('belt', k) && p.i === 1 && this.seated('工坊').length > this.seatCap('工坊') - 2) return '需空出 2 个工位';
+    if (this.mods[k]?.[p.i]) return '已定型';
     if (this.phase !== 'day' || this.dusk) return '白天改造';
     return this.can(this.modPrice(id, k)) ? '' : '材料不足';
   },

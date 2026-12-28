@@ -71,7 +71,7 @@ export class Sim {
   dayOf() { return Math.max(24, nightLen(this.hourN) - nightPlan(this.night).T - 7) + (this.night === 2 ? 20 : 0); }        // 头一个白天长一点，头一回进营地
   // 打得比计划慢就追一把：同一夜丢了两次，研究、练级快四分之一
   // 敲守夜钟：提前入夜
-  ring() { if (this.phase !== 'day' || this.pt > this.dayLen - 6) return false; this.pt = this.dayLen - 5; this.emit('ring', {}); return true; }
+  ring() { if (this.truckT > 0 || this.phase !== 'day' || this.pt > this.dayLen - 6) return false; this.pt = this.dayLen - 5; this.emit('ring', {}); return true; }
 
   // ---------- 丧尸 ----------
   get toughN() { return 1 + TU.tough[1] * Math.max(0, this.lv - TU.tough[0]); }

@@ -53,6 +53,13 @@ export const Talk = {
       pending = null;
     }
     if (!current) {
+      const leaving=S.guests.find(r=>r.stay===1 && !r.saidBye);
+      if (leaving) {
+        const text = leaving.core ? '明早得上路啦。下回见，点点。' : leaving.tr.includes('glut') ? '明早就走了。能再来碗汤吗？' : '谢啦，借我烤了几晚火。明早我就走。';
+        current={lines:[{id:leaving.id,text}],farewell:true};
+      }
+    }
+    if (!current) {
       if ((gap -= dt)>0) return;
       current = ambient(headAt);
       gap = current ? (cur==='night' ? 14 : 19) + Math.random()*9 : 3;
@@ -61,13 +68,14 @@ export const Talk = {
     const line = current.lines[0], r = R(line.id);
     const p = available(r) && locate(r,headAt);
     const close = p && safe(p);
-    if (!available(r) || current.view && (cur!==current.view || !close || current.battle && !S.alive)) {
+    if (!available(r) || current.farewell && !S.visitor(line.id) || current.view && (cur!==current.view || !close || current.battle && !S.alive)) {
       current = null;
       hide();
       return;
     }
     if (!box) { box = el('div','ratTalk'); st.append(box); }
     if (current.left == null) {
+      if (current.farewell) r.saidBye=true;
       current.left = current.battle ? 2.6 : 3.3 + .04*line.text.length;
       box.innerHTML = '<span>'+face(r.id)+'<b></b></span><p></p>';
       $('b',box).textContent = r.n;
@@ -77,8 +85,8 @@ export const Talk = {
     }
     box.hidden = false;
     box.classList.toggle('relay',!close);
-    box.style.left = (close ? clamp(p[0],166-OX,1434+OX) : 800)+'px';
-    box.style.top = (close ? p[1] : 776+OY)+'px';
+    box.style.left = (close ? clamp(p[0],178-OX,1422+OX) : 800)+'px';
+    box.style.top = (close ? p[1] : 722+OY)+'px';
     if ((current.left -= dt)<=0) {
       hide();
       current.lines.shift();

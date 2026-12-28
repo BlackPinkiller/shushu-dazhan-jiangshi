@@ -1,6 +1,6 @@
-import { namePlate, $, $$, S, G, put, bdAt, bdOff, bodyOf, im, face, costs, toast, refresh, hintOff, tim } from './uikit.js';
+import { namePlate, $, $$, S, G, PG, put, bdAt, bdOff, bodyOf, im, face, costs, toast, refresh, hintOff, tim } from './uikit.js';
 import { TEMP } from './rats.js';
-import { baseOf, BLD } from './site.js';
+import { baseOf, BLD, ANNEX } from './site.js';
 import { PLANS } from './retrofit.js';
 import { gradeEffect } from './visitors.js';
 import { snd } from './audio.js';
@@ -30,28 +30,37 @@ const icons = {
 };
 const headers = { shop: ['工作台', '车间', '专线'], radio: ['通讯', '导航'], beds: ['铺位', '值夜'], saw: ['工具', '工棚'], farm: ['耕作', '季节'], med: ['门诊', '住院'], lab: ['设备', '协作'], depot: ['储藏', '货架'] };
 const sockets = { shop: ['i_vise','i_hammer','g_gew98'], radio: ['s_radio','i_comp'], beds: ['s_beds','i_tags'], saw: ['i_hammer','s_saw'], farm: ['i_seeds','f_carrot'], med: ['i_med','s_med0'], lab: ['i_vise','i_book'], depot: ['i_barrow','i_abox'] };
-export function improvements(k, back, index, swap = false) {
+export function improvements(k, back, index) {
   let selected = '';
-  const kind = baseOf(k), plans = PLANS[kind], lv = S.bLv(k);
-  const installed = i => plans[i].options.find(o => S.modOn(o.id, k));
+  const kind = baseOf(k), plans = [...PLANS[kind]], lv = S.bLv(k);
+  const child = S.annexOf(k), lock = S.annexPlan[k];
+  if (ANNEX[kind] && !S.attached[k]) {
+    const keys = child ? [child] : lock ? [lock] : ANNEX[kind];
+    plans.push({lv:1, annex:true, options:keys.map(id=>({
+      id,n:BLD[id].n, d:BLD[id].d[Math.max(0,S.bLv(id)-1)], icon:BLD[id].im[Math.max(0,S.bLv(id)-1)],
+      why:child ? '' : S.bLv(id) ? '已建造' : S.upOf(id) ? '正在建造' : S.preOf(id) ? '需要'+S.preOf(id) : ''
+    }))});
+  }
+  const installed = i => plans[i].options.find(o => plans[i].annex ? child === o.id : S.modOn(o.id,k));
   const first = plans.findIndex((p,i) => p.lv <= lv && !installed(i));
   const active = index ?? Math.max(0, first), slot = plans[active], chosen = installed(active);
   const item = BLD[k].im[lv - 1] || 's_farm';
   const n = plans.length;
   const nodes = plans.map((p,i) => {
     const mod = installed(i), locked = p.lv > lv;
-    const icon = locked ? 'c_lock' : mod ? icons[mod.id] : sockets[kind]?.[i] || 'i_hammer';
-    const title = mod?.n || headers[kind]?.[i] || '改造位';
+    const icon = p.annex ? mod?.icon || 'i_hammer' : locked ? 'c_lock' : mod ? icons[mod.id] : sockets[kind]?.[i] || 'i_hammer';
+    const title = p.annex ? '扩建' : mod?.n || headers[kind]?.[i] || '改造位';
     return `<button class="socket ${active === i ? 'current' : ''} ${locked ? 'sealed' : ''}" data-node="${i}">
       <span>${im(icon)}</span><b>${title}</b>${locked ? '<small>' + p.lv + ' 级</small>' : ''}
     </button>`;
   }).join('');
-  const locked = slot.lv > lv, fitted = chosen && !swap, price = S.modPrice(slot.options[0].id,k);
+  const locked = slot.lv > lv, fitted = !!chosen, price = slot.annex ? null : S.modPrice(slot.options[0].id);
   const choices = slot.options.filter(o => !fitted || o === chosen);
-  const papers = choices.map(o => `<button class="proposal ${o === chosen ? 'stamped' : ''} ${o.id === selected ? 'picked' : ''}" data-fit="${o.id}" aria-pressed="${o.id === selected}" ${locked || fitted ? 'disabled' : ''}>
-    ${im(icons[o.id])}<span><b>${o.n}</b><em>${o.d}</em></span></button>`).join('');
+  const papers = choices.map(o => `<button class="proposal ${o === chosen ? 'stamped' : ''} ${o.id === selected ? 'picked' : ''}" data-fit="${o.id}" aria-pressed="${o.id === selected}" ${locked || fitted || o.why ? 'disabled' : ''}>
+    ${im(o.icon || icons[o.id])}<span><b>${o.n}</b><em>${o.why || o.d}</em></span></button>`).join('');
+  const spacing = n>3 ? 50 : 66;
   const lines = plans.map((p,i) => {
-    const y = 105 + (i - (n - 1) / 2) * 66;
+    const y = 105 + (i - (n - 1) / 2) * spacing;
     const edge = kind === 'radio' ? 230 : 289;
     return `<path d="M${edge} 105 H358 L395 ${y} H452" class="${active === i ? 'active' : ''}"/>`;
   }).join('');
@@ -60,29 +69,34 @@ export function improvements(k, back, index, swap = false) {
     <div class="refit">
       <div class="drawing">
         <svg viewBox="0 0 690 210">${lines}<circle cx="${kind === 'radio' ? 230 : 289}" cy="105" r="5"/></svg>
-        ${im(item,'structure')}<div class="sockets">${nodes}</div>
+        ${im(item,'structure')}<div class="sockets ${n>3?'four':''}">${nodes}</div>
       </div>
-      <div class="plans ${fitted ? 'single' : ''}">${papers}</div>
-      <div class="contract">${locked ? '<span>' + slot.lv + ' 级开放</span>' : fitted ? '<button class="b2 change">改装</button>' :
-        `<div class="cost">${costs(price)}</div>${swap ? '<button class="lnk change">取消</button>' : ''}<button class="btn apply" disabled>${swap ? '更换' : '安装'}</button>`}</div>
+      <div class="plans ${choices.length===1 ? 'single' : ''}">${papers}</div>
+      <div class="contract">${locked ? '<span>' + slot.lv + ' 级开放</span>' : fitted ?
+        slot.annex ? '<button class="b2 inspect">'+(S.upOf(child)?'查看工地':'查看附房')+'</button>' : '<span>已安装</span>' :
+        `<div class="cost">${price ? costs(price) : ''}</div><button class="btn apply" disabled>${slot.annex?'扩建':'安装'}</button>`}</div>
     </div>`);
   $('.return', bd).onclick = back;
   for (const b of $$('[data-node]', bd)) b.onclick = () => improvements(k,back,+b.dataset.node);
-  const change = $('.change',bd);
-  if (change) change.onclick = () => improvements(k,back,active,!swap);
+  const inspect = $('.inspect',bd);
+  if (inspect) inspect.onclick = () => PG.camp.info(child);
   const apply = $('.apply', bd);
   if (!apply) return;
   for (const b of $$('[data-fit]',bd)) b.onclick = () => {
-    if (b.dataset.fit === chosen?.id) return improvements(k,back,active);
     selected = b.dataset.fit;
     for (const el of $$('[data-fit]',bd)) {
       el.classList.toggle('picked', el === b);
       el.setAttribute('aria-pressed', String(el === b));
     }
+    if (slot.annex) {
+      if (!S.annexHosts(selected).includes(k)) return improvements(k,back,active);
+      $('.cost',bd).innerHTML=costs(S.nextOf(selected).c);
+    }
     apply.disabled = false;
   };
   apply.onclick = () => {
     if (!selected) return;
+    if (slot.annex) return PG.camp.annex(selected,k);
     const w = S.modWhy(selected,k);
     if (w) return toast(w);
     if (!S.install(selected,k)) return;
@@ -99,8 +113,8 @@ export function visitorCard(id, back) {
   const job = r.job ? (r.sci ? '科学家' : r.job) + ' ' + r.lv + ' 级' : '新手';
   const traits = r.tr.filter(t => TEMP[t]).map(t => `<div><b>${TEMP[t][0]}</b><p>${TEMP[t][1]}</p></div>`).join('');
   const bd = put(466, `<h3>${namePlate(r)}<button class="lnk return">访客名单</button></h3>
-    <div class="calling"><div class="portrait">${bodyOf(id,.325,102,124,'')}</div>
-    <div><b>${job}</b><p>${gradeEffect(r)}</p></div></div>
+    <div class="calling" data-list="${visitorKey()}"><div class="portrait">${bodyOf(id,.325,102,124,'')}</div>
+    <div><b>${job}</b>${r.stay===1?'<strong>明早离开</strong>':''}<p>${gradeEffect(r)}</p></div></div>
     <div class="guestTr">${traits}</div><footer><button class="btn take" ${w?'disabled':''}>${w || '招募'}</button>
     ${r.core ? '' : '<button class="lnk decline">送别</button>'}</footer>`);
   $('.return',bd).onclick = back;
@@ -115,16 +129,16 @@ export function visitorCard(id, back) {
   };
 }
 
-export const visitorKey = () => [S.beds, S.rats.length, ...S.guests.map(r => r.id)].join();
+export const visitorKey = () => [S.beds, S.rats.length, S.guestLimit, ...S.guests.map(r => r.id + (r.stay===1 ? '!' : ''))].join();
 export function visitors(back) {
   bdAt(800, 160);
   const list = S.guests.map(r => {
     const tags = r.tr.map(t => TEMP[t] ? `<span data-t="txt:${TEMP[t][0]}|${TEMP[t][1]}">${TEMP[t][0]}</span>` : '').join('');
     const job = r.job ? (r.sci ? '科学家' : r.job) + ' ' + r.lv + ' 级' : '新手';
     const w = S.hireWhy(r.id);
-    return `<section><button data-profile="${r.id}" data-t="rat:${r.id}">${face(r.id)}</button>
+    return `<section class="${r.stay===1?'leaving':''}"><button data-profile="${r.id}" data-t="rat:${r.id}">${face(r.id)}</button>
       <div><b>${namePlate(r)}</b>${job}
-      <p>${tags}</p></div>
+      <p>${r.stay===1?'<strong>明早离开</strong>':''}${tags}</p></div>
       <button class="btn" data-hire="${r.id}" ${w ? 'disabled' : ''}>${w || '招募'}</button>
       ${r.core ? '' : `<button class="sendoff" data-release="${r.id}">送别</button>`}</section>`;
   }).join('');
@@ -145,5 +159,8 @@ export function visitors(back) {
 }
 export function arrivals() {
   const t = $('.bd .arrival');
-  if (t) t.textContent = '约 ' + tim(Math.max(1, S.visitWait * (1 - S.visitProgress)));
+  if (t) {
+    const [a,b]=S.arrivalRange(), label='约 '+a+' 至 '+b+' 夜';
+    if(t.textContent!==label)t.textContent=label;
+  }
 }

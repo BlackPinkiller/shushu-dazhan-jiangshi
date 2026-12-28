@@ -1,7 +1,7 @@
 // 营地：建筑（几级、摆哪块地、谁去盖）、城墙和塔、菜地、伙房、床位、士气相关的加成。挂在 Sim 上用
 // 盖房子要派鼠鼠去，多一只只快一点；盖到一半也能换人。位置：空地（SITE），菜地、城墙、塔不占地。有些能盖好几份（MORE），每份自己升级、自己占一块地
 import { Retrofit } from './retrofit.js';
-import { SITE } from './lot.js';
+import { SITE, CLEAR, landEdge } from './lot.js';
 import { resolveLot, planFor, aimAt, optionsFor, needsCompactSite, upgradeSpot, settleCamp, occupies } from './placement.js';
 import { rand, rr, clamp, REST } from './base.js'; import { seasonOf, sdayOf, SPR, AUT, WIN } from './weather.js'; import { heavy } from './goods.js'; import { SEAT, moraleOf } from './rats.js'; import { nightLen } from './stage.js';
 const B = (n, pre, L, im, d, c, t, o = {}) => ({ n, pre, L, im, d, c, t, S: 'L', ...o });
@@ -52,9 +52,17 @@ const CARE_RANGE = 650;
 const TOWN = [4, 40, 100, 150];
 export const Site = {
   ...Retrofit,
-  siteInit() { this.attached = {}; this.mods = {}; this.guideV = 3; this.milestones = {}; this.b = {}; this.at_ = {}; this.lotXY = {}; this.ups = []; this.plots = Array.from({ length: 14 }, () => ({ c: '', g: 0 })); this.hens = 0; this.mealsInit(); this.forest = 1; this.mlog = {}; this.folk = this.folkQ = this.folkT = this.townN = 0; },
+  siteInit() { this.landLevel = 0; this.attached = {}; this.annexPlan = {}; this.mods = {}; this.guideV = 3; this.milestones = {}; this.b = {}; this.at_ = {}; this.lotXY = {}; this.ups = []; this.plots = Array.from({ length: 14 }, () => ({ c: '', g: 0 })); this.hens = 0; this.mealsInit(); this.forest = 1; this.mlog = {}; this.folk = this.folkQ = this.folkT = this.townN = 0; },
   bLv(k) { return this.b?.[k] || 0; }, upOf(k) { return this.ups.find(u => u.k === k) || null; }, spotOf(k) { const i = this.at_[this.attached[k] || k]; return this.lotXY[i] || SITE[i] || null; },
   settleCamp() { settleCamp(this); },
+  get campWest() { return landEdge(this.landLevel); },
+  get clearingCost() { return CLEAR[this.landLevel]; },
+  clearLand(stage) {
+    if (this.landLevel !== stage || !this.clearingCost || !this.can(this.clearingCost)) return false;
+    this.pay(this.clearingCost);
+    this.landLevel++;
+    return true;
+  },
   occupies(k, x, y) { return occupies(this, k, x, y); },
   // 同一种的几份：盖好的是哪几份、各几级，加起来几级、最高几级
   kin(k) { return KIN[k].filter(q => this.bLv(q)); }, bSum(k) { return this.kin(k).reduce((a, q) => a + this.bLv(q), 0); }, bMax(k) { return this.kin(k).reduce((a, q) => Math.max(a, this.bLv(q)), 0); },
@@ -95,7 +103,7 @@ export const Site = {
   annexOf(host) { return Object.keys(this.attached).find(k => this.attached[k] === host); },
   annexHosts(k) {
     if (this.bLv(k) || this.upOf(k)) return [];
-    return Object.keys(this.at_).filter(h => ANNEX[baseOf(h)]?.includes(k) && this.bLv(h) && !this.upOf(h) && !this.annexOf(h));
+    return Object.keys(this.at_).filter(h => ANNEX[baseOf(h)]?.includes(k) && (!this.annexPlan[h] || this.annexPlan[h]===k) && this.bLv(h) && !this.upOf(h) && !this.annexOf(h));
   },
   lotPlan(k) { return planFor(this,k,BLD[k].S); },
   aimLot(k,x,y) { return aimAt(this,k,BLD[k].S,x,y); },
@@ -106,10 +114,11 @@ export const Site = {
   // 拆掉，腾出空地：材料退一半。除了菜地都能拆（12-27 她要的，原来只有多造的那几座能拆）。鼠窝拆了住不下、工坊里还排着活就先不让拆
   razeWhy(k) { const D = BLD[k], b = baseOf(k), only = !KIN[b].some(q => q !== k && this.bLv(q)); if (!D || D.fix || !this.bLv(k)) return '无法拆除'; if (this.upOf(k)) return '建造中'; if (this.annexOf(k)) return '请先迁出' + BLD[this.annexOf(k)].n; if (only && KIN[b].some(q => this.upOf(q))) return '另一座建造中'; if (b === 'shop' && this.jobs.some(j => (j.site || 'shop') === k)) return '制造队列未清空'; if (b === 'radio' && this.sqs.some(s => s.st !== 'home' || s.res)) return '小队尚未结算';
     if (b === 'beds' && this.rats.length > this.beds - BEDN[this.bLv(k)] - (this.modOn('bunk', k) ? 3 : 0)) return '床位不足'; return ''; },
-  raze(k) { if (this.razeWhy(k)) return null; const g = {}; for (let l = 0; l < this.bLv(k); l++) for (const q in BLD[k].c[l]) g[q] = (g[q] || 0) + BLD[k].c[l][q] * .5; for (const q in g) this.add1(q, g[q] = Math.round(g[q])); delete this.lotXY[this.at_[k]]; delete this.b[k]; delete this.at_[k]; delete this.mods[k]; delete this.attached[k];
+  raze(k) { if (this.razeWhy(k)) return null; const g = {}; for (let l = 0; l < this.bLv(k); l++) for (const q in BLD[k].c[l]) g[q] = (g[q] || 0) + BLD[k].c[l][q] * .5; for (const q in g) this.add1(q, g[q] = Math.round(g[q])); delete this.lotXY[this.at_[k]]; delete this.b[k]; delete this.at_[k]; delete this.mods[k]; delete this.attached[k]; delete this.annexPlan[k];
     if (this.shopSite === k) this.shopSite = 'shop';
     const sib = BLD[k].of ? '' : KIN[k].find(q => this.bLv(q)); if (sib) {
       if (this.mods[sib]) { this.mods[k] = this.mods[sib]; delete this.mods[sib]; }
+      if (this.annexPlan[sib]) { this.annexPlan[k]=this.annexPlan[sib]; delete this.annexPlan[sib]; }
       const a = this.annexOf(sib); if (a) this.attached[a] = k;
       if (this.attached[sib]) { this.attached[k] = this.attached[sib]; delete this.attached[sib]; }
       if (this.shopSite === sib) this.shopSite = k;
@@ -139,7 +148,8 @@ export const Site = {
   // 盖得多快：手艺最好的打头，后来的一只比一只帮得少
   upSpd(u, plan) { const L = u.cr.map(id => this.ratOf(id)).filter(r => r && (plan || r.at === '工地')).map(r => (1 + .06 * Math.max(this.lvOf(r, '工匠'), this.lvOf(r, '伐木'))) * (1 + this.has(r, 'bld') + (this.has(r, 'spd') > 0 ? .1 : 0)) * (this.has(r, 'carp') && u.lv < 3 ? 2 : 1) * (this.tired(r) ? .85 : 1) * (1 + moraleOf(r).speed)).sort((a, b) => b - a); let v = L.reduce((a, q, i) => a + q * [1, .3, .2, .15][i], 0); if (!L.length) return 0; if (this.rats.length < 5) v += .6; return v * (this.wet > .3 ? .88 : 1); },
   upT(u) { const v = this.upSpd(u); return v > 0 ? u.left / v : Infinity; },
-  upStep(dt) { for (const u of [...this.ups]) { u.left -= this.upSpd(u) * dt; if (u.left > 0) continue; this.ups.splice(this.ups.indexOf(u), 1); if (u.k === 'wall') { this.wall = u.lv; this.skNew(u.lv - 1, u.lv); this.emit('wall', { lv: u.lv }); } else this.b[u.k] = u.lv; const C = u.cr.map(id => this.ratOf(id)); u.cr = []; for (const r of C) this.offSite(r); this.emit('built', { k: u.k, lv: u.lv }); if (u.k === 'fire' && !this.welcomed) {
+  upStep(dt) { for (const u of [...this.ups]) { u.left -= this.upSpd(u) * dt; if (u.left > 0) continue; this.ups.splice(this.ups.indexOf(u), 1); if (u.k === 'wall') { this.wall = u.lv; this.skNew(u.lv - 1, u.lv); this.emit('wall', { lv: u.lv }); } else this.b[u.k] = u.lv; const C = u.cr.map(id => this.ratOf(id)); u.cr = []; for (const r of C) this.offSite(r); if (this.attached[u.k]) this.annexPlan[this.attached[u.k]] = baseOf(u.k);
+    this.emit('built', { k: u.k, lv: u.lv }); if (u.k === 'fire' && !this.welcomed) {
       this.welcomed = 1;
       this.invite();
     }
@@ -195,7 +205,7 @@ export const Site = {
   farmStep(dt) { if (!this.openN || this.season === undefined) return; const g = this.growSpd() * dt / this.cycL; for (let i = 0; i < 14; i++) { const p = this.plots[i]; if (!this.plotOn(i)) continue; if (!p.c) { p.c = this.auto.plant ? this.pickCrop() : p.w && this.fitOf(p.w) ? p.w : ''; if (p.c) p.g = 0; continue; } if (!this.fitOf(p.c)) { p.c = ''; continue; } p.g += g / CROP[p.c].t; if (p.g >= 1) this.reap1(i); } },
   reap1(i) { const p = this.plots[i], c = p.c, v = this.yieldOf(c); this.larIn(c, v); this.cropN = (this.cropN || 0) + 1; if (this.topFx('菜地', 'seed')) this.add1('seed', .5); p.g = 0; p.c = this.auto.plant ? '' : p.w || c; this.emit('crop', { i, c, n: Math.round(v) }); },
   // 天亮前后的零碎：鸡、烧炭、草药……
-  siteDay() { const F = (s, k) => this.topFx(s, k); this.larIn('egg', this.hens + F('菜地', 'egg') * 3); this.larIn('shroom', F('菜地', 'shroom') * 5); this.larIn('pumpkin', F('菜地', 'pump') * 7.5); if (F('菜地', 'herb')) this.add1('med', .4); if (F('林地', 'coal')) this.add1('fuel', .5); if (F('林地', 'over')) this.add1('wood', this.woodSpd * this.cycL * .3); this.folkDay(); this.gearDay(); },
+  siteDay() { const F = (s, k) => this.topFx(s, k); this.larIn('egg', this.hens + F('菜地', 'egg') * 3); this.larIn('shroom', F('菜地', 'shroom') * 5); this.larIn('pumpkin', F('菜地', 'pump') * 7.5); if (F('菜地', 'herb')) this.add1('med', .4); if (F('林地', 'coal')) this.add1('fuel', .5); if (F('林地', 'over')) this.add1('wood', this.woodSpd * this.cycL * .3); this.folkDay(); this.gearDay(); this.visitorDay(); },
   // ---- 城墙后面的小营地 ----
   // 12-27 她要回来的：“每天都有从村庄逃难的普通鼠鼠,不是我可以操纵的鼠鼠,这样更像一个真实的世界”。每天来一到三只，也有接着往别处走的，几百夜以后稳在一百来只；只是背景，不吃粮、不占床
   // 人口算上自己的鼠鼠，四级各要几只在 TOWN；换图在 main.js 的 campArt

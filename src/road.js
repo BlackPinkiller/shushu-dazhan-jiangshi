@@ -33,19 +33,22 @@ export const Road = {
       this.back(0);
       switchScene(camp);
     }, { passive: false });
-    addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (!drag.on && Math.hypot(dx, dy) < (drag.touch ? 9 : 5)) return; if (!drag.on) { drag.on = 1; document.body.classList.add('pan'); } tgt = this.x = clamp(drag.p - dx * G.cam.u, 0, this.max); this.y = clamp(drag.q + dy * G.cam.u, 0, this.maxY); });
+    addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (!drag.on && Math.hypot(dx, dy) < (drag.touch ? 9 : 5)) return; if (!drag.on) { drag.on = 1; document.body.classList.add('pan'); }
+      if (drag.camp) return drag.camp.move(drag.camp.pan - dx * 1600 / Math.min(innerWidth,innerHeight*16/9));
+      tgt = this.x = clamp(drag.p - dx * G.cam.u, 0, this.max); this.y = clamp(drag.q + dy * G.cam.u, 0, this.maxY); });
     const end = () => { this.moved = !!(drag && drag.on); drag = null; document.body.classList.remove('pan'); }; addEventListener('pointerup', end, true); addEventListener('pointercancel', end); addEventListener('blur', () => { end(); held = 0; });
     const K = { a: -1, A: -1, ArrowLeft: -1, d: 1, D: 1, ArrowRight: 1 }; addEventListener('keydown', e => { if (K[e.key] && !e.ctrlKey && !e.metaKey && !/INPUT|TEXTAREA/.test(e.target.tagName)) held = K[e.key]; }); addEventListener('keyup', e => { if (K[e.key] === held) held = 0; });
   },
   full() { return G.cam.vw + this.max; },
-  drop() { drag = null; }, still: () => !!drag && !drag.on,
-  grab(e) { drag = { x: e.clientX, y: e.clientY, p: this.x, q: this.y, on: 0, touch: e.pointerType === 'touch' }; },
+  drop() { drag = null; document.body.classList.remove('pan'); }, still: () => !!drag && !drag.on,
+  grab(e,camp) { this.moved=false; drag = { camp, x: e.clientX, y: e.clientY, p: this.x, q: this.y, on: 0, touch: e.pointerType === 'touch' }; },
   // 左边多出来一截（标题页让镜头多往左挪一点）：画面停在原处
-  shift(d) { this.x += d; tgt += d; h0 += d; if (drag) drag.p += d; },
+  shift(d) { this.x += d; tgt += d; h0 += d; if (drag && !drag.camp) drag.p += d; },
   to(x) { tgt = clamp(x - G.cam.left0 - G.cam.vw / 2, 0, this.max); },
   back(t) { drag = null; held = 0; soft = t; tgt = h0 = this.home; },        // 标题页点了开始：慢一点挪回平时那儿
   step(dt, busy) {
     soft -= dt;
+    if (held && busy && !drag) G.campHeld?.(held*dt*1150);
     if (held && !busy) tgt = clamp(tgt + held * dt * 1150, 0, this.max);
     if (tgt === h0 && h0 !== this.home) {
       if (Math.abs(this.x - h0) < 1) this.x = this.home;

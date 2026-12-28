@@ -81,7 +81,23 @@ export const Goal = {
   },
   // 拆下机枪和图纸，招募由篝火处理。
   get truckOn() { return this.bLv('saw') > 0; },
-  truckGo() { if (!this.truckOn || this.truck || this.truckT) return false; const L = this.rats.filter(r => !r.hurt && !r.out && !r.rt && r.at !== '工地' && !r.lock)
-      .sort((a,b) => (a.at !== '休息') - (b.at !== '休息')).slice(0, 2); if (!L.length) return false; this.truckT = WK.T; this.truckL = L.map(r => r.id); for (const r of L) { r.bk1 = r.at; r.at = '休息'; r.out = 1; } this.sync(); this.emit('truck', {}); return true; },
-  truckStep(dt) { if (!(this.truckT > 0) || (this.truckT -= dt) > 1e-8) return; this.truckT = 0; this.truck = 1; for (const id of this.truckL) { const r = this.ratOf(id); if (r) { r.out = 0; r.at = r.bk1 || '休息'; } } this.done.add('vickers'); delete this.frag.vickers; const it = this.itNew('vickers', 1, { hp: 0, seized: true }); this.add1('part', 24); this.add1('ammo', 260); if (this.bMax('fire') && this.guests.length < this.guestLimit && !this.hiredN && !this.guests.length) this.invite(); this.sync(); this.emit('truckHome', { u: it.u }); },
+  truckCrew() {
+    return this.rats.filter(r => !r.hurt && !r.out && !r.rt && r.at !== '工地' && !r.lock)
+      .sort((a,b) => (a.at !== '休息') - (b.at !== '休息')).slice(0, 2);
+  },
+  truckWhy() {
+    if (!this.truckOn || this.truck || this.truckT) return '无法出发';
+    if (this.phase !== 'day' || this.dusk) return '天亮后出发';
+    if (this.dayLen - this.pt < Math.min(WK.T + 5, this.dayLen - 2)) return '入夜前赶不回来';
+    return this.truckCrew().length ? '' : '没有空闲的鼠鼠';
+  },
+  truckGo() {
+    if (this.truckWhy()) return false;
+    const L = this.truckCrew();
+    this.truckT = WK.T;
+    this.truckL = L.map(r => r.id); for (const r of L) { r.bk1 = r.at; r.at = '休息'; r.out = 1; } this.sync(); this.emit('truck', {}); return true; },
+  truckStep(dt) { if (!(this.truckT > 0)) return;
+    // 极短白天也要在黄昏前回防。保留卡车事件的往返步态和拆卸进度。
+    const pace = this.phase === 'day' && !this.quiet ? Math.max(1,this.truckT / Math.max(dt,this.dayLen - this.pt - 4.5)) : 1;
+    if ((this.truckT -= dt * pace) > 1e-8) return; this.truckT = 0; this.truck = 1; for (const id of this.truckL) { const r = this.ratOf(id); if (r) { r.out = 0; r.at = r.bk1 || '休息'; } } this.done.add('vickers'); delete this.frag.vickers; const it = this.itNew('vickers', 1, { hp: 0, seized: true }); this.add1('part', 24); this.add1('ammo', 260); if (this.bMax('fire') && this.guests.length < this.guestLimit && !this.hiredN && !this.guests.length) this.invite(); this.sync(); this.emit('truckHome', { u: it.u }); },
 };

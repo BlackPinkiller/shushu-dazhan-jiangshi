@@ -216,6 +216,7 @@ function onEvents() {
     else if (e.t === 'built') { const p = yard.pos(e.k); if (p) yard.dust(p[0], p[1], 22, 80, 1.3); snd.done(); toast(`${PAGE.camp.nm(e.k)}${e.lv > 1 ? ` 升到 ${e.lv} 级` : ' 建造完成'}`); refresh(); save(); } else if (e.t === 'site') refresh();
     else if (e.t === 'folk') scene.refIn(Math.random() * 16 | 0, 1);
     else if (e.t === 'town') { campArt(e.lv, 1); toast(`小营地升到 ${e.lv} 级`); }
+    else if (e.t === 'depart') { toast(e.name+'离开了营地'); refresh(); }
     else if (e.t === 'visit') { const r = sim.visitor(e.id); if (r && (r.source === '老友' || r.source === '路过')) Hud.say(r.n, '来到了篝火旁', 3.4, 'sun_'); refresh(); }
     else if (e.t === 'hired') { const r = sim.ratOf(e.id); if (r) { if (e.road) scene.refIn(r.coat); snd.done(); Hud.say(r.n, '加入营地', 3.4, 'sun_'); } refresh(); } else if (e.t === 'lvup') { const r = sim.ratOf(e.id), m = r && [...game.all].find(m => m.act !== 'gone' && m.rat(sim.slots[m.i]) === r); if (r) { if (m) { const [x, y] = sxy(m.x, sim.wallH + m.h, m.z); Hud.up(x, y + 56, `${e.lv} 级`); } } }
     else if (e.t === 'chapter') Hud.chapter(e.stage);
@@ -300,6 +301,7 @@ export function advance(dt) { if (!game.started) { Title.step(dt); for (const m 
 // 临时的火花、烟、光、信号弹：画它们一直出错就全清掉
 function tidy(k) { if (k < 3) return; ps.length = lights.length = decals.length = flares.length = chutes.length = 0; dep.z = null; }
 game.campWheel = d => PAGE.camp.wheel(d);
+game.campHeld = d => { if (wheelScene()==='camp') PAGE.camp.panBy(d); };
 function wheelScene() {
   if (!game.started || !PAGE[cur]?.hud || game.aim || menuOn() || bdOn() || PAGE.camp.shelfOpen ||
       (document.body.classList.contains('dragging') && !(cur === 'camp' && PAGE.camp.placing)) || POP.some(([e]) => e.classList.contains('on'))) return '';

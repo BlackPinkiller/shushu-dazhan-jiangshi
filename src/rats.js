@@ -74,7 +74,7 @@ export const Rats = {
     return this.ratNew(job, h, { ...o, grade });
   },
   coreNew(w) { const C = CORE[w]; return this.ratNew('', 0, { core: w, n: C.n, coat: COATN + (w === 'dd' ? 0 : 1), px: { ...C.px }, tr: [...C.tr] }); },
-  ratStart() { this.guests = []; this.visitProgress = this.hiredN = 0; this.guestJitter = 1; this.rats = []; this.ruid = 0; this.lvUp = []; this.me = { me: 1, id: -1, n: '指挥官', px: { 指挥官: 0 }, sk: [], tr: [], at: '塔顶', gun: 0, side: 0, en: 100, hp: 100, hurt: 0, kills: 0, day: 1, coat: 0, tw: 1 }; this.regrade(this.me); },
+  ratStart() { this.guests = []; this.visitProgress = this.hiredN = 0; this.visitMiss = 0; this.rats = []; this.ruid = 0; this.lvUp = []; this.me = { me: 1, id: -1, n: '指挥官', px: { 指挥官: 0 }, sk: [], tr: [], at: '塔顶', gun: 0, side: 0, en: 100, hp: 100, hurt: 0, kills: 0, day: 1, coat: 0, tw: 1 }; this.regrade(this.me); },
   join(r, road = 0) { this.rats.push(r); if (this.auto.learn) this.autoPick(r); this.emit('hired', { id: r.id, road }); return r; },        // road：自己从村子那边跑来的，画面上看得到他过来
   // ---- 职业 ----
   // 重新算主职业、副职业和等级；升了级返回 true

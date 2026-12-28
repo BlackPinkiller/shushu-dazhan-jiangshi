@@ -1,6 +1,6 @@
 // 地块是吸附位置，能否放下按贴图实际轮廓判断。所有距离都用营地舞台坐标。
 import { STEP, SHAPE } from './footprints.js';
-import { SITE, toW, fixedAt, PXU, SNAP, WEST, ground } from './lot.js';
+import { SITE, toW, fixedAt, PXU, SNAP, WEST, ground, CLEAR, landEdge } from './lot.js';
 
 const W = (1600 - WEST) / STEP, H = 900 / STEP;
 const terrain = new Uint8Array(W * H);
@@ -56,7 +56,8 @@ export function reserved(k) {
 }
 
 // 每行做前缀和，一次查询整段是否为空。已摆的建筑四周额外留一格。
-function field(parts) {
+function field(s, parts) {
+  const edge = (s.campWest-WEST)/STEP;
   const grid = terrain.slice(), rows = new Uint16Array((W + 1) * H);
   for (const { x, y, mask } of parts) {
     const u = Math.round((x - WEST) / STEP), v = Math.round(y / STEP);
@@ -77,7 +78,7 @@ function field(parts) {
     let covered = 0;
     for (let i = 0; i < mask.length; i += 3) {
       const j = v + mask[i], l = u + mask[i+1], r = u + mask[i+2];
-      if (l < 1 || r >= W || j < 1 || j >= H - 1) return count ? Infinity : false;
+      if (l <= edge || r >= W || j < 1 || j >= H - 1) return count ? Infinity : false;
       const a = j * (W + 1);
       if (count) covered += rows[a+r] - rows[a+l];
       else if (rows[a+l] !== rows[a+r]) return false;
@@ -120,13 +121,13 @@ function current(s, skip, reserve = false) {
   });
 }
 function cached(s, k) {
-  const sig = JSON.stringify([s.at_, s.lotXY, s.attached, s.b, s.ups.map(u => [u.k, u.lv, u.compact])]);
+  const sig = JSON.stringify([s.landLevel, s.at_, s.lotXY, s.attached, s.b, s.ups.map(u => [u.k, u.lv, u.compact])]);
   let c = cache.get(s);
   if (c?.sig !== sig) {
     c = { sig, spots: new Map() };
     cache.set(s, c);
   }
-  if (!c.spots.has(k)) c.spots.set(k, { check: field(current(s, k, true)) });
+  if (!c.spots.has(k)) c.spots.set(k, { check: field(s, current(s, k, true)) });
   return c.spots.get(k);
 }
 
@@ -146,7 +147,7 @@ export function planFor(s, k, size) {
   const mask = reserved(k), choices = [], rings = [], points = [];
   const slot = own ?? free[0];
   if (slot !== undefined) {
-    for (let y = 235; y < 900; y += STEP) for (let x = WEST; x < 1600; x += STEP) {
+    for (let y = 235; y < 900; y += STEP) for (let x = s.campWest; x < 1600; x += STEP) {
       if (usable(x,y) && c.check(mask,x,y)) points.push({ x,y,d:Infinity });
     }
   }
@@ -198,6 +199,20 @@ export function planFor(s, k, size) {
   return c.plan = { slot, rings, choices, mask, check:c.check };
 }
 
+// 同类建筑下一座的可用推荐位。轮廓已按行排序，只对相交的行做比较。
+export function blocksAnother(mask,a,b) {
+  const dx=(b.x-a.x)/STEP,dy=(b.y-a.y)/STEP;
+  for(let i=0,j=0;i<mask.length && j<mask.length;) {
+    const y=mask[i]-mask[j]-dy;
+    if(y < -1) { i+=3; continue; }
+    if(y > 1) { j+=3; continue; }
+    for(let q=j;q<mask.length && mask[q]+dy<=mask[i]+1;q+=3)
+      if(mask[i+2]>=mask[q+1]+dx && mask[q+2]+dx>=mask[i+1]) return true;
+    i+=3;
+  }
+  return false;
+}
+
 export const optionsFor = (s,k,size) => planFor(s,k,size).choices;
 
 // 鼠标悬停与按下时走同一路径。只向身边的空地微调，不穿过房子吸附到远处。
@@ -205,6 +220,7 @@ export function aimAt(s, k, size, x, y) {
   const plan = planFor(s,k,size);
   if (plan.slot === undefined || fixedAt(x,y) || Object.keys(s.at_).some(b => k !== b && occupies(s,b,x,y))) return null;
   const [a,b] = ground(x,y);
+  if (a<s.campWest) return null;
   const px = Math.round(a / STEP) * STEP, py = Math.round(b / STEP) * STEP;
   for (const o of offsets) {
     if (o.d > 82 ** 2) break;
@@ -236,9 +252,9 @@ export function freeByMoving(s,k) {
     if (!s.bLv(b.k) || s.upOf(b.k) || s.upOf(s.annexOf(b.k))) continue;
     const rest = parts.filter(q=>q!==b);
     const site = {x:b.x,y:b.y,mask:plan.mask};
-    const p = vacant(field(rest),site);
+    const p = vacant(field(s, rest),site);
     if (!p) continue;
-    const q = vacant(field([...rest,{...site,...p}]),b);
+    const q = vacant(field(s, [...rest,{...site,...p}]),b);
     if (q) return plan.suggestion = {k:b.k, move:q, place:p};
   }
   return plan.suggestion = null;
@@ -250,7 +266,7 @@ export function upgradeSpot(s, k) {
   const p = s.spotOf(k), mask = footprint(k, s.bLv(k) + 1, true, true);
   if (c.check(mask, p.x, p.y)) return p;
   // 旧档没有预留区。原址没碰到邻居就不动，必须换位时优先避开其他建筑的预留区。
-  const check = field(current(s, k));
+  const check = field(s, current(s, k));
   if (check(mask, p.x, p.y)) return p;
   c.upgrade = closest(c.check, reserved(k), p) || closest(c.check, mask, p) ||
     closest(check, mask, p) || vacant(c.check, { ...p, mask }) ||
@@ -288,6 +304,17 @@ function leastOverlap(check, mask, p) {
   return pos;
 }
 
+// 旧版没有开拓等级，按已有建筑的最大轮廓补足地界，不挪走旧档的西侧房子。
+export function existingLand(s) {
+  let n=0;
+  for (const {x,mask} of current(s,null,true)) {
+    for (let i=1;i<mask.length;i+=3) {
+      while (n<CLEAR.length && x+mask[i]*STEP <= landEdge(n)) n++;
+    }
+  }
+  return n;
+}
+
 // 修复旧档的重复编号、缺坐标或实际穿模。先保留能用的原址，再就近修复冲突。
 // 原先明确附建的房间仍属于宿主。工程、工人、改造和进度都不动。
 export function settleCamp(s) {
@@ -303,13 +330,20 @@ export function settleCamp(s) {
     const src = valid ? p : SITE[i];
     const x = Math.round(src.x / STEP) * STEP, y = Math.round(src.y / STEP) * STEP;
     const b = {k,i,x,y,mask:footprint(k,u?.lv || s.bLv(k) || 1,!!u,u?.compact)};
-    if (valid && usable(x,y) && field(placed)(b.mask,x,y)) placed.push(b);
+    if (valid && usable(x,y) && field(s, placed)(b.mask,x,y)) placed.push(b);
     else pending.push(b);
   }
   for (const b of pending) {
-    const check = field(placed);
     const candidate = {...b,mask:reserved(b.k).concat(b.mask)};
-    const p = vacant(check,candidate) || vacant(check,b) || leastOverlap(check,b.mask,b);
+    let p;
+    for (;;) {
+      const check=field(s,placed);
+      p=vacant(check,candidate) || vacant(check,b);
+      if (p) break;
+      if (s.landLevel>=CLEAR.length) { p=leastOverlap(check,b.mask,b); break; }
+      // 只对没有可用原址且整片地放不下的旧档补开最少的地。
+      s.landLevel++;
+    }
     placed.push({...b,...p});
   }
   for (const {i,x,y} of placed) s.lotXY[i] = {x,y};
