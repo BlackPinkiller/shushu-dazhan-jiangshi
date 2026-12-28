@@ -122,6 +122,16 @@ const FULL = 20;        // 搜空了多少夜才又有东西
 export const CARTS = { none: {}, hand: { c: { wood: 40, part: 10 } }, mule: { eat: 3 }, truck: { fuel: 5 } }, KITC = { food: { food: 1 }, ammo: { ammo: 24 }, med: { med: 1 }, tent: { wood: 12 }, pick: { part: 3 }, rope: { wood: 4 }, flare: { part: 4 }, boom: { part: 5, fuel: 1 } }, KEEP = ['tent', 'pick', 'rope'];
 // 十二级重武器各排在第几小时；TT[i+1] 是第 i 级该拿齐的钟点
 const TT = TIER.map(t => t[0]).concat([HOURS]), VAL = { broke: .4, whole: .7, bp: 1 }, JP = .04, TID = TIER.map(t => t[1]);
+// 只调整超前装备进入候选的机会，不改变原有搜获率。越靠后的型号恢复越晚。
+const FREE_LEAD = .45, MAX_LEAD = 2;
+export function luckFactor(pool,lead) {
+  if (lead<=FREE_LEAD) return 1;
+  if (lead>MAX_LEAD) return 0;
+  // 领先一阶从 40% 开始、两阶从 80% 开始。前段压低，临近满池时平滑接回原权重。
+  const start=.4*lead;
+  const t=clamp((pool-start)/(1-start))**2;
+  return t*t*(3-2*t);
+}
 const eraOf = id => {
   const h=atOf(id);
   let i=0;
@@ -182,7 +192,7 @@ export const Scout = {
     // 召回会重新推演返程，装包时的清单与重量留在队伍上。
     S.provisions = this.packFood(food);
     S.foodKg = P.foodKg; S.departure = { ...P.sk };
-    P.era = cl(Math.exp((rand() + rand() + rand() - 1.5) * .6), .6, 1.75); P.m = cl(Math.exp(2.2 * (Math.min(this.exp, this.tierX()) - gt + .1)), .1, 7) * (P.sk.vault ? 1.25 : 1); P.jump = this.luckPool()>=1 ? JP : 0; P.bm = bigK(this.bigN ?? 6); const G = trip(Q, P, true); if (L.of !== 'light') this.exp += Math.min(.38, .4 * Math.max(0, this.tierX() + .5 - this.exp));
+    P.era = cl(Math.exp((rand() + rand() + rand() - 1.5) * .6), .6, 1.75); P.m = cl(Math.exp(2.2 * (Math.min(this.exp, this.tierX()) - gt + .1)), .1, 7) * (P.sk.vault ? 1.25 : 1); P.jump = JP; P.bm = bigK(this.bigN ?? 6); const G = trip(Q, P, true); if (L.of !== 'light') this.exp += Math.min(.38, .4 * Math.max(0, this.tierX() + .5 - this.exp));
     Object.assign(S, { st: 'out', res: null, ids: Q.map(m => m.id), pl: o.pl, cart: o.cart, spirit: o.spirit, stay: o.stay, kit: o.kit, c0: this.cyc, G, seen: 0, clue: this.clue === o.pl ? 1 : 0, items: Q.map(m => this.ratOf(m.id).gun) }); for (const m of Q) { const r = this.ratOf(m.id); if (heavy(this.gid(r))) { r.gun = r.side; r.side = 0; } r.at = '探索队'; r.bk = ''; r.out = 1; } this.tripN++; this.sync(); this.emit('leave', { i: o.i, pl: o.pl }); return '';
   },
   sqNow(S) { return Math.min(S.G?.nights || 0, this.cyc - S.c0); }, sqLog(S) { return S.G ? S.G.log.filter(l => l.night <= this.sqNow(S)) : []; },
@@ -239,25 +249,25 @@ export const Scout = {
   // 全营共用一次明显超前的机会。随守夜进度恢复，驻守、重载或多队同时回营不能攒出连跳。
   luckPool() { return clamp((this.tierX()-this.luckSpentAt)/2.4); },
   findLead(id) { return eraOf(id)-this.tierX(); },
-  canFind(id,special=false) {
+  canFind(id,special=false,roll=0) {
     if (!id || id==='gustav')return false;
     if (id==='stokes')return true;
     const lead=this.findLead(id);
-    return lead<=.45 || (this.luckPool()>=1 && lead<=(special?2:1.45));
+    return lead<=(special?MAX_LEAD:1.45) && roll<luckFactor(this.luckPool(),lead);
   },
   claimFind(id) {
-    if(id && id!=='stokes' && this.findLead(id)>.45)this.luckSpentAt=this.tierX();
+    if(id && id!=='stokes' && this.findLead(id)>FREE_LEAD)this.luckSpentAt=this.tierX();
     return id;
   },
   hvPick(it) {
     const T=this.tierT(),h=this.hourN,i=this.tierCur(),next=TID[i];
-    // 先抽取，再在入库时核验。两队出发时可能都抽中了同一个机会。
-    if(it.up && this.luckPool()>=1 && this.canFind(TID[i+1],true))return this.claimFind(TID[i+1]);
-    // 略微超前按原权重出。超过半级，另外按距离降低命中率，避免一回满就必出。
-    const eligible=this.canFind(next)&&(next==='stokes'||this.findLead(next)<=.45||
-      rand()<.38*Math.exp(-2*(this.findLead(next)-.45)));
+    // 返营时一件战利品只掷一次。特例、主线和候选表共用结果，避免型号越多越容易连跳。
+    const pool=this.luckPool(), roll=pool>0 && pool<1 ? rand() : 0;
+    if(it.up && this.canFind(TID[i+1],true,roll))return this.claimFind(TID[i+1]);
+    const eligible=this.canFind(next,false,roll)&&(next==='stokes'||this.findLead(next)<=FREE_LEAD||
+      rand()<.38*Math.exp(-2*(this.findLead(next)-FREE_LEAD)));
     if(!it.x && eligible && (i<=T+1 || rand()>=.7))return this.claimFind(next);
-    const F=HV.filter(id=>!this.know(id)&&this.canFind(id)).map(id=>[
+    const F=HV.filter(id=>!this.know(id)&&this.canFind(id,false,roll)).map(id=>[
       Math.exp(-Math.max(0,atOf(id)-h*1.04-1)/(1+.08*h))*(OFK[it.of]?.(id)?2:1),id
     ]);
     const W=F.reduce((a,q)=>a+q[0],0);
@@ -269,7 +279,7 @@ export const Scout = {
       for(const [weight,id] of F)if((r-=weight)<=0)return this.claimFind(id);
     }
     if(eligible)return this.claimFind(next);
-    const known=[...HV,...TID].filter(id=>this.know(id)&&this.findLead(id)<=.45).sort((a,b)=>atOf(b)-atOf(a));
+    const known=[...HV,...TID].filter(id=>this.know(id)&&this.findLead(id)<=FREE_LEAD).sort((a,b)=>atOf(b)-atOf(a));
     return known[Math.floor(rand()*Math.min(4,known.length))] || 'stokes';
   },
   // 每型号首次带回实物附少量配套弹药。只把仓库实际收到的数量写入战报。
@@ -296,7 +306,7 @@ export const Scout = {
     this.bigN = big.length ? 0 : (this.bigN ?? 6) + 1; for (const q of KEEP) if (S.kit[q]) for (const c in KITC[q]) this.add1(c, KITC[q][c] * S.kit[q]); if (G.end !== 'break' && G.end !== 'lost') { this.add1('ammo', G.left.ammo * 24); this.add1('med', G.left.med); }
     const hv = []; for (const it of [...G.hv, ...G.hv.filter(q => q.of !== 'light' && rand() < .4).map(q => ({ ...q, x: 1, up: 0, t: rand() < .5 ? 'whole' : 'bp' }))]) { const light = it.of === 'light', id = light ? this.ltPick() : this.hvPick(it), t = it.t; if (!id) continue; if (t === 'bp') { if (!this.know(id)) this.unlock(id); else { this.add1('book', 2); } } else { const u = this.itNew(id, light ? (rand() < .25 ? 2 : 1) : 1, { hp: t === 'whole' ? 30 + rand() * 40 | 0 : 0 }); if (SUP[id]) this.salvageSupport(id); else this.fieldSupply(id,got); if (!light) this.fragAdd(id, VAL[t]); hv.push([t, id, u.u]); continue; } hv.push([t, id, 0]); }
     // 头一回搜成哨站必有一门迫击炮；去线索地点搜成的，把差的那截补上
-    const ok1 = G.end === 'ok'; if (S.pl === 'post' && ok1 && !this.known1.post) { this.known1.post = 1; if (!this.know('stokes')) { this.unlock('stokes'); const u = this.itNew('stokes', 1, { hp: 55 }); this.fieldSupply('stokes',got); hv.push(['whole', 'stokes', u.u]); } } if (S.clue && G.end === 'ok') { const i = Math.max(1, this.tierCur()); if (i < 12 && i <= this.tierT() + 1 && this.canFind(TID[i]) && this.findLead(TID[i])<=.45) { this.clue=''; this.claimFind(TID[i]); this.fragAdd(TID[i], .7); const u = this.itNew(TID[i], 1, { hp: 0 }); if(SUP[TID[i]])this.salvageSupport(TID[i]); else this.fieldSupply(TID[i],got); hv.push(['broke', TID[i], u.u, 1]); } }
+    const ok1 = G.end === 'ok'; if (S.pl === 'post' && ok1 && !this.known1.post) { this.known1.post = 1; if (!this.know('stokes')) { this.unlock('stokes'); const u = this.itNew('stokes', 1, { hp: 55 }); this.fieldSupply('stokes',got); hv.push(['whole', 'stokes', u.u]); } } if (S.clue && G.end === 'ok') { const i = Math.max(1, this.tierCur()); if (i < 12 && i <= this.tierT() + 1 && this.canFind(TID[i]) && this.findLead(TID[i])<=FREE_LEAD) { this.clue=''; this.claimFind(TID[i]); this.fragAdd(TID[i], .7); const u = this.itNew(TID[i], 1, { hp: 0 }); if(SUP[TID[i]])this.salvageSupport(TID[i]); else this.fieldSupply(TID[i],got); hv.push(['broke', TID[i], u.u, 1]); } }
     const who = []; if (G.spots && this.guests.length < 5) for (let i = 0; i < Math.min(2, G.who + (sk.save_ && rand() < .25 ? 1 : 0)); i++) { const sci = !this.guests.some(q => q.sci) && (!this.rats.some(r => r.sci) && G.spots > 1 && rand() < (this.hourN / 25) ** 4 + (['school', 'lab'].includes(S.pl) ? .04 + .01 * this.hourN : .004) || S.pl === 'lab' && rand() < .3 || this.hourN >= 28 && ['school', 'lab'].includes(S.pl) && rand() < .25), doc = !sci && this.bLv('med') > 0 && S.pl === 'clinic' && rand() < .4, r = this.invite(sci ? { sci: 1 } : doc ? { job: '医疗' } : {}, '获救'); if (r) { if (sci) r.sci = 1; this.regrade(r); who.push([r.id, r.n, sci ? 'sci' : doc ? 'doc' : '']); } } if (this.hourN >= 28 && !this.guests.some(q => q.sci) && !this.rats.some(r => r.sci) && G.spots > 2 && ++this.noSci > 2) { const r = this.invite({ sci: 1 }, '获救'); if (r) { this.regrade(r); who.push([r.id, r.n, 'sci']); } }
     // 橡树农场搜成了能带回母鸡：头一回两只，以后碰运气，鸡舍最多十二只
     let hens = S.pl === 'farm' && ok1 && this.hens < 12 ? !this.hens ? 2 : rand() < .5 ? 1 + (rand() < .35) : 0 : 0; hens = Math.min(hens, 12 - this.hens); this.hens += hens;
@@ -305,7 +315,7 @@ export const Scout = {
     const ok = G.end === 'ok' || G.spots > 0, sd = this.seeds; if (ok) { this.kn[S.pl] = (this.kn[S.pl] || 0) + 1 + (rand() < (sk.map || 0) ? 1 : 0); this.stk[S.pl] = Math.min(.95, (this.stk[S.pl] || 0) + .07 * G.spots); } { const L = this.seeds.filter(c => !sd.includes(c)); if (L.length) this.emit('seeds', { L }); } if (G.end !== 'recall' || G.spots) S.bond = Math.max(0, S.bond + (G.end === 'lost' ? -2 : 1)); S.n++; if (G.end === 'ok') S.won++;
     const hint = TID[this.tierCur()];
     if (!hint) this.clue='';
-    if (hint && this.findLead(hint)<=.45 && this.exp - this.gtN > .48 && !this.clue) { const H = Object.keys(PLACE).filter(p => this.placeOn(p) && PLACE[p].of !== 'light'); if (H.length) { this.clue = H[(rand() * H.length) | 0]; } }
+    if (hint && this.findLead(hint)<=FREE_LEAD && this.exp - this.gtN > .48 && !this.clue) { const H = Object.keys(PLACE).filter(p => this.placeOn(p) && PLACE[p].of !== 'light'); if (H.length) { this.clue = H[(rand() * H.length) | 0]; } }
     if (G.got.book && this.cur) this.labGift(G.got.book * .5); S.st = 'home'; S.res = { reports: postSuccess(G) ? this.postVisit(S.pl) : [], c0: S.c0, end: G.end, pl: S.pl, returned, got, big, hv, who, hens, lost: lost?.n || '', bad: G.bad, kill: G.kill, nights: G.nights, log: G.log, team: G.team.map(m => [m.id, m.n]), why: G.why || '', clue: this.clue }; S.G = null; this.lastG = S.res; for (const r of this.rats) if (r.at === '探索队' && !r.out && !r.hurt && !r.gun) this.stow(r, '探索队'); this.sync(); this.emit('home', { i: S.i, end: S.res.end });
   },
   recoverRat(r) {
