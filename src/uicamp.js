@@ -1,6 +1,6 @@
 // 营地页：镜头挪到后院，直接在实景上点房子、点地；上面的目标、天色条、路牌跟城墙那边是同一套（uihud.js 的 Hud.top）；架子上拖一样下来摆到空地上，选谁去盖；工地随时点开换工人
 import { moraleOverview, $, $$, el, S, G, K, SZ, im, R, NM, ME, face, page, PG, cur, pop, toast, hintAt, hintOff, pt, scr, clamp, num, tim, eatTx, row, costs, resBar, lackOf, lackTx, PIC, rewardText, have, pickRat, gain, crewBox, put, bdAt, bdOff, bdOn, lvOf, go, refresh, hooks, shakeE, OX, OY, SW } from './uikit.js';
-import { GRADE, GRADES, TASTE, DISH, STAPLES, DRY_YIELD, dishName, dishPoints } from './meals.js';
+import { GRADE, GRADES, dietGrade, TASTE, DISH, STAPLES, DRY_YIELD, dishName, dishPoints } from './meals.js';
 import { BLD, SITE, KIN, CROP, FORD, OPEN, baseOf, mixOf, ingN } from './site.js'; import { SEAT, moraleNeed } from './rats.js'; import { at, plotAt, SPOT, PLOTS, ZK, PXU, KIT, COOP, inR, buildSpot, onSpot, spotRadius } from './lot.js'; import { Hud } from './uihud.js'; import { snd } from './audio.js'; import { SUB } from './stage.js';
 export const initCamp = () => {
   const P = page('camp', `<div class="shade t"></div><svg class="ovl" viewBox="0 0 1600 900"></svg><div class="tms"></div>${Hud.top()}<div class="rs"></div><button class="tg">${im('i_hammer')}<b>建造</b></button><div class="shelf"><button class="lnk cl">收起</button><button class="shift prev" aria-label="上一组建筑"></button><div class="its"></div><button class="shift next" aria-label="下一组建筑"></button></div>`, 1), shelfE = $('.shelf', P.e), ovl = $('.ovl', P.e), tms = $('.tms', P.e);
@@ -76,8 +76,20 @@ export const initCamp = () => {
   const feed = () => row('每日消耗', eatTx() + ' 份') + row('成菜 / 干粮', qty(S.dishSum) + ' / ' + qty(S.res.food));
   // 饭单用铅笔圈选，前线、后勤分开留菜。
   const pen = '<svg viewBox="0 0 58 36" aria-hidden="true"><path d="M44 5C25 0 3 8 3 20C3 31 25 35 42 30C60 25 60 6 34 4C21 3 11 8 8 12"/></svg>';
-  const dietRow = (group, label, diners) => {
+  const dietLabel = { wall: '前线', camp: '后勤' };
+  const dietRow = group => {
+    const label = dietLabel[group];
+    return `<div class="diet-row" data-group="${group}">
+      <b>${label}<small><span class="n"></span> 只</small></b>
+      ${['自动', ...GRADES].map((name, i) => `<button data-grade="${i - 1}" data-t="txt:${label}伙食|${i ? '优先供应' + name + '|基础士气：' + TASTE[i - 1] + ' 格|缺货时用其他食物补足' : '自动分餐|需求高的先分好菜，同等需求先补上餐缺口'}">${pen}${name}</button>`).join('')}
+      <span class="dinner"></span></div>`;
+  };
+  const showDiet = (row, diners) => {
+    const group = row.dataset.group, grade = dietGrade(S.diet[group]);
+    const label = dietLabel[group];
+    for (const b of $$('[data-grade]', row)) b.setAttribute('aria-pressed', grade === +b.dataset.grade);
     const L = diners.filter(d => d.group === group), short = L.filter(d => d.left > 1e-7).length;
+    $('b .n', row).textContent = L.length;
     const low = L.filter(d => d.mor < moraleNeed(d.r));
     const forecast = low.slice(0, 5).map(d => d.r.n + '：差 ' + (moraleNeed(d.r) - d.mor) + ' 格');
     if (low.length > 5) forecast.push('另有 ' + (low.length - 5) + ' 只未达标');
@@ -85,29 +97,49 @@ export const initCamp = () => {
     for (const d of L) for (const [c, v] of Object.entries(d.items)) served[c] = (served[c] || 0) + v;
     const dishes = Object.keys(served);
     const foods = dishes.map(c => dishName(c) + ' ×' + qty(served[c]));
-    const rule = S.diet[group] < 0 ? '需求高的先分，同等需求看上餐缺口' : '优先分配' + GRADES[S.diet[group]] + '，缺货时用其他食物补足';
-    return `<div class="diet-row" data-group="${group}">
-      <b>${label}<small><span class="n">${L.length}</span> 只</small></b>
-      ${['自动', ...GRADES].map((name, i) => `<button data-grade="${i - 1}" aria-pressed="${S.diet[group] === i - 1}" data-t="txt:${label}伙食|${i ? '优先供应' + name + '|基础士气：' + TASTE[i - 1] + ' 格|缺货时用其他食物补足' : '自动分餐|需求高的先分好菜，同等需求先补上餐缺口'}">${pen}${name}</button>`).join('')}
-      <span class="dinner${short || low.length ? ' short' : ''}" data-t="txt:${next()}${label}伙食|${rule}|${foods.join('|') || '暂无供餐'}|${forecast.join('|') || (L.length ? '士气全部达标' : '无人用餐')}">${short ? short + ' 只吃不饱' : low.length ? low.length + ' 只士气不足' : dishes.map(dishName).join('、') || '—'}</span></div>`;
+    const rule = grade < 0 ? '需求高的先分，同等需求看上餐缺口' : '优先分配' + GRADES[grade] + '，缺货时用其他食物补足';
+    const dinner = $('.dinner', row);
+    dinner.classList.toggle('short', !!(short || low.length));
+    dinner.dataset.t = `txt:${next()}${label}伙食|${rule}|${foods.join('|') || '暂无供餐'}|${forecast.join('|') || (L.length ? '士气全部达标' : '无人用餐')}`;
+    dinner.textContent = short ? short + ' 只吃不饱' : low.length ? low.length + ' 只士气不足' : dishes.map(dishName).join('、') || '—';
   };
-  const reserveRow = dry => {
-    const target = S.dryReserve, missing = target - dry > 1e-7;
+  const reserveRow = () => {
+    const target = S.dryReserve;
     const tip = '干粮储备|正餐备齐后补足储备|缺粮时仍会分给鼠鼠';
     return `<div class="dry-reserve">
       <label for="dry-target" data-t="txt:${tip}">干粮储备</label>
       <button data-dry="-1" aria-label="减少一份储备" ${target ? '' : 'disabled'}>−</button>
       <input id="dry-target" type="number" inputmode="numeric" min="0" max="${S.capR('food')}" step="1" value="${target}">
       <button data-dry="1" aria-label="增加一份储备" ${target >= S.capR('food') ? 'disabled' : ''}>+</button>份
-      <span class="${missing ? 'short' : ''}" data-t="txt:${tip}">预计餐后 <b class="n">${qty(dry)}</b> 份</span>
+      <span data-t="txt:${tip}">预计餐后 <b class="n"></b> 份</span>
     </div>`;
   };
-  const kitchenKey = () => JSON.stringify([S.larder, S.dishes, S.res.food, S.auto.cook, S.dryReserve, S.capR('food'), S.season, S.cookN, S.eatN(), S.phase, S.campMorale(), S.diet, S.menuSize, S.dishFx('mor'), S.rats.map(r => [r.at, r.lv, r.mor, r.out, r.hurt])]);
+  // 分餐设置只影响做菜和供餐预览，保留按钮本身、焦点和圈选动画。
+  const showMeal = (bd, targets) => {
+    const plan = S.cookPlan(), { diners, dry } = S.serve(plan);
+    const selected = S.auto.cook ? plan.M : targets;
+    for (const b of $$('.ds button', bd)) {
+      const on = selected.includes(b.dataset.c);
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on);
+    }
+    $('.bill-head>b', bd).textContent = next() + (plan.M.length > 1 ? '' : '菜单');
+    const menu = $('.menu-plan', bd);
+    menu.innerHTML = cooked(plan);
+    menu.dataset.t = `txt:${next()}做菜|${menu.textContent.split('、').join('|')}`;
+    for (const row of $$('.diet-row', bd)) showDiet(row, diners);
+    const reserve = $('.dry-reserve>span', bd);
+    if (reserve) {
+      reserve.classList.toggle('short', S.dryReserve - dry > 1e-7);
+      $('.n', reserve).textContent = qty(dry);
+    }
+  };
+  const kitchenKey = () => JSON.stringify([S.larder, S.dishes, S.res.food, S.auto.cook, S.dryReserve, S.capR('food'), S.season, S.cookN, S.eatN(), S.phase, S.campMorale(), S.menuSize, S.dishFx('mor'), S.rats.map(r => [r.at, r.lv, r.mor, r.out, r.hurt])]);
   let shownMeal = '';
   const kitchen = () => {
     open_ = kitchen; shownMeal = kitchenKey();
     const q = box(...KIT); bdAt(q.x + q.w / 2, q.y + q.h + 12);
-    const plan = S.cookPlan(), { diners, dry } = S.serve(plan), has = c => S.larder[c] || 0;
+    const has = c => S.larder[c] || 0;
     const seeds = S.seeds, stock = c => c === 'dry' ? S.res.food : S.dishes[c] || 0;
     const shelves = GRADES.map(() => []);
     for (const c of Object.keys(CROP)) {
@@ -115,7 +147,6 @@ export const initCamp = () => {
     }
     const compact = shelves[1].length < 3 && shelves[2].length < 4 && !shelves[3].length;
     const targets = [S.dishW, S.dishW2].slice(0, S.menuSize).filter(Boolean);
-    const selected = S.auto.cook ? plan.M : targets;
     const card = c => {
       const dry = c === 'dry', ingredients = dry ? STAPLES : Object.keys(mixOf(c)), g = GRADE[c], can = S.dishCan(c);
       const tip = [dishName(c), '库存：' + qty(stock(c)) + ' 份', '可做：' + qty(can) + ' 份',
@@ -124,8 +155,7 @@ export const initCamp = () => {
         '每份士气：' + dishPoints(c, S.dishFx('mor')) + ' 格'];
       if (dry) tip.push('探索队优先携带干粮');
       else tip.push(GRADES[g] + '基础：' + TASTE[g] + ' 格', ...(S.dishFx('mor') ? ['调味：+1 格'] : []), CROP[c].d);
-      const on = selected.includes(c);
-      return `<button data-c="${c}" aria-pressed="${on}" class="${on ? 'on' : ''} ${can < 1e-7 ? 'sh' : ''}" data-t="txt:${tip.join('|')}">
+      return `<button data-c="${c}" class="${can < 1e-7 ? 'sh' : ''}" data-t="txt:${tip.join('|')}">
         ${im(DISH[c] || 'f_' + c)}<b${stock(c) >= 100 ? ' class="bulk"' : ''}>${dishName(c)}${stock(c) ? `<span class="n">×${qty(stock(c))}</span>` : ''}</b></button>`;
     };
     const cards = shelves.map((row, g) => {
@@ -136,15 +166,18 @@ export const initCamp = () => {
         <div class="ds" role="group" aria-label="${GRADES[g]}">${row.map(card).join('')}</div>
         ${g === 1 ? `<div class="ds dry-shelf">${card('dry')}</div>` : ''}</div>`;
     }).join('');
-    const cooking = cooked(plan);
     const bd = put(compact ? 614 : 736, `<div class="kitchen${compact ? ' compact' : ''}"><h3>伙房<small>食物 <span class="n">${qty(S.amountOf('food'))} / ${num(S.capR('food'))}</span>　每天吃 <span class="n">${eatTx()}</span> 份</small>${mode('cook')}</h3>
       <div class="dish-shelves">${cards}</div>
       <div class="meal-slip">${im('c_pin', 'pn')}
-        <div class="bill-head"><b>${next()}${plan.M.length > 1 ? '' : '菜单'}</b><span class="menu-plan n" data-t="txt:${next()}做菜|${cooking.replace(/<[^>]*>/g, '').split('、').join('|')}">${cooking}</span>
-          ${moraleOverview()}</div>
-        ${dietRow('wall', '前线', diners)}${dietRow('camp', '后勤', diners)}
-        ${S.auto.cook ? reserveRow(dry) : ''}
+        <div class="bill-head"><b>${next()}</b><span class="menu-plan n"></span>${moraleOverview()}</div>
+        ${dietRow('wall')}${dietRow('camp')}
+        ${S.auto.cook ? reserveRow() : ''}
       </div>${hand_('伙房')}</div>`);
+    showMeal(bd, targets);
+    // 触屏按住时不一定匹配 :active，先等这次点按结束再刷新整张卡。
+    const panel = $('.kitchen', bd);
+    const touch = e => panel.classList.toggle('touching', e.targetTouches.length > 0);
+    for (const type of ['touchstart', 'touchend', 'touchcancel']) panel.addEventListener(type, touch, { passive: true });
     const update = () => { hintOff(); snd.click?.(); kitchen(); };
     for (const b of $$('[data-mode]', bd)) b.onclick = () => { S.auto.cook = +b.dataset.mode; update(); };
     const input = $('#dry-target', bd);
@@ -164,13 +197,15 @@ export const initCamp = () => {
       };
       for (const b of $$('[data-dry]', bd)) b.onclick = () => { set(S.dryReserve + +b.dataset.dry); update(); };
     }
-    for (const b of $$('[data-grade]', bd)) b.onclick = () => {
-      const group = b.parentNode.dataset.group;
-      if (S.diet[group] === +b.dataset.grade) return;
-      S.diet[group] = +b.dataset.grade; update();
-      const mark = $(`[data-group="${group}"] [aria-pressed=true] path`, bd);
-      mark.animate([{ strokeDashoffset: 160 }, { strokeDashoffset: 0 }], { duration: 240, easing: 'ease-out' });
-    };
+    for (const b of $$('[data-grade]', bd)) {
+      const group = b.parentNode.dataset.group, grade = +b.dataset.grade;
+      b.onclick = () => {
+        if (S.diet[group] === grade) return;
+        S.diet[group] = grade;
+        hintOff(); snd.click?.(); showMeal(bd, targets);
+        $('path', b).animate([{ strokeDashoffset: 160 }, { strokeDashoffset: 0 }], { duration: 240, easing: 'ease-out' });
+      };
+    }
     for (const b of $$('.ds button', bd)) b.onclick = () => {
       const c = b.dataset.c, list = S.auto.cook ? [] : targets;
       if (list.includes(c)) list.splice(list.indexOf(c), 1);
@@ -269,7 +304,7 @@ export const initCamp = () => {
             $('.bd .growth i').style.setProperty('--p', p.g * 100 + '%');
             $('.bd .growth b').textContent = Math.floor(p.g * 100) + '%';
           }
-        } else if (open_ === kitchen && $('.bd .kitchen') && !$('#dry-target:focus') && kitchenKey() !== shownMeal) kitchen();
+        } else if (open_ === kitchen && $('.bd .kitchen:not(:active, .touching)') && !$('#dry-target:focus') && kitchenKey() !== shownMeal) kitchen();
       }
       const s = ['wood', 'part', 'build', 'food'].map(have).join() + S.tripN + Object.keys(S.b).map(k => S.b[k]).join() + S.ups.map(u => u.k).join(); if (s !== sig) { sig = s; res(); if (up && !drag) items(); } }
     const A = S.ups, key = A.map(u => u.k + u.lv + ':' + u.cr).join(); if (tms.dataset.k !== key) { tms.dataset.k = key; tms.innerHTML = A.map(u => `<button class="tm" data-k="${u.k}"><span class="cr">${u.cr.length ? u.cr.map(i => face(i)).join('') : '<i class="e">+</i>'}</span><p><b>${nmOf(u.k)}${u.lv > 1 ? ` ${u.lv} 级` : ''}</b><span class="n"></span></p><span class="tp">${im('c_tapec')}<i class="tape"></i></span></button>`).join(''); $$('.tm', tms).forEach(b => b.onclick = () => { hintOff(); site(b.dataset.k); }); }

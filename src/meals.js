@@ -4,6 +4,7 @@ import { clamp } from './base.js';
 import { MORALE, moraleScore, moraleGap, moraleNeed } from './rats.js';
 
 export const GRADES = ['干粮', '家常', '精制', '大餐'];
+export const dietGrade = v => Number.isInteger(v) && v >= 0 && v < GRADES.length ? v : -1;
 export const GRADE = { dry: 0, carrot: 1, potato: 1, corn: 1, wheat: 2, cabbage: 2, pea: 2, shroom: 2, tomato: 3, pumpkin: 3, berry: 3 };
 export const TASTE = [2, 4, 7, 10];
 export const STAPLES = ['potato', 'wheat', 'corn'], DRY_YIELD = 1.5;

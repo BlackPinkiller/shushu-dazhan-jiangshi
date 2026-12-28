@@ -201,6 +201,8 @@ width:1600px;height:900px;position:absolute;left:50%;top:50%;transform-origin:0 
 .compact .diet-row{grid-template-columns:84px repeat(5,54px) minmax(0,1fr)}
 .compact .dinner{margin-left:6px;padding-left:6px}
 .diet-row[data-group=camp] svg{transform:scale(-1,1)}
+.diet-row button{touch-action:manipulation}
+.diet-row svg{pointer-events:none}
 .diet-row button:hover svg{opacity:.32}
 .diet-row button[aria-pressed=true] svg{opacity:.95}
 .dinner{margin-left:12px;padding-left:10px;border-left:1px solid #5636144d;font-size:15px;text-align:right}
