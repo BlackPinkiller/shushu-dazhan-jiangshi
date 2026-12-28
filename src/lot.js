@@ -8,8 +8,14 @@ export const PXU = 1.3278, toW = (px, py) => [(px + 179.253) / PXU - 2246, 800 -
 export const SPOT = SITE.map(s => toW(s.x, s.y));
 // 向西的草地与原营地共用一套坐标。地块编号只负责保存，同一片空地可以微调位置。
 export const WEST = -1500, SNAP = 230;
-export const CLEAR = [{wood:24},{wood:75,part:10},{wood:160,part:32}];
-export const landEdge = lv => lv ? WEST * lv / CLEAR.length : 0;
+// 每次开出一段连续营地，第一段可单独容纳研究所。总面积和总耗材沿用旧版。
+export const CLEAR = [
+  {edge:-400, c:{wood:24}, w:35},
+  {edge:-800, c:{wood:50,part:6}, w:75},
+  {edge:-1150,c:{wood:75,part:12}, w:130},
+  {edge:WEST, c:{wood:110,part:24}, w:200}
+];
+export const landEdge = lv => CLEAR[lv-1]?.edge ?? 0;
 export const ground = (x,y) => [(x + 2246) * PXU - 179.253, (800 - y) * PXU - 255.975];
 // 相邻推荐点较近时只收窄虚线圈，不改变建筑大小和落位。
 export function spotRadius(places, p) {

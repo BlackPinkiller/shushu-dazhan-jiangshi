@@ -139,6 +139,8 @@ export const Scout = {
   teamOf(ids) { return ids.map(id => this.ratOf(id)).filter(r => r && !r.hurt && !r.out).map(r => this.member(r)); },
   sqSk(ids) { const S = {}, L = [...ids.map(id => this.ratOf(id)), ...this.rats.filter(r => this.has(r, 'chief'))].filter(Boolean); for (const r of L) for (const k of ['road', 'climb', 'quiet', 'loot', 'eat', 'rear', 'map', 'save_', 'cut', 'guard', 'vault', 'nolost', 'squad']) { const v = this.has(r, k); if (v) S[k] = Math.max(S[k] || 0, v); } S.squad = this.topFx('医务室', 'squad');
     S.send = this.topFx('伙房', 'send');
+    if (this.modOn('silence')) S.quiet = (S.quiet || 0) + .08;
+    if (this.modOn('dispatch')) S.squad = 1 - (1 - S.squad) * .85;
     if (this.modOn('listen')) { S.road = 1 - (1 - (S.road || 0)) * .7; S.warning = .5; }
     if (this.modOn('freight')) S.loot = (S.loot || 0) + .15;
     if (this.modOn('beacon')) S.rear = 1 - (1 - (S.rear || 0)) * .6;

@@ -32,16 +32,38 @@ URLS.c_learn = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://ww
   <path d="M21 8 11 18M33 22H43L39 18M18 41H31V26" fill="none" stroke="#9e611d" stroke-width="1.6"/>
   <path d="M24 11h2v2h-2zM27 33h2v4h-2zM25 36h2v2h-2zM19 18h2v1h-2zM20 29h1v2h-1zM32 17h2v2h-2z" fill="#75400d" opacity=".55"/>
 </svg>`);
-const loadI = u => new Promise((r, no) => { const q = new Image(); q.onload = () => r(q); q.onerror = () => no(new Error('无法读取头像')); q.src = u; }), KEPT = [];
+const loadI = u => new Promise((r, no) => { const q = new Image(); q.onload = () => r(q); q.onerror = () => no(new Error('无法读取界面图片')); q.src = u; }), KEPT = [];
+// 动态面板只常驻小图、板材和控件，大幅立绘和图鉴交给页面按需读取。
+const panelArt = new Set(['board','bez','bezr','bluep','sheetp','pap','bpc','drawer','kraft','tape','tapes','tino','tins','tiny','ting','shelfw','pto','ptb','ptx','sw0','sw1','tabl']);
+const forPanel = n => panelArt.has(n) || /^[sci]_/.test(n);
 export async function loadKit(url, json, preload = true) {
   const J = await json('art/ui.json'); Object.assign(SZ, J.S); const pose = Object.keys(SZ).filter(n => n.startsWith('k_') && n !== 'k_dd' && n !== 'k_ny'), L = [...Object.keys(SZ), ...pose.flatMap(n => [n + '_w', n + '_t'])];
-  await Promise.all(L.map(async n => { URLS[n] = await url(`art/ui/${n}.webp`); }));
+  await Promise.all(L.map(async n => {
+    const path = `art/ui/${n}.webp`;
+    const panel = forPanel(n);
+    try {
+      URLS[n] = await url(path,panel);
+      if (panel) {
+        const img = await loadI(URLS[n]);
+        await img.decode?.();
+        KEPT.push(img);
+      }
+    } catch (error) {
+      if (!panel) throw error;
+      // 个别非必需图标失败时，保留原地址供浏览器再次请求。
+      if (!URLS[n]) URLS[n] = await url(path,false);
+      console.warn('界面素材未预载', path, error);
+    }
+  }));
   const px = async n => { const q = await loadI(URLS[n]), c = el('canvas'); c.width = q.width; c.height = q.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(q, 0, 0); const pixels = x.getImageData(0, 0, c.width, c.height); c.width = 1; return pixels; };
   await Promise.all(pose.map(async n => { const [a, w, t] = await Promise.all([px(n), px(n + '_w'), px(n + '_t')]); PX[n.slice(2)] = { a, w: w.data, t: t.data }; }));
   // 两名老友不走换色流程。即使触屏端跳过预加载，也要先备好裁切头像的原图。
   const friends = ['k_dd', 'k_ny'];
   KEPT.push(...await Promise.all(friends.map(n => loadI(URLS[n]))));
-  if (preload) for (const n in SZ) { if (friends.includes(n)) continue; const q = new Image(); q.src = URLS[n]; KEPT.push(q); }        // 先都读好，换图不会空一下
+  if (preload) for (const n in SZ) {
+    if (forPanel(n) || !/^(g|f)_/.test(n)) continue;
+    const q = new Image(); q.fetchPriority='low'; q.src=URLS[n]; KEPT.push(q);
+  }
 }
 // 底图加上这只的毛色（跟 gl.js 里的算法一样），每样姿势每种毛色只算一次
 const paint = (t, coat) => { const { a, w, t: T } = PX[t], c = el('canvas'); c.width = a.width; c.height = a.height; const x = c.getContext('2d'), A = new ImageData(new Uint8ClampedArray(a.data), a.width, a.height), o = A.data, Q = COATS[coat % COATS.length]; for (let p = 0; p < o.length; p += 4) { const al = o[p + 3] / 255; if (!al) continue; const u = T[p] / 255, hi = Math.max(0, 2 * u - 1), lo = Math.max(0, 1 - 2 * u); for (let k = 0; k < 3; k++) { const q = Q[0][k] + (Q[3][k] - Q[0][k]) * hi + (Q[4][k] - Q[0][k]) * lo; o[p + k] = Math.min((o[p + k] / 255 * al + 1.6 * (w[p] * q + w[p + 1] * Q[1][k] + w[p + 2] * Q[2][k]) / 255) * 1.16, al) / al * 255; } } x.putImageData(A, 0, 0); return c; };
@@ -317,7 +339,7 @@ let bd = null, bdP = [0, 0, 0]; export const bdAt = (x, y, up) => { bdP = [x, y,
 const hand1 = r => 1 + .06 * Math.max(S.lvOf(r, '工匠'), S.lvOf(r, '伐木')), EASY = ['休息', '林地', '训练场', '菜地', '伙房', '前排', '工坊'];
 export const crewBox = (put, o) => {
   const u = o.u, mine = r => u && u.cr.includes(r.id), all = S.rats.filter(r => S.canBuild(r) && (mine(r) || r.at !== '工地')), ez = r => (EASY.indexOf(r.at) + 9) % 9, C = [...all].sort((a, b) => mine(b) - mine(a) || (b.at === '休息') - (a.at === '休息') || hand1(b) - hand1(a)).slice(0, 12), one = u ? null : [...all].sort((a, b) => ez(a) - ez(b) || hand1(b) - hand1(a))[0]; let P = u ? [...u.cr] : one ? [one.id] : []; if (one && !C.includes(one)) C[C.length - 1] = one;
-  const spd = () => S.upSpd({ cr: P, lv: u ? u.lv : o.lv || 1 }, 1), paint = () => { const v = spd(), left = (u ? u.left : o.sec) / v, same = u && P.length === u.cr.length && P.every(i => u.cr.includes(i)), bd = put(470, `<h3>${o.title}<small>${o.sub}</small></h3>${u ? `<div class="upb" style="--p:${(1 - u.left / u.w) * 100}%"><i class="tape"></i><b class="n">${Math.floor((1 - u.left / u.w) * 100)}%</b></div>` : ''}<div class="cw">${[0, 1, 2, 3].map(q => P[q] === undefined ? `<i class="e ${P.length ? '' : 'wnt'}" data-t="txt:空位|建造速度 +${[100, 30, 20, 15][q]}%">+</i>` : `<button data-o="${q}" data-t="rat:${P[q]}">${face(P[q])}<small>${NM(P[q])}</small></button>`).join('')}<div class="tme"><small>${u ? '剩余' : '用时'}</small><b class="n">${v > 0 ? tim(left) : '—'}</b></div></div>${C.length ? `<div class="cd_">${C.map(r => { const v = Math.max(S.lvOf(r, '工匠'), S.lvOf(r, '伐木')); return `<button data-i="${r.id}" class="${P.includes(r.id) ? 'in' : ''}" data-t="rat:${r.id}">${face(r.id)}${v ? `<u data-t="txt:工匠、伐木：${v} 级">${im('i_hammer')}${v}</u>` : ''}<small>${mine(r) ? '工地' : where(r)}</small></button>`; }).join('')}</div>` : '<p class="dim">没有空闲的鼠鼠</p>'}${P.length ? '' : '<p class="ndr">需要至少 1 只鼠鼠</p>'}<footer>${u ? `<button class="b2 quit" data-t="txt:取消${u.mod ? '改造' : '建造'}|返还部分材料">取消${u.mod ? '改造' : '建造'}</button>` : o.co ? `<div class="cost">${costs(o.co)}</div>` : ''}<button class="btn" ${same || !P.length || !u && o.co && lackOf(o.co) ? 'disabled' : ''}>${u ? '确定' : o.btn || '开始建造'}</button></footer>`);
+  const spd = () => S.upSpd({ cr: P, lv: u ? u.lv : o.lv || 1 }, 1), paint = () => { const v = spd(), left = (u ? u.left : o.sec) / v, same = u && P.length === u.cr.length && P.every(i => u.cr.includes(i)), bd = put(470, `<h3>${o.title}<small>${o.sub}</small></h3>${u ? `<div class="upb" style="--p:${(1 - u.left / u.w) * 100}%"><i class="tape"></i><b class="n">${Math.floor((1 - u.left / u.w) * 100)}%</b></div>` : ''}<div class="cw">${[0, 1, 2, 3].map(q => P[q] === undefined ? `<i class="e ${P.length ? '' : 'wnt'}" data-t="txt:空位|建造速度 +${[100, 30, 20, 15][q]}%">+</i>` : `<button data-o="${q}" data-t="rat:${P[q]}">${face(P[q])}<small>${NM(P[q])}</small></button>`).join('')}<div class="tme"><small>${u ? '剩余' : '用时'}</small><b class="n">${v > 0 ? tim(left) : '—'}</b></div></div>${C.length ? `<div class="cd_">${C.map(r => { const v = Math.max(S.lvOf(r, '工匠'), S.lvOf(r, '伐木')); return `<button data-i="${r.id}" class="${P.includes(r.id) ? 'in' : ''}" data-t="rat:${r.id}">${face(r.id)}${v ? `<u data-t="txt:工匠、伐木：${v} 级">${im('i_hammer')}${v}</u>` : ''}<small>${mine(r) ? '工地' : where(r)}</small></button>`; }).join('')}</div>` : '<p class="dim">没有空闲的鼠鼠</p>'}${P.length ? '' : '<p class="ndr">需要至少 1 只鼠鼠</p>'}<footer>${u ? `<button class="b2 quit" data-t="txt:取消${u.k === 'land' ? '开拓' : u.expand ? '扩建' : u.mod ? '改造' : '建造'}|返还部分材料">取消${u.k === 'land' ? '开拓' : u.expand ? '扩建' : u.mod ? '改造' : '建造'}</button>` : o.co ? `<div class="cost">${costs(o.co)}</div>` : ''}<button class="btn" ${same || !P.length || !u && o.co && lackOf(o.co) ? 'disabled' : ''}>${u ? '确定' : o.btn || '开始建造'}</button></footer>`);
     $$('.cd_ button', bd).forEach(e => e.onclick = async () => { const i = +e.dataset.i, q = P.indexOf(i); hintOff(); if (q >= 0) { P.splice(q, 1); return paint(); } if (P.length > 3) return toast('最多 4 只'); const to = $('.cw .e', bd), a = rc($('.fc', e)); P.push(i); if (to) await fly(face(i), a, rc(to), 200); if (bd.classList.contains('on')) paint(); }); $$('.cw button', bd).forEach(e => e.onclick = () => { hintOff(); P.splice(+e.dataset.o, 1); paint(); });
     if (u) {
       const bar = $('.upb',bd);
@@ -330,7 +352,7 @@ export const crewBox = (put, o) => {
         $('.tme b',bd).textContent=v>0 ? tim(u.left/v) : '—';
       };
     }
-    $('.btn', bd).onclick = () => { if (P.some(id=>!S.canBuild(S.ratOf(id)))) return toast('请重新选择工人'); if (u) { S.crew(u, P); G.save?.(); refresh(); o.done?.(); } else o.go([...P]); }; const x = $('.quit', bd); if (x) x.onclick = () => { if (S.upOf(u.k)!==u) return o.done?.(); S.upDrop(u.k); G.save?.(); snd.no?.(); toast(u.mod ? '已取消改造' : '已取消建造'); refresh(); o.done?.(); }; }; paint(); };
+    $('.btn', bd).onclick = () => { if (P.some(id=>!S.canBuild(S.ratOf(id)))) return toast('请重新选择工人'); if (u) { S.crew(u, P); G.save?.(); refresh(); o.done?.(); } else o.go([...P]); }; const x = $('.quit', bd); if (x) x.onclick = () => { if (S.upOf(u.k)!==u) return o.done?.(); S.upDrop(u.k); G.save?.(); snd.no?.(); toast(u.k === 'land' ? '已取消开拓' : u.expand ? '已取消扩建' : u.mod ? '已取消改造' : '已取消建造'); refresh(); o.done?.(); }; }; paint(); };
 /* ---------- 开头搭好这一层 ---------- */
 export const initKit = game => {
   G = game; S = game.sim; st = $('#st'); fit(); addEventListener('resize', fit); st.innerHTML = '<div id="pages"></div>'; hint = el('div', 'hint'); veil = el('div', 'veil'); pkr = el('div', 'pkr'); rail = el('nav', 'rail');

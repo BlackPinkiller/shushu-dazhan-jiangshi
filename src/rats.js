@@ -124,7 +124,7 @@ export const Rats = {
     r.main = job;
     this.regrade(r);
     r.mor = r.meal ? moraleScore(r, r.meal) : moraleNeed(r);
-    if (this.auto.learn) this.autoPick(r);
+    if (this.auto.learn) this.autoPick(r, false);
     this.sync();
     return true;
   },
@@ -135,9 +135,30 @@ export const Rats = {
   fx(r) { let f = FX.get(r); if (f) return f; f = {}; const add = q => { for (const k in q) if (k !== 'act' && k !== 'cd') f[k] = (f[k] || 0) + q[k]; }; for (const n of r.sk) if (n && SKD[r.job + '.' + n]) add(SKD[r.job + '.' + n].k); for (const t of r.tr) if (TEMP[t]) add(TEMP[t][2]); FX.set(r, f); return f; },
   has(r, k) { return r ? this.fx(r)[k] || 0 : 0; },
   slots4(r) { return SLV.filter(l => r.lv >= l).length; }, canLearn(r) { return !r.rt && this.slots4(r) > r.sk.length; },
-  learn(r, n) { const k = r.sk.length; if (!this.canLearn(r) || !JOBS[r.job]?.T[k].some(q => q[0] === n)) return false; r.sk.push(n); FX.delete(r); this.sync(); return true; },
+  learn(r, n, sync = true) { const k = r.sk.length; if (!this.canLearn(r) || !JOBS[r.job]?.T[k].some(q => q[0] === n)) return false; r.sk.push(n); FX.delete(r); if (sync) this.sync(); return true; },
   // 自动学：照脾气挑，选出来各不一样，但同一只每次都一样
-  autoPick(r) { let n = 0; while (this.canLearn(r) && n < 4) { const T = JOBS[r.job]?.T[r.sk.length]; if (!T) break; this.learn(r, T[(r.id * 7 + r.sk.length * 3 + (r.tr[0] || '').length) % 4][0]); n++; } return n; },
+  autoPick(r, sync = true) {
+    const before = r.sk.length;
+    while (this.canLearn(r)) {
+      const choices = JOBS[r.job]?.T[r.sk.length];
+      if (!choices?.length) break;
+      // 指挥官的编号是 -1。负数取余仍可能为负。
+      const key = r.id * 7 + r.sk.length * 3 + (r.tr[0] || '').length;
+      const i = (key % choices.length + choices.length) % choices.length;
+      if (!this.learn(r, choices[i][0], false)) break;
+    }
+    const n = r.sk.length - before;
+    if (n && sync) this.sync();
+    return n;
+  },
+  setAutoLearn(on, sync = true) {
+    this.auto.learn = +!!on;
+    if (!on) return 0;
+    let n = this.autoPick(this.me, false);
+    for (const r of this.rats) n += this.autoPick(r, false);
+    if (n && sync) this.sync();
+    return n;
+  },
   // 重学：从第几档起重来，去训练场占两夜
   relearn(r, k) { if (r.hurt || r.out || r.rt || k >= r.sk.length) return false; r.sk.length = k; r.rt = 2; FX.delete(r); this.free(r); r.at = '训练场'; this.sync(); return true; },
   act(r) { for (const n of r.sk) { const q = SKD[r.job + '.' + n]; if (q?.k.act) return q; } return null; },
@@ -260,7 +281,7 @@ export const Rats = {
     }
     return '';
   },
-  healV(r, L = this.sick()) { const site = this.quarters(r, L), lv = this.bLv(site), i = L.indexOf(r); if (!lv || i < 0 || i >= this.medN) return 1; const n = this.seated('医务室').length, per = this.topFx('医务室', 'beds') || 3; return (this.careNear(site,r) ? 1.2 : 1) * (this.modOn('ward', site) ? 1.25 : !r.sev && this.modOn('aid', site) ? 1.45 : 1) * (r.sev && this.modOn('surgery', site) ? 1.4 : 1) * (1 + [0, .25, .5, 1, 1.4][lv] + (n ? Math.min(1, n * per / Math.max(1, Math.min(L.length, 16))) * this.units('医务室') / n * .35 : 0)) * (1 + this.sumFx('医务室', 'heal') + this.topFx('菜地', 'ward') + (this.dishK(r, 'heal') || 0) + (this.has(r, 'heal'))) * (r.sev && this.topFx('医务室', 'sur') ? 2 : 1); },
+  healV(r, L = this.sick()) { const rest = this.modOn('sickroom',this.quarters(r)) ? 1.2 : 1, site = this.quarters(r, L), lv = this.bLv(site), i = L.indexOf(r); if (!lv || i < 0 || i >= this.medN) return rest; const n = this.seated('医务室').length, per = this.topFx('医务室', 'beds') || 3; return rest * (this.careNear(site,r) ? 1.2 : 1) * (this.modOn('ward', site) ? 1.25 : !r.sev && this.modOn('aid', site) ? 1.45 : 1) * (r.sev && this.modOn('surgery', site) ? 1.4 : 1) * (1 + [0, .25, .5, 1, 1.4][lv] + (n ? Math.min(1, n * per / Math.max(1, Math.min(L.length, 16))) * this.units('医务室') / n * .35 : 0)) * (1 + this.sumFx('医务室', 'heal') + this.topFx('菜地', 'ward') + (this.dishK(r, 'heal') || 0) + (this.has(r, 'heal'))) * (r.sev && this.topFx('医务室', 'sur') ? 2 : 1); },
   restN(r) { return Math.max(1, Math.ceil((r.hurt - (r.heal || 0)) / this.healV(r) - 1e-6)); },
   // 天黑：记下每个位置打了多少，预装、冷枪、备滚木
   ratNight() { this.saved = 0; this.freeLog = this.topFx('林地', 'log'); for (const s of this.slots) { s.k0 = s.kills; const f = s.K?.fx || {}; s.cold = f.cold || 0; s.pre = s.K?.lf?.pre ? 1 : 0; s.n3 = 0; if (s.r) s.r.ac = 0; } this.me.ac = 0; this.gearDay(); },
@@ -292,7 +313,7 @@ export const Rats = {
       const tired = this.tired(r), f = this.fx(r), bed = this.quarters(r), seat = table.length ? table[i % table.length] : null;
       let d;
       if (!night) d = this.dayRecovery(r, camp) * (this.modOn('quiet', bed) ? 1.12 : 1) * (this.modOn('boxed', seat) ? 1.08 : 1);
-      else if (r.at === '休息' || r.hurt) d = 14 * (1 + .35 * this.modOn('tea', seat)) * camp * (1 + (f.rest || 0));
+      else if (r.at === '休息' || r.hurt) d = 14 * (1 + .35 * this.modOn('restroom',bed)) * (1 + .35 * this.modOn('tea', seat)) * camp * (1 + (f.rest || 0));
       else if (feast) d = 0;
       else if (this.onWall(r)) d = -(this.modOn('watch', bed) ? .85 : 1) * (22 - (this.att(r)[2] - 64) / 7 + cold) * (1 - (f.owl || 0)) * snack;
       else d = f.night ? 0 : -12 * snack * (this.modOn('lamp', bed) ? .75 : 1);
@@ -311,7 +332,7 @@ export const Rats = {
     const med = this.res.med, patients = this.sick();
     for (const r of patients) { const v = this.healV(r, patients); if (r.sev && med > 0 && this.bLv('med') && this.res.med >= 1) { this.res.med -= rand() < this.topFx('医务室', 'med') ? 0 : 1; r.heal = (r.heal || 0) + .5; } r.heal = (r.heal || 0) + v; if (r.heal >= r.hurt - 1e-6) this.well(r); }
     for (const r of this.rats) { const w = this.onWall(r); if (!r.hurt) r.hp = Math.min(100, r.hp + 45 + 60 * (this.dishK(r, 'hp') || 0) + 30 * this.topFx('伙房', 'heal')); if (r.rt && !--r.rt) { r.rt = 0; r.at = '休息'; } if (w && won) r.nights = (r.nights || 0) + 1; }
-    if (won) for (const s of this.slots) if (s.r) { const k = Math.max(0, s.kills - (s.k0 ?? s.kills)); s.r.kills += k; s.k0 = s.kills; } this.shiftDay(); this.morDay(won); if (this.auto.learn) for (const r of this.rats) if (this.canLearn(r)) this.autoPick(r); this.sync();
+    if (won) for (const s of this.slots) if (s.r) { const k = Math.max(0, s.kills - (s.k0 ?? s.kills)); s.r.kills += k; s.k0 = s.kills; } this.shiftDay(); this.morDay(won); if (this.auto.learn) this.setAutoLearn(true, false); this.sync();
   },
   well(r) { r.hurt = 0; r.sev = 0; r.heal = 0; r.hc = ''; r.pri = 0; r.hp = Math.max(r.hp, 70); if (this.topFx('医务室', 'xpb')) this.gain(r, r.job, .2 * (XPH[r.lv + 1] - XPH[r.lv] || 0) * .3); this.returnPost(r); },
   returnPost(r) { const k = r.bk; r.bk = ''; if (!k || k === '休息') return; const q = this.seated(k).find(q => q.sub === r.id); if (q) { this.subOff(q); r.at = k; this.swapGun(q, r); } else r.at = this.seated(k).length < this.seatCap(k) ? k : '休息'; },
@@ -329,7 +350,7 @@ export const Rats = {
     if (up || was !== r.job) {
       if (!r.me) r.mor = r.meal ? moraleScore(r, r.meal) : moraleNeed(r);
       if (up) { this.lvUp.push(r.id); this.emit('lvup', { id: r.id, lv: r.lv }); }
-      if (this.auto.learn && !r.me) this.autoPick(r);
+      if (this.auto.learn) this.autoPick(r);
     }
     if ((up || was !== r.job || secondary !== r.lv2) && this.onWall(r)) this.tune();
     return up;

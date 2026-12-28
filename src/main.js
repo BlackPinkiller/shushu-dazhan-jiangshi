@@ -29,7 +29,7 @@ const chutes = [], flares = []; let chG = 0, brT0 = 0, bellT = 9, danger = 0, au
 const sxy = (x, y, z) => { dep.z = z; return [x + z * SHX, y + z * SHY]; };
 
 async function boot() {
-  const tm = game.tm = [], mark = n => tm.push([n, Math.round(performance.now())]); mark('开始'); const D = VILLAGE.dir, SN = ['land', 'land_n', 'land_c', 'land_h', 'land_w', 'land_v', 'land_p', 'land_e', 'fore', 'wall_top', 'wall_top_n', 'wall_top_e', 'wall_face', 'wall_face_n', 'trench', 'land_ns', 'land_ps', 'wall_top_s', 'wall_face_s', 'west', 'west_n', 'west_e', 'west_s', 'west_m', 'yard', 'yard_n', 'yard_e', 'yard_s', 'yard_g', 'yard_g_n', 'yard_g_s', 'land_m', 'land_v_m', 'land_h_m', 'land_p_m', 'fore_m', 'wall_top_m', 'wall_face_m', 'yard_m', 'yard_g_m']; const kit = preload(loadKit(async u => PK || u.startsWith('art/ui/k_') ? URL.createObjectURL(await blobOf(u)) : new URL(u, document.baseURI).href, json, !touch)); await LD.step(.2, '读取图像');
+  const tm = game.tm = [], mark = n => tm.push([n, Math.round(performance.now())]); mark('开始'); const D = VILLAGE.dir, SN = ['land', 'land_n', 'land_c', 'land_h', 'land_w', 'land_v', 'land_p', 'land_e', 'fore', 'wall_top', 'wall_top_n', 'wall_top_e', 'wall_face', 'wall_face_n', 'trench', 'land_ns', 'land_ps', 'wall_top_s', 'wall_face_s', 'west', 'west_n', 'west_e', 'west_s', 'west_m', 'yard', 'yard_n', 'yard_e', 'yard_s', 'yard_g', 'yard_g_n', 'yard_g_s', 'land_m', 'land_v_m', 'land_h_m', 'land_p_m', 'fore_m', 'wall_top_m', 'wall_face_m', 'yard_m', 'yard_g_m']; const kit = preload(loadKit(async (u,panel) => PK || panel || u.startsWith('art/ui/k_') ? URL.createObjectURL(await blobOf(u)) : new URL(u, document.baseURI).href, json, !touch)); await LD.step(.2, '读取图像');
   if (!touch) snd.start();        // 手机上等点开始再创建音频上下文
  
   R = makeGL(canvas);
@@ -213,7 +213,8 @@ function onEvents() {
     else if (e.t === 'strafe') { const [x0, y0] = sxy(e.x0, e.y0, e.z0), [x, y] = sxy(e.x, e.y, e.z); part({ k: 'tr', x: x0, y: y0, x1: x, y1: y, life: .07, s: e.mg ? 1.6 : 3 }); if (e.mg) FX.impact(x, y, 0, 0, 2600, '12.7×99'); }
     else if (e.t === 'leave') { scene.march(sim.sqs[e.i], sim, true); snd.gate(); refresh(); save(); } else if (e.t === 'recall') { save(); } else if (e.t === 'home') { scene.march(sim.sqs[e.i], sim, false); snd.whistle(); Hud.say(`小队 ${e.i + 1} 返回`, '', 3, 'sun_'); refresh(); save(); }
     else if (e.t === 'made') { snd.done(); const q = sim.itm(e.u); toast(`制造完成：${nameOf(e.id)}${q && q.q ? `　<span class="q${q.q}">${QN[q.q]}</span>` : ''}${q && GUN[q.g] ? '　已存入武器库' : ''}`); refresh(); } else if (e.t === 'madeA') refresh(); else if (e.t === 'fixed') { toast(`维修完成：${nameOf(e.id)}`); refresh(); }
-    else if (e.t === 'refitted') { snd.done(); toast(`${PAGE.camp.nm(e.k)}装好了${sim.modName(e.mod)}`); refresh(); save(); }
+    else if (e.t === 'cleared') { snd.done(); toast('已开拓空地'); refresh(); save(); }
+    else if (e.t === 'refitted') { snd.done(); toast(`${PAGE.camp.nm(e.k)}${e.expand ? '扩建了' : '装好了'}${sim.modName(e.mod)}`); refresh(); save(); }
     else if (e.t === 'built') { const p = yard.pos(e.k); if (p) yard.dust(p[0], p[1], 22, 80, 1.3); snd.done(); toast(`${PAGE.camp.nm(e.k)}${e.lv > 1 ? ` 升到 ${e.lv} 级` : ' 建造完成'}`); refresh(); save(); } else if (e.t === 'site') refresh();
     else if (e.t === 'folk') scene.refIn(Math.random() * 16 | 0, 1);
     else if (e.t === 'town') { campArt(e.lv, 1); toast(`小营地升到 ${e.lv} 级`); }

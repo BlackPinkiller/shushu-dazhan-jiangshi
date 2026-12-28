@@ -14,13 +14,18 @@ export const Shop = {
   // 缺什么造不了；空就是能造
   makeWhy(id) { const c = clsOf(id), l = this.bLv(this.workshop); if (!l) return '需要工坊'; if (!this.know(id)) return '无图纸'; const h = atOf(id); if ((heavy(id) || h > 9) && l < 2 && id !== 'vickers' && id !== 'stokes') return '工坊 2 级'; if (h > 40 && l < 3) return '工坊 3 级'; if (c === 'sup' && h > 50 && l < 4) return '工坊 4 级'; return ''; },
   costOf(id) { const c = { ...costOf(id) }, k = (1 - this.topFx('工坊', 'cost')) * (1 - (atOf(id) > this.hourN - 3 ? this.topFx('研究所', 'ncost') : 0)); c.part = Math.round(c.part * k * (this.modOn('press', this.workshop) ? .9 : 1) * (this.modOn(heavy(id) ? 'crane' : 'rifling', this.workshop) ? .88 : 1)); for (const q in c) if (!c[q]) delete c[q]; return c; },
+  workFactor(kind, site = this.workshop) {
+    if (kind === 'ammo' && this.modOn('reload',site)) return .8;
+    if (kind === 'fix' && this.modOn('service',site)) return .75;
+    return 1;
+  },
   // 一批弹药、一批炮弹：零件、几份
-  batch(k) { const B = BATCH[k], f = .5 + .5 * Math.min(1, this.hourN / 1.2); return { part: Math.max(1, Math.round(B[0] * f)), n: Math.round(B[1] * (1 + this.kin('ammo').reduce((a, q) => a + .3 + (k === 'ammo' ? .15 * this.modOn('case', q) : .2 * this.modOn('powder', q)), 0) + (this.by2(this.workshop, 'ammo') ? .1 : 0)) * (this.topFx('工坊', 'bulk') || 1)), work: B[0] * 5 }; },
+  batch(k) { const B = BATCH[k], f = .5 + .5 * Math.min(1, this.hourN / 1.2); return { part: Math.max(1, Math.round(B[0] * f)), n: Math.round(B[1] * (1 + this.kin('ammo').reduce((a, q) => a + .3 + (k === 'ammo' ? .15 * this.modOn('case', q) : .2 * this.modOn('powder', q)), 0) + (this.by2(this.workshop, 'ammo') ? .1 : 0)) * (this.topFx('工坊', 'bulk') || 1)), work: B[0] * 5 * this.workFactor('ammo') }; },
   fixCost(it) { return Math.max(1, Math.ceil((100 - it.hp) / 100 * (this.modOn('bench', this.workshop) ? .75 : 1) * costOf(it.g).part * (heavy(it.g) ? .42 : .34))); },
   // 损坏程度和维修台影响用料和工时，取整后最多耗费新造一件的一半工时。
   fixWork(it) {
     const work = this.fixCost(it) * 9 * (1 + atOf(it.g) / 60);
-    return Math.min(work, workOf(it.g) / 2) / (1 + this.topFx('工坊', 'fix'));
+    return Math.min(work, workOf(it.g) / 2) * this.workFactor('fix') / (1 + this.topFx('工坊', 'fix'));
   },
   // 下单。g 是哪把枪，造弹的时候是 ammo（弹药）或者 shell（炮弹）；n 几件（弹药几批）；front 插到最前面
   order(k, o, front = 0) {

@@ -14,7 +14,7 @@ const WALLK = { smg: .55, shot: .5 }, TEAMK = { lmg: .5, snip: .6, gren: .5, rif
 export const Stock = {
   stockInit() { this.res = Object.fromEntries(RKEY.map(k => [k, 0])); this.res.wood = 12; this.res.food = 36; this.inv = []; this.iuid = 0; this.done = new Set(['c96']); this.amk = {}; this.frag = {}; this.auto = { learn: 0, rot: 1, ammo: 1, fix: 1, plant: 1, cook: 1, dryReserve: 0, gear: 0 }; this.made = {}; this.madeN = 0; this.got = {}; },
   get depK() { return this.kin('depot').reduce((a, q) => a + DEP[this.bLv(q)] - 1, 1); }, capR(k) { return Math.round(CAP0[k] * this.storageK(k)); },
-  storageK(k) { return this.depK + this.kin('depot').reduce((v, q) => v + (DEP[this.bLv(q)] - 1) * ((k === 'build' || k === 'fuel') && this.modOn('pack', q) ? .5 : k === 'food' && this.modOn('cold', q) ? .5 : (k === 'ammo' || k === 'shell') && this.modOn('stack', q) ? .5 : (k === 'wood' || k === 'part') && this.modOn('rack', q) ? .35 : 0), 0); },
+  storageK(k) { const capacity = this.depK + this.kin('depot').reduce((v, q) => v + (DEP[this.bLv(q)] - 1) * ((k === 'build' || k === 'fuel') && this.modOn('pack', q) ? .5 : k === 'food' && this.modOn('cold', q) ? .5 : (k === 'ammo' || k === 'shell') && this.modOn('stack', q) ? .5 : (k === 'wood' || k === 'part') && this.modOn('rack', q) ? .35 : 0), 0); return k === 'wood' && this.modCount('lumber') ? capacity * 1.25 : capacity; },
   amountOf(k) { return k === 'food' ? this.res.food + this.dishSum : this.res[k]; },
   // 进账：放不下的就丢了，返回真放进去多少
   add1(k, n) { if (!(n > 0)) return 0; const c = this.capR(k), v = Math.min(n, Math.max(0, c - this.amountOf(k))); this.res[k] += v; this.got[k] = (this.got[k] || 0) + v; return v; },

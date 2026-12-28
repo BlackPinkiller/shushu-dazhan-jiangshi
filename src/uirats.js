@@ -2,7 +2,7 @@
 import { dragRat } from './jobdrag.js';
 import { can1, menuOn, namePlate } from './uikit.js';
 import { mealText, shortMeal } from './meals.js'; import { moraleNeed, fullLevel } from './rats.js';
-import { moraleTip, moraleGrid, pk, $, $$, el, S, K, OX, SZ, AS, im, R, NM, ME, face, bodyOf, tallOf, byGun, attOf, vitOf, area, where, page, PG, go, cur, pop, toast, hintOff, rc, fly, clamp, picOf, gidOf, sidOf, lvOf, NEED, whyNot, pickSide, pickJob, swap, refresh, hooks, fitTx } from './uikit.js';
+import { moraleTip, moraleGrid, pk, $, $$, el, S, G, K, OX, SZ, AS, im, R, NM, ME, face, bodyOf, tallOf, byGun, attOf, vitOf, area, where, page, PG, go, cur, pop, toast, hintOff, rc, fly, clamp, picOf, gidOf, sidOf, lvOf, NEED, whyNot, pickSide, pickJob, swap, refresh, hooks, fitTx } from './uikit.js';
 import { SEAT, XPH, TEMP, talentName, talentTier } from './rats.js'; import { JOBS, SKD, SLV, STN } from './jobs.js'; import { nameOf, heavy } from './goods.js'; import { snd } from './audio.js';
 // 等级下面那行状态的颜色：干活、休息、养伤、在外
 const stOf = r => r.hurt ? 'h' : r.out ? 'o' : !r.me && r.at === '休息' ? 'z' : '';
@@ -22,7 +22,7 @@ export const initRats = () => {
   const okLv = r => r.job ? SLV.filter(l => r.lv >= l).length : 0, slots = i => { const r = R(i), a = okLv(r); if (!r.job) return void ($('.skr', P.e).innerHTML = ''); $('.skr', P.e).innerHTML = SLV.map((l, k) => { const s = r.sk[k]; return s ? `<div><button class="pt ${k ? 'b' : 'o'}" data-t="sk:${r.job},${s},${k}" data-s="l">${im(SKD[r.job + '.' + s].ic)}</button><small>${s}</small></div>` : !r.rt && k < a && k === r.sk.length ? `<div><button class="pt x up" data-t="txt:可学习${STN[k]}${k < 3 ? '技能' : ''}" data-s="l">${im('c_ups')}</button><small>${STN[k]}</small></div>` : `<div><button class="pt x lk" data-t="txt:${STN[k]}${k < 3 ? '技能' : ''}|${r.job} ${l} 级解锁" data-s="l">${im('c_lock')}</button><small>${l} 级</small></div>`; }).join(''); $$('.skr .pt', P.e).forEach(b => b.onclick = () => { hintOff(); tre.classList.contains('on') ? shutT() : tree(i, 1); }); };
   /* 技能板：四排四列，每排挑一样，挑过的拿线缝起来，就是这只鼠自己的路 */
   let tShut = 0; const tre = $('.tre', P.e), shutT = () => { if (!tre.classList.contains('on')) return; tShut = performance.now(); tre.classList.remove('on'); if (sel !== NO && M[sel]) { ease(); mv(560 - parseFloat((M[sel]?.style.left || 0)), 1); } }; pop(tre, shutT, t => t.closest('.skr'));
-  const tree = (i, op) => { const r = R(i), a = okLv(r), T = JOBS[r.job].T, n = r.sk.length, AUTO = S.auto.learn; tre.innerHTML = `<header><b>${r.job}</b><small>${r.lv} 级</small>${n && !r.out && !r.hurt && !r.rt ? `<button class="lnk rel" data-t="txt:重学技能|清空最近学习的技能，训练 2 夜后可重新选择" data-s="b">重学技能</button>` : ''}<button class="aut ${AUTO ? 'on' : ''}" data-t="txt:自动学习|按性格为每只鼠鼠选择技能" data-s="b">自动学习 <i>${AUTO ? '开' : '关'}</i></button></header><svg class="thr"></svg>${T.map((R, k) => { const now = !r.rt && k === n && k < a, lk = k >= a; return `<div class="tier ${now ? 'now' : ''} ${lk ? 'lk' : ''}"><span class="lv_"><b class="n">${SLV[k]}</b><small>级</small>${lk ? im('c_lock') : ''}</span>${R.map(([m, p, d]) => { const on = r.sk[k] === m; return `<button class="${on ? 'on' : ''}" data-n="${m}" data-k="${k}" ${now ? '' : `data-t="sk:${r.job},${m},${k}"`}><span class="pt ${on || now ? k ? 'b' : 'o' : 'x'}">${im(p)}</span><b>${m}</b>${now ? `<small>${d}</small>` : ''}</button>`; }).join('')}</div>`; }).join('')}`; tre.classList.add('on'); $('.aut', tre).onclick = () => { S.auto.learn = S.auto.learn ? 0 : 1; hintOff(); let c = 0; if (S.auto.learn) for (const q of [S.me, ...S.rats]) c += S.autoPick(q); if (c) ALL().forEach(j => sg(j)); slots(i); tree(i); toast(c ? `已自动学习 ${c} 个技能` : `自动学习已${S.auto.learn ? '开启' : '关闭'}`); }; const rl = $('.rel', tre); if (rl) rl.onclick = () => { hintOff(); if (!S.relearn(r, n - 1)) return toast('无法重学'); toast(`${r.n} 训练 2 夜后可重新选择`); sel = NO; refresh(); show(i); }; if (op) { ease(); mv(222 - parseFloat((M[i]?.style.left || 0)), 1); }
+  const tree = (i, op) => { const r = R(i), a = okLv(r), T = JOBS[r.job].T, n = r.sk.length, AUTO = S.auto.learn; tre.innerHTML = `<header><b>${r.job}</b><small>${r.lv} 级</small>${n && !r.out && !r.hurt && !r.rt ? `<button class="lnk rel" data-t="txt:重学技能|清空最近学习的技能，训练 2 夜后可重新选择" data-s="b">重学技能</button>` : ''}<button class="aut ${AUTO ? 'on' : ''}" data-t="txt:自动学习|按性格为每只鼠鼠选择技能" data-s="b">自动学习 <i>${AUTO ? '开' : '关'}</i></button></header><svg class="thr"></svg>${T.map((R, k) => { const now = !r.rt && k === n && k < a, lk = k >= a; return `<div class="tier ${now ? 'now' : ''} ${lk ? 'lk' : ''}"><span class="lv_"><b class="n">${SLV[k]}</b><small>级</small>${lk ? im('c_lock') : ''}</span>${R.map(([m, p, d]) => { const on = r.sk[k] === m; return `<button class="${on ? 'on' : ''}" data-n="${m}" data-k="${k}" ${now ? '' : `data-t="sk:${r.job},${m},${k}"`}><span class="pt ${on || now ? k ? 'b' : 'o' : 'x'}">${im(p)}</span><b>${m}</b>${now ? `<small>${d}</small>` : ''}</button>`; }).join('')}</div>`; }).join('')}`; tre.classList.add('on'); $('.aut', tre).onclick = () => { const c = P.toggleLearning(); toast(c ? `已自动学习 ${c} 个技能` : `自动学习已${S.auto.learn ? '开启' : '关闭'}`); }; const rl = $('.rel', tre); if (rl) rl.onclick = () => { hintOff(); if (!S.relearn(r, n - 1)) return toast('无法重学'); toast(`${r.n} 训练 2 夜后可重新选择`); sel = NO; refresh(); show(i); }; if (op) { ease(); mv(222 - parseFloat((M[i]?.style.left || 0)), 1); }
     const pts = r.sk.map((m, k) => { const b = $(`[data-n="${m}"]`, tre); let x = b.offsetWidth / 2, y = 0, e = b; while (e !== tre) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; } return [x, y, y + b.offsetHeight]; }), D = pts.slice(1).map((p, k) => { const q = pts[k], y0 = q[2] + 3, y1 = p[1] - 5, m = (y0 + y1) / 2; return `M${q[0]} ${y0}C${q[0]} ${m} ${p[0]} ${m} ${p[0]} ${y1}`; }).join(''); const D1 = D.lastIndexOf('M'), D0 = D.slice(0, Math.max(0, D1)), DN = D.slice(Math.max(0, D1)); $('.thr', tre).innerHTML = (D0 && `<path d="${D0}"/><path class="t2" d="${D0}"/>`) + (DN && `<path class="nw" d="${DN}"/><path class="t2 nw" d="${DN}"/>`);
     $$('.tier.now button', tre).forEach(b => b.onclick = () => learn(i, b)); };
   // 点中一样：图标飞去右下角的格子，这一排的说明同时收起来，下一排能学的再展开
@@ -74,6 +74,20 @@ export const initRats = () => {
   };
   let tagSig = '', skillSig = '', check = 0;
   const skillKey = r => [r.job, r.lv, r.job2, r.lv2, r.sk.length, r.rt].join('|');
+  P.toggleLearning = () => {
+    hintOff();
+    const n = S.setAutoLearn(!S.auto.learn);
+    if (cur === 'rats') {
+      if (n) L.forEach(sg);
+      if (sel !== NO) {
+        slots(sel);
+        skillSig = skillKey(R(sel));
+        if (tre.classList.contains('on')) tree(sel);
+      }
+    }
+    G.save?.();
+    return n;
+  };
   const tagKey = r => [r.mor, r.at, r.hurt, Math.ceil(r.hp), Math.round(r.en), mealText(r), r.meal?.points, S.phase].join('|');
   const fillTag = i => {
     const r = R(i), mind = r.me ? '' : moraleTip(r), need = moraleNeed(r);

@@ -2,7 +2,7 @@
 // 盖房子要派鼠鼠去，多一只只快一点；盖到一半也能换人。位置：空地（SITE），菜地、城墙、塔不占地。有些能盖好几份（MORE），每份自己升级、自己占一块地
 import { Retrofit } from './retrofit.js';
 import { SITE, CLEAR, landEdge } from './lot.js';
-import { resolveLot, planFor, aimAt, optionsFor, needsCompactSite, upgradeSpot, settleCamp, occupies } from './placement.js';
+import { clearingPoint, resolveLot, planFor, aimAt, optionsFor, needsCompactSite, upgradeSpot, settleCamp, occupies } from './placement.js';
 import { rand, rr, clamp, REST } from './base.js'; import { seasonOf, sdayOf, SPR, AUT, WIN } from './weather.js'; import { heavy } from './goods.js'; import { SEAT, moraleOf } from './rats.js'; import { nightLen } from './stage.js';
 const B = (n, pre, L, im, d, c, t, o = {}) => ({ n, pre, L, im, d, c, t, S: 'L', ...o });
 // 没有哪样按第几夜锁（12-27 她定：“应该根据已有资源来解锁”，“可以把资源需求上调, 让他卡在某些天数之后才能轻松解锁, 提前解锁需要付出的资源对于当时状态会稍微多, 再提前就资源不可能够”）。
@@ -23,11 +23,6 @@ export const BLD = {
   farm: B('菜地', 'shop', ['2 块', '4 块', '8 块', '14 块'], [], ['2 块地', '4 块地', '8 块地', '14 块地'], [{ wood: 8 }, { wood: 40 }, { wood: 200, part: 30 }, { wood: 800, part: 220 }], [10, 180, 900, 2700], { fix: 1 }),
 };
 // 仅鼠窝、仓库可重复建造。保留其余编号，旧营地已有建筑和在建工程仍可用。
-// 扩建位只接受同一座建筑的一处附房。附房沿用自己的建造与升级成本，占宿主的地块。
-export const ANNEX = {
-  beds: ['med','depot'], fire: ['table','smoke'], shop: ['depot','lab'],
-  saw: ['radio','ammo'], lab: ['board','med'], radio: ['board','ammo'],
-};
 const expandable = new Set(['beds','depot']);
 const REP = ['beds', 'saw', 'shop', 'lab', 'ammo', 'depot', 'med', 'board', 'fire', 'table'], SAME = { fire: '士气不叠加', table: '士气不叠加' };
 export const KIN = {}; for (const k of Object.keys(BLD)) KIN[k] = [k]; for (const k of REP) for (let i = 2; i < 7; i++) { const q = `${k}_${i}`; BLD[q] = { ...BLD[k], of: k, d: SAME[k] ? BLD[k].d.map(() => SAME[k]) : BLD[k].d }; KIN[k].push(q); }
@@ -52,16 +47,16 @@ const CARE_RANGE = 650;
 const TOWN = [4, 40, 100, 150];
 export const Site = {
   ...Retrofit,
-  siteInit() { this.landLevel = 0; this.attached = {}; this.annexPlan = {}; this.mods = {}; this.guideV = 3; this.milestones = {}; this.b = {}; this.at_ = {}; this.lotXY = {}; this.ups = []; this.plots = Array.from({ length: 14 }, () => ({ c: '', g: 0 })); this.hens = 0; this.mealsInit(); this.forest = 1; this.mlog = {}; this.folk = this.folkQ = this.folkT = this.townN = 0; },
-  bLv(k) { return this.b?.[k] || 0; }, upOf(k) { return this.ups.find(u => u.k === k) || null; }, spotOf(k) { const i = this.at_[this.attached[k] || k]; return this.lotXY[i] || SITE[i] || null; },
-  settleCamp() { settleCamp(this); },
+  siteInit() { this.landLevel = 0; this.mods = {}; this.guideV = 3; this.milestones = {}; this.b = {}; this.at_ = {}; this.lotXY = {}; this.ups = []; this.plots = Array.from({ length: 14 }, () => ({ c: '', g: 0 })); this.hens = 0; this.mealsInit(); this.forest = 1; this.mlog = {}; this.folk = this.folkQ = this.folkT = this.townN = 0; },
+  bLv(k) { return this.b?.[k] || 0; }, upOf(k) { return this.ups.find(u => u.k === k) || null; }, spotOf(k) { const i = this.at_[k]; return this.lotXY[i] || SITE[i] || null; },
+  settleCamp(legacy) { settleCamp(this,legacy); },
   get campWest() { return landEdge(this.landLevel); },
-  get clearingCost() { return CLEAR[this.landLevel]; },
-  clearLand(stage) {
-    if (this.landLevel !== stage || !this.clearingCost || !this.can(this.clearingCost)) return false;
-    this.pay(this.clearingCost);
-    this.landLevel++;
-    return true;
+  get clearingCost() { return CLEAR[this.landLevel]?.c; },
+  get clearingPoint() { return this.upOf('land')?.pos || clearingPoint(this); },
+  clearLand(stage, L = []) {
+    const next = CLEAR[stage];
+    if (!next || this.landLevel !== stage || this.upOf('land') || this.ups.length >= 3 || !this.can(next.c)) return false;
+    return this.beginWork({ k:'land', pos:this.clearingPoint, lv:stage+1, w:next.w, c:next.c }, L);
   },
   occupies(k, x, y) { return occupies(this, k, x, y); },
   // 同一种的几份：盖好的是哪几份、各几级，加起来几级、最高几级
@@ -98,13 +93,8 @@ export const Site = {
   nextOf(k) { if (k === 'wall') { const l = this.wall; return l >= 12 ? null : { lv: l + 1, c: WC(l), t: WT[l], lk: '', d: '墙高 +1.2 米，墙上岗位增加' }; } const D = BLD[k], l = this.bLv(k); return D.c[l] ? { lv: l + 1, c: this.woodK(D.c[l]), t: D.t[l], lk: l ? '' : this.preOf(k), d: D.d[l] } : null; },
   // 还差哪样才能盖头一座；空的就是能盖
   preOf(k) { if (BLD[k].of && !this.canMore(k)) return expandable.has(baseOf(k)) ? '前一座竣工' : '同类建筑限一座'; const p = BLD[k].pre; return !p ? '' : p === '@trip' ? this.tripN > 0 ? '' : '完成一次探索' : this.bMax(p) ? '' : '建造' + BLD[p].n; },
-  woodK(c) { const v = this.topFx('林地', 'wcost'); if (!v || !c.wood) return c; return { ...c, wood: Math.round(c.wood * (1 - v)) }; },
-  upWhy(k) { const n = this.nextOf(k); if (!n) return '已满级'; if (this.upOf(this.annexOf(k)) || this.upOf(this.attached[k])) return '附房施工中'; if (!this.bLv(k) && BLD[k]?.of && !expandable.has(baseOf(k))) return '同类建筑限一座'; if (this.upOf(k)) return '建造中'; if (n.lk) return '需要' + n.lk; if (this.ups.length >= 3) return '最多同时建造 3 处'; return this.can(n.c) ? '' : this.capLack(n.c) ? '仓库容量不足' : '材料不足'; }, capLack(c) { return Object.keys(c).some(k => c[k] > this.capR(k)); },
-  annexOf(host) { return Object.keys(this.attached).find(k => this.attached[k] === host); },
-  annexHosts(k) {
-    if (this.bLv(k) || this.upOf(k)) return [];
-    return Object.keys(this.at_).filter(h => ANNEX[baseOf(h)]?.includes(k) && (!this.annexPlan[h] || this.annexPlan[h]===k) && this.bLv(h) && !this.upOf(h) && !this.annexOf(h));
-  },
+  woodK(c) { const v = 1 - (1 - this.topFx('林地', 'wcost')) * (this.modCount('joinery') ? .9 : 1); if (!v || !c.wood) return c; return { ...c, wood: Math.round(c.wood * (1 - v)) }; },
+  upWhy(k) { const n = this.nextOf(k); if (!n) return '已满级'; if (!this.bLv(k) && BLD[k]?.of && !expandable.has(baseOf(k))) return '同类建筑限一座'; if (this.upOf(k)) return '建造中'; if (n.lk) return '需要' + n.lk; if (this.ups.length >= 3) return '最多同时建造 3 处'; return this.can(n.c) ? '' : this.capLack(n.c) ? '仓库容量不足' : '材料不足'; }, capLack(c) { return Object.keys(c).some(k => c[k] > this.capR(k)); },
   lotPlan(k) { return planFor(this,k,BLD[k].S); },
   aimLot(k,x,y) { return aimAt(this,k,BLD[k].S,x,y); },
   buildPlaces(k) { return optionsFor(this, k, BLD[k].S); },
@@ -112,15 +102,12 @@ export const Site = {
   // 架子上能不能再来一座：前头几座盖好了或者正在盖
   canMore(k) { const b = BLD[k].of; if (!b) return true; if (!expandable.has(b)) return false; const K = KIN[b]; return this.bLv(b) && K.slice(0, K.indexOf(k)).every(q => this.bLv(q) || this.upOf(q)); },
   // 拆掉，腾出空地：材料退一半。除了菜地都能拆（12-27 她要的，原来只有多造的那几座能拆）。鼠窝拆了住不下、工坊里还排着活就先不让拆
-  razeWhy(k) { const D = BLD[k], b = baseOf(k), only = !KIN[b].some(q => q !== k && this.bLv(q)); if (!D || D.fix || !this.bLv(k)) return '无法拆除'; if (this.upOf(k)) return '建造中'; if (this.annexOf(k)) return '请先迁出' + BLD[this.annexOf(k)].n; if (only && KIN[b].some(q => this.upOf(q))) return '另一座建造中'; if (b === 'shop' && this.jobs.some(j => (j.site || 'shop') === k)) return '制造队列未清空'; if (b === 'radio' && this.sqs.some(s => s.st !== 'home' || s.res)) return '小队尚未结算';
+  razeWhy(k) { const D = BLD[k], b = baseOf(k), only = !KIN[b].some(q => q !== k && this.bLv(q)); if (!D || D.fix || !this.bLv(k)) return '无法拆除'; if (this.upOf(k)) return '建造中'; if (only && KIN[b].some(q => this.upOf(q))) return '另一座建造中'; if (b === 'shop' && this.jobs.some(j => (j.site || 'shop') === k)) return '制造队列未清空'; if (b === 'radio' && this.sqs.some(s => s.st !== 'home' || s.res)) return '小队尚未结算';
     if (b === 'beds' && this.rats.length > this.beds - BEDN[this.bLv(k)] - (this.modOn('bunk', k) ? 3 : 0)) return '床位不足'; return ''; },
-  raze(k) { if (this.razeWhy(k)) return null; const g = {}; for (let l = 0; l < this.bLv(k); l++) for (const q in BLD[k].c[l]) g[q] = (g[q] || 0) + BLD[k].c[l][q] * .5; for (const q in g) this.add1(q, g[q] = Math.round(g[q])); delete this.lotXY[this.at_[k]]; delete this.b[k]; delete this.at_[k]; delete this.mods[k]; delete this.attached[k]; delete this.annexPlan[k];
+  raze(k) { if (this.razeWhy(k)) return null; const g = {}; for (let l = 0; l < this.bLv(k); l++) for (const q in BLD[k].c[l]) g[q] = (g[q] || 0) + BLD[k].c[l][q] * .5; for (const q in g) this.add1(q, g[q] = Math.round(g[q])); delete this.lotXY[this.at_[k]]; delete this.b[k]; delete this.at_[k]; delete this.mods[k];
     if (this.shopSite === k) this.shopSite = 'shop';
     const sib = BLD[k].of ? '' : KIN[k].find(q => this.bLv(q)); if (sib) {
       if (this.mods[sib]) { this.mods[k] = this.mods[sib]; delete this.mods[sib]; }
-      if (this.annexPlan[sib]) { this.annexPlan[k]=this.annexPlan[sib]; delete this.annexPlan[sib]; }
-      const a = this.annexOf(sib); if (a) this.attached[a] = k;
-      if (this.attached[sib]) { this.attached[k] = this.attached[sib]; delete this.attached[sib]; }
       if (this.shopSite === sib) this.shopSite = k;
       for (const j of this.jobs) if (j.site === sib) j.site = k;
       this.b[k] = this.b[sib]; if (this.at_[sib] !== undefined) this.at_[k] = this.at_[sib]; delete this.b[sib]; delete this.at_[sib]; const u = this.upOf(sib); if (u) u.k = k; }        // 拆的是头一座：别的那座顶上来，好多地方只认头一座
@@ -143,10 +130,7 @@ export const Site = {
   // 开工：第一级要说摆在哪；L 派谁去，至少一只（12-27 她说“没鼠建造不了东西, 至少需要一只鼠”）；盖到一半一只都不剩就停着
   build(k, i, L = []) { const w = this.upWhy(k) || (this.builders(L).length ? '' : '需要至少 1 只鼠鼠'); if (w) return w; const n = this.nextOf(k), D = BLD[k]; let compact = false; if (D && !D.fix) {
       if (this.bLv(k) && i != null && typeof i !== 'number') return '已建造';
-      if (!this.bLv(k) && typeof i === 'string') {
-        if (!this.annexHosts(k).includes(i)) return '无法扩建';
-        this.attached[k] = i;
-      } else if (!this.bLv(k)) {
+      if (!this.bLv(k)) {
         const lot = resolveLot(this,k,D.S,i);
         if (!lot) return '此处无法建造';
         this.at_[k] = lot.id; this.lotXY[lot.id] = lot.p; compact = lot.compact;
@@ -156,29 +140,45 @@ export const Site = {
         this.lotXY[this.at_[k]] = p;
       }
     }
-    this.beginWork({ k, lv:n.lv, w:n.t, c:n.c, compact:compact || !!this.attached[k] }, L); return ''; },
+    this.beginWork({ k, lv:n.lv, w:n.t, c:n.c, compact }, L); return ''; },
   // 换工人、加人、撤人：中途随时
   crew(u, L) { if (!this.ups.includes(u)) return; L = this.builders(L); for (const id of u.cr) if (!L.includes(id)) this.offSite(this.ratOf(id)); for (const id of L) { const r = this.ratOf(id); if (!r || r.hurt || r.out || r.rt) continue; for (const o of this.ups) if (o !== u) o.cr = o.cr.filter(q => q !== id); if (r.at !== '工地') { const was = r.at; r.at = '工地'; r.bk0 = was; r.bk = ''; if (SEAT[was][0] === '墙上' && heavy(this.gid(r))) { r.gun = r.side; r.side = 0; } } } u.cr = L.filter(id => this.ratOf(id)?.at === '工地'); this.sync(); },
   offSite(r) { if (!r || r.at !== '工地') return; const k = r.bk0; r.bk0 = ''; if (k && k !== '工地' && this.seated(k).length < this.seatCap(k)) { r.at = k; this.stow(r, k); } else r.at = '休息'; },
   // 盖得多快：手艺最好的打头，后来的一只比一只帮得少
   upSpd(u, plan) { const L = u.cr.map(id => this.ratOf(id)).filter(r => r && (plan || r.at === '工地')).map(r => (1 + .06 * Math.max(this.lvOf(r, '工匠'), this.lvOf(r, '伐木'))) * (1 + this.has(r, 'bld') + (this.has(r, 'spd') > 0 ? .1 : 0)) * (this.has(r, 'carp') && u.lv < 3 ? 2 : 1) * (this.tired(r) ? .85 : 1) * (1 + moraleOf(r).speed)).sort((a, b) => b - a); let v = L.reduce((a, q, i) => a + q * [1, .3, .2, .15][i], 0); if (!L.length) return 0; if (this.rats.length < 5) v += .6; return v * (this.wet > .3 ? .88 : 1); },
   upT(u) { const v = this.upSpd(u); return v > 0 ? u.left / v : Infinity; },
-  upStep(dt) { for (const u of [...this.ups]) { u.left -= this.upSpd(u) * dt; if (u.left > 0) continue; this.ups.splice(this.ups.indexOf(u), 1); if (u.k === 'wall') { this.wall = u.lv; this.skNew(u.lv - 1, u.lv); this.emit('wall', { lv: u.lv }); } else if (u.mod) this.finishMod(u); else this.b[u.k] = u.lv; const C = u.cr.map(id => this.ratOf(id)); u.cr = []; for (const r of C) this.offSite(r); if (this.attached[u.k]) this.annexPlan[this.attached[u.k]] = baseOf(u.k);
-    if (u.mod) this.emit('refitted', { k:u.k, mod:u.mod });
-    else this.emit('built', { k: u.k, lv: u.lv });
-    if (!u.mod && u.k === 'fire' && !this.welcomed) {
-      this.welcomed = 1;
-      this.invite();
+  upStep(dt) {
+    for (const u of [...this.ups]) {
+      u.left -= this.upSpd(u) * dt;
+      if (u.left > 0) continue;
+      this.ups.splice(this.ups.indexOf(u),1);
+      if (u.k === 'land') this.landLevel = u.lv;
+      else if (u.k === 'wall') {
+        this.wall = u.lv;
+        this.skNew(u.lv-1, u.lv);
+        this.emit('wall', {lv:u.lv});
+      } else if (u.mod) this.finishMod(u);
+      else this.b[u.k] = u.lv;
+
+      for (const id of u.cr) this.offSite(this.ratOf(id));
+      u.cr = [];
+      if (u.k === 'land') this.emit('cleared', {lv:u.lv});
+      else if (u.mod) this.emit('refitted', {k:u.k, mod:u.mod, expand:u.expand});
+      else this.emit('built', {k:u.k, lv:u.lv});
+      if (!u.mod && u.k === 'fire' && !this.welcomed) {
+        this.welcomed = 1;
+        this.invite();
+      }
+      this.sync();
     }
-    this.sync(); } },
+  },
   // 取消：还没盖好的退八成
-  upDrop(k) { const i = this.ups.findIndex(u => u.k === k); if (i < 0) return; const u = this.ups.splice(i, 1)[0]; for (const q in u.c) this.add1(q, u.c[q] * .8 * (.2 + .8 * u.left / u.w)); for (const id of u.cr) this.offSite(this.ratOf(id)); if (BLD[k] && !this.bLv(k)) { delete this.lotXY[this.at_[k]]; delete this.at_[k]; delete this.attached[k]; } this.sync(); },
+  upDrop(k) { const i = this.ups.findIndex(u => u.k === k); if (i < 0) return; const u = this.ups.splice(i, 1)[0]; for (const q in u.c) this.add1(q, u.c[q] * .8 * (.2 + .8 * u.left / u.w)); for (const id of u.cr) this.offSite(this.ratOf(id)); if (BLD[k] && !this.bLv(k)) { delete this.lotXY[this.at_[k]]; delete this.at_[k]; } this.sync(); },
   // 挪地方：盖好的可以搬
   move(k, i) {
-    if (!BLD[k] || BLD[k].fix || this.upOf(this.annexOf(k)) || !this.bLv(k) || this.upOf(k)) return false;
+    if (!BLD[k] || BLD[k].fix || !this.bLv(k) || this.upOf(k)) return false;
     const lot = resolveLot(this,k,BLD[k].S,i);
     if (!lot) return false;
-    delete this.attached[k];
     delete this.lotXY[this.at_[k]];
     this.at_[k] = lot.id;
     this.lotXY[lot.id] = lot.p;

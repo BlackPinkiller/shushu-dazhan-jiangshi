@@ -20,7 +20,7 @@ export class Life {
   // 一处盖好的房子：离它多少的地方在画面哪儿。a、b 是搭景时的平面坐标
   by(k, a, b, up = 0) { const p = this.yard.pos(k), z = 1.2 * ZK(k); return [p[0] + (a + .391 * b) * z, p[1] + .826 * b * z, up * z]; }
   front(k, i) { const p = this.yard.pos(k), f = FRONT[i % FRONT.length], z = BLD[k].S === 'M' ? .72 : 1; return [p[0] + f[0] * z / PXU, p[1] - f[1] * z / PXU, 0, f[2] < 0]; }
-  // 先对应实际工位，再从该处挑动作。附房共用主楼的院子。
+  // 先对应实际工位，再从该处挑动作。
   workplace(r,role) {
     const S=this.sim, type=workplace[role];
     if (!type) return role==='sick' ? S.quarters(r,S.sick()) : '';
@@ -51,7 +51,7 @@ export class Life {
       return o;
     }
     if (!rest) switch (f.role) {
-      case '工坊': if (h('shop')) { for (const q of open('shop')) if (S.bLv(q) === 1 && !S.attached[q]) { a1(q, -62, 1, 11, 0, 'clean'); a1(q, -14, -13, 0, 0, 'clean'); a1(q, 38, -15, 0, 1, 'knock'); } else f1(q, 7, S.jobs[0]?.k==='fix' ? ['clean','knock','clean'] : ['knock','clean']); } break;
+      case '工坊': if (h('shop')) { for (const q of open('shop')) if (S.bLv(q) === 1) { a1(q, -62, 1, 11, 0, 'clean'); a1(q, -14, -13, 0, 0, 'clean'); a1(q, 38, -15, 0, 1, 'knock'); } else f1(q, 7, S.jobs[0]?.k==='fix' ? ['clean','knock','clean'] : ['knock','clean']); } break;
       case '探索队': if (h('radio')) fr('radio', 5, ['read','listen','look','clean']); break;
       case '研究所': if (h('lab')) fr('lab', 6, S.cur ? ['read','teach','read','listen'] : ['read','look']); break;
       case '训练场': if (h('board')) { add('board', 10, -3, 0, 0, 'teach', 9); for (const [a, b] of [[-28, 4], [-56, 6], [-84, 3], [-42, -18], [-70, -16]]) add('board', a, b, 10, 0, 'listen'); } break;
@@ -158,7 +158,11 @@ export class Life {
   // 去工地：头一只左边敲，第二只右边，第三只来回运料，第四只上脚手架；菜地就锄地；城墙和塔是往墙那边搬料
   toSite(f, u, now) {
     const S = this.sim, i = u.cr.indexOf(f.id); f.u = u; f.ix = i; f.act = 'idle'; f.t = 1e9; if (u.k === 'wall') { f.haul = 1; f.full = 0; const p = toW(1240, 330 + 10 * i); if (now) { [f.x, f.y] = p; } f.q = now ? [] : route(f.x, f.y, ...p); f.sp = [p[0], p[1], 0, 0, 'wall', 1]; return; }
-    f.haul = i === 2 ? 2 : 0; let p, l = 0; if (u.k === 'farm') { const N = this.yard.workPlots(), [a, b] = PLOTS[N[i % N.length]]; p = at(a + (i > 1 ? 20 : -14), b); l = i & 1; f.sp = [p[0], p[1], 0, l, 'till', 1]; f.haul = 0; }
+    f.haul = i === 2 ? 2 : 0; let p, l = 0; if (u.k === 'land') {
+      p = toW(u.pos.x + [-35,12,-43,32][i], u.pos.y + [8,29,-33,-15][i]);
+      f.sp = [p[0],p[1],0,1,'till',1];
+      f.haul = 0;
+    } else if (u.k === 'farm') { const N = this.yard.workPlots(), [a, b] = PLOTS[N[i % N.length]]; p = at(a + (i > 1 ? 20 : -14), b); l = i & 1; f.sp = [p[0], p[1], 0, l, 'till', 1]; f.haul = 0; }
     else { const [x, y] = this.yard.pos(u.k), D = BLD[u.k], j = JOB[i], z = D.S === 'M' ? .72 : 1; p = [x + j[0] * z / PXU, y - j[1] * z / PXU]; f.sp = [p[0], p[1], 0, j[2] < 0, 'knock', 1]; } if (now) { f.x = p[0]; f.y = p[1]; f.q = []; } else f.q = route(f.x, f.y, ...p);
   }
   work(f, dt) {

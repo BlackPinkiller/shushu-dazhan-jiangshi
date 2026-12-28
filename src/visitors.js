@@ -39,19 +39,20 @@ export const Visitors = {
   guestLimitOf() { return Math.min(4, 3 + this.modCount('awning')); },
   visitWaitOf() { return visitSeconds(this.hourN, this.rats.length) / (1 + .15 * this.modCount('stove')); },
   visitor(id) { return this.guests.find(r => r.id === id); },
-  invite(o = {}, source = '路过') {
+  invite(o = {}, source = '路过', roll = rand) {
     const road = source === '路过';
     if (road && (!this.bMax('fire') || this.guests.length >= this.guestLimit)) return null;
     // 获救者可占用预留位置，但不能挤走已有的访客。
     if (this.guests.length >= 5) return null;
     const list = [...this.rats, ...this.guests], jobs = Object.keys(JOBS).filter(k => k !== '指挥官');
     const lack = jobs.filter(k => !list.some(r => r.job === k));
-    const pool = lack.length && rand() < .64 ? lack : jobs;
+    const pool = lack.length && ((road && this.modCount('hiring')) || roll() < .64) ? lack : jobs;
     const oldFriend = road && !list.some(r => r.core === 'ny');
     const { job, ...initial } = o;
-    const r = oldFriend ? this.coreNew('ny') : this.arrival(job || (o.sci ? '研究' : pool[Math.floor(rand() * pool.length)]), initial, source === '幸存者');
+    const r = oldFriend ? this.coreNew('ny') : this.arrival(job || (o.sci ? '研究' : pool[Math.floor(roll() * pool.length)]), initial, source === '幸存者');
     r.source = oldFriend ? '老友' : source;
-    r.stay = (oldFriend ? 8 : road ? 4 : 6) + Math.floor(rand()*4);
+    r.stay = (oldFriend ? 8 : road ? 4 : 6) + Math.floor(roll()*4);
+    if (r.source === '路过' && this.modCount('lodging')) r.stay += 2;
     this.guests.push(r);
     this.emit('visit', { id: r.id });
     return r;
@@ -79,20 +80,19 @@ export const Visitors = {
     if (roll() < visitChance(exposure,this.visitMiss,this.modCount('stove')) && this.invite()) this.visitMiss = 0;
     else this.visitMiss = Math.min(3,this.visitMiss + exposure);
   },
-  // 下一次天亮起，累计抵达概率达到 15% 和 85% 的夜数，沿用实际判定公式，不消耗随机数。
-  arrivalRange() {
-    const h = this.hourN, n = this.rats.length, bonus = 1 + .15*this.modCount('stove');
-    let miss = this.visitMiss, surviving = 1, low = 0;
-    const remaining = this.phase === 'day' ? Math.max(0,this.dayLen-this.pt)+this.plan.T : Math.max(0,this.plan.T-this.pt);
-    for (let i=1;i<=120;i++) {
-      const stage=this.adv ? hourOf(this.night+i-1) : h;
-      const x = i===1 ? this.visitProgress+remaining/this.visitWait : nightLen(stage)*bonus/visitSeconds(stage,n);
-      surviving *= 1-visitChance(x,miss,bonus>1);
-      if (!low && surviving <= .85) low = i;
-      if (surviving <= .15) return [low,Math.max(low+1,i)];
-      miss += x;
+  // 从下次天亮开始按实际来访概率推算，只显示大致等待感受。
+  arrivalOutlook() {
+    const h=this.hourN, n=this.rats.length, lit=!!this.modCount('stove');
+    const remaining=this.phase==='day' ? Math.max(0,this.dayLen-this.pt)+this.plan.T : Math.max(0,this.plan.T-this.pt);
+    let miss=this.visitMiss, none=1;
+    for (let i=0;i<6;i++) {
+      const stage=this.adv ? hourOf(this.night+i) : h;
+      const exposure=i===0 ? this.visitProgress+remaining/this.visitWait : nightLen(stage)*(lit?1.15:1)/visitSeconds(stage,n);
+      none *= 1-visitChance(exposure,miss,lit);
+      if (none <= .5) return i===0 ? '随时可能来' : i<3 ? '应该快了' : '还得等一阵';
+      miss = Math.min(3,miss+exposure);
     }
-    return [low || 120,121];
+    return '还要等很久';
   },
   hireWhy(id) {
     if (!this.visitor(id)) return '访客已离开';

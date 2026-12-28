@@ -32,7 +32,17 @@ export const PLANS = {
   ammo: [pair(1,['powder','装药机','炮弹增产基础产量的 20%'],['case','弹壳回收','子弹增产基础产量的 15%'])],
   table: [pair(1,['tea','热茶炉','在此用餐者夜间休息恢复 +35%'],['boxed','早餐摊','在此用餐者白天精力恢复 +8%'])]
 };
-const lookup = Object.fromEntries(Object.entries(PLANS).flatMap(([k,L]) => L.flatMap((p,i) => p.options.map(a => [a.id, { k, i, n:a.n, lv:p.lv }]))));
+// 扩建也是主楼的一个永久槽位。追加在旧槽位之后，原存档的选择仍按原下标读取。
+const wings = {
+  beds: pair(1, ['sickroom','静养间','住客养伤速度 +20%'],['restroom','休息间','住客夜间休息恢复 +35%']),
+  fire: pair(1, ['lodging','留客席','路过的访客多留 2 夜'],['hiring','招工台','路过的访客优先补齐缺少的职业']),
+  shop: pair(1, ['reload','装弹间','弹药和炮弹工时 −20%'],['service','检修间','武器维修工时 −25%']),
+  saw: pair(1, ['lumber','堆木场','木料容量 +25%'],['joinery','木工间','建造和升级少用 10% 木料']),
+  lab: pair(1, ['skylight','采光室','白天研究速度 +20%'],['nightlab','夜研室','夜间研究速度 +30%']),
+  radio: pair(1, ['silence','静默台','探索隐蔽率 +8%'],['dispatch','救援席','探索战斗受伤概率 −15%'])
+};
+for (const [k, plan] of Object.entries(wings)) PLANS[k].push({...plan, expand:true});
+const lookup = Object.fromEntries(Object.entries(PLANS).flatMap(([k,L]) => L.flatMap((p,i) => p.options.map(a => [a.id, { k, i, n:a.n, lv:p.lv, expand:p.expand }]))));
 export const Retrofit = {
   modOn(id, k = lookup[id]?.k) {
     const p = lookup[id];
@@ -50,23 +60,34 @@ export const Retrofit = {
   modCount(id) { return this.kin(lookup[id].k).filter(k => this.modOn(id, k)).length; },
   modPrice(id) {
     const p = lookup[id];
+    if (p.expand) return { wood:45, part:12 };
     return { wood: [18,90,280][p.i], part: [6,42,170][p.i] };
   },
   modName(id) { return lookup[id].n; },
-  modTime(id) { return [45,150,420][lookup[id].i]; },
+  modTime(id) { return lookup[id].expand ? 90 : [45,150,420][lookup[id].i]; },
   modWhy(id, k = lookup[id]?.k) {
     const p = lookup[id];
     if (!p || k?.split('_')[0] !== p.k || this.bLv(k) < p.lv) return '等级不足';
     if (this.upOf(k)) return '施工中';
     if (this.modOn(id, k)) return '已安装';
     if (this.mods[k]?.[p.i]) return '已定型';
-    if (this.upOf(this.annexOf(k)) || this.upOf(this.attached[k])) return '附房施工中';
     if (this.ups.length >= 3) return '最多同时建造 3 处';
     return this.can(this.modPrice(id, k)) ? '' : '材料不足';
   },
   install(id, k = lookup[id]?.k, crew = []) {
     if (this.modWhy(id, k)) return false;
-    return this.beginWork({k, lv:this.bLv(k), mod:id, w:this.modTime(id), c:this.modPrice(id), compact:true}, crew);
+    return this.beginWork({k, lv:this.bLv(k), mod:id, expand:lookup[id].expand, w:this.modTime(id), c:this.modPrice(id), compact:true}, crew);
   },
-  finishMod(u) { (this.mods[u.k] ||= [])[lookup[u.mod].i] = u.mod; },
+  finishMod(u) {
+    const plan = lookup[u.mod];
+    (this.mods[u.k] ||= [])[plan.i] = u.mod;
+    // 保持施工前后的订单进度比例，新增批次并入原队列时也按新工时生产。
+    if (plan.expand && plan.k === 'shop') {
+      for (const j of this.jobs) if ((j.site || 'shop') === u.k) {
+        const scale = this.workFactor(j.k,u.k);
+        j.w *= scale;
+        j.left *= scale;
+      }
+    }
+  },
 };

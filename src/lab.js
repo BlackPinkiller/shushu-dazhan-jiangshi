@@ -26,6 +26,8 @@ export const Lab = {
       let p = a * (1 + (split(key)[1] ? .25 * this.modOn('chem', site) : .15 * this.modOn('draft', site)));
       if (this.modOn('desk', site) && local.filter(k => k === site).length >= 3) p *= 1.2;
       if (this.modOn('archive', site) && team.some((q,j) => q.sci && local[j] === site)) p *= 1.25;
+      if (this.phase === 'night') p *= 1 + .30 * this.modOn('nightlab',site);
+      else p *= 1 + .20 * this.modOn('skylight',site);
       base += a; total += p;
     });
     return base ? total / base : 1;

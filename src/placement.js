@@ -121,7 +121,7 @@ function current(s, skip, reserve = false) {
   });
 }
 function cached(s, k) {
-  const sig = JSON.stringify([s.landLevel, s.at_, s.lotXY, s.attached, s.b, s.ups.map(u => [u.k, u.lv, u.compact, u.mod])]);
+  const sig = JSON.stringify([s.landLevel, s.at_, s.lotXY, s.b, s.ups.map(u => [u.k, u.lv, u.compact, u.mod])]);
   let c = cache.get(s);
   if (c?.sig !== sig) {
     c = { sig, spots: new Map() };
@@ -129,6 +129,21 @@ function cached(s, k) {
   }
   if (!c.spots.has(k)) c.spots.set(k, { check: field(s, current(s, k, true)) });
   return c.spots.get(k);
+}
+
+// 开拓牌始终在已开放边界内。优先靠近左边，避开任务、导航和建筑轮廓。
+const signMask = Array.from({length:15},(_,i)=>[i-15,-6,6]).flat();
+export function clearingPoint(s) {
+  const c=cached(s,'land');
+  if (c.sign) return c.sign;
+  let best=Infinity;
+  for (const dx of [80,135,195,260]) for (const y of [680,610,745,545,380,315,460]) {
+    if (dx<120 && y>=380 && y<=545) continue;
+    const x=s.campWest+dx, hit=c.check(signMask,x,y,true);
+    if (hit<best) { c.sign={x,y}; best=hit; }
+    if (!hit) return c.sign;
+  }
+  return c.sign;
 }
 
 // 锚点是门前地面。上沿给天气、任务和资源栏留空间。左右下角避开暂停和建造。
@@ -235,7 +250,7 @@ export function resolveLot(s,k,size,value) {
   const plan = planFor(s,k,size);
   const id = Number.isInteger(value) ? value : plan.slot;
   const p = Number.isInteger(value) ? plan.choices[id] : value;
-  if (!p || !SITE[id] || Object.entries(s.at_).some(([b,i]) => b !== k && i === id)) return null;
+  if (!p || !Number.isInteger(id) || (!SITE[id] && s.at_[k] !== id) || Object.entries(s.at_).some(([b,i]) => b !== k && i === id)) return null;
   const {x,y} = p;
   if (!Number.isInteger(x) || !Number.isInteger(y) || x % STEP || y % STEP ||
     !usable(x,y) || !plan.check(plan.mask,x,y)) return null;
@@ -249,7 +264,7 @@ export function freeByMoving(s,k) {
   if ('suggestion' in plan) return plan.suggestion;
   const parts = current(s,k,true);
   for (const b of parts.sort((a,b)=>a.mask.length-b.mask.length)) {
-    if (!s.bLv(b.k) || s.upOf(b.k) || s.upOf(s.annexOf(b.k))) continue;
+    if (!s.bLv(b.k) || s.upOf(b.k)) continue;
     const rest = parts.filter(q=>q!==b);
     const site = {x:b.x,y:b.y,mask:plan.mask};
     const p = vacant(field(s, rest),site);
@@ -316,18 +331,29 @@ export function existingLand(s) {
 }
 
 // 修复旧档的重复编号、缺坐标或实际穿模。先保留能用的原址，再就近修复冲突。
-// 原先明确附建的房间仍属于宿主。工程、工人、改造和进度都不动。
-export function settleCamp(s) {
-  const used = new Set(), old = s.lotXY, placed = [], pending = [];
+// 旧版附建的独立设施在宿主附近补地块，保留等级、工人、改造和施工进度。
+export function settleCamp(s,legacy) {
+  const used = new Set(), old = {...s.lotXY}, placed = [], pending = [];
   s.lotXY = {};
+  for (const [k,host] of Object.entries(legacy || {})) {
+    if (!SHAPE[k.split('_')[0]+'1'] || s.at_[k] != null || !(s.bLv(k) || s.upOf(k))) continue;
+    const i = Object.values(s.at_);
+    let slot = 0;
+    while (i.includes(slot)) slot++;
+    s.at_[k] = slot;
+    old[slot] = old[s.at_[host]] || SITE[s.at_[host]] || SITE[0];
+  }
   for (const [k,prev] of Object.entries(s.at_)) {
-    const i = SITE[prev] && !used.has(+prev) ? +prev : SITE.findIndex((_,j) => !used.has(j) && !Object.values(s.at_).includes(j));
-    if (i < 0) continue;
+    let i = Number.isSafeInteger(prev) && prev >= 0 && (SITE[prev] || old[prev]) && !used.has(prev) ? prev : SITE.findIndex((_,j) => !used.has(j) && !Object.values(s.at_).includes(j));
+    if (i < 0) {
+      i=SITE.length;
+      while (used.has(i) || Object.values(s.at_).includes(i)) i++;
+    }
     used.add(i);
     s.at_[k] = i;
     const p = old[prev], u = s.upOf(k);
     const valid = Number.isFinite(p?.x) && Number.isFinite(p?.y);
-    const src = valid ? p : SITE[i];
+    const src = valid ? p : SITE[i] || SITE[0];
     const x = Math.round(src.x / STEP) * STEP, y = Math.round(src.y / STEP) * STEP;
     const b = {k,i,x,y,mask:footprint(k,u?.lv || s.bLv(k) || 1,!!u && !u.mod,u?.compact)};
     if (valid && usable(x,y) && field(s, placed)(b.mask,x,y)) placed.push(b);

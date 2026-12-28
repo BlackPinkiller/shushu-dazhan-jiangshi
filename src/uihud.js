@@ -82,7 +82,7 @@ const trainee = () => {
   const xp = r => r.px[r.job] || 0;
   return team.find(r => S.canLearn(r)) || team.filter(r => !r.out && !r.hurt).sort((a,b) => xp(b) - xp(a))[0];
 };
-const gst = g => { if (g.ok) return ['已完成', 100, 0]; const k = g.bk; if (k) { const u = S.upOf(k), n = S.nextOf(k), w = k === 'wall' || S.bLv(k); if (u) return [u.cr.length ? `${u.mod ? '改造中' : w ? '升级中' : '建造中'}　${tim(S.upT(u))}` : '缺少鼠鼠', (1 - u.left / u.w) * 100, +!u.cr.length]; if (n && n.lk) return ['需要' + n.lk, 0, 0]; const q = n && lackOf(n.c); if (!q && !S.rats.some(r => can1(r) && !r.lock && r.at !== '工地')) return ['没有空闲的鼠鼠', 100, 0]; return q && S.capLack(n.c) ? ['仓库容量不足', S.res[q[0]] / q[1] * 100, 0] : q ? [`${GN[q[0]]} <b class="n">${num(have(q[0]))} / ${num(q[1])}</b>`, S.res[q[0]] / q[1] * 100, 0] : [w ? '可升级' : k === 'farm' ? '可开垦' : '可建造', 100, 1]; }
+const gst = g => { if (g.ok) return ['已完成', 100, 0]; const k = g.bk; if (k) { const u = S.upOf(k), n = S.nextOf(k), w = k === 'wall' || S.bLv(k); if (u) return [u.cr.length ? `${u.expand ? '扩建中' : u.mod ? '改造中' : w ? '升级中' : '建造中'}　${tim(S.upT(u))}` : '缺少鼠鼠', (1 - u.left / u.w) * 100, +!u.cr.length]; if (n && n.lk) return ['需要' + n.lk, 0, 0]; const q = n && lackOf(n.c); if (!q && !S.rats.some(r => can1(r) && !r.lock && r.at !== '工地')) return ['没有空闲的鼠鼠', 100, 0]; return q && S.capLack(n.c) ? ['仓库容量不足', S.res[q[0]] / q[1] * 100, 0] : q ? [`${GN[q[0]]} <b class="n">${num(have(q[0]))} / ${num(q[1])}</b>`, S.res[q[0]] / q[1] * 100, 0] : [w ? '可升级' : k === 'farm' ? '可开垦' : '可建造', 100, 1]; }
   if (g.learn) {
     const r = trainee(), level = SLV[0];
     if (r && S.canLearn(r)) return [r.n + ' 可学习',100,1];
@@ -111,7 +111,7 @@ const gst = g => { if (g.ok) return ['已完成', 100, 0]; const k = g.bk; if (k
   if (g.target === 'farm') return ['生长中', 100 * Math.max(0, ...S.plots.map(p => p.g)), 0];
   if (g.target === 'refit') {
     const u = S.ups.find(o => o.mod);
-    return u ? [u.cr.length ? '改造中　' + tim(S.upT(u)) : '缺少鼠鼠', (1-u.left/u.w)*100, +!u.cr.length] : [S.bLv('radio') ? '电台' : '营地', 0, 1];
+    return u ? [u.cr.length ? (u.expand ? '扩建中　' : '改造中　') + tim(S.upT(u)) : '缺少鼠鼠', (1-u.left/u.w)*100, +!u.cr.length] : [S.bLv('radio') ? '电台' : '营地', 0, 1];
   }
   if (g.go === 'truck') return S.truckT > 0 ? [`拆卸中　${tim(S.truckT)}`, (1 - S.truckT / WK.T) * 100, 0] : S.truckWhy() ? [S.truckWhy(), 0, 0] : ['可派出', 100, 1]; const p = Math.min(100, g.n / g.need * 100), t = `<b class="n">${num(Math.floor(g.n))} / ${g.need}</b>`; if (g.sk) return !S.seatCap(g.sk) ? ['未开放', 0, 0] : g.sk === '机枪位' && !S.inv.some(q => q.hp > 0 && GUN[q.g]?.cl === 'hmg') ? ['缺少重机枪', 0, 0] : S.rats.some(can1) ? ['可安排', p, 1] : ['没有空闲的鼠鼠', p, 0];
   if (g.eq) return S.freeIt(q => GUN[q.g]?.cl === g.eq).length && eqRat() ? ['可装备', p, 1] : [t, p, 0];

@@ -1,6 +1,6 @@
-import { namePlate, $, $$, S, G, PG, put, crewBox, bdAt, bdOff, bodyOf, im, face, costs, toast, refresh, hintOff, tim } from './uikit.js';
+import { namePlate, $, $$, S, G, put, crewBox, bdAt, bdOff, bodyOf, im, face, costs, toast, refresh, hintOff, tim } from './uikit.js';
 import { TEMP, talentName, talentTier } from './rats.js';
-import { baseOf, BLD, ANNEX } from './site.js';
+import { baseOf, BLD } from './site.js';
 import { PLANS } from './retrofit.js';
 import { gradeEffect } from './visitors.js';
 import { snd } from './audio.js';
@@ -17,6 +17,9 @@ export function modLink(k) {
 function changed() { hintOff(); snd.buy?.(); refresh(); G.save?.(); }
 
 const icons = {
+  sickroom:'i_med', restroom:'c_zz', lodging:'i_tentr', hiring:'i_tags',
+  reload:'i_abox', service:'i_retrofit', lumber:'i_wood', joinery:'i_hammer',
+  skylight:'i_roll', nightlab:'i_book', silence:'s_radio', dispatch:'i_flare',
   awning:'s_beds', stove:'i_flare', listen:'s_radio', freight:'i_barrow', beacon:'i_comp', survey:'i_roll',
   quiet:'s_beds', bunk:'s_beds2', watch:'i_tags', lamp:'i_flare',
   saws:'s_saw', cart:'i_barrow', shed:'s_table', mill:'i_wood',
@@ -32,33 +35,25 @@ const headers = { shop: ['工作台', '车间', '专线'], radio: ['通讯', '�
 const sockets = { shop: ['i_vise','i_hammer','g_gew98'], radio: ['s_radio','i_comp'], beds: ['s_beds','i_tags'], saw: ['i_hammer','s_saw'], farm: ['i_seeds','f_carrot'], med: ['i_med','s_med0'], lab: ['i_vise','i_book'], depot: ['i_barrow','i_abox'] };
 export function improvements(k, back, index) {
   let selected = '';
-  const kind = baseOf(k), plans = [...PLANS[kind]], lv = S.bLv(k);
-  const child = S.annexOf(k), lock = S.annexPlan[k];
-  if (ANNEX[kind] && !S.attached[k]) {
-    const keys = child ? [child] : lock ? [lock] : ANNEX[kind];
-    plans.push({lv:1, annex:true, options:keys.map(id=>({
-      id,n:BLD[id].n, d:BLD[id].d[Math.max(0,S.bLv(id)-1)], icon:BLD[id].im[Math.max(0,S.bLv(id)-1)],
-      why:child ? '' : S.bLv(id) ? '已建造' : S.upOf(id) ? '正在建造' : S.preOf(id) ? '需要'+S.preOf(id) : ''
-    }))});
-  }
-  const installed = i => plans[i].options.find(o => plans[i].annex ? child === o.id : S.modOn(o.id,k));
+  const kind = baseOf(k), plans = PLANS[kind], lv = S.bLv(k);
+  const installed = i => plans[i].options.find(o => S.modOn(o.id,k));
   const first = plans.findIndex((p,i) => p.lv <= lv && !installed(i));
   const active = index ?? Math.max(0, first), slot = plans[active], chosen = installed(active);
   const item = BLD[k].im[lv - 1] || 's_farm';
   const n = plans.length;
   const nodes = plans.map((p,i) => {
     const mod = installed(i), locked = p.lv > lv;
-    const icon = p.annex ? mod?.icon || 'i_hammer' : locked ? 'c_lock' : mod ? icons[mod.id] : sockets[kind]?.[i] || 'i_hammer';
-    const title = p.annex ? '扩建' : mod?.n || headers[kind]?.[i] || '改造位';
+    const icon = locked ? 'c_lock' : mod ? icons[mod.id] : p.expand ? 'i_retrofit' : sockets[kind]?.[i] || 'i_hammer';
+    const title = mod?.n || (p.expand ? '扩建' : headers[kind]?.[i]) || '改造位';
     return `<button class="socket ${active === i ? 'current' : ''} ${locked ? 'sealed' : ''}" data-node="${i}">
       <span>${im(icon)}</span><b>${title}</b>${locked ? '<small>' + p.lv + ' 级</small>' : ''}
     </button>`;
   }).join('');
-  const locked = slot.lv > lv, fitted = !!chosen, price = slot.annex ? null : S.modPrice(slot.options[0].id);
+  const locked = slot.lv > lv, fitted = !!chosen, price = S.modPrice(slot.options[0].id);
   const choices = slot.options.filter(o => !fitted || o === chosen);
-  const papers = choices.map(o => `<button class="proposal ${o === chosen ? 'stamped' : ''} ${o.id === selected ? 'picked' : ''}" data-fit="${o.id}" aria-pressed="${o.id === selected}" ${locked || fitted || o.why ? 'disabled' : ''}>
-    ${im(o.icon || icons[o.id])}<span><b>${o.n}</b><em>${o.why || o.d}</em></span></button>`).join('');
-  const spacing = n>3 ? 50 : 66;
+  const papers = choices.map(o => `<button class="proposal ${o === chosen ? 'stamped' : ''} ${o.id === selected ? 'picked' : ''}" data-fit="${o.id}" aria-pressed="${o.id === selected}" ${locked || fitted ? 'disabled' : ''}>
+    ${im(icons[o.id])}<span><b>${o.n}</b><em>${o.d}</em></span></button>`).join('');
+  const spacing = n>3 ? 45 : 66;
   const lines = plans.map((p,i) => {
     const y = 105 + (i - (n - 1) / 2) * spacing;
     const edge = kind === 'radio' ? 230 : 289;
@@ -73,13 +68,11 @@ export function improvements(k, back, index) {
       </div>
       <div class="plans ${choices.length===1 ? 'single' : ''}">${papers}</div>
       <div class="contract">${locked ? '<span>' + slot.lv + ' 级开放</span>' : fitted ?
-        slot.annex ? '<button class="b2 inspect">'+(S.upOf(child)?'查看工地':'查看附房')+'</button>' : '<span>已安装</span>' :
-        `<div class="cost">${price ? costs(price) + '<em>' + tim(S.modTime(slot.options[0].id)) + '</em>' : ''}</div><button class="btn apply" disabled>${slot.annex?'扩建':'安装'}</button>`}</div>
+        (slot.expand ? '<span>已扩建</span>' : '<span>已安装</span>') :
+        `<div class="cost">${costs(price)}<em>${tim(S.modTime(slot.options[0].id))}</em></div><button class="btn apply" disabled>${slot.expand?'扩建':'安装'}</button>`}</div>
     </div>`);
   $('.return', bd).onclick = back;
   for (const b of $$('[data-node]', bd)) b.onclick = () => improvements(k,back,+b.dataset.node);
-  const inspect = $('.inspect',bd);
-  if (inspect) inspect.onclick = () => PG.camp.info(child);
   const apply = $('.apply', bd);
   if (!apply) return;
   for (const b of $$('[data-fit]',bd)) b.onclick = () => {
@@ -88,21 +81,15 @@ export function improvements(k, back, index) {
       el.classList.toggle('picked', el === b);
       el.setAttribute('aria-pressed', String(el === b));
     }
-    if (slot.annex) {
-      if (!S.annexHosts(selected).includes(k)) return improvements(k,back,active);
-      const n=S.nextOf(selected);
-      $('.cost',bd).innerHTML=costs(n.c)+'<em>'+tim(n.t)+'</em>';
-    }
     apply.disabled = false;
   };
   apply.onclick = () => {
     if (!selected) return;
-    if (slot.annex) return PG.camp.annex(selected,k);
     const w = S.modWhy(selected,k);
     if (w) return toast(w);
     bdAt(800,210);
     crewBox(put, {
-      title: buildingName(k), sub: S.modName(selected), btn: '开始改造',
+      title: buildingName(k), sub: S.modName(selected), btn: slot.expand ? '开始扩建' : '开始改造',
       co: price, sec:S.modTime(selected), lv,
       go: ids => {
         if (!S.install(selected,k,ids)) return toast(S.modWhy(selected,k) || '请重新选择工人');
@@ -166,7 +153,7 @@ export function visitors(back) {
 export function arrivals() {
   const t = $('.bd .arrival');
   if (t) {
-    const [a,b]=S.arrivalRange(), label='约 '+a+' 至 '+b+' 夜';
+    const label=S.arrivalOutlook();
     if(t.textContent!==label)t.textContent=label;
   }
 }
