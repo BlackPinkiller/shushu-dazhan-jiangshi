@@ -28,33 +28,107 @@ const chutes = [], flares = []; let chG = 0, brT0 = 0, bellT = 9, danger = 0, au
 const sxy = (x, y, z) => { dep.z = z; return [x + z * SHX, y + z * SHY]; };
 
 async function boot() {
-  const tm = game.tm = [], mark = n => tm.push([n, Math.round(performance.now())]); mark('开始'); const D = VILLAGE.dir, SN = ['land', 'land_n', 'land_c', 'land_h', 'land_w', 'land_v', 'land_p', 'land_e', 'fore', 'wall_top', 'wall_top_n', 'wall_top_e', 'wall_face', 'wall_face_n', 'trench', 'land_ns', 'land_ps', 'wall_top_s', 'wall_face_s', 'yard', 'yard_n', 'yard_e', 'yard_s', 'yard_g', 'yard_g_n', 'yard_g_s', 'land_m', 'land_v_m', 'land_h_m', 'land_p_m', 'fore_m', 'wall_top_m', 'wall_face_m', 'yard_m', 'yard_g_m']; const kit = loadKit(PK ? async u => URL.createObjectURL(await PK.blob(u)) : async u => new URL(u, document.baseURI).href, json); await LD.step(.2, '读取图像'); snd.start();        // 声音趁等图的空当先算好，点了开始才放得出来
+  const tm = game.tm = [], mark = n => tm.push([n, Math.round(performance.now())]); mark('开始'); const D = VILLAGE.dir, SN = ['land', 'land_n', 'land_c', 'land_h', 'land_w', 'land_v', 'land_p', 'land_e', 'fore', 'wall_top', 'wall_top_n', 'wall_top_e', 'wall_face', 'wall_face_n', 'trench', 'land_ns', 'land_ps', 'wall_top_s', 'wall_face_s', 'yard', 'yard_n', 'yard_e', 'yard_s', 'yard_g', 'yard_g_n', 'yard_g_s', 'land_m', 'land_v_m', 'land_h_m', 'land_p_m', 'fore_m', 'wall_top_m', 'wall_face_m', 'yard_m', 'yard_g_m']; const kit = loadKit(PK ? async u => URL.createObjectURL(await PK.blob(u)) : async u => new URL(u, document.baseURI).href, json, !touch); await LD.step(.2, '读取图像');
+  if (!touch) snd.start();        // 手机上等点开始再创建音频上下文
  
-  R = makeGL(canvas); const [bi, bj, zi, zj, ei, ej, pi, pj, ri, rj, ui, uj, rw, uw, sj, li, fi, fj, xi, xj, ki, kj, b2, b2j, ...sc] = await Promise.all([img('art/boss.webp'), json('art/boss.json'), img('art/zomb.webp'), json('art/zomb.json'), img('art/elite.webp'), json('art/elite.json'), img('art/support.webp'), json('art/support.json'), img('art/rats.webp'), json('art/rats.json'), img('art/units.webp'), json('art/units.json'), img('art/rats_w.webp', true), img('art/units_w.webp', true), json(D + 'scene.json'), img(D + 'logs.webp'), img('art/flame.webp'), json('art/flame.json'), img('art/blast.webp'), json('art/blast.json'), img('art/foe2.webp'), json('art/foe2.json'), img('art/boss2.webp'), json('art/boss2.json'), ...SN.map(n => img(D + n + '.webp', /_n$/.test(n)))].map(one)); await LD.step(.5, '准备丧尸'); mark('读图');
-  atlas = new Art.Atlas(4096, 8192); Z = Art.bakeZombies(atlas, zi, zj); LG = Art.bakeLogs(atlas, li, sj.logs); mark('丧尸'); await LD.step(.52); X = Art.bakeFx(atlas, fi, fj); X.sup = {}; X.bl = Art.bakeBlast(xi, xj); tX = R.tex(xi, { mip: true }); for (const k in pj) { const [a, b, w, h, W, H] = pj[k], r = atlas.add(w, h, g => g.drawImage(pi, a, b, w, h, 0, 0, w, h)); r.w = W; r.h = H; X.sup[k] = r; } G = Art.bakeGuns(atlas); KZ = Art.bakeFoe2(atlas, ki, kj); mark('特效'); tZ = R.pages(atlas, { mip: true }); tF = R.tex(KZ.c, { mip: true }); ZE = Art.bakeElite(ei, ej); tE = R.tex(ZE.c, { mip: true }); ZB = Art.bakeBoss(bi, bj); tB = R.tex(ZB.c, { mip: true }); ZB2 = Art.bakeBoss(b2, b2j); tB2 = R.tex(ZB2.c, { mip: true }); mark('高级'); await LD.step(.55, '准备场景');
-  for (let i = 0; i < SN.length; i++) { ST[SN[i]] = R.tex(sc[i], { mip: true, raw: /_n$/.test(SN[i]) }); if (/_n?s$|_ps$/.test(SN[i])) R.shade(ST[SN[i]]); if (i % 2) await LD.step(.55 + .1 * i / SN.length); } for (const n of SN) if (/_m$/.test(n)) { const a = n.slice(0, -2); R.mask(ST[a], ST[n], a === 'land', a === 'wall_top' ? .62 : a === 'wall_face' ? .8 : 1); } mark('场景'); scene = new Scene(R, VILLAGE, sj, ST); bodies = new Bodies(zj, ej, kj); rags = new Rags(bodies); horde = new Horde(R, Z, ZE, KZ, X, bodies, rags, sim); tS0 = R.tex(Art.bakeSky(false)); tS1 = R.tex(Art.bakeSky(true)); await LD.step(.67, '准备鼠鼠');
-  rats = { t: R.tex(ri, { mip: true }), f: {} }; tU = R.tex(ui, { mip: true }); R.coat(rats.t, R.tex(rw, { mip: true, raw: true }), rj.h / rj.hw); R.coat(tU, R.tex(uw, { mip: true, raw: true }), uj.h / uj.hw); cutS(rj, rats.t); cutS(uj, tU); await LD.step(.72); sheets = await json('art/sheets.json'); const g0 = got; { const [fi, fj] = await Promise.all([img('art/farm.webp'), json('art/farm.json'), pack('camp')]); farm = { t: R.tex(fi, { mip: true }), f: {} }; R.mask(farm.t, R.tex(await img('art/farm_m.webp'), { mip: true })); for (const n of ['med', 'life', 'site']) { LD.set(.74 + .02 * ++got - .02 * g0); const [mi, me, mj] = await Promise.all([img(`art/${n}.webp`), img(`art/${n}_e.webp`), json(`art/${n}.json`)]), D = farm[n] = { t: R.tex(mi, { mip: true }), e: R.tex(me, { mip: true }), f: {}, a: solidOf(mi) }; R.mask(D.t, R.tex(await img(`art/${n}_m.webp`), { mip: true })); for (const k in mj.f) { const [x, y, w, h, ox, oy] = mj.f[k], q = [x / mj.w, y / mj.h, (x + w) / mj.w, (y + h) / mj.h]; q.o = [ox / mj.q, oy / mj.q, w / mj.q, h / mj.q]; q.t = D.t; D.f[k] = q; } } for (const k in fj.f) { const [x, y, w, h, ox, oy] = fj.f[k], q = [x / fj.w, y / fj.h, (x + w) / fj.w, (y + h) / fj.h], u = RK / fj.q; q.o = [ox * u, oy * u, w * u, h * u]; farm.f[k] = q; } } FX = makeShots({ part, flash, cam, sim, snd, chutes, decal: (x, z, w, life) => decal(X.scorch[(Math.random() * 3) | 0], x, z, w, .9, life) }); mark('鼠'); await LD.step(.8, '准备营地');
+  R = makeGL(canvas);
+  // 电脑并行读图。手机按使用顺序解码，避免同时留着整套场景和人物的原图。
+  const read = (u, raw) => {
+    const load = () => one(img(u, raw));
+    if (touch) return load;
+    const p = load();
+    return () => p;
+  };
+  const names = ['boss', 'zomb', 'elite', 'support', 'rats', 'units', 'flame', 'blast', 'foe2', 'boss2'];
+  const metadata = Promise.all([...names.map(n => one(json('art/' + n + '.json'))), one(json(D + 'scene.json'))]);
+  const [boss, zomb, elite, sup, rat, unit, flame, blast, foe, boss2] =
+    names.map(n => read('art/' + n + '.webp'));
+  const logs = read(D + 'logs.webp'), rw = read('art/rats_w.webp', true), uw = read('art/units_w.webp', true);
+  const sc = SN.map(n => read(D + n + '.webp', /_n$/.test(n)));
+  const [bj, zj, ej, pj, rj, uj, fj, xj, kj, b2j, sj] = await metadata;
+  const zi = await zomb(); mark('读图'); await LD.step(.3, '准备丧尸');
+  atlas = new Art.Atlas(4096, 8192, touch ? .5 : 1);
+  Z = Art.bakeZombies(atlas, zi, zj); release(zi);
+  const li = await logs(); LG = Art.bakeLogs(atlas, li, sj.logs); release(li); mark('丧尸');
+  const fire = await flame(); X = Art.bakeFx(atlas, fire, fj); release(fire);
+  const xi = await blast(); X.bl = Art.bakeBlast(xi, xj); tX = upload(xi);
+  const pi = await sup(); X.sup = {};
+  for (const k in pj) { const [a, b, w, h, W, H] = pj[k], r = atlas.add(w, h, g => g.drawImage(pi, a, b, w, h, 0, 0, w, h)); r.w = W; r.h = H; X.sup[k] = r; }
+  release(pi); G = Art.bakeGuns(atlas);
+  const ki = await foe(); KZ = Art.bakeFoe2(atlas, ki, kj); release(ki); mark('特效');
+  tZ = R.pages(atlas, { mip: true }); tF = upload(KZ.c);
+  const ei = await elite(); ZE = Art.bakeElite(ei, ej); release(ei); tE = upload(ZE.c);
+  ZB = Art.bakeBoss(await boss(), bj); tB = upload(ZB.c);
+  ZB2 = Art.bakeBoss(await boss2(), b2j); tB2 = upload(ZB2.c);
+  mark('高级'); await LD.step(.5, '准备场景');
+  for (let i = 0; i < SN.length; i++) { ST[SN[i]] = upload(await sc[i](), /_n$/.test(SN[i])); if (/_n?s$|_ps$/.test(SN[i])) R.shade(ST[SN[i]]); if (i % 2) await LD.step(.55 + .1 * i / SN.length); } for (const n of SN) if (/_m$/.test(n)) { const a = n.slice(0, -2); R.mask(ST[a], ST[n], a === 'land', a === 'wall_top' ? .62 : a === 'wall_face' ? .8 : 1); } mark('场景'); scene = new Scene(R, VILLAGE, sj, ST); bodies = new Bodies(zj, ej, kj); rags = new Rags(bodies); horde = new Horde(R, Z, ZE, KZ, X, bodies, rags, sim); tS0 = skyTexture(false); tS1 = skyTexture(true); await LD.step(.67, '准备鼠鼠');
+  rats = { t: upload(await rat()), f: {} }; tU = upload(await unit()); R.coat(rats.t, upload(await rw(), true), rj.h / rj.hw); R.coat(tU, upload(await uw(), true), uj.h / uj.hw); cutS(rj, rats.t); cutS(uj, tU); await LD.step(.72); sheets = await json('art/sheets.json'); const g0 = got; { const [fi, fj] = await Promise.all([img('art/farm.webp'), json('art/farm.json'), pack('camp')]); farm = { t: upload(fi), f: {} }; R.mask(farm.t, upload(await img('art/farm_m.webp'))); for (const n of ['med', 'life', 'site']) { LD.set(.74 + .02 * ++got - .02 * g0); const [mi, me, mj] = await Promise.all([img(`art/${n}.webp`), img(`art/${n}_e.webp`), json(`art/${n}.json`)]), D = farm[n] = { a: solidOf(mi), t: upload(mi), e: upload(me), f: {} }; R.mask(D.t, upload(await img(`art/${n}_m.webp`))); for (const k in mj.f) { const [x, y, w, h, ox, oy] = mj.f[k], q = [x / mj.w, y / mj.h, (x + w) / mj.w, (y + h) / mj.h]; q.o = [ox / mj.q, oy / mj.q, w / mj.q, h / mj.q]; q.t = D.t; D.f[k] = q; } } for (const k in fj.f) { const [x, y, w, h, ox, oy] = fj.f[k], q = [x / fj.w, y / fj.h, (x + w) / fj.w, (y + h) / fj.h], u = RK / fj.q; q.o = [ox * u, oy * u, w * u, h * u]; farm.f[k] = q; } } FX = makeShots({ part, flash, cam, sim, snd, chutes, decal: (x, z, w, life) => decal(X.scorch[(Math.random() * 3) | 0], x, z, w, .9, life) }); mark('鼠'); await LD.step(.8, '准备营地');
   let sv = null; try { sv = JSON.parse(localStorage.getItem(KEY)); } catch (e) { } if (sv && !Q.has('new')) { sim.load(sv); game.saved = sv; if (sv.lamp === 'off') game.lamp = 'off'; if (sv.skA) game.auto = sv.skA; game.inY = sv.inY || null; await LD.step(.81, '结算离线收益'); res0 = { ...sim.res }; off = gone(sv.at); offAt = Date.now(); }
   await campArt(sim.townLv); Sky.set(sim); await LD.step(.83); wantAll(); { const L = Object.values(packs); let k = 0; await Promise.all(L.map(async p => { await p; LD.set(.83 + .06 * ++k / L.length); })); } await LD.step(.89); yard = game.yard = new Yard(sim); yard.gj = await json(D + 'yard_g.json'); yard.fed = m => { const [x, y] = sxy(m.x, sim.wallH + m.h + 56, m.z); Hud.plus(x, y); }; game.farm = farm; game.scene = scene;
   for (let i = 0; i < sim.slots.length; i++) { const m = new Mate(i); const p = m.post(sim.slots[i]); m.x = p[0]; m.z = p[1]; m.h = sim.slots[i].y; m.seat(sim.slots[i]); if (!sim.slots[i].r) { m.act = 'gone'; m.q.push({ do: 'gone', t: 1e9 }); } game.mates.push(m); }
   for (const s of sim.slots) for (const j of [0, 1]) { const m = new Hand(s.i, j), p = m.post(s); m.x = p[0]; m.z = p[1]; m.h = s.y; m.seat(s); if (!s.lds[j]) { m.act = 'gone'; m.q.push({ do: 'gone', t: 1e9 }); } game.hands.push(m); } game.all = [...game.mates, ...game.hands];
-  cam.p = clamp((sim.wallH - 112) / (27 * 12)); resize(); addEventListener('resize', resize); await LD.step(.92, '准备界面'); await kit; initKit(game); initHud(); initRats(); await LD.step(.95); initShop(); initLab(); initMap(); initCamp(); initMenu({ save, reset, debug: () => Debug.toggle() }); go('day'); { const a = $('#again'), b = $('#go'); b.textContent = game.saved ? '继续游戏' : '开始游戏'; a.hidden = !game.saved; b.onclick = start; a.onclick = () => { if (a.dataset.s) return reset(); a.dataset.s = 1; a.textContent = '确认删除存档并重新开始'; }; } Road.init(game); Debug.init(game, { key: KEY, save, load: s => { game.dead = 1; localStorage.setItem(KEY, s); location.reload(); } }); ready = true; mark('好了'); await LD.step(1); setTimeout(() => $('#load').remove(), 700); document.body.classList.add('ready'); game.fade = 0;
+  cam.p = clamp((sim.wallH - 112) / (27 * 12)); resize(); addEventListener('resize', resize); await LD.step(.92, '准备界面'); await kit; initKit(game); initHud(); initRats(); await LD.step(.95); initShop(); initLab(); initMap(); initCamp(); initMenu({ save, reset, debug: () => Debug.toggle() }); go('day'); { const a = $('#again'), b = $('#go'); b.textContent = game.saved ? '继续游戏' : '开始游戏'; a.hidden = !game.saved; b.onclick = start; a.onclick = () => { if (a.dataset.s) return reset(); a.dataset.s = 1; a.textContent = '确认删除存档并重新开始'; }; } Road.init(game); Debug.init(game, { key: KEY, save, load: s => { localStorage.setItem(KEY, s); game.dead = 1; location.reload(); } }); ready = true; mark('好了'); await LD.step(1); setTimeout(() => $('#load').remove(), 700); document.body.classList.add('ready'); game.fade = 0;
   view(0); Title.init(game); if (Q.has('play')) { start(); Title.end(); } requestAnimationFrame(loop);
 }
 const PK = globalThis.PK, LD = globalThis.LD; let got = 0;        // PK 是打包以后拆图的（index.html）
-const json = async u => PK ? PK.json(u) : (await fetch(u)).json(), blobOf = async u => PK ? PK.blob(u) : (await fetch(u)).blob(), one = async p => { const r = await p; if (!ready) LD.set(.2 + .28 * Math.min(1, ++got / 46)); return r; }, img = async (u, raw) => { const b = await blobOf(u), o = { premultiplyAlpha: raw ? 'none' : 'premultiply', colorSpaceConversion: 'none' }; try { return await createImageBitmap(b, o); } catch (e) { return createImageBitmap(b); } };
+const json = async u => PK ? PK.json(u) : (await fetch(u)).json(), blobOf = async u => PK ? PK.blob(u) : (await fetch(u)).blob(), one = async p => { const r = await p; if (!ready) LD.set(.2 + .28 * Math.min(1, ++got / 46)); return r; };
+async function img(u, raw) {
+  const b = await blobOf(u);
+  if (typeof createImageBitmap === 'function') {
+    try { return await createImageBitmap(b, { premultiplyAlpha: raw ? 'none' : 'premultiply', colorSpaceConversion: 'none' }); }
+    catch { /* 部分浏览器能用 img 读取 WebP，但不能直接从 Blob 创建位图 */ }
+  }
+  const im = new Image(), url = URL.createObjectURL(b);
+  try {
+    im.src = url;
+    await im.decode();
+    return im;
+  } catch { throw new Error('无法读取图片 ' + u); }
+  finally { URL.revokeObjectURL(url); }
+}
+// 贴图坐标是归一化的，手机把大图宽高减半；上传完立即归还解码和画布内存。
+function release(im) {
+  if (im instanceof HTMLCanvasElement) im.width = 1;
+  else if (im instanceof HTMLImageElement) im.removeAttribute('src');
+  else im.close?.();
+}
+function upload(im, raw = false) {
+  const scale = touch && im.width * im.height > 512 * 512 ? .5 : 1;
+  try { return R.tex(im, { mip: true, raw, scale }); }
+  finally { release(im); }
+}
+function skyTexture(day) {
+  const c = Art.bakeSky(day);
+  // 手机直接传像素，绕过部分驱动在 2D 画布和 WebGL 间复制时出现的黑图。
+  const t = R.tex(touch ? c.getContext('2d').getImageData(0, 0, c.width, c.height) : c);
+  release(c);
+  return t;
+}
 const tick = () => new Promise(r => setTimeout(r, 0));
 // 营地长到第几步就装第几步的图；换的时候新的装好了再丢旧的
-let campN = -1; const campArt = async (k, soft) => { if (campN === k) return; campN = k; const L = ['', '_n', '_e', '_s', '_m'], I = await Promise.all(L.map(q => img(`${VILLAGE.dir}camp${k}${q}.webp`, q === '_n'))); if (campN !== k) return; const old = {}, del = () => { for (const q of L) if (old[q]) R.gl.deleteTexture(old[q]); }; L.forEach((q, i) => { old[q] = ST['camp' + q]; ST['camp' + q] = R.tex(I[i], { mip: true, raw: q === '_n' }); }); if (soft && old['']) { scene.was?.del(); scene.was = { t: old, k: 0, del }; } else del(); R.shade(ST.camp_s); R.mask(ST.camp, ST.camp_m); };
-const solidOf = im => { const w = im.width >> 3, h = im.height >> 3, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, w, h); const q = g.getImageData(0, 0, w, h).data, d = new Uint8Array(w * h); for (let i = 0; i < d.length; i++) d[i] = q[i * 4 + 3]; return { w, h, d }; };
+let campN = -1; const campArt = async (k, soft) => { if (campN === k) return; campN = k; const L = ['', '_n', '_e', '_s', '_m'], I = await Promise.all(L.map(q => img(`${VILLAGE.dir}camp${k}${q}.webp`, q === '_n'))); if (campN !== k) return I.forEach(release); const old = {}, del = () => { for (const q of L) if (old[q]) R.gl.deleteTexture(old[q]); }; L.forEach((q, i) => { old[q] = ST['camp' + q]; ST['camp' + q] = upload(I[i], q === '_n'); }); if (soft && old['']) { scene.was?.del(); scene.was = { t: old, k: 0, del }; } else del(); R.shade(ST.camp_s); R.mask(ST.camp, ST.camp_m); };
+const solidOf = im => { const w = im.width >> 3, h = im.height >> 3, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, w, h); const q = g.getImageData(0, 0, w, h).data, d = new Uint8Array(w * h); for (let i = 0; i < d.length; i++) d[i] = q[i * 4 + 3]; c.width = 1; return { w, h, d }; };
 const cutS = (J, T) => { for (const k in J.f) { const [x, y, w, h, ox, oy] = J.f[k], q = [x / J.w, y / J.h, (x + w) / J.w, (y + h) / J.h], u = RK / J.q; q.o = [ox * u, oy * u, w * u, h * u]; q.t = T; q.fur = k.startsWith('x.'); rats.f[k] = q; } };
 // 后来加的枪、炊事班和小分队各有各的图集：用上了哪张才装哪张，不一次全塞进显存。没装好的那一两眨眼，鼠先站着
-let sheets = {}; const packs = {}, pack = game.pack = n => packs[n] ||= (async () => { const [im, J, w] = await Promise.all([img(`art/${n}.webp`), json(`art/${n}.json`), img(`art/${n}_w.webp`, true)]), t = R.tex(im, { mip: true }); R.coat(t, R.tex(w, { mip: true, raw: true }), J.h / J.hw); cutS(J, t); im.close?.(); w.close?.(); packs[n].ok = 1; })();
+let sheets = {};
+const packs = {}, pack = game.pack = n => packs[n] ||= (async () => {
+  const coat = () => img(`art/${n}_w.webp`, true);
+  const [im, J, w] = await Promise.all([img(`art/${n}.webp`), json(`art/${n}.json`), touch ? null : coat()]);
+  const t = upload(im);
+  R.coat(t, upload(w || await coat(), true), J.h / J.hw);
+  cutS(J, t);
+  packs[n].ok = 1;
+})();
 const wantS = game.wantS = id => { const n = sheets[id]; if (n && !packs[n]) pack(n); return n ? packs[n] : null; }; let wantT = 0;
 const wantAll = () => { for (const s of sim.slots) { if (s.g) wantS(s.g); if (s.main) wantS(s.main.g); } wantS(sim.gid(sim.me)); if (!packs.u_me) pack('u_me'); if (!packs.camp) pack('camp'); };
-function resize() { const d = Math.min(devicePixelRatio || 1, 2), w = innerWidth, h = innerHeight, k = Math.min(1, 2560 / (w * d)); R.size(Math.max(2, Math.round(w * d * k)), Math.max(2, Math.round(h * d * k))); }
-function save() { if (!game.started || game.dead || sim.intro || Q.has('new')) return; try { localStorage.setItem(KEY, JSON.stringify({ ...sim.save(), lamp: game.lamp, skA: game.auto, inY: game.inY })); } catch (e) { if (!game.nosave) { game.nosave = 1; Hud.say('无法保存进度', '当前浏览器不支持本地存档，关闭后进度会丢失', 4, 'red'); } } }
-function reset() { try { localStorage.removeItem(KEY); } catch (e) { } location.reload(); }
+function resize() { const d = Math.min(devicePixelRatio || 1, touch ? 1.5 : 2), w = innerWidth, h = innerHeight, k = Math.min(1, 2560 / (w * d)); R.size(Math.max(2, Math.round(w * d * k)), Math.max(2, Math.round(h * d * k))); }
+function save() { if (!game.started || game.dead || sim.intro || Q.has('new')) return false; try { localStorage.setItem(KEY, JSON.stringify({ ...sim.save(), lamp: game.lamp, skA: game.auto, inY: game.inY })); return true; } catch (e) { if (!game.nosave) { game.nosave = 1; Hud.say('无法保存进度', '当前浏览器不支持本地存档，关闭后进度会丢失', 4, 'red'); } } }
+function reset() {
+  try { if (!Q.has('new')) localStorage.removeItem(KEY); }
+  catch { return toast('无法删除存档'); }
+  game.dead = true; // 阻止重新加载触发的 pagehide 把刚删除的存档写回去
+  location.reload();
+}
 // 关掉再开、切到别的标签页再回来：后勤照常干，最多八小时；夜里切走是停着的，回来接着守
 let off = null, offAt = 0;        // 打开游戏那一次在加载的时候就算好（八小时要算三百毫秒），点了开始再说
 const gone = at => { const s = (Date.now() - at) / 1000; return s < 90 || sim.phase !== 'day' ? null : sim.offline(s); };
@@ -62,7 +136,8 @@ function away(at, o = gone(at)) { if (!o) return; dayMark(); refresh(); campArt(
 let res0 = null; const dayMark = () => { const now = { ...sim.res }; if (res0) { game.inY = {}; for (const k in now) game.inY[k] = Math.max(0, now[k] - res0[k]); } res0 = now; };        // 一天多了多少，悬停在材料上看得到
 canvas.addEventListener('webglcontextlost', () => { save(); note('显卡连接中断，画面无法显示', '重新载入后恢复', 1); }); let hid = 0; addEventListener('visibilitychange', () => { if (!game.started) return; if (document.hidden) { hid = Date.now(); save(); snd.hold(true); } else if (hid) { away(hid); hid = 0; snd.hold(game.paused); } });
 const on = m => { const s = sim.slots[m.i]; return s.g && m.rat(s); }, onW = m => sim.slots[m.i].g || m.act !== 'gone';      // 这只在岗
-function start() { if (game.started) return; game.started = true; sim.twin = new Twin(sim.B); if (touch) { sim.capM = sim.cap = 4200; if (innerWidth < 1100) document.documentElement.requestFullscreen?.().catch(() => { }); } snd.start(); const fresh = !game.saved && !Q.has('play'); if (fresh) Title.hand(); else { if (!game.saved) sim.introSkip(); Title.go(); } if (!off) res0 = { ...sim.res }; if (game.saved) { const b = gone(offAt); if (off && b) { off.t += b.t; off.rats += b.rats; off.done.push(...b.done); off.made = [...new Set([...off.made, ...b.made])]; for (const k in b.got) off.got[k] = (off.got[k] || 0) + b.got[k]; } setTimeout(() => away(0, off || b), Title.on ? 420 : 60); } document.body.classList.add('play'); $('#title').classList.add('off'); fit(); for (const m of game.all) if (on(m)) m.day(sim, game.mates); setInterval(save, 5000); addEventListener('pagehide', save); }
+function start() { if (game.started) return; game.started = true; sim.twin = new Twin(sim.B); if (touch) { sim.capM = sim.cap = 4200; if (innerWidth < 1100) document.documentElement.requestFullscreen?.()?.catch(() => { }); } snd.start(); const fresh = !game.saved && !Q.has('play'); if (fresh) Title.hand(); else { if (!game.saved) sim.introSkip(); Title.go(); } if (!off) res0 = { ...sim.res }; if (game.saved) { const b = gone(offAt); if (off && b) { off.t += b.t; off.rats += b.rats; off.done.push(...b.done); off.made = [...new Set([...off.made, ...b.made])]; for (const k in b.got) off.got[k] = (off.got[k] || 0) + b.got[k]; } setTimeout(() => away(0, off || b), Title.on ? 420 : 60); } document.body.classList.add('play'); $('#title').classList.add('off'); fit(); for (const m of game.all) if (on(m)) m.day(sim, game.mates); setInterval(() => { if (!document.hidden) save(); }, 5000);
+  addEventListener('pagehide', () => { if (!hid) save(); }); }
 
 // ---------- 事件 → 声音和特效 ----------
 function onEvents() {
@@ -108,7 +183,7 @@ function onEvents() {
     else if (e.t === 'gfall' || e.t === 'gdie') { const [x, y] = sxy(e.x, e.y, e.z), n = e.t === 'gdie' ? 46 : 14, k = sim.gk(); snd.thud(700); snd.boom(2); cam.sh = Math.max(cam.sh, 9); for (let i = 0; i < 18; i++) part({ k: 'sm', x: x + rr(-90, 60), y: y + rr(-20, 20), vx: rr(-70, 70), vy: rr(6, 50), life: rr(.8, 1.7), s: rr(24, 44), gr: 40, a: .4, f: i & 3, dirt: 1 }); for (let i = 0; i < n; i++) gore({ x: e.x + rr(-50, 40), y: e.y + rr(0, e.t === 'gdie' ? 150 * k : 60 * k), z: clamp(e.z + rr(-.06, .06), .02, .98), i: 1e9, id: i, v: (Math.random() * 8) | 0, ty: 0, f: 26 + (i & 3), ro: rr(0, 6), had: 0, m: 0, all: 1, p: 200, vx: rr(-60, 60), vy: rr(0, 60), r0: 8, burn: 0 }); }
     else if (e.t === 'head') burstHead(e);
     else if (e.t === 'strafe') { const [x0, y0] = sxy(e.x0, e.y0, e.z0), [x, y] = sxy(e.x, e.y, e.z); part({ k: 'tr', x: x0, y: y0, x1: x, y1: y, life: .07, s: e.mg ? 1.6 : 3 }); if (e.mg) FX.impact(x, y, 0, 0, 2600, '12.7×99'); }
-    else if (e.t === 'leave') { scene.march(sim.sqs[e.i], sim, true); snd.gate(); refresh(); save(); } else if (e.t === 'home') { scene.march(sim.sqs[e.i], sim, false); snd.whistle(); Hud.say(`小队 ${e.i + 1} 返回`, '', 3, 'sun_'); refresh(); save(); }
+    else if (e.t === 'leave') { scene.march(sim.sqs[e.i], sim, true); snd.gate(); refresh(); save(); } else if (e.t === 'recall') { save(); } else if (e.t === 'home') { scene.march(sim.sqs[e.i], sim, false); snd.whistle(); Hud.say(`小队 ${e.i + 1} 返回`, '', 3, 'sun_'); refresh(); save(); }
     else if (e.t === 'made') { snd.done(); const q = sim.itm(e.u); toast(`制造完成：${nameOf(e.id)}${q && q.q ? `　<span class="q${q.q}">${QN[q.q]}</span>` : ''}${q && GUN[q.g] ? '　已存入武器库' : ''}`); refresh(); } else if (e.t === 'madeA') refresh(); else if (e.t === 'fixed') { toast(`维修完成：${nameOf(e.id)}`); refresh(); }
     else if (e.t === 'built') { const p = yard.pos(e.k); if (p) yard.dust(p[0], p[1], 22, 80, 1.3); snd.done(); toast(`${PAGE.camp.nm(e.k)}${e.lv > 1 ? ` 升到 ${e.lv} 级` : ' 建造完成'}`); refresh(); save(); } else if (e.t === 'site') refresh();
     else if (e.t === 'folk') scene.refIn(Math.random() * 16 | 0, 1);

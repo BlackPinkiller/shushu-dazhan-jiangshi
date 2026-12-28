@@ -3,7 +3,11 @@ import * as F from './sfx.js';
 let ac = null, out, wet = [], VL = 0, VW = 1600, noiseB, loops = {}, muted = false, salvo = 0, salvoT = -1; const R = Math.random, rr = (a, b) => a + (b - a) * R();
 export const snd = {
   get on() { return !!ac; }, get muted() { return muted; },
-  start() { if (ac) { ac.resume(); return; } ac = new (window.AudioContext || window.webkitAudioContext)(); const c = ac.createDynamicsCompressor(); c.threshold.value = -16; c.ratio.value = 5; c.attack.value = .005; c.release.value = .18; out = ac.createGain(); out.gain.value = muted ? 0 : .8; out.connect(c);
+  start() { if (ac) { ac.resume().catch(() => {}); return; }
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (!Context) return;
+    try { ac = new Context(); } catch { return; }
+    const c = ac.createDynamicsCompressor(); c.threshold.value = -16; c.ratio.value = 5; c.attack.value = .005; c.release.value = .18; out = ac.createGain(); out.gain.value = muted ? 0 : .8; out.connect(c);
     const top = ac.createWaveShaper(), cv = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const x = i / 512 - 1, a = Math.abs(x); cv[i] = Math.sign(x) * (a < .7 ? a : .7 + .28 * Math.tanh((a - .7) / .28)); } top.curve = cv; c.connect(top); top.connect(ac.destination);        // 顶上软着压，不破音
     const far = ac.createConvolver(); far.normalize = false; far.connect(out); wet = [.1, .2, .36, .62].map(v => { const g = ac.createGain(); g.gain.value = v; g.connect(far); return g; });        // 野外的回响，大家共用一个
     noiseB = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate); const d = noiseB.getChannelData(0); let b = 0; for (let i = 0; i < d.length; i++) { const w = R() * 2 - 1; b = b * .97 + w * .03; d[i] = w * .5 + b * 4; }
@@ -33,7 +37,7 @@ export const snd = {
   boom(W = 1, x) { if (!ok(W < .1 ? .05 : .035, 'b')) return; const q = Math.log(W); let c = BLAST[0]; for (const b of BLAST) if (Math.abs(Math.log(b) - q) < Math.abs(Math.log(c) - q)) c = b; put(bake('b' + c, 2, r => F.blast(r, c)), Math.min(1, VOL.boom * W ** .2), { x, wet: W > 2 ? 3 : 2, rate: Math.min(1.25, Math.max(.8, (c / W) ** .22)) * rr(.93, 1.07) }); },
   pop(x) { if (ok(.055, 'pp')) put(bake('b' + BLAST[0], 2, r => F.blast(r, BLAST[0])), VOL.boom * .16, { x, wet: 1, rate: rr(.95, 1.25) }); },
   flak(x) { if (ok(.07, 'fl')) put(bake('b' + BLAST[1], 2, r => F.blast(r, BLAST[1])), VOL.boom * .26, { x, wet: 2, rate: rr(.9, 1.1), lp: 2600 }); },
-  rocket(x) { put(bake('rk', 2, r => F.jet(r)), .17, { x, wet: 2, rate: rr(.93, 1.07) }); },
+  rocket(x) { if (!ac) return; put(bake('rk', 2, r => F.jet(r)), .17, { x, wet: 2, rate: rr(.93, 1.07) }); },
   // 步兵炮：近处开炮，又脆又沉的一声
   cannon(k = 1, x) { if (!ok(.05, 'cn')) return; put(bake('cn' + Math.round(k * 4), 3, r => F.shot(r, 3.2 + 1.6 * k, true)), .15 + .05 * k, { x, wet: 2, rate: rr(.94, 1.05) }); put(bake('b0.17', 2, r => F.blast(r, .17)), .1 * k, { x, wet: 2, rate: rr(.9, 1.05) }); },
   // 斯图卡的啸叫：越扎越高，拉起来又低下去

@@ -18,8 +18,10 @@ export const Shop = {
   fixCost(it) { return Math.max(1, Math.ceil((100 - it.hp) / 100 * costOf(it.g).part * (heavy(it.g) ? .42 : .34))); }, fixWork(it) { return this.fixCost(it) * 9 * (1 + atOf(it.g) / 60) / (1 + this.topFx('工坊', 'fix')); },
   // 下单。g 是哪把枪，造弹的时候是 ammo（弹药）或者 shell（炮弹）；n 几件（弹药几批）；front 插到最前面
   order(k, o, front = 0) {
-    if (this.jobs.length >= QMAX) return '队列已满'; const j = { id: ++this.jid, k, n: 1, m: 0, ...o }; if (k === 'gun') { const w = this.makeWhy(j.g); if (w) return w; j.c = this.costOf(j.g); j.w = workOf(j.g); } else if (k === 'ammo') { if (!this.bLv('shop')) return '需要工坊'; const b = this.batch(j.g), q = this.jobs.find(q => q.k === 'ammo' && q.g === j.g); j.c = { part: b.part }; j.w = b.work; j.q = b.n; if (q && this.can(j.c)) { this.pay(j.c, j.n); q.n += j.n; return ''; } } else { const it = this.itm(j.u); if (!it || it.fx) return '无法维修'; if (heavy(it.g) && it.hp <= 0 && !this.bLv('shop')) return '需要工坊'; j.g = it.g; j.c = { part: this.fixCost(it) }; j.w = this.fixWork(it); it.fx = j.id; if (it.hp > 0) j.keep = 1; }
-    const T = {}; for (const q in j.c) T[q] = j.c[q] * j.n; if (!this.can(T)) { const it = this.itm(j.u); if (it) it.fx = 0; return '材料不足'; } this.pay(T); j.left = j.w; if (front) this.jobs.unshift(j); else this.jobs.push(j); this.emit('order', { id: j.id }); return '';
+    const merge = k === 'ammo' && this.jobs.find(q => q.k === 'ammo' && q.g === o.g);
+    if (!merge && this.jobs.length >= QMAX) return '队列已满';
+    const j = { id: ++this.jid, k, n: 1, m: 0, ...o }; if (k === 'gun') { const w = this.makeWhy(j.g); if (w) return w; j.c = this.costOf(j.g); j.w = workOf(j.g); } else if (k === 'ammo') { if (!this.bLv('shop')) return '需要工坊'; const b = this.batch(j.g); j.c = { part: b.part }; j.w = b.work; j.q = b.n; } else { const it = this.itm(j.u); if (!it || it.fx) return '无法维修'; if (heavy(it.g) && it.hp <= 0 && !this.bLv('shop')) return '需要工坊'; j.g = it.g; j.c = { part: this.fixCost(it) }; j.w = this.fixWork(it); it.fx = j.id; if (it.hp > 0) j.keep = 1; }
+    const T = {}; for (const q in j.c) T[q] = j.c[q] * j.n; if (!this.can(T)) { const it = this.itm(j.u); if (it) it.fx = 0; return '材料不足'; } this.pay(T); if (merge) { merge.n += j.n; if (front) this.jobFirst(merge.id); return ''; } j.left = j.w; if (front) this.jobs.unshift(j); else this.jobs.push(j); this.emit('order', { id: j.id }); return '';
   },
   jobFirst(id) { const i = this.jobs.findIndex(j => j.id === id); if (i < 1) return false; this.jobs.unshift(this.jobs.splice(i, 1)[0]); return true; },
   // 取消：没动工的全退，正在做的退八成

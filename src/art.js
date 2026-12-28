@@ -9,11 +9,16 @@ export const shade = (c, k) => k < 0 ? mixc(c, '#0a0c14', -k) : mixc(c, '#fff4dc
 // 分成几块 4096 高的画布画，传的时候再拼成一张：iPhone 的画布大了会变空白
 const PAGE = 4096;
 export class Atlas {
-  constructor(w, h) { this.p = []; this.w = w; this.h = h; this.x = 2; this.y = 2; this.row = 0; }
-  add(w, h, fn) { w = Math.ceil(w); h = Math.ceil(h); if (this.x + w + 2 > this.w) { this.x = 2; this.y += this.row + 2; this.row = 0; } if ((this.y / PAGE | 0) !== ((this.y + h + 1) / PAGE | 0)) { this.y = (Math.floor(this.y / PAGE) + 1) * PAGE + 2; this.x = 2; this.row = 0; } if (this.y + h > this.h) throw new Error('图集满了'); const x = this.x, y = this.y; this.x += w + 2; this.row = Math.max(this.row, h); const k = y / PAGE | 0, g = (this.p[k] ||= mk(this.w, PAGE).getContext('2d')), yp = y - k * PAGE; if (fn) { g.save(); g.beginPath(); g.rect(x, yp, w, h); g.clip(); g.translate(x, yp); fn(g, w, h); g.restore(); g.filter = 'none'; } const r = [x / this.w, y / this.h, (x + w) / this.w, (y + h) / this.h]; r.px = [x, y, w, h]; return r; }
+  constructor(w, h, scale = 1) { this.scale = scale; this.p = []; this.w = w; this.h = h; this.x = 2; this.y = 2; this.row = 0; }
+  page() {
+    const g = mk(this.w * this.scale, PAGE * this.scale).getContext('2d');
+    g.scale(this.scale, this.scale);
+    return g;
+  }
+  add(w, h, fn) { w = Math.ceil(w); h = Math.ceil(h); if (this.x + w + 2 > this.w) { this.x = 2; this.y += this.row + 2; this.row = 0; } if ((this.y / PAGE | 0) !== ((this.y + h + 1) / PAGE | 0)) { this.y = (Math.floor(this.y / PAGE) + 1) * PAGE + 2; this.x = 2; this.row = 0; } if (this.y + h > this.h) throw new Error('图集满了'); const x = this.x, y = this.y; this.x += w + 2; this.row = Math.max(this.row, h); const k = y / PAGE | 0, g = (this.p[k] ||= this.page()), yp = y - k * PAGE; if (fn) { g.save(); g.beginPath(); g.rect(x, yp, w, h); g.clip(); g.translate(x, yp); fn(g, w, h); g.restore(); g.filter = 'none'; } const r = [x / this.w, y / this.h, (x + w) / this.w, (y + h) / this.h]; r.px = [x, y, w, h]; return r; }
 }
 // 一格里真有东西的只是中间一小块，四周的空白也要显卡一层层叠着算。装图的时候缩小了量一遍，记下贴身的那块：r.t = [图里的四个边, 中心偏多少, 宽高占几成]
-const snug = im => { const q = 4, c = mk(Math.ceil(im.width / q), Math.ceil(im.height / q)), g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'medium'; g.drawImage(im, 0, 0, im.width / q, im.height / q); const W = c.width, H = c.height, d = g.getImageData(0, 0, W, H).data;
+const snug = im => { const q = 4, c = mk(Math.ceil(im.width / q), Math.ceil(im.height / q)), g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'medium'; g.drawImage(im, 0, 0, im.width / q, im.height / q); const W = c.width, H = c.height, d = g.getImageData(0, 0, W, H).data; c.width = 1;
   return (r, x, y, w, h, y0 = 0, y1 = h) => { let a = w, b = h, e = 0, f = 0; for (let j = Math.max(0, y / q | 0), J = Math.min(H, Math.ceil((y + h) / q)); j < J; j++) for (let i = x / q | 0, I = Math.min(W, Math.ceil((x + w) / q)); i < I; i++) if (d[(j * W + i) * 4 + 3] > 1) { a = Math.min(a, i * q - x); e = Math.max(e, i * q + q - x); b = Math.min(b, j * q - y); f = Math.max(f, j * q + q - y); }
     a = Math.max(0, a - 4); b = Math.max(y0, b - 4, 0); e = Math.min(w, e + 4); f = Math.min(y1, f + 4, h); if (e <= a || f <= b) return r; const U = r[2] - r[0], V = r[3] - r[1]; r.t = [r[0] + U * a / w, r[1] + V * b / h, r[0] + U * e / w, r[1] + V * f / h, (a + e) / 2 / w - .5, .5 - (b + f) / 2 / h, (e - a) / w, (f - b) / h]; return r; }; };
 // ---------- 丧尸：tools/paint/zomb.py 画好的 ----------

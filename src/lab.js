@@ -18,11 +18,53 @@ export const Lab = {
   get labSpd() { const L = this.seated('研究所'); let v = 0; for (const r of L) v += this.labOne(r); return v * (1 + this.topFx('研究所', 'team')) * (L.some(r => r.sci) ? 1.3 : 1) * (1 + .1 * Math.max(0, this.bLv('lab') - 1)); },
   // 这一项的倍率：超前太多慢、没科学家的高级项目慢、资料不够慢
   labK(key) { const [id] = split(key), h = atOf(id), lead = Math.max(0, h - this.hourN * 1.06 - .35) / (.7 + .14 * this.hourN); let v = 1 / (1 + (this.topFx('研究所', 'ahead') ? .35 : 1) * lead); if (h >= HIGH && !this.seated('研究所').some(r => r.sci)) v *= .25; if (this.lackB?.[key]) v *= .5; if (this.topFx('研究所', 'insp') && (this.pts[key] || 0) < LAB[key] * .3) v *= 2; return v; },
-  labT(key) { const v = this.labSpd * this.labK(key); return v > 0 ? (LAB[key] - (this.pts[key] || 0)) / v : Infinity; },
-  study(key) { if (!this.labOn() || this.labWhy(key) || this.cur === key) return false; const b = this.bookOf(key); this.lackB ||= {}; if (!(this.pts[key] > 0) && b) { if (this.res.book >= b) this.res.book -= b; else this.lackB[key] = 1; } if (this.cur && !this.topFx('研究所', 'keep') && this.pts[this.cur] > 0) this.pts[this.cur] *= .85; this.cur = key; return true; },
+  labT(key) { const v = this.labSpd * this.labK(key) * (this.cur2 && this.topFx('研究所', 'dual') && (key === this.cur || key === this.cur2) ? .6 : 1); return v > 0 ? (LAB[key] - (this.pts[key] || 0)) / v : Infinity; },
+  labBegin(key) {
+    if (this.pts[key] !== undefined) return;
+    this.pts[key] = 0; // 即使没人开工，已选的课题也只收一次资料
+    const b = this.bookOf(key);
+    if (this.res.book >= b) this.res.book -= b;
+    else (this.lackB ||= {})[key] = 1;
+  },
+  study(key) {
+    if (!this.labOn() || this.labWhy(key) || this.cur === key) return false;
+    this.labBegin(key);
+    if (this.cur2 === key) this.cur2 = null;
+    if (this.cur && !this.topFx('研究所', 'keep') && this.pts[this.cur] > 0) this.pts[this.cur] *= .85;
+    this.cur = key;
+    return true;
+  },
   // 自己接着挑：手里正用的枪先研究弹药，再照到手时间往后排
-  labNext() { let b = null, bs = 1e9; const use = {}; for (const s of this.slots) if (s.r && s.g) use[s.g] = (use[s.g] || 0) + 1; for (const key in LAB) { if (this.labWhy(key)) continue; const [id, k] = split(key), h = atOf(id); let v = k ? Math.max(h, this.hourN) + .3 + k * .5 + (use[id] ? 0 : 5) : h;  if (v < bs) { bs = v; b = key; } } if (b) { this.cur = null; this.study(b); } return b; },
-  labStep(dt) { if (!this.labOn()) return; if (!this.cur) { if (!this.labNext()) return; } const sp = this.labSpd; if (!(sp > 0)) return; const go = (key, m) => { this.pts[key] = (this.pts[key] || 0) + sp * this.labK(key) * m * dt * (this.topFx('研究所', 'luck') && rand() < .05 ? 2 : 1); if (this.pts[key] >= LAB[key]) { this.labFin(key); return 1; } }; const two = this.topFx('研究所', 'dual'); if (two && (!this.cur2 || this.labWhy(this.cur2) || this.cur2 === this.cur)) { const c = this.cur, p = { ...this.pts }; this.labNext(); this.cur2 = this.cur !== c ? this.cur : null; this.cur = c; this.pts = p; } if (two && this.cur2 && go(this.cur2, .6)) this.cur2 = null; if (go(this.cur, two && this.cur2 ? .6 : 1)) { this.cur = null; this.labNext(); } },
+  labNext(second = false) { let b = null, bs = 1e9; const use = {}; for (const s of this.slots) if (s.r && s.g) use[s.g] = (use[s.g] || 0) + 1; for (const key in LAB) { if (key === (second ? this.cur : this.cur2) || this.labWhy(key)) continue; const [id, k] = split(key), h = atOf(id); let v = k ? Math.max(h, this.hourN) + .3 + k * .5 + (use[id] ? 0 : 5) : h;  if (v < bs) { bs = v; b = key; } }
+    if (b) this.labBegin(b);
+    if (second) this.cur2 = b;
+    else this.cur = b;
+    return b;
+  },
+  labStep(dt) {
+    if (!this.labOn()) return;
+    const two = this.topFx('研究所', 'dual');
+    if (this.cur2 && (!two || this.cur2 === this.cur || this.labDone(this.cur2))) this.cur2 = null;
+    if (this.cur && this.labDone(this.cur)) this.cur = null;
+    if (!this.cur && this.cur2) { this.cur = this.cur2; this.cur2 = null; }
+    if (!this.cur && !this.labNext()) return;
+    const sp = this.labSpd;
+    if (!(sp > 0)) return;
+    if (two && !this.cur2) this.labNext(true);
+    const rate = this.cur2 ? .6 : 1;
+    for (const slot of ['cur', 'cur2']) {
+      const key = this[slot];
+      if (!key) continue;
+      const luck = this.topFx('研究所', 'luck') && rand() < .05 ? 2 : 1;
+      this.pts[key] = (this.pts[key] || 0) + sp * this.labK(key) * rate * dt * luck;
+      if (this.pts[key] >= LAB[key]) { this.labFin(key); this[slot] = null; }
+    }
+    if (!this.cur) {
+      this.cur = this.cur2;
+      this.cur2 = null;
+      if (!this.cur) this.labNext();
+    }
+  },
   labFin(key) { const [id, k] = split(key); delete this.pts[key]; if (this.lackB) delete this.lackB[key]; if (k) { (this.amk[id] ||= []).push(k); this.emit('done', { id, k }); } else this.unlock(id); },
   // 小队带回来的资料、样品直接顶一截进度
   labGift(v) { if (!this.cur) this.labNext(); if (!this.cur) return 0; const c = this.cur, n = LAB[c], a = Math.min(n * .5, v * SPD(this.hourN) * 60 * (1 + this.topFx('研究所', 'samp'))); this.pts[c] = Math.min(n - 1, (this.pts[c] || 0) + a); return a / n; },
