@@ -62,6 +62,7 @@
 - `node --test tools/support.mjs` 检查阵地、铁路、飞机、补给、守夜和旧存档。安装 Playwright 后可运行 `node tools/relays-ui.mjs` 检查打包版。[支援平衡记录](tools/support-balance.md) 列出了模拟条件和各型号的成本。
 - `node --test tools/ordnance.mjs` 检查城防武器消耗、射手行为、首领结算和探索跨级。[重武器平衡记录](tools/ordnance-balance.md) 包含按夜实测、工业突破、离线收支和复现命令。
 - `node --test tools/skills.mjs` 检查每个技能都有代码接着、效果和说明对得上、旧存档的技能换名。
+- `node --test tools/savecode.mjs` 检查存档导出、导入的那串字：来回一样、坏了会报错、老的整份 JSON 也认。
 - `node --test tools/deeds.mjs` 检查铭牌背面的经历和篝火边讲故事。
 - `node --test tools/moon.mjs` 检查血月、回来的 Boss 和尸群碰撞的上限。
 - `node --test tools/patrol.mjs` 检查自动探索，和重武器、后排炮打高个子。

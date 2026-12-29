@@ -1,3 +1,4 @@
+import { clueHint } from './scout.js';
 // 存档。12-26 大改以后另起一份，旧档不读（她说“存档不用适配, 这波是大改”）。只存后勤和进度，战场不存：回来从白天开始
 import { GUN } from './arms.js'; import { SUP } from './support.js'; import { atOf, shellGun, twOk, RL } from './goods.js'; import { BLD } from './site.js'; import { nightLen } from './stage.js'; import { partNight } from './sim.js';
 import { SLEN } from './weather.js';
@@ -60,6 +61,11 @@ export const Save = {
     for (const r of this.rats) { this.restoreMorale(r); this.jabOff(r); }
     /* 12-27 塔顶去掉了重武器和升级：架着的放回武器库，花掉的木料、零件、建材退回来 */ if (d.twr) { const n = d.twr + (d.ups || []).some(u => u.k === 'tower'); [[60, 20, 0], [120, 70, 0], [0, 160, 40]].slice(0, n - 1).forEach(q => ['wood', 'part', 'build'].forEach((k, i) => this.add1(k, q[i]))); for (const u of d.ups || []) if (u.k === 'tower') for (const i of u.cr) { const r = this.ratOf(i); if (r) this.offSite(r); } } if (!twOk(this.gid(this.me))) this.me.gun = twOk(this.sid(this.me)) ? this.me.side : 0; this.me.side = 0;
     this.musT = 0; this.musL = []; this.initOutposts(d); this.supSet(); if (this.auto.learn) this.setAutoLearn(true, false); this.sync(); this.plan = null; this.replan(); this.dayLen = this.dayOf(); this.wallH = 112 + 27 * this.wall; /* 从前特殊弹各存各的，并进弹药、炮弹 */ for (const l of RL) if (!l.out) { let on = 0; for (const id of [...l.G].reverse()) if (this.done.has(id)) on = 1; else if (on) this.done.add(id); }        /* 中间插了新枪：后面的已经解锁了，前面的补上 */ const pool = g => GUN[g] && shellGun(g) ? 'shell' : 'ammo'; for (const k in d.amo || {}) this.add1(pool(k.split(':')[0]), d.amo[k]); for (const j of this.jobs) if (j.k === 'ammo' && GUN[j.g]) { j.g = pool(j.g); delete j.a; } if (d.folk === undefined) this.folkInit(this.night); this.townN = this.townLv; this.goalOld(); if (!d.auto?.g1) this.auto.gear = 0; this.auto.g1 = 1;
+    // 旧线索只有地点，等进度和已知图纸恢复后再确定装备。
+    if (typeof this.clue === 'string') {
+      const id = this.clue && clueHint(this);
+      this.clue = id ? { pl: this.clue, id, u: this.iuid } : null;
+    }
     this.watchBook = d.pendingDay?.watch || null;
     if (d.pendingDay) {
       const { won, downs, enF, enN } = d.pendingDay;
