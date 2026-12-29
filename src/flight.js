@@ -34,8 +34,14 @@ export const Flight = {
     show(x + z * SHX, y + z * SHY, -1, undefined, undefined, 0, z, time, drop / 4, q.trace);
   },
   round(s, G, A, i, show, extra) {
-    this.launchRound(s,G,A,{ i, id:this.id[i], x:this.x[i], y:this.mid(i), z:this.z[i], deck:this.onDeck(i),
+    this.launchRound(s,G,A,{ i, id:this.id[i], x:this.x[i], y:this.aimY(s,i) ?? this.mid(i), z:this.z[i], deck:this.onDeck(i),
       vx:clamp(this.vx[i],-240,160), vy:clamp(this.vy[i],-140,140), ...extra },show);
+  },
+  // 飞到这个高度碰不碰得着它的身子。高个子从脚到头都算
+  inBody(i,y) {
+    if (this.type[i] < 10) return Math.abs(this.mid(i) - y) <= this.r[i] * 1.7 + 5;
+    const foot = this.y[i] - this.r[i];
+    return y > foot - 5 && y < foot + this.tall(i) * .97 + 5;
   },
   airRound(s,G,A,b,show,extra) {
     this.launchRound(s,G,A,{ air:b, x:b.x, y:b.y, z:b.z, vx:b.vx, vy:b.vy, ...extra },show);
@@ -74,7 +80,7 @@ export const Flight = {
         q.stop = q.trace.stop = clamp((this.x[i]-p.x)/(x-p.x));
       } else if (q.u < 1) { L[n++] = q; continue; }
       const hit = front >= 0 || i >= 0 && !this.st[i] && (q.deck || !this.onDeck(i)) &&
-        Math.abs(this.x[i] - x) <= 2.8 * this.r[i] + 4 && Math.abs(this.mid(i) - y) <= this.r[i] * 1.7 + 5 &&
+        Math.abs(this.x[i] - x) <= 2.8 * this.r[i] + 4 && this.inBody(i,y) &&
         Math.abs(this.z[i] - z) * 170 <= this.r[i] + 5;
       if (!hit && !q.explosive && !q.scatter) continue;
       const owner = s.r === q.who && s.g === G.id;
@@ -97,8 +103,8 @@ export const Flight = {
           if (this.hurt(i, (A.dep || 4000) / 13 * energy * (q.direct ?? 1), G.line,120,40)) a.kills++;
           this.ap = 0;
         }
-        this.land(A,hit ? this.x[i] : x,hit ? this.y[i] : Math.max(0,y),hit ? this.z[i] : z,G.line,s);
-      } else this.pierce(a,G,A,i,(_x,_y,h) => this.emit('imp',{g:G.id,z:this.z[i],x:this.sx(i),y:this.sy(i) + this.up(i),h,p:A.dep}),p);
+        this.land(A,hit ? this.x[i] : x,hit && this.type[i] < 10 ? this.y[i] : Math.max(0,hit ? pathHeight(p.y,y,q.drop,q.stop ?? 1) : y),hit ? this.z[i] : z,G.line,s);
+      } else this.pierce(a,G,A,i,(_x,_y,h) => this.emit('imp',{g:G.id,z:this.z[i],x:this.sx(i),y:this.type[i] > 9 ? pathHeight(p.y,y,q.drop,q.stop ?? 1) + this.z[i]*SHY : this.sy(i) + this.up(i),h,p:A.dep}),p);
       if (owner && !q.sidearm) {
         s.kills += a.kills; s.hd = (s.hd || 0) + (a.hd || 0); s.h3 = a.h3; s.cold = a.cold;
         if (a.nrT) s.nrT = a.nrT;

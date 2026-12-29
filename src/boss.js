@@ -10,8 +10,8 @@ export const BOSS = [
   { k: 'tower', ty: 13, name: '尸塔', hp: 420, hold: 400, tip: '一层层丧尸搭成的塔，从高处把丧尸抛上城墙。先用重炮打断底座' },
   { k: 'digm', ty: 13, name: '掘地母体', hp: 600, hold: 200, tip: '钻入地下时伤害大幅降低，冒头的几秒内集中所有火力' },
   { k: 'hurl', ty: 10, name: '投石巨尸', hp: 1300, hold: 880, tip: '站在最远处投掷汽车，优先砸中排和后排。使用射程最远的火炮和支援' },
-  { k: 'wail', ty: 11, name: '哭丧者', hp: 560, hold: 420, tip: '哭声会熄灭探照灯，震伤城墙上的鼠鼠，并唤醒周围的尸体。备好照明弹' },
-  { k: 'lord', ty: 12, name: '尸王', hp: 680, hold: 520, tip: '指挥尸潮分批进攻：先是盾队，再是尸潮，最后全体狂暴。先用火炮和反坦克武器击碎装甲' },
+  { k: 'wail', ty: 11, name: '哭丧者', hp: 680, hold: 420, tip: '哭声会熄灭探照灯，震伤城墙上的鼠鼠，并唤醒周围的尸体。备好照明弹' },
+  { k: 'lord', ty: 12, name: '尸王', hp: 1250, hold: 520, tip: '指挥尸潮分批进攻：先是盾队，再是尸潮，最后全体狂暴。先用火炮和反坦克武器击碎装甲' },
 ];
 const NB = n => { const s = subOf(n); return s.boss && n === s.n1 ? BOSS.findIndex(b => b.name === s.boss) : -1; };
 export const bossAt = n => { if (n > SUB.at(-1).n1) return n % 12 ? null : { k: (n / 12) % BOSS.length, t: 1 }; const k = NB(n); return k < 0 ? null : { k, t: 0 }; };

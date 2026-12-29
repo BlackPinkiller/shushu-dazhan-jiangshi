@@ -3,7 +3,7 @@
 import { KDK, KD } from './foe2.js'; import { body, hot, F32, U8, I32, AT } from './phys.js'; import { pace, nightAt, LANES, SHX, SHY, DT, MAX, NX, NY, NC, COLW, NCOL, GRAV, GU, WD, TYPES, rand, rr, clamp, wallHOf } from './base.js';
 import { GUN, SLOTS } from './arms.js';
 import { SKILLS, SUP, Support } from './support.js';
-import { Rats } from './rats.js'; import { Stock } from './stock.js'; import { Shop } from './shop.js'; import { Lab } from './lab.js'; import { Site } from './site.js'; import { Scout } from './scout.js'; import { Acts } from './acts.js'; import { Goal } from './goal.js'; import { Bell } from './bell.js'; import { Save } from './save.js';
+import { Rats } from './rats.js'; import { Stock } from './stock.js'; import { Shop } from './shop.js'; import { Lab } from './lab.js'; import { Site } from './site.js'; import { Scout } from './scout.js'; import { Patrol } from './patrol.js'; import { Acts } from './acts.js'; import { Goal } from './goal.js'; import { Bell } from './bell.js'; import { Save } from './save.js';
 import { Elite, elitePlan, FN, tough } from './elite.js';
 import { Meals } from './meals.js';
 import { Fire } from './fire.js';
@@ -371,7 +371,7 @@ export class Sim {
     for (let l = 0; l < LANES; l++) { let h = 0; for (let c = 39; c < 43; c++) h = Math.max(h, top[l * NCOL + c]); hs.push(h); } hs.sort((a, b) => b - a); this.pile += ((hs[0] * .6 + hs[1] * .4) / wallH - this.pile) * .1; this.pileMax = Math.max(this.pileMax, this.pile);
   }
 }
-for (const M of [Fire, Support, Deeds, Rats, Stock, Shop, Lab, Site, Meals, Scout, Acts, Goal, Bell, Save, Elite, Boss,
+for (const M of [Fire, Support, Deeds, Rats, Stock, Shop, Lab, Site, Meals, Scout, Patrol, Acts, Goal, Bell, Save, Elite, Boss,
   BossAct, Mobs, Hold, MyGun, Foes, Weather, Intro])
   for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(M))) {
     if (k in Sim.prototype) throw Error('重名：' + k);

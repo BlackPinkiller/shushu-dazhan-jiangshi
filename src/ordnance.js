@@ -31,7 +31,7 @@ export function holdFire(sim,s,x,z,i,near=0) {
   const g=s.G, f=s.K.fx||{};
   if (s.act || sim.pile>.38 || sim.over>0 || x<near+85 || x<205 ||
       (i>=0 && (sim.type[i]>=2 || sim.kd[i]))) return false;
-  if (g.cl!=='mort' && i>=0 && sim.mountAngle(s,x-85,sim.mid(i),z)===null)return false;
+  if (g.cl!=='mort' && i>=0 && sim.aimY(s,i,x-85)===null)return false;
   const belt=g.line==='hmg'||g.line==='aamg', flak=g.cl==='aa';
   if (flak && sim.warnT>0 && (f.warn||f.hz||f.air) && !f.flat && !sim.horde) return true;
   const ammo=g.cl==='hmg'?sim.res.ammo:sim.res.shell;

@@ -85,7 +85,7 @@ export const Save = {
     }
     const T = Math.min(sec, 8 * 3600), leftBattle = this.phase !== 'day' || !!this.dusk;
     if (leftBattle) this.leaveBattle();
-    const was = { ...this.res, food: this.amountOf('food') }, n0 = this.rats.length, v0 = this.guests.length, g0 = { ...this.made }, D = new Set([...this.done, ...Object.keys(this.plans)]), push = this.adv; this.adv = 0; this.quiet = 1; let t = 0, aid = 0;
+    const was = { ...this.res, food: this.amountOf('food') }, n0 = this.rats.length, v0 = this.guests.length, q0 = this.sqs.map(q => q.n), run0 = this.sqs.filter(q => q.auto), l0 = { ...this.larder }, g0 = { ...this.made }, D = new Set([...this.done, ...Object.keys(this.plans)]), push = this.adv; this.adv = 0; this.quiet = 1; let t = 0, aid = 0;
     const L = nightLen(this.hourN);
     // 清场慢四分之一个昼夜以内仍按原速掉落。再慢最多减半，后勤和小队不受影响。
     const guardTime = L + Math.min(L, Math.max(0, (this.guardDelay || 0) - L / 4));
@@ -108,6 +108,6 @@ export const Save = {
         this.siteDay();
       }
     }
-    this.phase = 'day'; this.pt = 0; this.cyc0 = this.playT; this.adv = push; this.quiet = 0; this.ev.length = 0; const got = {}; for (const k in this.res) { const v = Math.round(this.amountOf(k) - was[k]); if (v) got[k] = v; } return { t: T, leftBattle, got, aid, rats: this.rats.length - n0, visits: this.guests.length - v0, done: [...this.done, ...Object.keys(this.plans)].filter(k => !D.has(k)), made: Object.keys(this.made).filter(k => this.made[k] > (g0[k] || 0)) };
+    this.phase = 'day'; this.pt = 0; this.cyc0 = this.playT; this.adv = push; this.quiet = 0; this.ev.length = 0; const got = {}; for (const k in this.res) { const v = Math.round(this.amountOf(k) - was[k]); if (v) got[k] = v; } for (const k of ['meat', 'spice']) { const v = Math.round((this.larder[k] || 0) - (l0[k] || 0)); if (v > 0) got[k] = v; } return { t: T, trips: this.sqs.reduce((a, q, i) => a + q.n - q0[i], 0), halts: run0.filter(q => !q.auto).map(q => [q.i, q.halt]), leftBattle, got, aid, rats: this.rats.length - n0, visits: this.guests.length - v0, done: [...this.done, ...Object.keys(this.plans)].filter(k => !D.has(k)), made: Object.keys(this.made).filter(k => this.made[k] > (g0[k] || 0)) };
   },
 };
