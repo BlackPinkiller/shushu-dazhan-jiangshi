@@ -276,7 +276,14 @@ export const Rats = {
   wound(s, d, pin, c = '') { if (!s.r || this.god) return; if (s.act === 'stand') return; s.pin = Math.max(s.pin, pin); const q = s.lds[0] && rand() < .3, r = q ? s.lds[0] : s.r, f = this.fx(r); if (c === 'fire' && f.nofire) return; d *= (1 - (q ? f.tough || 0 : s.K.tough)) * (70 / this.att(r)[2]) * (this.sectOn && Math.abs(s.z - this.sectOn) < .3 ? .8 : 1); r.hp = Math.max(0, this.hpOf(r) - d); s.hitT = this.t; if (c) r.hc = c; if (r.hp > 0) return; if (f.last && !q && !s.lastT) { s.lastT = f.last; r.hp = 1; return; } if (s.lastT > 0) { r.hp = 1; return; }
     if (this.seated('医务室').some(n => this.has(n, 'back')) && rand() < .5) { r.hp = 35; s.pin = Math.max(s.pin, 12); return; } const h = !q && !s.du && s.lds[0] && this.has(s.lds[0], 'take') ? s.lds[0] : null; this.injure(r, r.hc); const tk = h && r.hurt ? 1 : 0; if (tk) { h.sb = h.at; h.at = r.at; h.sub = r.id; h.si = s.i; this.swapGun(r, h); this.mvTo = { i: s.i, f: s.i, w: 1 }; } this.emit(q ? 'hurtld' : 'hurt', { i: s.i, j: 0, id: r.id, tk }); this.sync(); },
   // 重伤要歇得久；救护当场救一把
-  injure(r, c = '') { const sv = rand() < .3 * (1 - this.topFx('医务室', 'sev')); if (this.topFx('医务室', 'save1') && this.saved !== this.night) { this.saved = this.night; r.hp = 50; return; } r.sev = sv ? 1 : 0; r.hurt = sv ? 3 + (rand() < .5) : 1 + (rand() < .35); this.downs?.push(r.id); if (c === 'acid' && this.topFx('医务室', 'acid')) r.hurt = Math.ceil(r.hurt / 1.5); r.heal = 0; r.hp = 45; r.bk = r.at; r.hurt0 = r.hurt; },
+  injure(r, c = '') {
+    const sv = rand() < .3 * (1 - this.topFx('医务室', 'sev'));
+    if (this.topFx('医务室', 'save1') && this.saved !== this.night) { this.saved = this.night; r.hp = 50; return; }
+    this.woundMark(r);
+    r.sev = sv ? 1 : 0; r.hurt = sv ? 3 + (rand() < .5) : 1 + (rand() < .35); this.downs?.push(r.id);
+    if (c === 'acid' && this.topFx('医务室', 'acid')) r.hurt = Math.ceil(r.hurt / 1.5);
+    r.heal = 0; r.hp = 45; r.bk = r.at; r.hurt0 = r.hurt;
+  },
   scare() { for (const s of this.slots) if (s.r && !s.K.calm && !(this.rally > 0) && rand() < clamp(.49 - .035 * s.r.lv - moraleOf(s.r).speed, .04, .6)) s.pin = Math.max(s.pin, rr(1.5, 3)); },
   sick() { return this.rats.filter(r => r.hurt > 0).sort((a, b) => (b.pri || 0) - (a.pri || 0) || (b.sev || 0) - (a.sev || 0) || a.id - b.id); },
   // 一夜好几分：没床位一夜顶一夜；有床位的看医务室几级、几个护士、本事多大
@@ -295,7 +302,17 @@ export const Rats = {
   // 天黑：记下每个位置打了多少，预装、冷枪、备滚木
   ratNight() { this.saved = 0; this.stockLogs(); for (const s of this.slots) { s.k0 = s.kills; const f = s.K?.fx || {}; s.cold = f.cold || 0; s.pre = s.K?.lf?.pre ? 1 : 0; s.n3 = 0; if (s.r) s.r.ac = 0; } this.me.ac = 0; this.gearDay(); },
   // 尸潮来的那一下：绊雷、燃烧瓶、巨木
-  ratHorde() { let d = 0; for (const s of this.slots) { const f = s.r ? this.fx(s.r) : {}; if (f.trip) for (let i = 0; i < f.trip; i++) this.shells.push({ T: .1, t: -(6 + i * 2.5), x0: 300 + i * 90, y0: 0, z0: .5, x1: 300 + i * 90, z1: rr(.15, .85), fx: { W: .5, N: 600 }, c: 'gren', s: s.i, k: .5, arc: 0 }); if (f.molo) for (let i = 0; i < f.molo; i++) this.shells.push({ T: .9, t: -(8 + i * 3), x0: s.x, y0: this.wallH + 30, z0: s.z, x1: rr(60, 190), z1: rr(.1, .9), fx: { W: .05, N: 0, fire: [44, 9] }, c: 'gren', s: s.i, k: 1 }); } if (this.topFx('林地', 'giant')) this.rollLog(1, this.deviceLane(), true); },
+  ratHorde() {
+    let d = 0; for (const s of this.slots) {
+      const f = s.r ? this.fx(s.r) : {};
+      if (f.trip) for (let i = 0; i < f.trip; i++) this.shells.push({ who:s.r, T: .1, t: -(6 + i * 2.5),
+        x0: 300 + i * 90, y0: 0, z0: .5, x1: 300 + i * 90, z1: rr(.15, .85),
+        fx: { W: .5, N: 600 }, c: 'gren', s: s.i, k: .5, arc: 0 });
+      if (f.molo) for (let i = 0; i < f.molo; i++) this.shells.push({ who:s.r, T: .9, t: -(8 + i * 3),
+        x0: s.x, y0: this.wallH + 30, z0: s.z, x1: rr(60, 190), z1: rr(.1, .9),
+        fx: { W: .05, N: 0, fire: [44, 9] }, c: 'gren', s: s.i, k: 1 });
+    } if (this.topFx('林地', 'giant')) this.rollLog(1, this.deviceLane(), true);
+  },
   // 供给正常时，连续守墙也能在白天补回一夜的消耗。缺餐和士气分别影响恢复。
   enDusk() { this.enTo(0, 1); this.enF = 0; this.enN = 1; },
   daySupply() {
@@ -341,9 +358,16 @@ export const Rats = {
     const med = this.res.med, patients = this.sick();
     for (const r of patients) { const v = this.healV(r, patients); if (r.sev && med > 0 && this.bLv('med') && this.res.med >= 1) { this.res.med -= rand() < this.topFx('医务室', 'med') ? 0 : 1; r.heal = (r.heal || 0) + .5; } r.heal = (r.heal || 0) + v; if (r.heal >= r.hurt - 1e-6) this.well(r); }
     for (const r of this.rats) { const w = this.onWall(r); if (!r.hurt) r.hp = Math.min(100, r.hp + 45 + 60 * (this.dishK(r, 'hp') || 0) + 30 * this.topFx('伙房', 'heal')); if (r.rt && !--r.rt) { r.rt = 0; r.at = '休息'; } if (w && won) r.nights = (r.nights || 0) + 1; }
+    if (won && !this.intro && !this.openingDawn) this.me.nights = (this.me.nights || 0) + 1;
+    this.storyDay();
     if (won) for (const s of this.slots) if (s.r) { const k = Math.max(0, s.kills - (s.k0 ?? s.kills)); s.r.kills += k; s.k0 = s.kills; } this.shiftDay(); this.morDay(won); if (this.auto.learn) this.setAutoLearn(true, false); this.sync();
   },
-  well(r) { r.hurt = 0; r.sev = 0; r.heal = 0; r.hc = ''; r.pri = 0; r.hp = Math.max(r.hp, 70); if (this.topFx('医务室', 'xpb')) this.gain(r, r.job, .2 * (XPH[r.lv + 1] - XPH[r.lv] || 0) * .3); this.returnPost(r); },
+  well(r) {
+    if (r.sev && r.hurt) this.engrave(r, 'hurt');
+    r.hurt = 0; r.sev = 0; r.heal = 0; r.hc = ''; r.pri = 0; r.hp = Math.max(r.hp, 70);
+    if (this.topFx('医务室', 'xpb')) this.gain(r, r.job, .2 * (XPH[r.lv + 1] - XPH[r.lv] || 0) * .3);
+    this.returnPost(r);
+  },
   returnPost(r) { const k = r.bk; r.bk = ''; if (!k || k === '休息') return; const q = this.seated(k).find(q => q.sub === r.id); if (q) { this.subOff(q); r.at = k; this.swapGun(q, r); } else r.at = this.staff(k).length < this.seatCap(k) ? k : '休息'; },
   subOff(q) { const k = q.sb; q.sub = 0; q.sb = ''; q.at = k && this.staff(k).length < this.seatCap(k) ? k : '休息'; },
   // 只为伤员补位。低精力影响效率，不换人、不换枪。

@@ -1,4 +1,6 @@
 // 鼠鼠页：排一排站着，挑一只看名牌、属性、技能；从武器库拖来的枪松在谁身上谁装备
+import { safe } from './guard.js';
+import { deedText } from './deeds.js';
 import { dragRat } from './jobdrag.js';
 import { can1, menuOn, namePlate } from './uikit.js';
 import { mealText, shortMeal } from './meals.js'; import { moraleNeed, fullLevel } from './rats.js';
@@ -68,7 +70,72 @@ export const initRats = () => {
       pk(0); snd.click?.(); sel = NO; refresh(); show(i);
     };
   };
-  const show = i => { sel = sel === i ? NO : i; for (const k in M) { M[k].classList.toggle('on', +k === sel); if (+k === sel) delete M[k].dataset.t; else M[k].dataset.t = 'rat:' + k; } box.classList.toggle('pick', sel !== NO); const on = sel !== NO; for (const q of ['.tag', '.tre', '.skr']) $(q, P.e).classList.remove('on'); $('.acts', P.e).classList.toggle('on', on); hintOff(); if (!on) return win(); const r = R(i), g = S.gid(r), sg_ = S.sid(r); if (!M[i]) { f = '全部'; lay(); M[i].classList.add('on'); } ease(); mv(560 - parseFloat((M[i]?.style.left || 0)), 1); void $('.tag', P.e).offsetWidth; $('.tag', P.e).classList.add('on'); $('.skr', P.e).classList.add('on'); slots(i);
+  const tag = $('.tag', P.e), flip = el('button', 'turnTag', `<svg viewBox="0 0 32 32" aria-hidden="true">
+    <path d="M12 8 5 15l7 7M6 15h13c8 0 10 8 4 11l-5 1"/></svg>`);
+  flip.dataset.s = 'l';
+  tag.append(flip);
+  let back = false, turning;
+  const stopTurn = () => {
+    turning?.cancel();
+    turning = null;
+    if (sel === NO) back = false;
+  };
+  tag.onclick = e => {
+    if (sel === NO || turning || e.target.closest('.chain')) return;
+    if (!flip.contains(e.target) && e.target.closest('button,[data-t]')) return;
+    if (!back && e.target.closest('.att,.zj,.vit')) return;
+    hintOff();
+    // 原来的摆动用 rotate，翻面只临时改变横向比例。
+    const half = (from, to, easing) => tag.animate(
+      [{ transform:'scaleX(' + from + ')' }, { transform:'scaleX(' + to + ')' }], { duration:160, easing });
+    turning = half(1, 0, 'ease-in');
+    turning.onfinish = () => safe('铭牌翻面', () => {
+      if (!turning || sel === NO) return;
+      back = !back;
+      fillTag(sel);
+      turning = half(0, 1, 'ease-out');
+      turning.onfinish = () => { turning = null; };
+    }, stopTurn);
+  };
+  const notches = r => {
+    const n = r.nights || 0;
+    if (!n) return '还没守过夜';
+    // 同一只鼠每一道的偏移固定，增加夜数时旧刻痕也不变。
+    let path = '';
+    for (let i = 0; i < Math.min(n, 50); i++) {
+      const j = i % 5, x = Math.floor(i / 5) * 21 + 3 + j * 4;
+      const d = Math.sin(r.id * 17 + i * 43);
+      path += j === 4 ? `M${x-1} 5l-16 ${12+d}` : `M${x} ${3+d}l${d*1.8} ${16-d*2}`;
+    }
+    return `<svg viewBox="0 0 210 22" aria-hidden="true"><path d="${path}"/></svg>` + (n > 50 ? `共 ${n} 夜` : '');
+  };
+  const historyTag = r => {
+    const joined = !r.me && r.day ? `第 ${r.day} 夜入队` : '';
+    const stats = [['击杀',r.kills],['探索',r.tot?.trips],['负伤',r.tot?.wounds]];
+    const list = [...(r.deeds || [])].sort((a,b) => a.n - b.n);
+    const body = $('.in2', tag);
+    body.innerHTML = `<h3>${namePlate(r)}</h3><div class="joined">${joined}</div><div class="notches">${notches(r)}</div>
+      <div class="att">${stats.map(([key,v]) => `<div><b class="n">${v || 0}</b><span>${key}</span></div>`).join('')}</div>
+      <div class="deedList">${list.map(d => `<div><span>第 ${d.n} 夜</span><b>${deedText(d)}</b></div>`).join('')}</div>`;
+    $$('.deedList b', body).forEach((b,i) => {
+      if (b.scrollWidth <= b.clientWidth) return;
+      b.parentNode.dataset.t = 'txt:' + b.textContent;
+      b.parentNode.dataset.s = 'l';
+      // 放不下先省地名，型号要看得全
+      if (list[i].k === 'find') b.textContent = b.textContent.replace('从' + list[i].place, '');
+    });
+  };
+  const show = i => {
+    sel = sel === i ? NO : i;
+    stopTurn();
+    for (const k in M) { M[k].classList.toggle('on', +k === sel); if (+k === sel) delete M[k].dataset.t; else M[k].dataset.t = 'rat:' + k; }
+    box.classList.toggle('pick', sel !== NO); const on = sel !== NO;
+    for (const q of ['.tag', '.tre', '.skr']) $(q, P.e).classList.remove('on');
+    $('.acts', P.e).classList.toggle('on', on); hintOff(); if (!on) return win();
+    const r = R(i), g = S.gid(r), sg_ = S.sid(r);
+    if (!M[i]) { f = '全部'; lay(); M[i].classList.add('on'); }
+    ease(); mv(560 - parseFloat((M[i]?.style.left || 0)), 1);
+    void $('.tag', P.e).offsetWidth; $('.tag', P.e).classList.add('on'); $('.skr', P.e).classList.add('on'); slots(i);
     const [a, b] = $$('.acts button', P.e), J = SEAT[r.at]; a.innerHTML = `${im(picOf(g))}<span>更换武器<small>${nameOf(g)}</small></span>`; a.dataset.t = r.gun ? 'it:' + r.gun : 'gun:' + g; b.classList.toggle('off_', i === ME); b.innerHTML = i === ME ? '' : `${J ? im(J[2]) : ''}<span>更换岗位<small>${where(r)}</small></span>`; const sd = $('.acts .sd', P.e); sd.classList.toggle('off_', !heavy(g)); sd.innerHTML = `${im(picOf(sg_))}<span>随身武器<small>${nameOf(sg_)}</small></span>`; $$('.acts small', P.e).forEach(fitTx); sd.dataset.t = 'gun:' + sg_;
     fillTag(i);
   };
@@ -88,10 +155,14 @@ export const initRats = () => {
     G.save?.();
     return n;
   };
-  const tagKey = r => [r.mor, r.at, r.hurt, Math.ceil(r.hp), Math.round(r.en), mealText(r), r.meal?.points, S.phase].join('|');
+  const tagKey = r => back ? JSON.stringify([r.day,r.kills,r.nights,r.tot,r.deeds]) :
+    [r.mor, r.at, r.hurt, Math.ceil(r.hp), Math.round(r.en), mealText(r), r.meal?.points, S.phase].join('|');
   const fillTag = i => {
     const r = R(i), mind = r.me ? '' : moraleTip(r), need = moraleNeed(r);
     tagSig = tagKey(r); skillSig = skillKey(r);
+    flip.dataset.t = 'txt:' + (back ? '属性' : '经历');
+    flip.setAttribute('aria-label', back ? '属性' : '经历');
+    if (back) return historyTag(r);
     const rank = r.me ? '' : `<button class="b2 spec-action" data-t="txt:选择专精|当前${r.main ? '固定' + r.main : '按经验自动选择'}|只有主职业才能满级" data-s="l">选专精</button>`;
     const morale = r.me ? '' : `<div class="mind" data-t="txt:${mind}" data-s="l"><span>士气</span>${moraleGrid(r.mor, need)}<b class="n">${r.mor}/${need}</b></div>`;
     const last = shortMeal(r), hungry = r.meal?.full > 0 && r.meal.full < .999;
@@ -154,5 +225,8 @@ export const initRats = () => {
   let roll; P.drop = d => { D = d; sel = NO; f = d ? '全部' : f; box.classList.remove('pick'); P.e.classList.toggle('dropm', !!d); $('.ttl', P.e).textContent = d ? nameOf(d.g) : '鼠鼠'; cancelAnimationFrame(roll); if (d) { x = 0; const go_ = () => { if (!D) return; const v = D.x < 150 ? 1 - D.x / 150 : D.x > 1450 ? -(D.x - 1450) / 150 : 0; if (v) { mv(clamp(v, -1, 1) * 17); } roll = requestAnimationFrame(go_); }; roll = requestAnimationFrame(go_); } };
   P.aim = i => { for (const k in M) M[k].classList.toggle('aim', +k === i); $$('.hs button', P.e).forEach(b => b.classList.toggle('aim', +b.dataset.i === i)); };
   P.worn = async (i, g, d) => { lay(); const k = L.indexOf(+i), q = 128 + GAP * k + x; if (q < 0 || q > 1400) { ease(); mv(700 - GAP * k - 128, 1); await new Promise(r => setTimeout(r, 320)); } const m = rc(M[i]); await fly(im(picOf(g)), { x: d.x - 150, y: d.y - 60, w: 300, h: 120 }, { x: m.x + m.w / 2 - 70, y: m.y + 120, w: 140, h: 56 }, 200); flash(i); await new Promise(r => setTimeout(r, 720)); };
-  P.in = () => lay(); P.out = () => { dn = null; cancelDrag?.(); if (sel !== NO) show(sel); }; P.show = i => { if (sel !== i) show(i); }; P.flash = flash; hooks.push(() => { if (cur === 'rats') { const s = sel; lay(); if (s !== NO && !R(s)) { sel = NO; } } });
+  P.in = () => lay();
+  P.out = () => { dn = null; cancelDrag?.(); if (sel !== NO) show(sel); };
+  P.show = i => { if (sel !== i) show(i); }; P.flash = flash;
+  hooks.push(() => { if (cur === 'rats') { const s = sel; lay(); if (s !== NO && !R(s)) show(s); } });
 };

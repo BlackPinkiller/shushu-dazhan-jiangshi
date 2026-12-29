@@ -8,7 +8,8 @@ const KEYS = ['posts', 'loads', 'relays', 'deviceStock', 'deviceTarget', 'volley
 export const Save = {
   save() { const o = { v: 27, at: Date.now(), done: [...this.done], f: this.fslots.map(s => [s.type, s.lv]), sk: this.slots.map(s => Math.round(s.kills)), si: this.rats.filter(r => r.si !== undefined).map(r => [r.id, r.si]) }; for (const k of KEYS) if (this[k] !== undefined) o[k] = this[k];
     // 胜负已定、过场还没播完时关页，读档时补上这一次天亮结算。
-    if (this.phase === 'dawn' || this.phase === 'lost') o.pendingDay = { won: this.phase === 'dawn', downs: this.downs, enF: this.enF, enN: this.enN };
+    if (this.phase === 'dawn' || this.phase === 'lost') o.pendingDay = {
+      watch:this.watchBook, won: this.phase === 'dawn', downs: this.downs, enF: this.enF, enN: this.enN };
     return o; },
   load(d) {
     for (const k of KEYS) if (d[k] !== undefined && k !== 'wx') this[k] = d[k]; this.done = new Set(d.done); if (this.truck) this.done.add('vickers');        /* 12-27 有几个钟头卡车上不带图纸，那时候存的补上 */ d.f?.forEach((q, i) => { if (this.fslots[i]) { this.fslots[i].type = q[0]; this.fslots[i].lv = q[1]; } }); d.sk?.forEach((v, i) => { if (this.slots[i]) this.slots[i].kills = v; }); this._c = null; this.inv = this.inv.filter(q => GUN[q.g] || SUP[q.g]); for (const u of this.ups) if (!BLD[u.k] && u.k !== 'wall' && u.k !== 'land') this.ups = this.ups.filter(q => q !== u);
@@ -60,6 +61,7 @@ export const Save = {
     for (const r of this.rats) this.restoreMorale(r);
     /* 12-27 塔顶去掉了重武器和升级：架着的放回武器库，花掉的木料、零件、建材退回来 */ if (d.twr) { const n = d.twr + (d.ups || []).some(u => u.k === 'tower'); [[60, 20, 0], [120, 70, 0], [0, 160, 40]].slice(0, n - 1).forEach(q => ['wood', 'part', 'build'].forEach((k, i) => this.add1(k, q[i]))); for (const u of d.ups || []) if (u.k === 'tower') for (const i of u.cr) { const r = this.ratOf(i); if (r) this.offSite(r); } } if (!twOk(this.gid(this.me))) this.me.gun = twOk(this.sid(this.me)) ? this.me.side : 0; this.me.side = 0;
     this.musT = 0; this.musL = []; this.initOutposts(d); this.supSet(); if (this.auto.learn) this.setAutoLearn(true, false); this.sync(); this.plan = null; this.replan(); this.dayLen = this.dayOf(); this.wallH = 112 + 27 * this.wall; /* 从前特殊弹各存各的，并进弹药、炮弹 */ for (const l of RL) if (!l.out) { let on = 0; for (const id of [...l.G].reverse()) if (this.done.has(id)) on = 1; else if (on) this.done.add(id); }        /* 中间插了新枪：后面的已经解锁了，前面的补上 */ const pool = g => GUN[g] && shellGun(g) ? 'shell' : 'ammo'; for (const k in d.amo || {}) this.add1(pool(k.split(':')[0]), d.amo[k]); for (const j of this.jobs) if (j.k === 'ammo' && GUN[j.g]) { j.g = pool(j.g); delete j.a; } if (d.folk === undefined) this.folkInit(this.night); this.townN = this.townLv; this.goalOld(); if (!d.auto?.g1) this.auto.gear = 0; this.auto.g1 = 1;
+    this.watchBook = d.pendingDay?.watch || null;
     if (d.pendingDay) {
       const { won, downs, enF, enN } = d.pendingDay;
       this.downs = downs; this.enF = enF; this.enN = enN;
@@ -100,7 +102,10 @@ export const Save = {
         this.cycT -= L;
         this.enDusk(); this.stockLogs(); aid += this.eat(protection);
         this.offlineAmmo();
-        this.cycH = L / 3600; this.scoutDay(); this.ratDay(true, protection); this.siteDay();
+        this.cycH = L / 3600;
+        this.dawnNight = this.night;
+        try { this.scoutDay(); this.ratDay(true, protection); } finally { this.dawnNight = null; }
+        this.siteDay();
       }
     }
     this.phase = 'day'; this.pt = 0; this.cyc0 = this.playT; this.adv = push; this.quiet = 0; this.ev.length = 0; const got = {}; for (const k in this.res) { const v = Math.round(this.amountOf(k) - was[k]); if (v) got[k] = v; } return { t: T, leftBattle, got, aid, rats: this.rats.length - n0, visits: this.guests.length - v0, done: [...this.done, ...Object.keys(this.plans)].filter(k => !D.has(k)), made: Object.keys(this.made).filter(k => this.made[k] > (g0[k] || 0)) };

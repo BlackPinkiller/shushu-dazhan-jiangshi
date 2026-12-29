@@ -5,7 +5,11 @@
 import { LANES, SHX, SHY, RK, rr, clamp } from './base.js';
 const RUN = 84 * RK, TRIP = 1.15, Z0 = .34, Z1 = .1;        // RUN：跑一轮腿过多远；TRIP：绊一跤几秒；Z0 跑在路的哪一排，Z1 从墙的哪儿爬
 export const Intro = {
-  introGo() { this.startNight(); const P = this.plan; P.small.length = P.birds.length = P.el.length = 0; P.tH = 1e9; P.T = 62; P.H = 8; this.intro = { s: 0, t: 0, id: 0, sh: 0, k0: this.kills, r: null }; this.myAuto = 0; },
+  introGo() {
+    this.startNight(); this.watchBook.opening = true; const P = this.plan;
+    P.small.length = P.birds.length = P.el.length = 0; P.tH = 1e9; P.T = 62; P.H = 8;
+    this.intro = { s: 0, t: 0, id: 0, sh: 0, k0: this.kills, r: null }; this.myAuto = 0;
+  },
   introSkip() { const r = this.come(); r.at = '前排'; this.night = 2; this.best = 1; this.setNight(); this.replan(); this.dayLen = this.dayOf(); this.sync(); this.ev.length = 0; return this; },
   // 追着他跑的、最后那几只：从路尽头一起出来，比平时走得快
   introAdd(n, x, z, sp) { for (let k = 0; k < n; k++) { const q = clamp(z + rr(-.26, .3), .03, .95), i = this.add(0, x + k * 26 + rr(0, 18), (q * LANES) | 0); if (i >= 0) { this.sp[i] = sp * rr(.88, 1.12); this.drv[i] = 1; } } this.plan.H = Math.max(0, this.plan.H - n); },

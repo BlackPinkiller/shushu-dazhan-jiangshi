@@ -1,4 +1,5 @@
 // 对话只由当前前台画面消费，不改模拟的随机序列，不把离线事件排到上线后播放。
+import { freshDeed, spaced } from './deeds.js';
 const voices = {
   discipline:['过了那根木桩再打。','还远。再等两步。'],
   spray:['再送条弹带上来！','我先压住这一片！'],
@@ -50,12 +51,44 @@ const work = {
   医务室:['绷带搁这儿了。','轻点，刚睡着。'],
   林地:['这根木头够直。','倒喽！']
 };
-const pick = a => a[Math.floor(Math.random()*a.length)];
+// 闲聊单独抽签，不推进战斗、探索用的随机序列。
+let talkSeed = Date.now() >>> 0;
+export function talkRoll() {
+  talkSeed = (Math.imul(talkSeed, 1664525) + 1013904223) >>> 0;
+  return talkSeed / 4294967296;
+}
+const pick = a => a[Math.floor(talkRoll()*a.length)];
+function reminisce(a, b, cycle, roll) {
+  const choices = [];
+  for (const [listener, hero] of [[a,b],[b,a]]) {
+    for (const d of hero.deeds || []) {
+      if (!freshDeed(d, cycle) || d.said === cycle || d.k === 'save' && listener.id !== d.id) continue;
+      choices.push({ listener, hero, d });
+    }
+  }
+  if (!choices.length || roll() >= .5) return;
+  const { listener, hero, d } = pick(choices);
+  const lines = {
+    boss:[d.name + '真是你打倒的？','大伙先打瘸的，我补了最后一枪。'],
+    last:[cycle - d.c === 1 ? '昨晚墙上就剩你一个？' : '那晚墙上就剩你一个？','我没敢回头数。'],
+    save:['那天敲门，我还以为是它们。','我敲了三下。它们不会数数。'],
+    back:['这几天你上哪儿去了？','走岔了。先让我喝口水。'],
+    find:[spaced(d.name, 1).trimStart() + '是你背回来的？',d.bp ? '就一张纸，我揣怀里了。' : '背了一路，肩膀都磨秃了。'],
+    make:['这把' + spaced(d.name, 1) + '谁做的？','翻过来看，底下有我名字。'],
+    rec:['你那晚打了多少？','没数。枪管烫得没法摸。'],
+    hurt:['能下地了？','能。就是医务室的床太舒服。']
+  }[d.k];
+  // 同一夜重新读档也不重讲。
+  d.said = cycle;
+  return [line(listener,lines[0]), line(hero,lines[1])];
+}
 const line = (r,text) => ({id:r.id,text});
 const has = (r,key) => r.tr?.includes(key);
-export function chatter(a, b, battle, recent = []) {
+export function chatter(a, b, battle, recent = [], cycle, roll = talkRoll) {
   const r = a.r;
   if (!battle && b && !has(r,'lone') && !has(b.r,'lone')) {
+    const story = reminisce(r, b.r, cycle, roll);
+    if (story) return story;
     const list = pairs.filter(([tag,t]) => !recent.includes(t) && (!tag || has(r,tag)));
     const pair = list.find(([tag]) => tag) || pick(list);
     if (pair) return [line(r,pair[1]),line(b.r,pair[2])];

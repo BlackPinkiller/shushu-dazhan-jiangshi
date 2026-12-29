@@ -7,6 +7,8 @@ import { Rats } from './rats.js'; import { Stock } from './stock.js'; import { S
 import { Elite, elitePlan, FN, tough } from './elite.js';
 import { Meals } from './meals.js';
 import { Fire } from './fire.js';
+import { Deeds } from './deeds.js';
+import { safe } from './guard.js';
 import { Boss, bossAt } from './boss.js'; import { BossAct } from './bossact.js'; import { Hold, CLB } from './hold.js';
 import { MyGun } from './mygun.js';
 import { Intro } from './intro.js'; import { Foes, TYK } from './foe.js'; import { Weather } from './weather.js'; import { hourOf, subOf, SUB, nightLen } from './stage.js';
@@ -99,6 +101,8 @@ export class Sim {
       this.kindleBoss(i,!burnt);
     }
     if (this.st[i]) return; const ty = this.type[i], T = TYPES[ty], sun = c === 'sun'; if (this.byMe && this.meK?.lead && (ty > 3 || KD[this.kd[i]]?.el)) { if (!(this.accT > 0)) this.emit('lead', {}); this.accT = 10; }
+    const shooter = burnt ? this.burnOwners?.get(this.id[i]) : this.byMe ? this.me : this.shooter;
+    if (!sun && shooter) this.markKill(shooter, this.boss?.id === this.id[i] ? this.boss : null);
     this.st[i] = 1; this.ct[i] = 0; this.why[i] = WHY[c] || 1; this.life[i] = this.mi[i] === 255 ? .01 : sun ? rr(.5, 1.3) : this.burn[i] > 0 ? rr(2, 3.4) : rr(6, 10); if (ty === 2) this.life[i] *= 1.2; if (ty === 9 && !sun) { this.st[i] = 0; this.burstBall(i, 0); } if (ty > 9) { this.life[i] = 1.8; this.im[i] = 1 / 400; this.emit(sun ? 'gflee' : 'gdie', { x: this.x[i], y: this.y[i], z: this.z[i], ty }); if (sun) { this.life[i] = 1.8; if (this.boss && this.id[i] === this.boss.id) this.bossGone('sun'); } else if (this.boss && this.id[i] === this.boss.id) this.bossDown(this.x[i], this.y[i], this.z[i]); if (ty === 13 && !sun) for (let q = 0; q < 46 && this.n < this.cap - 300; q++) { const a = rr(0, 6.28), d = Math.sqrt(rand()) * 60, j = this.add(0, this.x[i] + Math.cos(a) * d, clamp((this.z[i] * LANES + rr(-2.6, 2.6)) | 0, 0, LANES - 1)); if (j < 0) break; this.y[j] = this.ay[j] = 60 + Math.sin(a) * d * .8; this.vx[j] = rr(-260, 160); this.vy[j] = rr(0, 220); this.fl[j] = .3; this.tum[j] = GU + rr(.2, 1); } } this.im[i] *= 1.6;
     if (!sun) this.foeDie(this.kd[i] ? KDK[this.kd[i]] : TYK[ty]); const p = T.pay ** .7 * this.partK * (sun ? .4 : 1); this.add1('part', p); this.earned = (this.earned || 0) + p; this.kills++; const f = burnt && this.by[i] ? this.slots[this.by[i] - 1] : null; if (f && f.G) { f.kills++; if (f.K.fx?.refuel) f.ft = Math.max(0, f.ft - .12); c = 'fire'; } if (!sun) { const w = f && f.G ? f.g : this.wp; if (w) this.gunK[w] = (this.gunK[w] || 0) + 1; } if (this.kd[i] && !sun) this.kdDie(i, this.kd[i], c);
     this.emit('die', { x: this.x[i], y: this.y[i], z: this.z[i], c, ty }); if (ty === 3 && !sun) { this.life[i] = .01; this.shed(i, 0, 1, 210); if (this.gasQ.length < 60) this.gasQ.push([this.x[i], this.y[i], this.z[i]]); }       // 胀气的一死就炸，下一步再炸，免得一串套一串
@@ -106,6 +110,7 @@ export class Sim {
   // ---------- 一步 ----------
   step(last) {
     if (this.pend) this.reap(); const dt = DT; this.t += dt; this.wxStep(dt); this.wallH += (wallHOf(this.wall) - this.wallH) * .06;
+    if (this.phase === 'night') safe('守墙经历', () => this.watchWall());
     this.phaseStep(dt); this.spawnStep(dt); this.lightStep(dt); this.eliteStep(dt); this.bossStep(dt); this.weaponStep(dt); this.myStep(dt); this.supStep(dt); this.actStep(dt); this.foeStep(dt); this.birdStep(dt); this.truckStep(dt);
     // 施工和拆车都按模拟帧推进。离线由 ecoStep 一次补齐，在线不能重复结算。
     if (this.ups.length) this.upStep(dt * this.workK);
@@ -145,11 +150,15 @@ export class Sim {
   startNight() { this.nightAt = this.t; this.enDusk(); this.eat(); this.pt = 0; this.phase = 'night'; this.setCap(); this.plan = nightPlan(this.night); this.partK = partNight(this.hourN) * (this.adv ? 1 : .8) / this.plan.all; this.dusk = 0; this.bell = this.horde = false; this.clr = this.over = this.dent = 0; this.holdNight(); this.pileMax = 0; this.sunX = 9999; this.nk = this.kills;
     for (const k in this.cd) if (this.cd[k] === Infinity) this.cd[k] = 0;
     this.called={}; this.linkUntil=0; this.nextDispatch=0; this.freeSup=0;
+    this.burnOwners = new Map();
+    this.watchBook = { solo:{}, kills:{} };
     this.ratNight(); this.bossNight(); this.wxNight(); this.dispatchRail(); this.emit('night', { n: this.night });
     if (this.plan.small[0]?.t === 0) this.smallWave(this.plan.small.shift());
   }
   // 清理战场和结算胜负分开，离线中断的夜战不算赢也不算输。
   clearBattle(keepBodies) {
+    this.burnOwners = null;
+    this.watchBook = null;
     this.musEnd(); this.phase = 'day'; this.pt = 0; this.over = this.dusk = this.dent = this.gone = 0; this.brZ = -1; this.sunX = 9999;
     for (let i = this.n - 1; i >= 0; i--) if (!keepBodies || !this.st[i]) this.del(i);
     this.rounds = []; this.gridN = 0; this.lumT = 0; this.queue.length = this.gasQ.length = this.pools.length = this.shells.length = this.birds.length = this.acid.length = this.hurl.length = this.subs.length = this.lures.length = this.planes.length = this.marks.length = this.doz.length = this.craters.length = 0; this.tmp = null; this.warnT = this.dlH = this.accT = 0; this.rally = this.rapid = this.hoseT = 0;
@@ -174,10 +183,14 @@ export class Sim {
   }
   // 天亮。推进就往下一夜走，驻守就再守一夜一样的；丢了城退回上一夜，自动改成驻守。Boss 没打死也退回上一夜，过一夜它再来
   toDay(won, keepBodies = won) {
+    this.openingDawn = !!this.watchBook?.opening;
+    safe('守夜经历', () => this.closeWatch(won));
+    this.dawnNight = this.night;
     this.clearBattle(keepBodies); this.won = won;
     this.cycH = (this.playT - (this.cyc0 || 0)) / 3600; this.cyc0 = this.playT; if (won) { this.best = Math.max(this.best, this.night); if (this.night > (this.lostAt || 0) - 1) this.lose2 = 0; if (this.bossQ.length) this.night = Math.max(1, this.night - 1); else if (this.adv) this.night++; } else { this.lose2 = this.lostAt === this.night ? this.lose2 + 1 : 1; this.lostAt = this.night; this.night = Math.max(1, this.night - 1); this.adv = 0; for (const s of this.fslots) if (s.type === 'mine') s.armed = 1; }
     if (this.bossQ.length) { this.bossQ.length = 0; this.bossK = 0; }        // 没打死的 Boss 回去养伤，再走到这一夜它满血再来
-    this.cycEnd(won); this.prepareDay(); this.emit('day', { won, n: this.night });
+    try { this.cycEnd(won); } finally { this.dawnNight = null; this.openingDawn = false; }
+    this.prepareDay(); this.emit('day', { won, n: this.night });
   }
   // 过了一昼夜，后勤这边要结的账（离线也用）
   cycEnd(won) { const was = this.siN; this.setNight(); this.wxDay(); this.scoutDay(); this.ratDay(won); this.siteDay(); if (this.siN > was) { this.subUp = this.siN; this.emit('sub', { i: this.siN }); } }
@@ -273,7 +286,18 @@ export class Sim {
       this.birdHurt(b, core + d * (1 - .5 * Math.max(0, e) / R));
     }
   }
-  birdHurt(b, d, c = 'aa') { if (!(d > 0)) return; if (b.hz) return this.hurlHurt(b, d, c); if (b.st >= 8) return; if (b.king && this.boss?.bird === b) d = this.bossTake(this.boss, b.hp, d); b.hp -= d; b.hit = 1; if (b.hp > 0) return; if (b.king) this.bossDown(b.x, b.y, b.z); else if (b.v && b.load >= 0) this.dropOne(b, 0); this.foeDie(b.king ? 'king' : b.gas ? 'float' : b.v ? 'vult' : 'crow'); b.st = 8; b.vx *= .5; b.vy = 60; b.a = rr(-9, 9); this.add1('part', (b.v ? 9 : 2.5) * this.partK); this.kills++; if (this.wp) this.gunK[this.wp] = (this.gunK[this.wp] || 0) + 1; if (c === 'aa' && this.crashK) this.bang(b.x, Math.max(10, b.y - 60), b.z, .3, 300, 'aa'); this.emit('bdie', { x: b.x, y: b.y, z: b.z, v: b.v }); }
+  birdHurt(b, d, c = 'aa') {
+    if (!(d > 0)) return; if (b.hz) return this.hurlHurt(b, d, c); if (b.st >= 8) return;
+    if (b.king && this.boss?.bird === b) d = this.bossTake(this.boss, b.hp, d);
+    b.hp -= d; b.hit = 1; if (b.hp > 0) return;
+    this.markKill(this.byMe ? this.me : this.shooter, b.king ? this.boss : null);
+    if (b.king) this.bossDown(b.x, b.y, b.z); else if (b.v && b.load >= 0) this.dropOne(b, 0);
+    this.foeDie(b.king ? 'king' : b.gas ? 'float' : b.v ? 'vult' : 'crow');
+    b.st = 8; b.vx *= .5; b.vy = 60; b.a = rr(-9, 9); this.add1('part', (b.v ? 9 : 2.5) * this.partK); this.kills++;
+    if (this.wp) this.gunK[this.wp] = (this.gunK[this.wp] || 0) + 1;
+    if (c === 'aa' && this.crashK) this.bang(b.x, Math.max(10, b.y - 60), b.z, .3, 300, 'aa');
+    this.emit('bdie', { x: b.x, y: b.y, z: b.z, v: b.v });
+  }
   // 场上有诱饵：近的往那儿挤，挤到跟前就围着打转
   lureV(i, m) { const v = this.sp[i] * this.slow[i] * m; for (const L of this.lures) { const d = L.x - this.x[i]; if (Math.abs(d) < 330 && Math.abs(this.z[i] - L.z) < .75) { if (rand() < .02) { const t = clamp((L.z * LANES) | 0, 0, LANES - 1); this.lane[i] += Math.sign(t - this.lane[i]); } return Math.abs(d) < 14 ? 0 : Math.sign(d) * v; } } return -v; }
   avTop(x) { let a = 0; for (let l = 0; l < LANES; l++) a += this.topAt(l, x); return a / LANES; }
@@ -324,7 +348,13 @@ export class Sim {
   reap() { const P = this.pend; if (!P) return; this.pend = null; const k = this.twin.take(); if (this.n !== P.n || this.uid !== P.uid) { this.gridN = 0; return; } this.settle(k < 0 ? this.B.run(P.n, P.wallH, P.lo, P.dt, P.fire) : k, P.dt, P.fire); }
   settle(k, dt, fire) {
     this.pairs = k; const { burn, st } = this;
-    if (fire) { const L = this.hotL, sp = this.spr || .007; for (let k = 0, e = this.hotC[0]; k < e; k++) if (rand() < sp) { const a = L[k * 2], b = L[k * 2 + 1]; if (burn[a] > .8 || !st[a]) this.ignite(b, this.bd[a] * .9, sp, this.by[a]); } }        // 烧到旁边的
+    if (fire) {
+      const L = this.hotL, sp = this.spr || .007;
+      for (let k = 0, e = this.hotC[0]; k < e; k++) if (rand() < sp) {
+        const a = L[k * 2], b = L[k * 2 + 1];
+        if (burn[a] > .8 || !st[a]) this.ignite(b, this.bd[a] * .9, sp, this.by[a], this.burnOwners?.get(this.id[a]));
+      }
+    }        // 烧到旁边的
     if (this.n > 3000 && this.tick % 45 === 0) this.resort(); this.statStep(dt);
   }
   // 人多的时候每四分之三秒按格子重新排一次队：挨着站的数据也挨着放，算的、画的都顺着读，不用满内存跳着找
@@ -338,4 +368,9 @@ export class Sim {
     for (let l = 0; l < LANES; l++) { let h = 0; for (let c = 39; c < 43; c++) h = Math.max(h, top[l * NCOL + c]); hs.push(h); } hs.sort((a, b) => b - a); this.pile += ((hs[0] * .6 + hs[1] * .4) / wallH - this.pile) * .1; this.pileMax = Math.max(this.pileMax, this.pile);
   }
 }
-for (const M of [Fire, Support, Rats, Stock, Shop, Lab, Site, Meals, Scout, Acts, Goal, Bell, Save, Elite, Boss, BossAct, Hold, MyGun, Foes, Weather, Intro]) for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(M))) { if (k in Sim.prototype) throw Error('重名：' + k); Object.defineProperty(Sim.prototype, k, d); }
+for (const M of [Fire, Support, Deeds, Rats, Stock, Shop, Lab, Site, Meals, Scout, Acts, Goal, Bell, Save, Elite, Boss,
+  BossAct, Hold, MyGun, Foes, Weather, Intro])
+  for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(M))) {
+    if (k in Sim.prototype) throw Error('重名：' + k);
+    Object.defineProperty(Sim.prototype, k, d);
+  }

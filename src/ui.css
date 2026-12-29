@@ -819,3 +819,16 @@ body[data-pg=night] .pz,body[data-pg=day] .pz,body[data-pg=camp] .pz{top:300px}.
 .yard-site .flying{animation:air-loop 9s ease-in-out infinite;transform-origin:center}
 @keyframes air-loop{0%{transform:translate(0,0)}30%{transform:translate(64px,-100px)}49%{transform:translate(-106px,-154px) scaleX(-1)}72%{transform:translate(-183px,-97px) scaleX(-1)}100%{transform:translate(0,0)}}
 @media(prefers-reduced-motion:reduce){.yard-site .flying{animation:none;transform:translate(0,-40px)}}
+
+/* 铭牌背面仍用原来的字号和底板，五行经历给右下角的翻面箭头留出位置。 */
+.tag .turnTag{position:absolute;right:13px;bottom:10px;width:40px;height:36px;padding:4px;color:#353b3b;background:none;border:0}
+.turnTag svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.turnTag:hover{color:#7d3a1c}
+.tag .joined,.tag .notches{height:23px;line-height:23px;font-size:16px;font-weight:600}
+.tag .notches{display:flex;align-items:center;gap:5px;white-space:nowrap;height:30px;font-size:15px}
+.notches svg{width:210px;min-width:0;height:22px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;fill:none}
+.tag .notches+.att{margin-top:4px;padding:5px 0}
+.deedList{display:grid;grid-template-columns:minmax(0,1fr);gap:1px;margin-top:8px;font-size:16px;font-weight:600;line-height:25px}
+.deedList>div{display:flex;gap:8px;white-space:nowrap}
+.deedList span{min-width:73px;flex:none}
+.deedList b{min-width:0;overflow:hidden;text-overflow:ellipsis}

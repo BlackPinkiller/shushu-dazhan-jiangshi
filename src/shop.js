@@ -1,7 +1,7 @@
 // 工坊：照图纸造武器、造弹药、维修。先排先做，点一张就插到前面。挂在 Sim 上用
 import { POSTS, LOADS } from './outposts.js';
 import { DEVICES } from './defense.js';
-import { SUP } from './support.js'; import { rand, clamp, REST } from './base.js'; import { costOf, workOf, clsOf, atOf, heavy } from './goods.js';
+import { SUP } from './support.js'; import { rand, clamp, REST } from './base.js'; import { nameOf, costOf, workOf, clsOf, atOf, heavy } from './goods.js';
 export const QMAX = 6;
 // 弹药只造这两样（12-27 她定的：“直接简化为生产弹药和炮弹得了,各枪械得特殊子弹在研发解锁后可以直接使用”）：[零件, 几份]
 const BATCH = { ammo: [8, 400], shell: [12, 60] };
@@ -66,7 +66,15 @@ export const Shop = {
     } else if (j.k === 'device') {
       this.deviceStock[j.g]++;
       this.emit('madeA', {id:j.g,n:1});
-    } else if (j.k === 'gun') { const q = this.rollQ(), L = this.seated('工坊').sort((a, b) => this.lvOf(b, '工匠') - this.lvOf(a, '工匠')), r = L[0], it = this.itNew(j.g, q, q > 3 ? { by: r?.n || '', sp: ['barrel', 'scope', 'rust', 'light'][(rand() * 4) | 0] } : q > 2 && r && this.has(r, 'barrel') ? { sp: 'barrel' } : {}); this.made[j.g] = (this.made[j.g] || 0) + 1; if (SUP[j.g]) this.supGet(j.g); this.emit('made', { id: j.g, q, u: it.u }); this.handOut(it); }
+    } else if (j.k === 'gun') {
+      const q = this.rollQ(), L = this.seated('工坊').sort((a, b) => this.lvOf(b, '工匠') - this.lvOf(a, '工匠')), r = L[0],
+        it = this.itNew(j.g, q, q > 3 ?
+          { by: r?.n || '', sp: ['barrel', 'scope', 'rust', 'light'][(rand() * 4) | 0] }
+          : q > 2 && r && this.has(r, 'barrel') ? { sp: 'barrel' } : {});
+      this.made[j.g] = (this.made[j.g] || 0) + 1; if (SUP[j.g]) this.supGet(j.g);
+      this.emit('made', { id: j.g, q, u: it.u }); this.handOut(it);
+      if (q === 4 && it.by) this.engrave(r, 'make', { name:nameOf(j.g) });
+    }
     else if (j.k === 'ammo') { this.add1(j.g, j.q); if (j.g === 'ammo') this.milestones.ammo = 1; this.emit('madeA', { id: j.g, n: j.q }); }
     else { const it = this.itm(j.u); if (it) { const was = it.hp <= 0; it.hp = 100; it.fx = 0; if (SUP[it.g]) this.supGet(it.g); if (this.topFx('研究所', 'rev')) this.labGift(.6); this.emit('fixed', { id: it.g, u: it.u }); if (was) this.handOut(it); } }
   },

@@ -2,6 +2,7 @@
 // 上半截是数据和一趟怎么走（不碰游戏状态，tools 里也能单独跑），下半截挂在 Sim 上
 import { postSuccess } from './outposts.js';
 import { flightCall } from './fieldlog.js';
+import { safe } from './guard.js';
 import { FINDS, departSite, fieldTeam, fieldOffer, fieldStop, rescue, witness, settleFind } from './encounters.js';
 import { BATTERY } from './ordnance.js';
 import { rand, rr, clamp } from './base.js'; import { GUN as GG } from './arms.js'; import { SUP } from './support.js'; import { TIER, HOURS } from './stage.js'; import { atOf, clsOf, heavy, shellGun, nameOf, costOf, QWEAR, jobOf } from './goods.js'; import { armOf, battle, margin } from './squad.js';
@@ -375,6 +376,7 @@ export const Scout = {
     if (hint && this.findLead(hint)<=FREE_LEAD && this.exp - this.gtN > .48 && !this.clue) { const H = Object.keys(PLACE).filter(p => this.placeOn(p) && PLACE[p].of !== 'light'); if (H.length) { this.clue = H[(rand() * H.length) | 0]; } }
     if (G.got.book && this.cur) this.labGift(G.got.book * .5);
     const find=settleFind(this,S,hv,who,got);
+    safe('探索经历', () => this.tripMarks(G.team, L.n, who, hv));
     S.st = 'home'; S.res = { find, reports: postSuccess(G) ? this.postVisit(S.pl) : [], c0: S.c0, end: G.end, pl: S.pl, returned, got, big, hv, who, hens, lost: lost?.n || '', bad: G.bad, kill: G.kill, nights: G.nights, log: G.log, team: G.team.map(m => [m.id, m.n]), why: G.why || '', clue: this.clue }; S.G = null; this.lastG = S.res; for (const r of this.rats) if (r.at === '探索队' && !r.out && !r.hurt && !r.gun) this.stow(r, '探索队'); this.sync(); this.emit('home', { i: S.i, end: S.res.end });
   },
   recoverRat(r) {

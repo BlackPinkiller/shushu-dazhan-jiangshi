@@ -272,7 +272,12 @@ const gdAt = g => {
   const hd = cur === 'day', cp = cur === 'camp', B = $('.bd'), k = g.bk || (g.sk === '林地' ? 'saw' : ''), kt = g.sk === '伙房', sg = () => hd ? $('.sgn .tb', D.e) : cp ? null : $('.rail [data-p="camp"]');
   const pk_ = $('.pkr'); if (pk_.classList.contains('on')) return pk_.classList.contains('jobs') ? g.sk && $(`.jc[data-k="${g.sk}"]:not(.cur)`, pk_) : g.sk || g.cl ? $('.pkr.rts .g button') : null; if (B.classList.contains('on')) {
     if (g.target === 'visitors') return $('.guests [data-hire]:not([disabled]), .callers', B);
-    if (g.target === 'refit') return $('.mod-link', B);
+    // 改造要走四步：打开蓝图、挑一样部件、安装、派鼠
+    if (g.target === 'refit') {
+      const link = $('.mod-link', B), fit = $('.apply', B);
+      if (link || fit) return link || (fit.disabled ? $('.proposal:not([disabled])', B) : fit);
+      return $('.ndr', B) ? $('.cd_ button', B) : $('.btn:not([disabled])', B);
+    }
     const h = $('h3', B)?.textContent || '', n = kt ? '伙房' : k === 'wall' ? '城墙' : k ? BLD[k].n : ''; return !n || !h.startsWith(n) ? null : g.sk ? $('.hd_ .q:not([data-all])', B) : $('.ndr', B) ? $('.cd_ button', B) : $('.btn:not([disabled])', B); } if (twr.classList.contains('on') || rat.classList.contains('on')) return null;
   if (g.eq && SW && cur === 'shop') { const P = PG.shop.e, b = [...P.querySelectorAll('.v1 .peg:not(.no):not(.brk):not(.cur)')].find(b => GUN[b.dataset.g]?.cl === g.eq && S.freeIt(b.dataset.g).length); return b || $('.v1 .lines button', P); }
   if (g.target) return !cp ? sg() : g.target === 'visitors' ? $('.visitorPin:not([hidden])', C.e) : g.target === 'refit' && S.bLv('radio') ? C.at('radio') : null;

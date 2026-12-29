@@ -53,6 +53,7 @@ export const Flight = {
         if (q.u < 1) { L[n++] = q; continue; }
         const b = q.air, X = x + z * SHX, Y = y + z * SHY;
         const previous = this.wp;
+        this.shooter = s.i < 0 ? this.me : q.gunner || q.who;
         this.wp = G.id;
         if (q.blast) this.flak(X,Y,q.blast,q.damage,A.W);
         else if (!(b.st >= 8) && this.air().includes(b) &&
@@ -61,6 +62,7 @@ export const Flight = {
           this.birdHurt(b, (q.damage ?? A.dep / 13) * q.energy, G.line);
           this.emit('imp',{g:G.id,z,x:X,y:Y,h:b.hz ? 1 : 4,p:A.dep});
         }
+        this.shooter = null;
         this.wp = previous;
         continue;
       }
@@ -79,6 +81,7 @@ export const Flight = {
       const energy = q.stop == null ? q.energy : 1 / (1 + (1 / Math.sqrt(q.energy) - 1) * q.stop) ** 2;
       const a = { ...q, i:s.i, z:p.z, row:s.row, g:G.id, r:q.who, kills:0, cold:owner ? s.cold : 0,
         h3:owner ? s.h3 : 0, fk:(q.fk || 1) * energy, hk:(q.hk ?? 1) * clamp(1 - q.miss / 18, .15, 1) };
+      this.shooter = q.gunner || q.who;
       this.wp = G.id; this.byMe = +(s.i < 0); this.exK = K.fx?.exec; this.bhd = K.fx?.behead; this.apA = K.fx?.bap; this.burnK = K.fx?.burnT || 0;
       if (A.mark && hit) { this.markT = 1.2; this.markX = this.x[i]; }
       const before = this.kills;
@@ -102,6 +105,7 @@ export const Flight = {
         if (q.act === 'sure' && !a.act && s.act === 'sure') s.act = '';
         if (q.act === 'reap' && this.kills > before) { s.cd = .1; s.tid = -1; if (G.mag > 1) s.mag = Math.min(G.mag,s.mag+1); }
       }
+      this.shooter = null;
       this.wp = ''; this.byMe = this.exK = this.bhd = this.apA = this.burnK = this.ap = 0;
     }
     L.length = n;

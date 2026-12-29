@@ -62,12 +62,22 @@ export const initCamp = () => {
   };
   const lockT = n => n && n.lk ? '需要' + n.lk : '';
   // 盖好的一处：现在什么样，下一级要什么，谁在这儿干活
+  const storyRow = () => {
+    const s = S.storyToday();
+    if (!s?.job) return '';
+    return `<p class="r" data-t="txt:营地里 3 级以下的鼠鼠每夜获得${s.job}经验"><span>讲故事</span><b>${s.rat.n}　${s.job}</b></p>`;
+  };
   const info = k => {
     const b = BLD[k], lv = S.bLv(k), u = S.upOf(k), N = b.L.length, n = S.nextOf(k), bs = baseOf(k), job = JOBOF[bs] || (k === 'farm' ? '菜地' : ''), w = n ? S.upWhy(k) : '', re = () => info(k), r = k === 'farm' ? null : rectOf(k); open_ = re; if (u) return site(k); if (r) near(r, 448); else { const g = G.yard.sign(), q = scr(...(g || at(...PLOTS[1]))); bdAt(q[0] < 800 ? q[0] + 330 : q[0] - 330, q[1] - 180); }
     const effects = b.fix || !lv ? [] : S.neighbors(k,S.spotOf(k)).map(([others,fx])=>row(others.map(buildingName).join('、'),fx));
+    if (bs === 'fire' && lv) {
+      const story = storyRow();
+      if (story) effects.push(story);
+    }
     const bonus = effects.length ? '<div class="siteBonus">'+effects.join('')+'</div>' : '';
     const bd = put(448, `<h3>${buildingName(k)}<small>${N > 1 ? `<span class="n">${lv}</span> 级` : ''}</small>${modLink(k)}${k === 'farm' && lv ? mode('plant') : ''}</h3>${N > 1 ? lvs(k, lv) : ''}${lv ? row('当前', b.d[lv - 1]) : ''}${n ? `${row('下一级', n.d)}<div class="cost">${costs(n.c)}<em>${tim(n.t)}</em></div>` : ''}${bs === 'beds' ? row('入住', `${S.rats.length} / ${S.beds}`) : ''}${k === 'med' ? row('伤员', `${S.sick().length} / ${S.medN}`) : ''}${job && lv ? hand_(job) : ''}${bonus}<footer class="siteActions">${bs === 'fire' ? `<button class="b2 callers">访客列表</button>` : ''}${n ? `<button class="btn" ${w ? 'disabled' : ''}>${lockT(n) || w || (lv ? '升级' : '开垦')}</button>` : ''}${bs === 'shop' || bs === 'lab' || bs === 'radio' ? `<button class="b2 go_">${bs === 'shop' ? '制造' : bs === 'radio' ? '探索' : '研究'}</button>` : ''}${b.fix || !lv ? '' : '<button class="b2 mv_">移动</button>'}${!b.fix && lv ? '<button class="rz_" data-t="txt:拆除|返还 50% 材料">拆除</button>' : ''}</footer>`);
     const m = $('.mod-link', bd); if (m) m.onclick = () => improvements(k, re);
+    if (bs === 'fire') bd.dataset.story = storyRow();
     const guests = $('.callers', bd); if (guests) guests.onclick = () => visit(k);
     const a = $('.btn', bd); if (a) a.onclick = () => crewBox(put, { title: b.n, sub: lv ? `升级到 ${n.lv} 级` : '开垦', co: n.c, sec: n.t, lv: n.lv, go: L => start(k, 0, L) }); const g = $('.go_', bd); if (g) g.onclick = () => { if (bs === 'shop') S.shopSite = k; bdOff(); go(bs === 'radio' ? 'map' : bs); }; const z = $('.rz_', bd); if (z) z.onclick = () => { const w = S.razeWhy(k); if (w) { toast(w); return shakeE(z); } if (!z.dataset.y) { z.dataset.y = 1; z.textContent = '确认拆除'; return; } const p = G.yard.pos(k), g = S.raze(k); if (!g) return; bdOff(); G.yard.dust(p[0], p[1], 22, 80, 1.3); snd.thud?.(300); toast(['已拆除', rewardText(g)].filter(Boolean).join('　')); refresh(); G.save?.(); }; const v = $('.mv_', bd); if (v) v.onclick = () => {
       bdOff(); place(k,lv,1);
@@ -546,6 +556,8 @@ export const initCamp = () => {
     if ((slow -= dt) <= 0) {
       slow = .4;
       if (bdOn()) {
+        const fire = $('.bd .callers')?.closest('.bd');
+        if (fire && fire.dataset.story !== storyRow()) info('fire');
         const callers = $('.bd .guests');
         if (callers && callers.dataset.list !== visitorKey()) visit('fire');
         const profile=$('.bd .calling');

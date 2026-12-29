@@ -1,6 +1,6 @@
 import { $, el, S, G, R, st, face, cur, bdOn, menuOn, scr, clamp, OX, OY, PG } from './uikit.js';
 import { SHX, SHY } from './base.js';
-import { chapter, chatter } from './dialogue.js';
+import { chapter, chatter, talkRoll } from './dialogue.js';
 
 let box, stumble, current, pending, gap = 6, turn = 0;
 const recent = [];
@@ -40,7 +40,7 @@ function ambient() {
   if (!speakers.length) return;
   const a = speakers[turn++ % speakers.length];
   const b = !battle && speakers.find(q=>q!==a && Math.hypot(q.x-a.x,q.y-a.y)<145);
-  const lines = chatter(a,b,battle,recent);
+  const lines = chatter(a,b,battle,recent,S.cyc);
   if (!lines.length) return;
   recent.push(...lines.map(l=>l.text));
   if (recent.length>8) recent.splice(0,recent.length-8);
@@ -102,7 +102,7 @@ export const Talk = {
     if (!current) {
       if ((gap -= dt)>0) return;
       current = ambient();
-      gap = current ? (cur==='night' ? 14 : 19) + Math.random()*9 : 3;
+      gap = current ? (cur==='night' ? 14 : 19) + talkRoll()*9 : 3;
       if (!current) return;
     }
     const line = current.lines[0], r = R(line.id);

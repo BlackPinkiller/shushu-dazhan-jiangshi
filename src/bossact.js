@@ -29,6 +29,7 @@ export const BossAct = {
     if (h.spent>=b.mhp*.07-.001) return;
     h.fuel = Math.min(8,h.fuel + (scatter ? 1.3 : .8));
     h.x = this.x[j]; h.z = this.z[j]; h.by = this.by[i]; h.g = s.g;
+    h.who = this.burnOwners?.get(this.id[i]);
   },
   bossHeat(i,b,dt) {
     const h = b.hearth;
@@ -52,6 +53,7 @@ export const BossAct = {
     if (h.spent>=b.mhp*.07-.001) h.fuel=0;
     if (this.hp[i]<=0) {
       this.by[i] = h.by;
+      this.burnOwners?.set(this.id[i], h.who);
       this.kill(i,'fire',1);
       return true;
     }
