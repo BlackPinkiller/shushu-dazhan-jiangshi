@@ -242,6 +242,7 @@ const acts = (r, at, dx) => { const a = S.actOf(r); if (!a) return; const [x, y]
 const tap = id => { if (id === ME) { hintOff(); return tower(); } popr(id); }, useAt = (x, y) => { const [a, b] = G.toWorld(x, y); if(G.aim==='siege' && S.sup.siege==='gustav' && !S.railCanHit(a,b))return toast('超出列车炮射界'); if (S.use(G.aim, a, b)) aim(null); else snd.no?.(); };
 // 按住一只鼠拖动就拎起来，没动就松手才算点
 let gr = null;
+export const pressedRat = () => gr?.i;
 const grabRat = (i, e, from) => { hintOff(); popShut(); twr.classList.remove('on'); dragRat(i, e, () => {}, { from }); };
 export const holdRat = (i, e, from, click) => { gr = { i, from, click, id: e.pointerId, x: e.clientX, y: e.clientY }; };
 addEventListener('pointermove', e => { if (!gr || e.pointerId !== gr.id || Math.hypot(e.clientX - gr.x, e.clientY - gr.y) < 8) return; const q = gr; gr = null; if (q.i !== ME && can1(R(q.i))) grabRat(q.i, e, q.from()); });

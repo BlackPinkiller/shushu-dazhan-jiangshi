@@ -18,6 +18,15 @@ export function gear(s, held, worn) {
   else if (k === 'mortar' || k === 'clip') o.push([id + 'b', 0, -1.4 * s.rec, 0]); else if (!held) o.push([id + 'r', 0, 0, 0]);
   if (!worn) o.push([`hat${G.hat}h`, k === 'fire' || k === 'stick' || k === 'lob' || k === 'rg' || k === 'tube' ? -7 : 0, 0, 0]); return o;
 }
+// frame 已替枪位决定是否打盹、缩头或空手站着。只认这些整组格名，避免把递弹、持枪待机当作空手。
+const rests={idle:'idle',hold:'idle',look:'look',wash:'wash',eat:'eat',dine:'dine',nap:'nap',cheer:'cheer',dig:'dig',duck:'duck',stand:'stand',w:'cookw',s:'serve'};
+export function wallRest(m,key,held) {
+  if (m.i===-1 && key.startsWith('x.bos1s')) return 'idle';
+  const post=m.act==='post', tag=post && /^\w+\.(nap|duck|stand)\d+$/.exec(key);
+  const act=post ? tag && tag[1] : !held && rests[m.act];
+  if (act==='nap' && Math.abs(m.x-NEST[0])<16 && Math.abs(m.z-NEST[1])<.04) return 'sleep';
+  return act;
+}
 // 塔顶的自己：跟墙头的鼠用同一套取帧，名字用 y 那套（tools/paint/me.py），白天坐着歇的用 x.bos1s
 export const ME_ = { i: -1, act: 'post', t: 0, idle: 0, c: 0, frame(sim, dt) { const s = sim.my, G = s.G, day = sim.phase !== 'night'; this.t += dt; this.idle = s.fire || s.on ? 0 : this.idle + dt; if (s.rec > .9) this.c = 0; else this.c = Math.min(1, this.c + dt * Math.max(G.rpm, 20) / 60); const br = (this.t * .45 % 1 * 2) | 0; if (day && (this.t / 7 | 0) % 3 === 1) return [`x.bos1s${br}`, false, 0]; const q = Mate.prototype.frame.call({ i: -1, who: 'y', kin: () => 'y', act: 'post', dir: 1, wk: 0, t: this.t, idle: this.idle }, { phase: sim.phase, slots: { [-1]: { ...s, cyc: this.c, dz: 0, pin: 0, dir: 1, mv: 0 } } }); return q; } };
 // 拿着走的家伙是哪一种（端枪走路的图按这个分）；重武器留在墙上，空手走

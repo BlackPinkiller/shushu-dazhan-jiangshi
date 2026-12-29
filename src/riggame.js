@@ -3,7 +3,10 @@ export const NECK = 112;        // 骨架站着的时候后颈离脚多高（画
 import { RK, SHX, SHY } from './base.js';
 import { heavy } from './goods.js';
 import { clamp } from './core.js';
-import { floorY } from './crew.js';
+import { createCampRig, walking, joinCamp } from './rig-actions/camp.js';
+import { freezeCamp } from './rig-actions/camp-join.js';
+import { campBeat } from './rig-actions/camp-time.js';
+import { floorY, wallRest } from './crew.js';
 import { createRig, fromSlot, gait, seconds } from './rig.js';
 import { createRigPlayer } from './rigplayer.js';
 
@@ -12,10 +15,40 @@ const available = (r, id) => id && Object.hasOwn(r.guns, id);
 const visible = (cam, x, y, k) => x + 84*k >= cam.left && x - 84*k <= cam.left + cam.vw &&
   y + 65*k >= cam.bottom && y - 10*k <= cam.bottom + cam.vh;
 
-// 只给站、走、跑和真的持枪帧找骨骼。吃饭、压低身子、递炮弹等沿用原格。
+// 小鼠的四肢只有几像素宽。隔一排取原网格顶点，首尾、纹理坐标和手脚接点不动。
+// 只在提交时用，播放器仍保留完整姿势，放大和中途接动作都能直接用。
+const reduced=new WeakMap();
+function smallMesh(m) {
+  if (m.nx<4 && m.ny<4 || m.clip || m.weapon) return m;
+  let q=reduced.get(m);
+  if (!q) {
+    const nx=Math.ceil(m.nx/2), ny=Math.ceil(m.ny/2), index=[];
+    for (let j=0;j<=ny;j++) for (let i=0;i<=nx;i++)
+      index.push(7*(Math.round(j*m.ny/ny)*(m.nx+1)+Math.round(i*m.nx/nx)));
+    const mesh=new m.constructor(m.name,{x:m.x,y:m.y,w:m.dx*m.nx,h:m.dy*m.ny},1,nx,ny);
+    q={mesh,index}; reduced.set(m,q);
+  }
+  const a=m.data,b=q.mesh.data;
+  q.mesh.alpha=m.alpha;
+  for (let i=0,j=0;i<q.index.length;i++,j+=7) {
+    const n=q.index[i];
+    b[j]=a[n]; b[j+1]=a[n+1]; b[j+2]=a[n+2]; b[j+3]=a[n+3];
+    b[j+4]=a[n+4]; b[j+5]=a[n+5]; b[j+6]=a[n+6];
+  }
+  return q.mesh;
+}
+const quiet=new Set(['idle','look','stand','nap','sleep','sick','listen','read','warm','dine','eat','card','duck','chart','wash','hang','pour']);
+// 同一岗位上，射手、装填手和来送饭的各有自己的播放器。
 function wallAction(r, sim, m, s, key, flip, held) {
   const me = m.i === -1, post = m.act === 'post', hand = m.j !== undefined;
   const o = { who: me ? 'y' : m.who || 'x', id: Math.abs(m.actorId ?? m.id ?? m.i), dir: flip ? -1 : 1 };
+  const rest=wallRest(m,key,held);
+  if (rest) {
+    o.act=rest; o.camp=true; o.seed=o.id; o.seated=me;
+    o.time=post || m.joy>0 ? m.t : undefined; o.give=m.act==='s';
+    if (!me && (rest==='duck' || rest==='stand')) o.hat=(s.main?.G || s.G)?.hat || m.K?.hat || 1;
+    return o;
+  }
   if (me && !key.startsWith('y.')) return null;
   if (post && !hand && held && !(s.mv && s.lt)) {
     if (!available(r,s.g)) return null;
@@ -28,16 +61,13 @@ function wallAction(r, sim, m, s, key, flip, held) {
     return o;
   }
   const roam = post && !hand && s.mv && s.lt;
-  const folk = m.act === 'w' || m.act === 's';
-  if (!roam && !folk && !moving(m.act) && m.act !== 'idle' && m.act !== 'hold' &&
-      !(hand && key.startsWith('x.stand'))) return null;
-  const going = !hand && !post && !m.old && (s.lt || s.mil) && m.q?.at(-1)?.do === 'post';
+  if (!roam && !moving(m.act) && m.act!=='hold') return null;
+  const going = !hand && !post && !m.old && (s.lt || s.mil) && m.q?.[m.q.length-1]?.do === 'post';
   const gun = roam || going ? s.g : held && m.cy ? m.K?.id : null;
   if (gun && !available(r,gun)) return null;
   const danger = sim.phase === 'night' && (sim.tops.length || sim.pile > .01 || sim.nigh > 0 || s.pin > 0);
   o.mode = roam && danger ? 'alert' : 'relax';
   o.act = roam ? (o.mode === 'alert' && Math.abs(s.zt-s.z) > .08 ? 'run' : 'walk') :
-    folk ? (m.act === 's' ? 'idle' : m.sp > 110 ? 'run' : 'walk') :
     going && o.mode === 'relax' ? 'walk' : moving(m.act) ? m.act : 'idle';
   o.empty = !gun || !!r.guns[gun].heavy;
   o.gun = gun;
@@ -86,7 +116,8 @@ export class GameRigs {
     this.data = {...data,guns}; this.both = mode === 'both'; this.part = part;
     this.empty = Object.keys(data.guns)[0]; this.frame = 0;
     this.actors = new WeakMap(); this.counters = new WeakMap(); this.shells = new WeakMap();
-    this.bits = createRig(data);
+    this.bits = createRig(data); this.small={meshes:[]};
+    this.hasCamp=!!data.layers.E_axe && !!data.atlas?.boxes?.E_axe;
   }
   begin(dt,cam) { this.frame++; this.dt=dt; this.cam=cam; }
   // 快枪隔发才发 shot，bn 每发都加。每一步读一次，换匣清零也不会漏掉最后一发。
@@ -121,13 +152,25 @@ export class GameRigs {
     const X=p.x0+p.z0*SHX, Y=p.y0+p.z0*SHY, k=1-Math.hypot(x-X,y-Y)/48;
     if (k>0) return [x+(tip.x-X)*k,y+(tip.y-Y)*k];
   }
+  camp(r) {
+    const k=r.k || 1;
+    if (this.off || !this.hasCamp) return null;
+    const o={act:r.act,who:r.who,dir:r.dir,id:Math.abs(r.seed),seed:r.seed,time:r.time,up:r.up,
+      camp:!moving(r.act),yard:true,mode:'relax',empty:true,externalPot:r.externalPot,potX:r.potX,potY:r.potY,
+      wrapX:r.wrapX,wrapY:r.wrapY,bowlY:r.bowlY};
+    const q=this.sample(r.actor,o,r.x,r.y,k,null,null,k<.7);
+    if (!q) return null;
+    q.coat=Math.max(0,r.actor.r?.coat ?? r.c); q.light=this.pressed!=null && this.pressed===r.id ? 1.38 : 1.1; q.shadow=!r.up;
+    return q;
+  }
   wall(sim,m,s,key,flip,held,x,y,scale=1) {
+    if (this.off) return null;
     const o=wallAction(this.data,sim,m,s,key,flip,held);
-    if (!o) return null;
+    if (!o || o.camp && !this.hasCamp) return null;
     const q=this.sample(m,o,x,y,scale,s,sim);
     if (q) {
       q.coat=Math.max(0,m.i===-1 ? sim.me.coat : m.coat);
-      q.light=m.i===-1 ? 1.2 : 1.16;
+      q.light=this.pressed!=null && this.pressed===(m.actorId??m.id??m.i) ? 1.4 : m.i===-1 ? 1.2 : 1.16;
       q.shadow=m.h<90; q.hot=o.post ? s.heat**2 || 0 : 0;
       q.red=clamp(1-(sim.t-(s.hitT ?? -99))*4);
     }
@@ -144,36 +187,64 @@ export class GameRigs {
     return q;
   }
   sample(actor,o,x,y,scale,s,sim,far=false) {
-    if (this.off || !visible(this.cam,x,y,scale)) return null;        // off：量帧时间的时候临时换回旧格子
+    if (this.off || !visible(this.cam,x,y+(o.up||0),scale)) return null;        // off：量帧时间的时候临时换回旧格子
     let q=this.actors.get(actor);
     if (!q) {
-      q={player:createRigPlayer(this.data),last:-1,alpha:1,fog:0,red:0,hot:0,shadow:false};
+      // 批次每个顶点都要读光照。营地、墙头、路上的记录保持同一种布局。
+      q={player:createRigPlayer(this.data),worker:null,P:null,from:null,cycle:null,id:0,who:'',act:'',camp:false,small:false,
+        drawn:-1,cache:null,last:-1,dir:1,phase:0,clock:0,started:0,skip:0,due:false,elapsed:0,span:0,startUp:0,offset:0,up:0,
+        x:0,y:0,ground:0,scale:1,z:0,H:0,tower:0,coat:0,light:1,alpha:1,fog:0,red:0,hot:0,shadow:false};
       this.actors.set(actor,q);
     }
     const fresh=q.last!==this.frame-1 || q.id!==o.id || q.who!==o.who;
+    const camp=!!o.camp, up=o.up || 0, dt=this.dt;
+    const farCamp=(camp || o.yard) && (this.cam.u || this.cam.vw/1920)>scale;
+    if (farCamp && (moving(o.act) || camp && o.act!=='knock' && o.act!=='chop')) far=true;
+    const change=!fresh && (q.camp!==camp || q.act!==o.act || q.dir!==o.dir || q.up!==up);
     if (fresh) {
       q.player.reset(); q.phase=(actor.wk ?? actor.ph ?? 0)%1; q.id=o.id; q.who=o.who;
-      q.clock=0; q.cycle=null; q.skip=0; q.due=false;
+      q.clock=0; q.cycle=q.from=null; q.skip=0; q.due=false; q.offset=up;
+    } else if (change) {
+      // 枪的射击、抛壳、装填仍由原播放器逐帧处理，不能用过渡挡住枪口。
+      if (camp || q.camp || q.from || o.yard && q.act!==o.act) {
+        q.from=freezeCamp(q.P); q.startUp=q.offset; q.elapsed=0; q.span=q.P.yaw===o.dir ? .21 : .26;
+        if (!camp) q.player.reset();
+        q.cycle=null; q.due=false; q.skip=0;
+      }
     }
-    const dist=fresh ? 0 : Math.hypot(x-q.x,y-q.y);
-    q.x=x; q.y=y; q.scale=scale; q.last=this.frame;
+    if (o.post && (s.on || s.fire || s.rec>0 || s.rl>0 || s.jam>0)) q.from=null;
+    const dist=fresh ? 0 : Math.hypot(x-q.x,y-q.ground);
+    q.x=x; q.ground=y; q.scale=scale; q.last=this.frame;
+    q.act=o.act; q.camp=camp; q.dir=o.dir; q.up=up; q.small=!!farCamp || !!o.yard && scale<.7;
+    if (s) { q.z=actor.z ?? s.z; q.H=sim.wallH; q.tower=s.y>=90 ? s.y : 0; }
     if (!o.gun) o.gun=this.empty;
     if (fresh && o.act==='reload' && o.t>.08) o.resume=true;
-    if (!fresh && !this.dt && q.P.gun===o.gun && q.P.bare===!!o.empty) return q;
+    if (!fresh && !change && !dt && (camp || q.P.gun===o.gun && q.P.bare===!!o.empty)) return q;
     if (q.P && q.P.gun!==o.gun) q.due=false;
-    if (s) { q.z=actor.z ?? s.z; q.H=sim.wallH; q.tower=s.y>=90 ? s.y : 0; }
-    if (moving(o.act)) {
+    if (moving(o.act) || walking.has(o.act)) {
       const stats=gait(o.id,o.act==='run',o.mode==='alert'?1:0,q.player.rig.walkStats);
-      // 从旧格接回时先踩稳近侧脚。之后只按世界位移走。
+      if (fresh && o.yard) q.phase=(q.phase+1-stats.offset)%1;
       if (fresh && s) q.phase=(1+stats.stance*(.25+.5*q.phase)-stats.offset)%1;
       q.phase=(q.phase+dist*stats.stance/(stats.span*scale*RK))%1;
       o.phase=o.t=q.phase;
-    } else if (o.act!=='reload') o.t=(q.clock/seconds[o.act])%1;
-    q.clock+=this.dt;
-    if (far && !fresh && ((this.frame+o.id)&1) && q.P.gun===o.gun && q.P.yaw===o.dir) { q.skip+=this.dt; return q; }
-    const dt=this.dt+q.skip; q.skip=0;
+    } else if (!camp && o.act!=='reload') o.t=(q.clock/seconds[o.act])%1;
+    q.clock+=dt;
+    if (camp && (fresh || change)) q.started=q.clock;
+    const u=q.from?clamp((q.elapsed+=dt)/q.span):1;
+    q.offset=u<1?q.startUp+(up-q.startUp)*u*u*(3-2*u):up;
+    q.y=y+q.offset;
+    // 只省求姿，位置和步相每帧都走。按编号错帧，工作落点和交接不降频。
+    if (!fresh && !change && !q.from && (far || camp && quiet.has(o.act)) &&
+        (camp || q.P.gun===o.gun && q.P.yaw===o.dir) && dt+q.skip<1/30-.0001 &&
+        (q.skip || ((this.frame+o.id)&1))) { q.skip+=dt; return q; }
+    const delta=dt+q.skip; q.skip=0;
     const a=o.post && this.counters.get(s);
-    q.P=this.play(q,o,dt,s,a);
+    if (camp) {
+      if (o.time==null) o.time=q.clock-q.started;
+      q.P=(q.worker ??= createCampRig(this.data)).frame(campBeat(o));
+    } else q.P=this.play(q,o,delta,s,a);
+    if (u<1) q.P=joinCamp(q.from,q.P,u);
+    else q.from=null;
     if (a?.frame===this.frame && a.tip && !q.P.bare) {
       const [u,v]=q.P.joints.muzzle;
       a.tip.x=x+u*scale*RK; a.tip.y=y-v*scale*RK;
@@ -244,7 +315,27 @@ export class GameRigs {
     [q.x,q.y]=down ? foot : [x-P.grab[0]*k,y+P.grab[1]*k];
     return q;
   }
-  draw(batch,q) { batch.spr(q.P,q.x,q.y,q.scale*RK,q.coat,q.alpha,q); }
+  draw(batch,q) {
+    // 歇着时隔帧求姿。前面的角色没有改动这段缓冲时，直接重用上帧已排好的顶点和索引。
+    if (q.camp && !q.from && batch.vertices) {
+      const c=q.cache ??= {};
+      const same=q.drawn===this.frame-1 && q.skip && c.batch===batch && c.n===batch.n && c.i===batch.count &&
+        c.x===q.x && c.y===q.y && c.scale===q.scale && c.red===q.red && c.coat===q.coat && c.small===q.small && c.light===q.light && c.shadow===q.shadow;
+      q.drawn=this.frame;
+      if (same) { batch.n=c.end; batch.count=c.stop; return; }
+      c.batch=batch; c.n=batch.n; c.i=batch.count; c.x=q.x; c.y=q.y; c.red=q.red;
+      c.coat=q.coat; c.scale=q.scale; c.small=q.small; c.light=q.light; c.shadow=q.shadow;
+    }
+    let p=q.P;
+    if (q.small && !q.from && p.bare && !p.receiver && !p.barrel) {
+      const a=this.small.meshes;
+      a.length=p.meshes.length;
+      for (let i=0;i<a.length;i++) a[i]=smallMesh(p.meshes[i]);
+      p=this.small;
+    }
+    batch.spr(p,q.x,q.y,q.scale*RK,q.coat,q.alpha,q);
+    if (q.drawn===this.frame) { q.cache.end=batch.n; q.cache.stop=batch.count; }
+  }
   debris(batch,p) {
     const P=this.bits;
     P.count=0;
