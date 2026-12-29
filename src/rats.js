@@ -188,10 +188,13 @@ export const Rats = {
   unit(r, k) { const f = this.fx(r); return (1 + .18 * this.lvOf(r, SEAT[k][1])) * (1 + (f.spd || 0)) * (this.tired(r) ? .85 : 1) * (1 + moraleOf(r).speed) * (r.sci && k === '研究所' ? 2.2 : 1); },
   units(k) { return sum(this.seated(k), r => this.unit(r, k)); }, topFx(k, q) { let m = 0; for (const r of this.seated(k)) m = Math.max(m, this.has(r, q)); return m; }, sumFx(k, q) { return sum(this.seated(k), r => this.has(r, q)); },
   // 指定头像始终替换本人。没有指定时，满员的岗位才需要自动挑人。
-  post(r, k, other) {
-    if (!r || !SEAT[k] || !this.rats.includes(r) || r.me || r.hurt || r.out || r.rt || r.at === k) return false;
+  // site 是哪一座（同一种盖了好几座的时候），不写就自己找空位
+  post(r, k, other, site = '') {
+    if (!r || !SEAT[k] || !this.rats.includes(r) || r.me || r.hurt || r.out || r.rt) return false;
+    if (r.at === k) return !!site && this.moveSite(r, k, other, site);
     const L = this.staff(k).filter(q => q !== r), cap = this.seatCap(k);
     if (!cap) return false;
+    if (site && other == null && this.siteStaff(k, site).length >= this.siteCap(site)) return false;
     if (other != null) {
       if (!L.includes(other) || this.busyAt(other) || other.out || k === '休息') return false;
     } else if (L.length >= cap) {
@@ -208,16 +211,23 @@ export const Rats = {
       else L.push(r);
       L.forEach((q, index) => { q.desk = { job: k, index }; });
     } else r.desk = undefined;
+    const seat = other ? site || (k === '工坊' ? this.siteAt(other, k) : other.ws || '') : site;
     if (other) {
       r.si = other.si;
       this.free(other);
     }
-    r.bk = r.sb = ''; r.sub = 0; r.at = k;
+    r.bk = r.sb = ''; r.sub = 0; r.at = k; r.ws = seat;
     this.stow(r, k);
     this.sync();
     return true;
   },
-  free(r) { r.desk = undefined; r.bk = r.sb = ''; r.sub = 0; r.si = undefined; r.at = '休息'; this.stow(r, '休息'); },
+  // 还是这个岗位，换到另一座去；那边点了谁就跟谁对调
+  moveSite(r, k, other, site) {
+    const from = this.siteAt(r, k), L = this.siteStaff(k, site); if (!from || from === site) return false;
+    if (other != null) { if (!L.includes(other) || this.busyAt(other)) return false; other.ws = from; } else if (L.length >= this.siteCap(site)) return false;
+    r.ws = site; this.sync(); return true;
+  },
+  free(r) { r.desk = undefined; r.ws = ''; r.bk = r.sb = ''; r.sub = 0; r.si = undefined; r.at = '休息'; this.stow(r, '休息'); },
   tired(r) { return !r.me && this.tiredOn && r.en < TIRED; }, get tiredOn() { return !!REST; },
   // ---- 把鼠鼠排到墙上的位置 ----
   sync() {
@@ -226,7 +236,7 @@ export const Rats = {
     for (const k of ['机枪位', '防空位', '后排', '前排']) { const cap = this.seatCap(k), L = this.seated(k).filter(r => !r.out).slice(0, cap), O = ORD[k], put = (r, i) => { r.si = i; use.add(i); S[i].r = r; };
       if (k === '前排' && this.wall >= 4) for (const r of L) if (clsOf(this.gid(r)) === 'snip') { const i = ORD.塔.find(i => !use.has(i)); if (i !== undefined) put(r, i); }
       const N = L.filter(r => S[r.si]?.r !== r || !use.has(r.si)); for (const r of N) if (O.includes(r.si) && !use.has(r.si)) put(r, r.si); for (const r of N) if (!(S[r.si]?.r === r)) { const i = O.find(i => !use.has(i)); if (i !== undefined) put(r, i); } }
-    this.twoGuns(S); this.manGun(S); this.musMan(S);
+    if (this.bLv('shop')) this.siteMap('工坊'); this.twoGuns(S); this.manGun(S); this.musMan(S);
     for (const s of S) { const du = s.du && this.itm(s.du), id = du ? du.g : s.r ? this.gid(s.r) : null, G = id && GUN[id], am0 = du || !G?.ammo[s.r?.am] ? 0 : s.r.am; const now = s.main ? s.main.g : s.g; if (now !== id || s.main && was[s.i][0] !== s.r) { if (id) this.arm(s, id, am0); else { s.main = null; s.g = s.G = s.type = null; s.hot = 0; s.lt = 0; s.z = s.zt = s.z0; this.idle(s); } } else if (id && !s.main && !s.sp1 && s.am !== am0) { s.am = am0; s.mag = 0; } if (!s.main) s.it = du || (s.r ? this.itm(s.r.gun) : null); else s.main.it = s.r ? this.itm(s.r.gun) : null; s.who = s.r?.core === 'dd' && G?.line === 'hmg' ? 'dd' : s.r?.core === 'ny' && G?.line === 'mortar' ? 'ny' : null; }
     // 装填手：先守着一只都没有的，接力的能照看两门
     const H = [8, 17, 23, 4, 18, 22, 12, 16, 24, 1, 19, 21, 15, 20, 14].map(i => S[i]).filter(s => s.r && (s.main?.G || s.G)?.ld && !s.du); const L = this.seated('装填手').slice(0, this.seatCap('装填手')).filter(r => r.id !== this.tmp?.r); for (const r of L) { const s = H.find(s => s.i === r.si && !s.lds[0]); if (s) s.lds[0] = r; } for (const r of L) if (!H.some(s => s.lds[0] === r)) { const s = H.find(s => !s.lds[0]); if (s) { s.lds[0] = r; r.si = s.i; } else r.si = undefined; }

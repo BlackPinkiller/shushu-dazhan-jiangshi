@@ -1,14 +1,11 @@
-import { namePlate, $, $$, S, SZ, G, put, crewBox, bdAt, bdOff, bodyOf, im, face, costs, toast, refresh, hintOff, tim } from './uikit.js';
+import { siteName, namePlate, $, $$, S, SZ, G, put, crewBox, bdAt, bdOff, bodyOf, im, face, costs, toast, refresh, hintOff, tim } from './uikit.js';
 import { TEMP, talentName, talentTier } from './rats.js';
 import { baseOf, BLD } from './site.js';
 import { PLANS } from './retrofit.js';
 import { gradeEffect } from './visitors.js';
 import { snd } from './audio.js';
 
-export function buildingName(k) {
-  const base = baseOf(k);
-  return BLD[k].n + (S.kin(base).length > 1 ? ' ' + (k.split('_')[1] || 1) : '');
-}
+export { siteName as buildingName };
 export function modLink(k) {
   if (!S.bLv(k)) return '';
   const plans = PLANS[baseOf(k)];
@@ -78,7 +75,7 @@ export function improvements(k, back, index) {
     return `<path d="M${edge} 105 H358 L395 ${y} H452" class="${active === i ? 'active' : ''}"/>`;
   }).join('');
   bdAt(800, 164);
-  const bd = put(762,`<h3>${buildingName(k)}<small>${lv} 级</small><button class="lnk return">返回</button></h3>
+  const bd = put(762,`<h3>${siteName(k)}<small>${lv} 级</small><button class="lnk return">返回</button></h3>
     <div class="refit">
       <div class="drawing" style="--art-w:${width}px;--art-h:${height}px">
         <svg viewBox="0 0 690 210">${lines}<circle cx="${edge}" cy="105" r="5" fill="${active===wing ? '#e2ecea' : '#ffce78'}"/></svg>
@@ -109,7 +106,7 @@ export function improvements(k, back, index) {
     if (w) return toast(w);
     bdAt(800,210);
     crewBox(put, {
-      title: buildingName(k), sub: S.modName(selected), btn: slot.expand ? '开始扩建' : '开始改造',
+      title: siteName(k), sub: S.modName(selected), btn: slot.expand ? '开始扩建' : '开始改造',
       co: price, sec:S.modTime(selected), lv,
       go: ids => {
         if (!S.install(selected,k,ids)) return toast(S.modWhy(selected,k) || '请重新选择工人');

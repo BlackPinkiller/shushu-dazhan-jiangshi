@@ -9,7 +9,9 @@ export function namePlate(r) {
 // 界面底子（照 设计/界面.html 那套拟物的样子）：取图、鼠鼠上毛色、悬停信息、弹窗、飞过去的动画、左边那条、换页、挑鼠鼠、挑岗位、换枪。各页在 uihud uirats uishop uilab uimap uicamp uimenu
 import { GUN } from './arms.js'; import { SUP } from './support.js'; import { COATS } from './coats.js'; import { mealText, shortMeal } from './meals.js'; import { SEAT, moraleOf, moraleNeed, moraleGap, MOR_CAP } from './rats.js'; import { JOBS, SKD, SLV, STN, WAR } from './jobs.js'; import { fmt } from './base.js';
 import { RES, CL, clsOf, jobOf, needLv, heavy, heatOf, nameOf, QN, twOk } from './goods.js'; import { WX, SEASON, seasonOf } from './weather.js'; import { snd } from './audio.js'; import { safe } from './guard.js';
-import { rangeBands } from './range.js';
+import { rangeBands } from './range.js'; import { BLD, baseOf } from './site.js';
+// 同一种盖了好几座的时候，名字后面带上第几座
+export const siteName = k => { const b = baseOf(k); return BLD[k].n + (S.kin(b).length > 1 ? ' ' + (k.split('_')[1] || 1) : ''); };
 // 一行放不下就把字缩小一点，最多缩到七成
 export const fitTx = e => { e.style.fontSize = ''; const w = e.clientWidth, n = e.scrollWidth; if (w && n > w + 1) e.style.fontSize = Math.max(.7, w / n) * parseFloat(getComputedStyle(e).fontSize) - .2 + 'px'; };
 export const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)], el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h !== undefined) e.innerHTML = h; return e; };
@@ -101,7 +103,7 @@ export const lackOf = co => Object.entries(co).find(([k, v]) => S.amountOf(k) < 
 export const lackTx = co => { const q = lackOf(co); return q && S.capLack(co) ? '仓库容量不足，需要升级仓库' : q ? `${GN[q[0]]}不足，还差 ${num(Math.ceil(q[1] - S.amountOf(q[0])))}` : ''; };
 export const tim = s => !isFinite(s) ? '—' : s >= 3600 ? `${Math.floor(s / 3600)} 小时${s % 3600 >= 60 ? ' ' + Math.floor(s % 3600 / 60) + ' 分' : ''}` : s >= 60 ? `${Math.floor(s / 60)} 分${s < 600 && Math.floor(s % 60) ? ' ' + Math.floor(s % 60) + ' 秒' : ''}` : Math.max(1, Math.ceil(s)) + ' 秒';
 // ---- 鼠鼠：各页都用名册上的 id（-1 是塔顶那只） ----
-export const ME = -1, R = i => S.ratOf(+i) || S.visitor(+i), NM = i => R(i)?.n || '', gidOf = i => S.gid(R(i)), sidOf = i => S.sid(R(i)), lvOf = (i, k) => S.lvOf(R(i), k), area = r => r.me ? '墙上' : r.hurt ? '养伤' : r.out ? '小队' : SEAT[r.at][0], where = r => r.me ? '塔顶' : r.hurt ? '养伤' : r.out ? '外出' : r.rt ? '重学技能' : r.at === '休息' && r.bk ? '换班休息' : r.at;
+export const ME = -1, R = i => S.ratOf(+i) || S.visitor(+i), NM = i => R(i)?.n || '', gidOf = i => S.gid(R(i)), sidOf = i => S.sid(R(i)), lvOf = (i, k) => S.lvOf(R(i), k), area = r => r.me ? '墙上' : r.hurt ? '养伤' : r.out ? '小队' : SEAT[r.at][0], where = r => r.me ? '塔顶' : r.hurt ? '养伤' : r.out ? '外出' : r.rt ? '重学技能' : r.at === '休息' && r.bk ? '换班休息' : r.at === '工坊' && S.kin('shop').length > 1 ? siteName(S.siteAt(r)) : r.at;
 export const heavyAt = r => heavy(S.gid(r)), can1 = r => r && !r.hurt && !r.out && !r.rt, NEED = id => [CL[clsOf(id)].job, needLv(id)], sideJob = r => heavy(S.gid(r));
 const HP = { rifle: 'rifle', smg: 'smg', shot: 'shot', lmg: 'lmg', gren: 'gren', snip: 'snip', fire: 'fire', pistol: 'pistol' }, AP = { 工坊: 'tool', 工地: 'ham', 林地: 'wood', 研究所: 'read', 训练场: 'teach', 菜地: 'farm', 伙房: 'cook' };
 export const poseOf = r => { if (r.core) return r.core; if (r.hurt) return 'nap'; if (AP[r.at]) return AP[r.at]; if (r.at === '医务室') return r.lv > 4 ? 'doc' : 'nurse'; if (r.at === '休息' && !r.gun) return 'idle'; return HP[clsOf(S.gid(r))] || 'idle'; };
@@ -178,7 +180,7 @@ export const TIPS = {
   it: u => { const q = S.itm(+u); if (!q) return ''; const h = S.holder(q.u); return gunHead(q.g, h) + row('品质', `<u class="q${q.q}">${QN[q.q]}</u>`) + row('耐久', q.hp > 0 ? `${Math.ceil(q.hp)} / 100` : '损坏') + (q.by ? row('制造', q.by) : '') + (q.sp ? row('特点', SPN[q.sp]) : '') + (q.sc && q.sp !== 'scope' ? row(q.sp ? '' : '特点', SPN.scope) : '') + (h ? row('使用者', h.n) : ''); },
   rat: i => { const r = R(i); if (!r) return ''; const g = S.gid(r); return `<h5>${r.n}<small>${S.visitor(r.id) ? '访客' : where(r)}</small></h5>${r.me ? '' : row(gradeText(r), gradeEffect(r))}${r.job ? row(r.job, r.lv + ' 级') : row('等级', '新手')}${r.job2 ? row(r.job2, r.lv2 + ' 级') : ''}${row('武器', nameOf(g))}${heavy(g) ? row('随身武器', nameOf(S.sid(r))) : ''}<h6>属性</h6>${attOf(r).map(a => row(a[0], a[1])).join('')}<h6>状态</h6>${vitOf(r).map(a => `<p class="r vt ${a[2]} ${a[1] < 30 ? 'low' : ''}"><span>${a[0]}</span><i style="--p:${a[1]}%"></i><b>${a[1]}%</b></p>`).join('')}${r.me ? '' : row('士气', moraleGrid(r.mor, moraleNeed(r))) + row('上餐', shortMeal(r))}${S.tired(r) ? '<p class="w">疲劳：射速、工作速度 −15%</p>' : ''}${r.hurt ? `<p class="w">${r.sev ? '重伤' : '受伤'}：${S.restN(r)} 夜后恢复</p>` : ''}${S.canLearn(r) ? '<p class="u">可学习技能</p>' : ''}`; },
   sk: n => { const [j, t, k] = n.split(','), q = SKD[j + '.' + t]; return `<h5>${t}<small>${STN[k] || ''}</small></h5><p>${q ? q.d : ''}</p>${q?.k.cd ? row('冷却', q.k.cd + ' 秒') : ''}`; },
-  job: k => { const J = SEAT[k]; return `<h5>${k}</h5><p>${J[4]}</p>${J[1] ? row('适合', J[1]) : ''}${k === '休息' ? '' : row('岗位', `${S.staff(k).length} / ${S.seatCap(k)}`)}`; },
+  job: q => { const [k, site] = q.split('@'), J = SEAT[k]; return `<h5>${site ? siteName(site) : k}</h5><p>${J[4]}</p>${J[1] ? row('适合', J[1]) : ''}${k === '休息' ? '' : row('岗位', site ? `${S.siteStaff(k, site).length} / ${S.siteCap(site)}` : `${S.staff(k).length} / ${S.seatCap(k)}`)}`; },
   wx: n => { const w = S.wxOf(+n), W = WX[w]; return `<h5 class="wxTitle">${+n === S.night ? '今天' : '明天'}　${W.n}<small>${SEASON[seasonOf(+n)].n}季</small></h5>${W.fx.map(q => row(...q)).join('')}`; } };
 export const SPN = { barrel: '精选枪管，精准 +6%', scope: '瞄准镜，精准 +8%', rust: '发蓝处理，耐久下降 −30%', light: '减重，换弹速度 +10%' };
 let hint, hT, hO, hE = null, hold = null;
@@ -234,24 +236,26 @@ export const pk = on => { pkr.classList.toggle('on', !!on); mask(); }, menu = on
 export const wxPic = k => { const dk = k === 'storm' || k === 'bolt', cl = (y, a, b) => `<g transform="translate(0 ${y})"><path d="M13 29a8 8 0 0 1 1-16 11.500 11.500 0 0 1 21.500-2.500A9.500 9.500 0 0 1 41 29z" fill="url(#wc${k})"/><path d="M13 29a8 8 0 0 1-6-4c6 2 28 2 41-1a9.500 9.500 0 0 1-7 5z" fill="${b}" opacity=".55"/><path d="M16 14.500a9.500 9.500 0 0 1 17-3" fill="none" stroke="#fff" stroke-width="1.600" stroke-linecap="round" opacity="${a}"/></g>`, drop = (n, v) => `<g class="wd ${v}">${Array.from({ length: n }, (_, i) => `<path d="M${13 + i * 27 / (n - 1)} ${33 + i % 2 * 4}l-2.600 6.500"/>`).join('')}</g>`; return `<svg viewBox="0 0 54 54"><defs><linearGradient id="wb${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${{ sun: '#4f8fc4', snow: '#7d93a8', blood: '#170a12' }[k] || (dk ? '#20293a' : '#39485c')}"/><stop offset="1" stop-color="${{ sun: '#bfe0f0', snow: '#cfdbe4', blood: '#5a1c1c' }[k] || (dk ? '#4a5670' : '#7f909f')}"/></linearGradient><linearGradient id="wc${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${dk ? '#8d99a8' : '#f2f4f5'}"/><stop offset="1" stop-color="${dk ? '#4a5563' : '#9dabb8'}"/></linearGradient></defs><rect width="54" height="54" fill="url(#wb${k})"/>${k === 'sun' ? '<g stroke="#ffd978" stroke-width="2.600" stroke-linecap="round">' + Array.from({ length: 8 }, (_, i) => `<path d="M27 8v4.500" transform="rotate(${i * 45} 27 27)"/>`).join('') + '</g><circle cx="27" cy="27" r="10" fill="#ffc94f"/><circle cx="24" cy="24" r="5" fill="#ffe9a8" opacity=".7"/>' : k === 'blood' ? '<circle cx="27" cy="25" r="17" fill="#e0492c" opacity=".22"/><circle cx="27" cy="25" r="12.500" fill="#d9482c"/><g fill="#9c2a1c" opacity=".75"><ellipse cx="23" cy="21" rx="4.400" ry="3.200"/><ellipse cx="31" cy="27" rx="3.600" ry="4.600"/><circle cx="24" cy="31" r="2.300"/></g><path d="M16 21a12.500 12.500 0 0 1 9-8.300" fill="none" stroke="#ffb08c" stroke-width="1.500" stroke-linecap="round" opacity=".8"/><path d="M0 47c9-4 16-2 25-3s18-4 29-1v11H0z" fill="#0d060a"/>' : cl(2, dk ? .25 : .75, dk ? '#1d2430' : '#6d7d8c') + (k === 'snow' ? `<g class="wd s">${[13, 21, 29, 37].map((x, i) => `<circle cx="${x}" cy="${36 + i % 2 * 5}" r="1.900"/>`).join('')}</g>` : k === 'bolt' ? '<path d="M29 29 21 40h5.500L23 50l10.500-13H28l4-8z" fill="#ffd34d" stroke="#7a4d08" stroke-width=".7"/>' : drop(k === 'storm' ? 6 : 4, k))}</svg>`; };
 // ---- 岗位、挑鼠鼠 ----
 export const unit = (i, k) => S.unit(R(i), k);
-export function gain(i, k, other) {
+export function gain(i, k, other, site) {
   const worth = r => k === '研究所' ? S.labOne(r) : S.unit(r, k);
-  const base = S.seated(k).filter(q => q.id !== +i).reduce((a, q) => a + worth(q), 0);
+  const base = (site ? S.crewIn(k, site) : S.seated(k)).filter(q => q.id !== +i).reduce((a, q) => a + worth(q), 0);
   const delta = worth(R(i)) - (other ? worth(other) : 0);
   const n = base ? Math.round(delta / base * 100) : 100;
   return (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n) + '%';
 }
 const effectClass = value => value.startsWith('−') ? 'loss' : value === '0%' ? 'flat' : '';
-const HID = new Set(['休息', '工地']); export const seatsOn = () => Object.keys(SEAT).filter(k => !HID.has(k) && S.seatCap(k) > 0);
+const HID = new Set(['休息', '工地']); 
+// 工坊每座各干各的，盖了好几座就一座一张岗位卡，写成“工坊@shop_2”
+export const seatsOn = () => Object.keys(SEAT).filter(k => !HID.has(k) && S.seatCap(k) > 0).flatMap(k => k === '工坊' && S.kin('shop').length > 1 ? S.kin('shop').map(q => k + '@' + q) : [k]), roleOf = k => k.split('@')[0], keyOf = (r, k = S.busyAt(r) || r.at) => k === '工坊' && S.kin('shop').length > 1 ? k + '@' + S.siteAt(r) : k;
 export const refresh = () => hooks.forEach(f => f());
 // 点选和拖放共用同一张岗位卡。人多时也要让落点或被替换的鼠鼠留在可见的格子里。
 export const jobGroup = (i, camp, best = '') => {
-  const jobs = seatsOn().filter(k => (SEAT[k][0] !== '墙上') === camp);
+  const jobs = seatsOn().filter(k => (SEAT[roleOf(k)][0] !== '墙上') === camp);
   if (camp) jobs.push('休息');
   return jobs.map(k => jobCard(i, k, best)).join('');
 };
-const jobCard = (i, k, best = '', landed = -1) => {
-  const [, sp, pic, ef] = SEAT[k], cap = S.seatCap(k), L = S.staff(k), busy = S.busyAt(R(i)) === k, here = busy || R(i).at === k;
+const jobCard = (i, key, best = '', landed = -1) => {
+  const [k, site] = key.split('@'), [, sp, pic, ef] = SEAT[k], cap = site ? S.siteCap(site) : S.seatCap(k), L = site ? S.siteStaff(k, site) : S.staff(k), mine = !site || S.siteAt(R(i)) === site, busy = mine && S.busyAt(R(i)) === k, here = busy || mine && R(i).at === k;
   const full = !here && L.length >= cap, low = full && L.filter(r => can1(r) && !S.busyAt(r)).sort((a, b) => S.lvOf(a, sp) - S.lvOf(b, sp))[0];
   const lv = sp ? lvOf(i, sp) : 0, n = Math.min(8, k === '休息' ? L.length + 1 : cap), focus = here ? +i : low?.id;
   const ids = L.map(r => r.id).filter(id => id !== focus).slice(0, full && !low ? n : n - 1);
@@ -263,48 +267,48 @@ const jobCard = (i, k, best = '', landed = -1) => {
     return face(id, id === +i ? 'me' : id === low?.id ? 'out' : '', attrs);
   }).join('') +
     Array.from({ length: n - ids.length }, (_, q) => `<i class="${!q && !here ? 'nx' : ''}"></i>`).join('');
-  const effect = !here && k !== '休息' ? gain(i, k, low) : '';
+  const effect = !here && k !== '休息' ? gain(i, k, low, site) : '';
   const status = busy || full && !low ? '忙碌中' : here ? '当前岗位' : k === '休息' ? SEAT[k][4] : `${ef} <b class="n ${effectClass(effect)}">${effect}</b>`;
-  return `<button class="jc ${here ? 'cur' : ''}" data-k="${k}" data-o="${low?.id ?? ''}" data-t="job:${k}" ${full && !low ? 'disabled' : ''}>
-    ${im(pic, 'p')}<div><b>${k}</b><small>${sp ? `${sp} ${lv || 0} 级` : ''}</small></div>
+  return `<button class="jc ${here ? 'cur' : ''}" data-k="${key}" data-o="${low?.id ?? ''}" data-t="job:${key}" ${full && !low ? 'disabled' : ''}>
+    ${im(site ? BLD[site].im[S.bLv(site) - 1] : pic, 'p')}<div><b>${site ? siteName(site) : k}</b><small>${sp ? `${sp} ${lv || 0} 级` : ''}</small></div>
     <span class="ef ${here ? 'lo' : ''}">${status}</span><div class="sl">${slots}</div>
     <span class="count n">${L.length}${k === '休息' ? '' : '/' + cap}</span>
-    ${k === best ? '<em>推荐</em>' : ''}${low ? im('c_swap', 'sw') : ''}</button>`;
+    ${key === best ? '<em>推荐</em>' : ''}${low ? im('c_swap', 'sw') : ''}</button>`;
 };
 export const jobTarget = (b, hit) => {
   if (!b || hit?.closest('[data-away]')) return null;
   return hit?.closest('[data-relieve]') || $('.sl i.nx, .sl .out', b) || b;
 };
 export const postJob = async (i, b, from, active, to) => {
-  const r = R(i), { k } = b.dataset, o = to.dataset.relieve || b.dataset.o;
+  const r = R(i), key = b.dataset.k, [k, site] = key.split('@'), o = to.dataset.relieve || b.dataset.o;
   const slot = [...to.parentElement.children].indexOf(to);
   await fly(face(i), from, rc(to), 300, 65);
   if (!active() || !b.isConnected) return;
-  const prev = S.busyAt(r) || r.at, g0 = S.gid(r), L = S.staff(k);
+  const prev = keyOf(r), g0 = S.gid(r), L = site ? S.siteStaff(k, site) : S.staff(k);
   // 动画期间人数可能变化，不能临时挤掉另一只鼠鼠。
   const other = o ? L.find(q => q.id === +o && !S.busyAt(q) && can1(q)) : null;
-  if ((o ? !other : L.length >= S.seatCap(k)) || !S.post(r, k, other)) {
+  if ((o ? !other : L.length >= (site ? S.siteCap(site) : S.seatCap(k))) || !S.post(r, k, other, site)) {
     toast(r.out ? '外出中，返回后才能安排' : '无法安排');
     return;
   }
   const g1 = S.gid(r);
   const grid = b.closest('.jobs,.post-grid');
-  for (const key of new Set([prev, ...(other ? ['休息'] : [])])) {
-    const old = $(`.jc[data-k="${key}"]`, grid);
-    if (old) old.outerHTML = jobCard(i, key);
+  for (const q of new Set([prev, ...(other ? ['休息'] : [])])) {
+    const old = $(`.jc[data-k="${q}"]`, grid);
+    if (old) old.outerHTML = jobCard(i, q);
   }
-  const landed = el('div', '', jobCard(i, k, '', slot)).firstElementChild;
+  const landed = el('div', '', jobCard(i, key, '', slot)).firstElementChild;
   b.replaceChildren(...landed.childNodes);
   b.classList.add('cur', 'ok');
   $('.sl .me', b)?.animate([{ transform: 'scale(1.45)' }, { transform: 'scale(1)' }], { duration: 280 });
   refresh(); G.save?.(); snd.buy?.();
-  toast(`${r.n} → ${k}${g1 !== g0 && g1 !== 'c96' ? '　已装备 ' + nameOf(g1) : ['机枪位', '防空位', '后排'].includes(k) && !heavy(g1) ? '　<span class="w">没有空闲的武器</span>' : ''}`);
+  toast(`${r.n} → ${site ? siteName(site) : k}${g1 !== g0 && g1 !== 'c96' ? '　已装备 ' + nameOf(g1) : ['机枪位', '防空位', '后排'].includes(k) && !heavy(g1) ? '　<span class="w">没有空闲的武器</span>' : ''}`);
   await new Promise(resolve => setTimeout(resolve, 400));
   return true;
 };
 export const pickJob = (i, cb) => {
-  const r = R(i), KS = seatsOn(), skill = k => lvOf(i, SEAT[k]?.[1]);
-  const best = KS.filter(k => SEAT[k][1] && k !== r.at && skill(k) > skill(r.at)).sort((a, b) => skill(b) - skill(a))[0];
+  const r = R(i), KS = seatsOn(), skill = k => lvOf(i, SEAT[roleOf(k)]?.[1]);
+  const best = KS.filter(k => SEAT[roleOf(k)][1] && roleOf(k) !== r.at && skill(k) > skill(r.at)).sort((a, b) => skill(b) - skill(a))[0];
   const group = (camp, title, pic) => `<h4>${im(pic)}${title}</h4><div class="jb">${jobGroup(i, camp, best)}</div>`;
   pkr.className = 'pkr jobs';
   pkr.innerHTML = `<header>${face(i, 'me')}<div><b>${r.n}</b><small>${r.job ? `${r.job} ${r.lv} 级` : '新手'}${r.job2 ? `　${r.job2} ${r.lv2} 级` : ''}</small></div></header>
@@ -314,7 +318,7 @@ export const pickJob = (i, cb) => {
     if (!effect) continue;
     const original = effect.textContent;
     const show = value => { effect.textContent = value; effect.className = 'n ' + effectClass(value); };
-    f.onpointerenter = () => show(gain(i, b.dataset.k, R(f.dataset.relieve)));
+    f.onpointerenter = () => show(gain(i, roleOf(b.dataset.k), R(f.dataset.relieve), b.dataset.k.split('@')[1]));
     f.onpointerleave = () => show(original);
   }
   pk(1);

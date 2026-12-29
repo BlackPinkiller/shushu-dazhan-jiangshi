@@ -165,7 +165,7 @@ export const Outposts = {
     return (this.know(id)?1:1.45)*(p.hoist?.68:1)*(q.fly && p.aviation?.5:1);
   },
   kitWhy(id){return id==='gustav'&&!this.plans.foundry?'需要巨炮铸造':''},
-  kitRecipe(id) {
+  kitRecipe(id, at) {
     const [part,shell,fuel,ammo,build]=LOADS[id], p=this.plans, q=this.supportModel(id);
     const advanced=q.rank>=5, early=!this.know(id);
     const specialized=q.rocket?p.propellant:q.fly?p.aviation:q.line==='siege'?p.foundry:p.hoist;
@@ -179,7 +179,7 @@ export const Outposts = {
     if(fuel)cost.fuel=Math.ceil(fuel*Math.sqrt(scale));
     if(ammo)cost.ammo=Math.ceil(ammo*Math.sqrt(scale));
     if(build)cost.build=build;
-    const work=Math.round((24+part*1.6)*scale*this.workFactor('ammo'));
+    const work=Math.round((24+part*1.6)*scale*this.workFactor('ammo', at || this.shopFor('ammo')));
     return {cost,work};
   },
   restockSupport() {

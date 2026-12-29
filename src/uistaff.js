@@ -1,8 +1,8 @@
-import { $, $$, el, S, G, NM, face, pk, hintOff, toast, pickRat, refresh, gain, can1, lvOf } from './uikit.js';
+import { $, $$, el, S, G, NM, face, pk, hintOff, toast, pickRat, refresh, gain, can1, lvOf, siteName } from './uikit.js';
 import { SEAT } from './rats.js';
 
-// 建筑、工坊和研究所共用。空位只加人，已有人时只替换打开菜单时点中的那只。
-export function bindWorker(b, job, redraw, title = job) {
+// 建筑、工坊和研究所共用。空位只加人，已有人时只替换打开菜单时点中的那只。site 是哪一座，不写就管这个岗位所有的
+export function bindWorker(b, job, redraw, title = job, site = '') {
   const id = +(b.dataset.w || b.dataset.i || 0);
   const other = id ? S.ratOf(id) : null;
   if (other && S.busyAt(other) === job) {
@@ -13,7 +13,8 @@ export function bindWorker(b, job, redraw, title = job) {
     b.onclick = e => e.stopPropagation();
     return;
   }
-  const valid = () => id ? can1(other) && !S.busyAt(other) && S.seated(job).includes(other) : S.staff(job).length < S.seatCap(job);
+  const roster = () => site ? S.siteStaff(job, site) : S.staff(job), here = r => (r.at === job || S.busyAt(r) === job) && (!site || S.siteAt(r) === site);
+  const valid = () => id ? can1(other) && !S.busyAt(other) && other.at === job && roster().includes(other) : roster().length < (site ? S.siteCap(site) : S.seatCap(job));
   const update = ok => {
     hintOff();
     if (!ok) toast('无法安排');
@@ -26,10 +27,10 @@ export function bindWorker(b, job, redraw, title = job) {
     event.stopPropagation();
     if (!valid()) return update(false);
     hintOff();
-    const skip = S.rats.filter(r => r.at === job || S.busyAt(r) === job || (b.dataset.sc && !r.sci)).map(r => r.id);
+    const skip = S.rats.filter(r => here(r) || (b.dataset.sc && !r.sci)).map(r => r.id);
     pickRat(other ? '更换' + other.n : title, SEAT[job][1],
-      i => update(valid() && S.post(S.ratOf(i), job, other)), skip,
-      i => gain(i, job, other), false, other ? rest : null);
+      i => update(valid() && S.post(S.ratOf(i), job, other, site)), skip,
+      i => gain(i, job, other, site), false, other ? rest : null);
   };
   if (!other || !can1(other)) return;
   const wrap = el('div', 'worker'), off = el('button', 'stand-down');
@@ -41,12 +42,12 @@ export function bindWorker(b, job, redraw, title = job) {
 }
 
 // 更多工位仍在当前建筑内管理。
-export function allWorkers(job, redraw) {
-  const list = S.staff(job), key = SEAT[job][1], p = $('.pkr');
+export function allWorkers(job, redraw, site = '') {
+  const list = site ? S.siteStaff(job, site) : S.staff(job), key = SEAT[job][1], p = $('.pkr');
   p.className = 'pkr rts staff-all';
   p.onclick = null;
-  p.innerHTML = `<header><b>${job}</b><small>${list.length} / ${S.seatCap(job)}</small></header>
+  p.innerHTML = `<header><b>${site ? siteName(site) : job}</b><small>${list.length} / ${site ? S.siteCap(site) : S.seatCap(job)}</small></header>
     <div class="g">${list.map(r => `<button data-w="${r.id}" data-t="rat:${r.id}">${face(r.id)}<b>${r.n}</b><small>${key} ${lvOf(r.id,key)} 级</small></button>`).join('')}</div>`;
-  for (const b of $$('[data-w]', p)) bindWorker(b, job, () => { pk(0); redraw(); });
+  for (const b of $$('[data-w]', p)) bindWorker(b, job, () => { pk(0); redraw(); }, job, site);
   pk(1);
 }

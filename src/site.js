@@ -1,6 +1,6 @@
 // 营地：建筑（几级、摆哪块地、谁去盖）、城墙和塔、菜地、伙房、床位、士气相关的加成。挂在 Sim 上用
 // 盖房子要派鼠鼠去，多一只只快一点；盖到一半也能换人。位置：空地（SITE），菜地、城墙、塔不占地。有些能盖好几份（MORE），每份自己升级、自己占一块地
-import { Retrofit, NTH } from './retrofit.js';
+import { Retrofit } from './retrofit.js';
 import { SITE, CLEAR, landEdge } from './lot.js';
 import { clearingPoint, resolveLot, planFor, aimAt, optionsFor, needsCompactSite, upgradeSpot, settleCamp, occupies } from './placement.js';
 import { rand, rr, clamp, REST } from './base.js'; import { seasonOf, sdayOf, SPR, AUT, WIN } from './weather.js'; import { heavy } from './goods.js'; import { SEAT, moraleOf } from './rats.js'; import { nightLen } from './stage.js';
@@ -10,7 +10,7 @@ const B = (n, pre, L, im, d, c, t, o = {}) => ({ n, pre, L, im, d, c, t, S: 'L',
 export const BLD = {
   beds: B('鼠窝', '', ['两顶帐篷', '铁皮棚屋', '集装箱楼', '带水箱的大屋'], ['s_beds', 's_beds2', 's_beds3', 's_beds4'], ['床位 8', '床位 24', REST ? '床位 56，疲劳恢复 +50%' : '床位 56', '床位 120，雨天不降士气'], [{ wood: 20 }, { wood: 110, part: 15 }, { wood: 500, part: 200 }, { wood: 1600, part: 900, build: 60 }], [10, 300, 3000, 10800], { soft: 1 }),
   saw: B('伐木场', 'beds', ['伐木场', '带锯棚', '锯木厂'], ['s_saw', 's_saw', 's_saw'], ['可派鼠鼠伐木', '木料产量 +60%', '木料产量 +150%'], [{ wood: 15 }, { wood: 130, part: 45 }, { wood: 500, part: 320, build: 15 }], [15, 600, 3600], { S: 'M', flat: 1 }),
-  shop: B('工坊', 'saw', ['露天工作台', '铁皮工棚', '砖墙车间', '铸炮车间', '兵工厂'], ['s_bench', 's_shop2', 's_shop3', 's_shop3', 's_shop3'], ['制造人员 2，可造步枪、手榴弹、滚木', '制造人员 4，可造冲锋枪、维修重武器', '制造人员 6，可造现代武器，同时制造 2 件，每批弹药 +40%', '制造人员 8，可造重型支援武器，每批弹药 +130%', '制造人员 10，制造速度 +25%，每批弹药 +200%'], [{ wood: 30 }, { wood: 160, part: 80 }, { wood: 800, part: 650, build: 20 }, { part: 2200, build: 100 }, { part: 5200, build: 240 }], [20, 900, 4800, 14400, 28800]),
+  shop: B('工坊', 'saw', ['露天工作台', '铁皮工棚', '砖墙车间', '铸炮车间', '兵工厂'], ['s_bench', 's_shop2', 's_shop3', 's_shop3', 's_shop3'], ['制造人员 2，可造步枪、手榴弹、滚木', '制造人员 4，可造冲锋枪、维修重武器', '制造人员 6，可造现代武器，造重武器时可同时造弹药、轻武器，每批弹药 +40%', '制造人员 8，可造重型支援武器，每批弹药 +130%', '制造人员 10，制造速度 +25%，每批弹药 +200%'], [{ wood: 30 }, { wood: 160, part: 80 }, { wood: 800, part: 650, build: 20 }, { part: 2200, build: 100 }, { part: 5200, build: 240 }], [20, 900, 4800, 14400, 28800]),
   fire: B('篝火', 'beds', ['篝火'], ['s_fire'],
     ['接待访客，士气惩罚减半，靠近鼠窝再加快' + (REST ? '精力' : '生命') + '恢复'],
     [{ wood: 8 }], [10], { S: 'M', flat: 1, roof: 1 }),
@@ -24,7 +24,7 @@ export const BLD = {
   smoke: B('熏房', 'farm', ['熏房'], ['s_smoke'], ['口粮消耗 −15%，探索口粮重量 −30%'], [{ wood: 260 }], [180], { S: 'M' }),
   farm: B('菜地', 'shop', ['2 块', '4 块', '8 块', '14 块'], [], ['2 块地', '4 块地', '8 块地', '14 块地'], [{ wood: 8 }, { wood: 40 }, { wood: 200, part: 30 }, { wood: 800, part: 220 }], [10, 180, 900, 2700], { fix: 1 }),
 };
-// 干活、存东西的都能造好几座（12-29 她说“让这类功能型建筑能造多座吧”），第二座起打折，见 retrofit.js 的 NTH。篝火、饭棚、电台、熏房多造没有用处，照旧一座。其余编号留着，旧营地里已有的仍可用
+// 干活、存东西的都能造好几座（12-29 她说“让这类功能型建筑能造多座吧”），研究、伐木这些第二座起打折，见 retrofit.js 的 NTH；工坊每座单独干活，不打折。篝火、饭棚、电台、熏房多造没有用处，照旧一座。其余编号留着，旧营地里已有的仍可用
 const expandable = new Set(['beds', 'depot', 'shop', 'saw', 'lab', 'med', 'board', 'ammo']);
 const REP = ['beds', 'saw', 'shop', 'lab', 'ammo', 'depot', 'med', 'board', 'fire', 'table'], SAME = { fire: '士气不叠加', table: '士气不叠加' };
 export const KIN = {}; for (const k of Object.keys(BLD)) KIN[k] = [k]; for (const k of REP) for (let i = 2; i < 7; i++) { const q = `${k}_${i}`; BLD[q] = { ...BLD[k], of: k, d: SAME[k] ? BLD[k].d.map(() => SAME[k]) : BLD[k].d }; KIN[k].push(q); }
@@ -83,7 +83,7 @@ export const Site = {
   occupies(k, x, y) { return occupies(this, k, x, y); },
   // 同一种的几份：盖好的是哪几份、各几级，加起来几级、最高几级
   kin(k) { return KIN[k].filter(q => this.bLv(q)); }, bSum(k) { return this.kin(k).reduce((a, q) => a + this.bLv(q), 0); }, bMax(k) { return this.kin(k).reduce((a, q) => Math.max(a, this.bLv(q)), 0); },
-  by2(a, b) { return this.kin(b).some(q => near(this.spotOf(a), this.spotOf(q))); }, nearK(a, b) { return this.kin(a).some(q => this.by2(q, b)) ? .1 : 0; }, nearBeds(k) { return this.kin(k).some(q => this.by2(q, 'beds')); },
+  by2(a, b) { return this.kin(b).some(q => near(this.spotOf(a), this.spotOf(q))); }, nearBeds(k) { return this.kin(k).some(q => this.by2(q, 'beds')); },
   careNear(med, r) {
     return !!near(this.spotOf(med), this.spotOf(this.quarters(r)), CARE_RANGE);
   },
@@ -126,12 +126,13 @@ export const Site = {
   // 拆掉，腾出空地：材料退一半。除了菜地都能拆（12-27 她要的，原来只有多造的那几座能拆）。鼠窝拆了住不下、工坊里还排着活就先不让拆
   razeWhy(k) { const D = BLD[k], b = baseOf(k), only = !KIN[b].some(q => q !== k && this.bLv(q)); if (!D || D.fix || !this.bLv(k)) return '无法拆除'; if (this.upOf(k)) return '建造中'; if (only && KIN[b].some(q => this.upOf(q))) return '另一座建造中'; if (b === 'shop' && this.jobs.some(j => (j.site || 'shop') === k)) return '制造队列未清空'; if (b === 'radio' && this.sqs.some(s => s.st !== 'home' || s.res)) return '小队尚未结算';
     if (b === 'beds' && this.rats.length > this.beds - BEDN[this.bLv(k)] - (this.modOn('bunk', k) ? 3 : 0)) return '床位不足'; return ''; },
-  raze(k) { if (this.razeWhy(k)) return null; const g = {}; for (let l = 0; l < this.bLv(k); l++) for (const q in BLD[k].c[l]) g[q] = (g[q] || 0) + BLD[k].c[l][q] * .5; for (const q in g) this.add1(q, g[q] = Math.round(g[q])); delete this.lotXY[this.at_[k]]; delete this.b[k]; delete this.at_[k]; delete this.mods[k];
+  raze(k) { if (this.razeWhy(k)) return null; const g = {}; for (const r of this.rats) if (r.ws === k) r.ws = ''; for (let l = 0; l < this.bLv(k); l++) for (const q in BLD[k].c[l]) g[q] = (g[q] || 0) + BLD[k].c[l][q] * .5; for (const q in g) this.add1(q, g[q] = Math.round(g[q])); delete this.lotXY[this.at_[k]]; delete this.b[k]; delete this.at_[k]; delete this.mods[k];
     const sib = BLD[k].of ? '' : KIN[k].find(q => this.bLv(q)); if (sib) {
       if (this.mods[sib]) { this.mods[k] = this.mods[sib]; delete this.mods[sib]; }
       for (const j of this.jobs) if (j.site === sib) j.site = k;
+      for (const r of this.rats) if (r.ws === sib) r.ws = k;
       this.b[k] = this.b[sib]; if (this.at_[sib] !== undefined) this.at_[k] = this.at_[sib]; delete this.b[sib]; delete this.at_[sib]; const u = this.upOf(sib); if (u) u.k = k; }        // 拆的是头一座：别的那座顶上来，好多地方只认头一座
-    for (const s of ['工坊', '研究所', '林地', '训练场', '医务室', '伙房', '据点']) { const L = this.seated(s).sort((a, b) => this.lvOf(a, SEAT[s][1]) - this.lvOf(b, SEAT[s][1])); for (let n = L.length - this.seatCap(s), i = 0; i < n; i++) this.free(L[i]); } this.sync(); return g; },
+    for (const s of ['工坊', '研究所', '林地', '训练场', '医务室', '伙房', '据点']) { const L = this.seated(s).sort((a, b) => !!a.ws - !!b.ws || this.lvOf(a, SEAT[s][1]) - this.lvOf(b, SEAT[s][1])); for (let n = L.length - this.seatCap(s), i = 0; i < n; i++) this.free(L[i]); } this.sync(); return g; },
   canBuild(r) {
     return !!r && !r.me && !r.hurt && !r.out && !r.rt && !r.lock &&
       (!(this.phase === 'night' || this.dusk) || !this.onWall(r));
@@ -213,14 +214,13 @@ export const Site = {
   get woodSpd() {
     const L = this.seated('林地');
     if (!L.length) return this.woodBase;
-    const sites = this.ranked('saw'), from = []; sites.reduce((a, k, i) => (from.push(a), a + this.seatsAt('saw', k, i)), 0);
-    const winter = this.season === WIN;
+    const winter = this.season === WIN, C = {};
     let v = 0;
-    L.map(r => this.unit(r, '林地') * (1 + this.has(r, 'wood'))).sort((a, b) => b - a).forEach((u, i) => {
-      const k = this.workSite('saw', i), j = sites.indexOf(k);
-      let rate = [1, 1, 1.6, 2.5][this.bLv(k)] * (NTH[j] ?? 1);
-      if (this.modOn('saws', k) && L.length >= from[j] + 2) rate *= 1.2;
-      if (this.modOn('cart', k) && i === from[j]) rate *= 1.3;
+    for (const [r, k, f] of this.crewAt('林地')) (C[k] ||= []).push([this.unit(r, '林地') * (1 + this.has(r, 'wood')), f]);
+    for (const k in C) C[k].sort((a, b) => b[0] - a[0]).forEach(([u, f], i, A) => {
+      let rate = [1, 1, 1.6, 2.5][this.bLv(k)] * f;
+      if (this.modOn('saws', k) && A.length > 1) rate *= 1.2;
+      if (this.modOn('cart', k) && !i) rate *= 1.3;
       if (this.modOn('shed', k)) rate *= this.wet > .3 ? 1.2 : 1;
       else if (winter && !this.topFx('林地', 'cold')) rate *= .8;
       if (!winter && this.topFx('林地', 'cold')) rate *= 1.1;

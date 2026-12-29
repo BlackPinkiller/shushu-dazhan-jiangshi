@@ -70,8 +70,9 @@ export const initRats = () => {
       pk(0); snd.click?.(); sel = NO; refresh(); show(i);
     };
   };
-  const tag = $('.tag', P.e), flip = el('button', 'turnTag', `<svg viewBox="0 0 32 32" aria-hidden="true">
-    <path d="M12 8 5 15l7 7M6 15h13c8 0 10 8 4 11l-5 1"/></svg>`);
+  // 翻面的箭头是牌子上的钢印：绕着挂孔转一圈，链子就是转轴。背面的反过来转（12-29 她嫌原来右下角那个没有设计感）
+  const tag = $('.tag', P.e), flip = el('button', 'turnTag', `<svg viewBox="0 0 132 60" aria-hidden="true">
+    <path class="far" d="M118.7 27.9L118.0 26.2L116.9 24.5L115.5 22.8L113.6 21.2L111.4 19.7L108.9 18.2L106.0 16.9L102.8 15.6L99.4 14.5L95.6 13.4L91.7 12.5M41.1 12.3L37.1 13.2L33.4 14.2L29.9 15.4L26.6 16.6L23.7 18.0L21.1 19.4L18.8 20.9L16.9 22.5"/><path d="M119.6 31.4L118.9 34.1L117.3 36.8L114.9 39.5L111.6 42.1L107.6 44.5L102.8 46.7L97.3 48.7L91.2 50.4L84.6 51.7L77.7 52.6L70.5 53.1L63.3 53.2L56.1 52.8L49.1 52.0L42.4 50.7L36.2 49.1L30.5 47.2L25.5 45.1L21.3 42.7L17.8 40.1L20.6 38.7L24.3 40.5L28.7 42.1L33.6 43.5L39.0 44.6L44.8 45.5L50.9 46.2L57.2 46.6L63.6 46.8L70.0 46.8L76.4 46.5L82.6 46.0L88.6 45.3L94.3 44.4L99.6 43.2L104.4 41.8L108.7 40.1L112.2 38.2L115.0 36.1L117.0 33.8L118.1 31.3ZM9.6 26.6L27.8 36.5L18.7 38.3L14.9 46.6Z"/></svg>`);
   flip.dataset.s = 'l';
   tag.append(flip);
   let back = false, turning;
@@ -160,7 +161,7 @@ export const initRats = () => {
   const fillTag = i => {
     const r = R(i), mind = r.me ? '' : moraleTip(r), need = moraleNeed(r);
     tagSig = tagKey(r); skillSig = skillKey(r);
-    flip.dataset.t = 'txt:' + (back ? '属性' : '经历');
+    flip.classList.toggle('b', back); flip.dataset.t = 'txt:' + (back ? '属性' : '经历');
     flip.setAttribute('aria-label', back ? '属性' : '经历');
     if (back) return historyTag(r);
     const rank = r.me ? '' : `<button class="b2 spec-action" data-t="txt:选择专精|当前${r.main ? '固定' + r.main : '按经验自动选择'}|只有主职业才能满级" data-s="l">选专精</button>`;

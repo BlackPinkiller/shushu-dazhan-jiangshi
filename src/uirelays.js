@@ -161,7 +161,7 @@ export function mapSignals(P,xy,reset,route,along){
     const j=S.postOrder(key),p=POSTS[key];
     if(j){
       $('.progress i',note).style.width=(100-100*j.left/j.w)+'%';
-      $('em',note).textContent=!S.running().includes(j)?'工坊排队中':!S.shopPw?'工坊缺人':tim(S.jobT(j));
+      $('em',note).textContent=!S.running().includes(j)?'工坊排队中':!S.pwAt(S.siteOf(j))?'工坊缺人':tim(S.jobT(j));
     }
     const b=$('.yard-price',note);
     if(b)b.innerHTML=costs(p.cost);
@@ -182,7 +182,7 @@ export function mapSignals(P,xy,reset,route,along){
       ${rail&&S.plans.haul?'<small>铁路运力　'+S.freightKg('rail')+' 千克</small>':''}
       ${pointing}
       ${k==='air'&&done&&S.plans.aviation?'<button class="patrol">'+(r.patrol?'✓':'□')+' 升空待命　每夜 2 汽油</button>':''}
-      ${j?'<div class="progress"><i></i></div><em></em>':!done&&!focus?'<div class="yard-price"></div><small>'+(why||tim(p.work/(1+S.topFx('工坊','fix'))/S.shopPw))+'</small>':''}
+      ${j?'<div class="progress"><i></i></div><em></em>':!done&&!focus?'<div class="yard-price"></div><small>'+(why||tim(p.work/(1+S.shopFx(S.shopFor('restore',k),'fix'))/S.pwAt(S.shopFor('restore',k))))+'</small>':''}
       <footer>${done?'<button class="b2" data-study>研究</button>':''}<button class="b2 act-yard">${action}</button></footer>`;
     const [x,y]=loc(k);
     note.style.left=clamp(x>825?x-495:x+102,76,1090)+'px';note.classList.add('on');

@@ -36,8 +36,8 @@ export const initCamp = () => {
   /* ---------- 小窗 ---------- */
   const near = (r, w) => { const q = box(...r); bdAt(q.x + q.w / 2 > 800 ? q.x - w / 2 - 26 : q.x + q.w + w / 2 + 26, q.y - 40); };
   const lvs = (k, lv) => k === 'farm' ? `<div class="lv fm">${OPEN.slice(1).map((n, i) => `<div class="${i > lv ? 'f' : ''} ${i === lv - 1 ? 'c' : ''}" data-t="txt:${i + 1} 级|地块：${n}"><span style="--n:${Math.min(4, Math.ceil(n / 2))}">${'<i></i>'.repeat(n)}</span></div>`).join('')}</div>` : `<div class="lv">${BLD[k].im.map((m, i) => `<div class="${i > lv ? 'f' : ''} ${i === lv - 1 ? 'c' : ''}" data-t="txt:${i + 1} 级　${BLD[k].L[i]}|${BLD[k].d[i]}">${im(m)}</div>`).join('')}</div>`;
-  const hand_ = job => {
-    const L = S.staff(job), cap = S.seatCap(job), key = SEAT[job][1];
+  const hand_ = (job, site) => {
+    const L = site ? S.siteStaff(job, site) : S.staff(job), cap = site ? S.siteCap(site) : S.seatCap(job), key = SEAT[job][1];
     if (!cap) return '';
     return `<div class="hd_ staff-row">
       <span>${job}<b class="n">${L.length} / ${cap}</b><button class="lnk" data-all="1" hidden>全部</button></span>
@@ -46,19 +46,19 @@ export const initCamp = () => {
     </div>`;
   };
   let staffRefresh;
-  const hands = (bd, job, re) => {
+  const hands = (bd, job, re, site) => {
     const row = $('.staff-row', bd);
     if (!row) return;
-    const roster = () => S.staff(job).map(r => r.id + r.at + S.busyAt(r)).join();
+    const crew = () => site ? S.siteStaff(job, site) : S.staff(job), roster = () => crew().map(r => r.id + r.at + S.busyAt(r)).join();
     const shown = roster();
     staffRefresh = () => { if (row.isConnected && bdOn() && shown !== roster()) re(); };
     const all = $('[data-all]', row);
     const L = $$('[data-w]', row);
-    all.onclick = () => allWorkers(job, re);
+    all.onclick = () => allWorkers(job, re, site);
     // 留出加号的位置。满员或名字较长时，余下的工位从同一座建筑打开。
     while (L.length && row.scrollWidth > row.clientWidth + 1) L.pop().remove();
-    all.hidden = L.length >= S.staff(job).length;
-    for (const b of $$('[data-w],.q', row)) bindWorker(b, job, re);
+    all.hidden = L.length >= crew().length;
+    for (const b of $$('[data-w],.q', row)) bindWorker(b, job, re, job, site);
   };
   // 换行只在逗号那儿断，“2 件”“弹药”不拆开
   const parts = d => d.split('，').map(q => `<span style="white-space:nowrap">${q}</span>`).join('，<wbr>');
@@ -70,20 +70,20 @@ export const initCamp = () => {
     return `<p class="r" data-t="txt:营地里 3 级以下的鼠鼠每夜获得${s.job}经验"><span>讲故事</span><b>${s.rat.n}　${s.job}</b></p>`;
   };
   const info = k => {
-    const b = BLD[k], lv = S.bLv(k), u = S.upOf(k), N = b.L.length, n = S.nextOf(k), bs = baseOf(k), job = JOBOF[bs] || (k === 'farm' ? '菜地' : ''), w = n ? S.upWhy(k) : '', re = () => info(k), r = k === 'farm' ? null : rectOf(k); open_ = re; if (u) return site(k); if (r) near(r, 448); else { const g = G.yard.sign(), q = scr(...(g || at(...PLOTS[1]))); bdAt(q[0] < 800 ? q[0] + 330 : q[0] - 330, q[1] - 180); }
+    const b = BLD[k], lv = S.bLv(k), u = S.upOf(k), N = b.L.length, n = S.nextOf(k), bs = baseOf(k), job = JOBOF[bs] || (k === 'farm' ? '菜地' : ''), w = n ? S.upWhy(k) : '', one = JOBOF[bs] && S.kin(bs).length > 1 ? k : '', re = () => info(k), r = k === 'farm' ? null : rectOf(k); open_ = re; if (u) return site(k); if (r) near(r, 448); else { const g = G.yard.sign(), q = scr(...(g || at(...PLOTS[1]))); bdAt(q[0] < 800 ? q[0] + 330 : q[0] - 330, q[1] - 180); }
     const effects = b.fix || !lv ? [] : S.neighbors(k,S.spotOf(k)).map(([others,fx])=>row(others.map(buildingName).join('、'),fx));
     if (bs === 'fire' && lv) {
       const story = storyRow();
       if (story) effects.push(story);
     }
     const bonus = effects.length ? '<div class="siteBonus">'+effects.join('')+'</div>' : '';
-    const bd = put(448, `<h3>${buildingName(k)}<small>${N > 1 ? `<span class="n">${lv}</span> 级` : ''}</small>${modLink(k)}${k === 'farm' && lv ? mode('plant') : ''}</h3>${N > 1 ? lvs(k, lv) : ''}${lv ? row('当前', parts(b.d[lv - 1])) : ''}${n ? `${row('下一级', parts(n.d))}<div class="cost">${costs(n.c)}<em>${tim(n.t)}</em></div>` : ''}${bs === 'beds' ? row('入住', `${S.rats.length} / ${S.beds}`) : ''}${bs === 'med' ? row('伤员', `${S.sick().length} / ${S.medN}`) : ''}${lv && S.nthTx(k) ? `<p class="r" data-t="txt:效率|等级最高的一座：100%|第 ${S.nthOf(k) + 1} 座：${S.nthTx(k)}"><span>效率</span><b>${S.nthTx(k)}</b></p>` : ''}${job && lv ? hand_(job) : ''}${bonus}<footer class="siteActions">${bs === 'fire' ? `<button class="b2 callers">访客列表</button>` : ''}${n ? `<button class="btn" ${w ? 'disabled' : ''}>${lockT(n) || w || (lv ? '升级' : '开垦')}</button>` : ''}${bs === 'shop' || bs === 'lab' || bs === 'radio' ? `<button class="b2 go_">${bs === 'shop' ? '制造' : bs === 'radio' ? '探索' : '研究'}</button>` : ''}${b.fix || !lv ? '' : '<button class="b2 mv_">移动</button>'}${!b.fix && lv ? '<button class="rz_" data-t="txt:拆除|返还 50% 材料">拆除</button>' : ''}</footer>`);
+    const bd = put(448, `<h3>${buildingName(k)}<small>${N > 1 ? `<span class="n">${lv}</span> 级` : ''}</small>${modLink(k)}${k === 'farm' && lv ? mode('plant') : ''}</h3>${N > 1 ? lvs(k, lv) : ''}${lv ? row('当前', parts(b.d[lv - 1])) : ''}${n ? `${row('下一级', parts(n.d))}<div class="cost">${costs(n.c)}<em>${tim(n.t)}</em></div>` : ''}${bs === 'beds' ? row('入住', `${S.rats.length} / ${S.beds}`) : ''}${bs === 'med' ? row('伤员', `${S.sick().length} / ${S.medN}`) : ''}${lv && S.nthTx(k) ? `<p class="r" data-t="txt:效率|等级最高的一座：100%|第 ${S.nthOf(k) + 1} 座：${S.nthTx(k)}"><span>效率</span><b>${S.nthTx(k)}</b></p>` : ''}${job && lv ? hand_(job, one) : ''}${bonus}<footer class="siteActions">${bs === 'fire' ? `<button class="b2 callers">访客列表</button>` : ''}${n ? `<button class="btn" ${w ? 'disabled' : ''}>${lockT(n) || w || (lv ? '升级' : '开垦')}</button>` : ''}${bs === 'shop' || bs === 'lab' || bs === 'radio' ? `<button class="b2 go_">${bs === 'shop' ? '制造' : bs === 'radio' ? '探索' : '研究'}</button>` : ''}${b.fix || !lv ? '' : '<button class="b2 mv_">移动</button>'}${!b.fix && lv ? '<button class="rz_" data-t="txt:拆除|返还 50% 材料">拆除</button>' : ''}</footer>`);
     const m = $('.mod-link', bd); if (m) m.onclick = () => improvements(k, re);
     if (bs === 'fire') bd.dataset.story = storyRow();
     const guests = $('.callers', bd); if (guests) guests.onclick = () => visit(k);
-    const a = $('.btn', bd); if (a) a.onclick = () => crewBox(put, { title: b.n, sub: lv ? `升级到 ${n.lv} 级` : '开垦', co: n.c, sec: n.t, lv: n.lv, go: L => start(k, 0, L) }); const g = $('.go_', bd); if (g) g.onclick = () => { bdOff(); go(bs === 'radio' ? 'map' : bs); }; const z = $('.rz_', bd); if (z) z.onclick = () => { const w = S.razeWhy(k); if (w) { toast(w); return shakeE(z); } if (!z.dataset.y) { z.dataset.y = 1; z.textContent = '确认拆除'; return; } const p = G.yard.pos(k), g = S.raze(k); if (!g) return; bdOff(); G.yard.dust(p[0], p[1], 22, 80, 1.3); snd.thud?.(300); toast(['已拆除', rewardText(g)].filter(Boolean).join('　')); refresh(); G.save?.(); }; const v = $('.mv_', bd); if (v) v.onclick = () => {
+    const a = $('.btn', bd); if (a) a.onclick = () => crewBox(put, { title: b.n, sub: lv ? `升级到 ${n.lv} 级` : '开垦', co: n.c, sec: n.t, lv: n.lv, go: L => start(k, 0, L) }); const g = $('.go_', bd); if (g) g.onclick = () => { bdOff(); if (bs === 'shop') PG.shop.pick(k); go(bs === 'radio' ? 'map' : bs); }; const z = $('.rz_', bd); if (z) z.onclick = () => { const w = S.razeWhy(k); if (w) { toast(w); return shakeE(z); } if (!z.dataset.y) { z.dataset.y = 1; z.textContent = '确认拆除'; return; } const p = G.yard.pos(k), g = S.raze(k); if (!g) return; bdOff(); G.yard.dust(p[0], p[1], 22, 80, 1.3); snd.thud?.(300); toast(['已拆除', rewardText(g)].filter(Boolean).join('　')); refresh(); G.save?.(); }; const v = $('.mv_', bd); if (v) v.onclick = () => {
       bdOff(); place(k,lv,1);
-    }; if (job) hands(bd, job, re); if (k === 'farm') plantMode(bd, re);
+    }; if (job) hands(bd, job, re, one); if (k === 'farm') plantMode(bd, re);
   };
   const start = (k, i, L) => { const w = S.build(k, i, L); if (w) { toast(w); return false; } snd.build?.(); pv = null; bdOff(); refresh(); return true; };
   // 正在盖的：换工人、加人、撤人

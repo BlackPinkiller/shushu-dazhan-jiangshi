@@ -24,16 +24,11 @@ export class Life {
   workplace(r,role) {
     const S=this.sim, type=workplace[role];
     if (!type) return role==='sick' ? S.quarters(r,S.sick()) : '';
-    const i=S.seated(role).indexOf(r);
-    if(role==='医务室') {
-      let seat=i;
-      for(const k of S.kin(type)) if((seat-=2*S.bLv(k))<0) return k;
-    }
-    return S.workSite(type,i) || '';
+    return role!=='探索队' && S.siteAt(r,role) || S.kin(type)[0] || '';
   }
   // 每隔一轮去取料、送饭或查收物资。工作时和休息时都用同一张小路网。
   delivery(f,r) {
-    const S=this.sim, R=S.running(), job=R[(r?.id||0)%(R.length||1)];
+    const S=this.sim, R=f.role==='工坊' && f.site ? S.runningAt(f.site) : [], job=R[(r?.id||0)%(R.length||1)];
     if (f.role==='工坊' && job) return job.k==='ammo' ? 'ammo' : 'depot';
     if (f.role==='伙房') return this.mood(r,false).meal && S.bLv('table') ? 'table' : (S.bLv('smoke') ? 'smoke' : 'table');
     if (f.role==='探索队') return 'depot';
@@ -50,7 +45,7 @@ export class Life {
       return o;
     }
     if (!rest) switch (f.role) {
-      case '工坊': if (h('shop')) { for (const q of open('shop')) if (S.bLv(q) === 1) { a1(q, -62, 1, 11, 0, 'clean'); a1(q, -14, -13, 0, 0, 'clean'); a1(q, 38, -15, 0, 1, 'knock'); } else f1(q, 7, S.running().some(j=>j.k==='fix') ? ['clean','knock','clean'] : ['knock','clean']); } break;
+      case '工坊': if (h('shop')) { for (const q of open('shop')) if (S.bLv(q) === 1) { a1(q, -62, 1, 11, 0, 'clean'); a1(q, -14, -13, 0, 0, 'clean'); a1(q, 38, -15, 0, 1, 'knock'); } else f1(q, 7, S.runningAt(q).some(j=>j.k==='fix') ? ['clean','knock','clean'] : ['knock','clean']); } break;
       case '探索队': if (h('radio')) fr('radio', 5, ['read','listen','look','clean']); break;
       case '研究所': if (h('lab')) fr('lab', 6, S.cur ? ['read','teach','read','listen'] : ['read','look']); break;
       case '训练场': if (h('board')) { add('board', 10, -3, 0, 0, 'teach', 9); for (const [a, b] of [[-28, 4], [-56, 6], [-84, 3], [-42, -18], [-70, -16]]) add('board', a, b, 10, 0, 'listen'); } break;
