@@ -36,3 +36,4 @@ rig-out/
 !/tools/plan/more.py
 !/tools/plan/as.json
 !/tools/plan/yardbg.webp
+tools/rig-crew.py
