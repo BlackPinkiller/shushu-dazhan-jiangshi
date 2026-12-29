@@ -2,7 +2,7 @@ import { POSTS, MODES } from './outposts.js';
 import { DEVICES } from './defense.js';
 // 工坊页：工作台（正在造的那件、排队、制造人员、品质）、图纸抽屉（武器、弹药）、武器库（一件件挂墙上，能拖给鼠鼠）。盖了好几座就一座一张工作台（12-29 她要的），标题下面的牌子、滚轮左右滑着换，武器库是共用的
 import { bindWorker } from './uistaff.js';
-import { $, $$, el, S, AS, SZ, im, R, NM, ME, face, page, PG, go, cur, pop, toast, hintOff, rc, clamp, tim, num, have, costs, lackOf, lackTx, resBar, PIC, GN, pickRat, unit, lvOf, equip, users, canTw, TWNO, whyNot, NEED, sideJob, bestIt, dragGun, DG, SW, endSwap, back, hooks, fly, shakeE, st, QC, SPN, picOf, bgx, refresh, fitTx, siteName, K } from './uikit.js';
+import { $, $$, el, S, AS, SZ, im, warm, R, NM, ME, face, page, PG, go, cur, pop, toast, hintOff, rc, clamp, tim, num, have, costs, lackOf, lackTx, resBar, PIC, GN, pickRat, unit, lvOf, equip, users, canTw, TWNO, whyNot, NEED, sideJob, bestIt, dragGun, DG, SW, endSwap, back, hooks, fly, shakeE, st, QC, SPN, picOf, bgx, refresh, fitTx, siteName, K } from './uikit.js';
 import { GUN } from './arms.js'; import { SUP } from './support.js'; import { nameOf, clsOf, atOf, jobOf, heavy, CL, QN, workOf, shellGun, lockTx } from './goods.js'; import { snd } from './audio.js'; import { QMAX } from './shop.js'; import { BLD } from './site.js';
 const CAT = [['步枪', ['rifle']], ['冲锋枪、霰弹枪', ['smg', 'shot']], ['轻机枪', ['lmg']], ['狙击枪', ['snip']], ['投掷、喷火', ['gren', 'fire']], ['重机枪', ['hmg']], ['防空', ['aa']], ['火炮', ['mort']], ['支援', ['sup']]], ALL = () => [...Object.keys(GUN), ...Object.keys(SUP)].filter(g => g !== 'c96'), PER = 12;
 export const initShop = () => {
@@ -11,7 +11,7 @@ export const initShop = () => {
   const P = page('shop', `<div class="v0">${bgx('bench')}<div class="on-cloth"></div><div class="who"></div><div class="q4"></div></div><div class="v1">${bgx('rack')}<div class="pgs"></div><nav class="lines"></nav><div class="note"></div></div><div class="shade t"></div><h1 class="ttl">工坊</h1><nav class="sw"><button data-s="0">工作台</button><button data-s="1">武器库</button></nav><nav class="shops" aria-label="工坊"></nav><div class="rs"></div><div class="swb"></div><div class="sheet"><div class="hd"><b>图纸</b><nav class="lines bp-tabs" aria-label="图纸分类"></nav><span class="bp-total">队列 <span class="n"></span></span><button class="lnk">收起</button></div><div class="bps"></div><button class="sa l"><svg viewBox="0 0 34 34"><path d="M21 6 10 17l11 11"/></svg></button><button class="sa r"><svg viewBox="0 0 34 34"><path d="M13 6l11 11-11 11"/></svg></button></div>`);
   const sheet = $('.sheet', P.e), note = $('.note', P.e), res = () => { const k = ['part', 'wood', 'fuel', 'build', 'ammo', 'shell'].map(k => k + have(k)).join() + '/' + S.deviceStock.log + '/' + S.deviceStock.drum; if (res.k !== k) { res.k = k; $('.rs', P.e).innerHTML = resBar(['part', 'wood', ...(S.hasSk('drum') ? ['fuel'] : []), ...(S.res.build >= 1 ? ['build'] : []), 'ammo', 'shell']); if (sheet.classList.contains('on')) bpUpdate(); } }, shut = () => sheet.classList.remove('on'); pop(sheet, shut, t => t.closest('.qt.add')); pop(note, () => note.classList.remove('on'), t => t.closest('.peg'));
   const bx = $('.bps', P.e), sa = () => { const m = bx.scrollWidth - bx.clientWidth; $('.sa.l', P.e).classList.toggle('on', bx.scrollLeft > 8); $('.sa.r', P.e).classList.toggle('on', bx.scrollLeft < m - 8); }; bx.onscroll = sa; bx.onwheel = e => { e.preventDefault(); bx.scrollLeft += (e.deltaY || e.deltaX) * 1.4; }; $$('.sa', P.e).forEach((b, i) => b.onclick = () => bx.scrollBy({ left: i ? 820 : -820, behavior: 'smooth' }));
-  const drop = async (html, from) => { const id = J().at(-1).id; res(); hintOff(); que(); bpUpdate(); if (J()[0].id === id) return cloth(); const q = $(`.qt[data-j="${id}"]`, P.e); if (!q) return; const t = rc($('img', q)); q.style.opacity = 0; await fly(html, from, t, 420); q.style.opacity = ''; };
+  const drop = async (html, from) => { const jobs = J(), id = jobs[jobs.length - 1].id; res(); hintOff(); que(); bpUpdate(); if (J()[0].id === id) return cloth(); const q = $(`.qt[data-j="${id}"]`, P.e); if (!q) return; const t = rc($('img', q)); q.style.opacity = 0; await fly(html, from, t, 420); q.style.opacity = ''; };
   // 弹药、炮弹各一张卡排在最前面，再是坏了的枪、能造的枪。有了炮才有炮弹那张
   const amT = k => { const v = S.needAmmo()[k], n = v > 0 ? S.res[k] / v : 0; return `txt:${GN[k]}|数量：${num(S.batch(k, at()).n)}|库存：${num(have(k))}${v > 0 ? `|可用：${n < 1 ? '不足 1 夜' : n > 99 ? '99 夜以上' : `约 ${Math.floor(n)} 夜`}` : ''}`; }, amL = k => !!lackOf({ part: S.batch(k, at()).part });
   const amC = () => ['ammo', 'shell'].filter(k => k === 'ammo' || S.res.shell >= 1 || S.inv.some(q => shellGun(q.g))).map(k => { const B = S.batch(k, at()); return `<button class="bp amc ${amL(k) ? 'lack' : ''}" data-am="${k}" data-t="${amT(k)}">${im(PIC[k], 'l')}<b>${GN[k]}</b><small>库存 <span class="n">${num(have(k))}</span></small><i>×${num(B.n)}</i><div class="c">${costs({ part: B.part }).replace(/ data-t="[^"]*"/g, '')}<em>${tim(B.work / pw())}</em></div></button>`; }).join('');
@@ -79,6 +79,12 @@ export const initShop = () => {
     }
   };
   const tabs = [['全部'], ['弹药'], ['维修'], ['城防'], ...CAT];
+  // 鼠标刚移到添加按钮时就能确定抽屉可能展示的图，不必等到重建卡片。
+  P.prepareSheet = () => {
+    const group = tabs[tab]?.[1];
+    const known = ALL().filter(g => S.know(g) && (!group || group.includes(clsOf(g))));
+    known.sort((a, b) => atOf(b) - atOf(a)).slice(0, 8).forEach(g => warm('b_' + g));
+  };
   const labels = $('.bp-tabs', sheet);
   labels.innerHTML = tabs.map(([n], i) => `<button data-i="${i}">${n}</button>`).join('');
   let tab = 0;
@@ -123,6 +129,8 @@ export const initShop = () => {
       b.setAttribute('aria-pressed', i === tab);
     }
     const L = all.filter(g => !tab || tabs[tab][1]?.includes(clsOf(g))).sort((a, b) => !!S.makeWhy(a, at()) - !!S.makeWhy(b, at()) || atOf(b) - atOf(a));
+    // 抽屉能横滚，手机只主动解码第一屏，后续卡片沿用已读好的地址。
+    L.slice(0, 8).forEach(g => warm('b_' + g));
     const FX_ = (!tab || tab === 2 ? fix : []).map(q => { const c = { part: S.fixCost(q, at()) }; return `<button class="bp fix_ ${lackOf(c) ? 'lack' : ''}" data-u="${q.u}" data-t="it:${q.u}">${im(picOf(q.g), 'l')}<b>${nameOf(q.g)}</b><small>${CL[clsOf(q.g)].n}　耐久 <span class="n">${Math.round(q.hp)}%</span></small><i>维修</i><div class="c">${costs(c).replace(/ data-t="[^"]*"/g, '')}<em>${tim(S.fixWork(q, at()) / pw())}</em></div></button>`; }).join('');        // 坏了的枪排在最前面，点一下就修
     bx.innerHTML = (tab < 2 ? amC() : '') + (!tab || tab === 3 ? defenseCards() : '') + (tab===tabs.length-1 || tab===1 || !tab ? packCards(packs) : '') + FX_ + L.map(g => { const c = S.costOf(g, at()), w = S.makeWhy(g, at()); return `<button class="bp ${w ? 'lk_' : lackOf(c) ? 'lack' : ''}" data-g="${g}" data-t="gun:${g},0">${im('b_' + g, 'l')}<b>${nameOf(g)}</b><small>${CL[clsOf(g)].n}　已拥有 ${S.ownN(g)}</small><div class="c">${w ? `<span class="no">${w}</span>` : costs(c).replace(/ data-t="[^"]*"/g, '')}<em>${tim(workOf(g) / pw())}</em></div></button>`; }).join('');
     bindDevices(); bindPacks();

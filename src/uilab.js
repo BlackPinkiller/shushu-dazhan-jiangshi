@@ -5,7 +5,7 @@ import { engineIcon } from './uirelays.js';
 import { DEVICES, PLANS } from './defense.js';
 // 研究页：绘图桌上一张张蓝图，一条线一张长卷，八件一页，左右滑着看；枪画完了才研究它自己的特殊弹药。图纸要去哪儿找，也画在蓝图上
 import { bindWorker } from './uistaff.js';
-import { $, $$, el, S, SZ, im, face, page, PG, go, cur, pop, toast, hintOff, rc, clamp, tim, pmTx, num, row, tipOf, lvOf, hooks, fly, shakeE, bgx } from './uikit.js';
+import { $, $$, el, S, SZ, im, warm, face, page, PG, go, cur, pop, toast, hintOff, rc, clamp, tim, pmTx, num, row, tipOf, lvOf, hooks, fly, shakeE, bgx } from './uikit.js';
 import { GUN } from './arms.js'; import { nameOf, atOf, clsOf, RL, lineOf, CL, lockTx } from './goods.js'; import { LAB, HIGH } from './lab.js'; import { PLACE } from './scout.js'; import { amSvg, amShort } from './uiam.js'; import { snd } from './audio.js';
 const PER = 8;
 export const initLab = () => {
@@ -16,6 +16,19 @@ export const initLab = () => {
   // 一张蓝图画完两种器械。改型从第二项分出，末级投放架与改型互不影响。
   PAGES.splice(first(defense), Infinity, {q:defense, i:0, off:0, G:Object.keys(PLANS)});
   let now = 0, box = null, sig = '', tm;
+  // 首次进入可能直接跳到正在研究的那页，翻页只需提前解码目标页。
+  const prepare = w => PAGES[w]?.G.forEach(g => warm('b_' + g));
+  P.prepare = () => {
+    const q = keyL(S.cur);
+    prepare(!P.seen && q >= 0 ? PAGES.findIndex(p => p.q === q && p.G.includes(q >= defense ? S.cur : S.labOf(S.cur)[0])) : now);
+  };
+  const anticipate = e => {
+    const b = e.target.closest('button');
+    if (b?.matches('.lines [data-i]')) prepare(pageAt(+b.dataset.i));
+    if (b?.matches('.pgd [data-d]')) prepare(now + +b.dataset.d);
+  };
+  P.e.addEventListener('pointerover', anticipate);
+  P.e.addEventListener('pointerdown', anticipate);
   // 每只鼠各自的加成：研究专精打底，别的专精对上了再加
   const DESK = () => S.seated('研究所'), plus = v => (v < 0 ? '−' : '+') + Math.abs(Math.round(v)) + '%', sci = () => { const D = S.staff('研究所'), n = D.filter(r => !r.sci), sc = D.filter(r => r.sci), cap = S.seatCap('研究所'), free = S.rats.filter(r => r.sci && r.at !== '研究所' && S.busyAt(r) !== '研究所' && !r.out && !r.hurt), one = r => `<button class="rc ${r.sci ? 'big' : ''}" data-i="${r.id}" data-t="rat:${r.id}" data-s="l">${im('c_pin', 'pn')}${face(r.id)}<div class="hd3"><b>${r.n}</b><small>${r.sci ? '科学家' : '研究员'}</small></div><strong class="n">${plus((S.labOne(r) - 1) * 100)}</strong><ul>${S.labParts(r).filter(a => a[1]).map(([n, v]) => `<li>${n}<span class="n">${plus(v)}</span></li>`).join('')}</ul></button>`;
     $('.sci', P.e).innerHTML = `<h4 data-t="txt:研究速度|每名研究员：100% + 加成${sc.some(r=>r.at==='研究所') ? '|科学家在场：+30%' : ''}${S.phase === 'night' && S.topFx('研究所', 'night') ? '|夜读：+15%' : ''}${S.cur && S.matchOn(S.labOf(S.cur)[0]) ? '|对口：+25%' : ''}${S.mealK > 1 ? `|${S.phase === 'night' ? '夜宵' : '庆功宴'}：+${Math.round(S.mealK * 100 - 100)}%` : ''}" data-s="l">研究速度<b class="n">${Math.round(S.labSpd * 100)}%</b></h4>${sc.map(one).join('')}${n.map(one).join('')}${D.length < cap ? `<button class="rc emp" data-t="txt:研究员空位|适合：研究、工匠专精" data-s="l"><i>+</i><b>研究员</b></button>` : ''}${!sc.length ? `<button class="rc big ${free.length ? 'emp2' : ''}" data-sc="1" data-t="txt:科学家|探索时有概率救回|研究速度：+150%|可研究高级项目" data-s="l">${im('c_pin', 'pn')}<span class="fc lk">${im('c_lock')}</span><div class="hd3"><b>科学家</b><small>${free.length ? '可安排' : '暂无'}</small></div><strong class="n">+150%</strong></button>` : ''}`;
@@ -158,6 +171,7 @@ export const initLab = () => {
     };
   };
   const draw = (e, w) => {
+    prepare(w);
     if(PAGES[w].q===support){sig=sigOf();return drawSupport(e,PAGES[w].i)}
     if (PAGES[w].q === defense) { sig = sigOf(); return drawDefense(e); }
      const { q, G, off, i: pi } = PAGES[w], l = LN[q], ak = S.cur, mine = keyL(ak) === q, all = atL(q), at = clamp(all - off, -1, G.length), L = G.map((g, i) => pos(i)), key = at >= 0 && at < G.length ? G[at] : null, c = key ? L[at] : null, inPg = mine && G.includes(S.labOf(ak)[0]), am = mine && S.labOf(ak)[1]; sig = sigOf(); let d = '';
