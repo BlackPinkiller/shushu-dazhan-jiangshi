@@ -84,7 +84,7 @@ def main():
     # 前头的草、镇子、墙
     F = ld('fore'); h, w = F.shape[:2]; bx = BOX['fore']; k = w / (bx[2] - bx[0]); gx, gy = np.meshgrid(bx[0] + np.arange(w) / k, bx[3] - np.arange(h) / k); F[..., 3] *= np.clip((gx - .4737 * np.minimum(gy, 0) - 6) / 8, 0, 1); put('fore', bleed(sharp(grade(F[..., :3], .7, 1.1, .72), F[..., 3]), F[..., 3]), F[..., 3], 82)
     for w in CAMP: town(w)
-    walltop()
+    walltop(); wallkit()
     T = ld('wall_face'); z = ld('wall_face_z'); put('wall_face', bleed(sharp(grade(T[..., :3], .86, 1.12, 1.0), T[..., 3], .7), T[..., 3]), T[..., 3], 88); normal('wall_face_n', 'wall_face_n', z=np.where(z[..., 3] > .3, z[..., 0] / np.maximum(z[..., 3], .3), 1.))
     json.dump(J, open(f'{OUT}/scene.json', 'w'), separators=(',', ':')); print('一共', sum(os.path.getsize(f'{OUT}/{f}') for f in os.listdir(OUT)) // 1024, 'KB')
 # ---------- 光影层 ----------（shade.py 渲的 *_s：红 有遮挡的太阳，绿 没遮挡的，蓝 角落）出来的图：红 太阳照不到多少，绿 角落多暗。游戏里叠在原来的画上，原来的画不动
@@ -125,6 +125,26 @@ def masks():
         o[y:y + h, x:x + w, 0] = np.clip(1.15 - u[9:] * 1.1, 0, 1) * .95
     Image.fromarray((rs(o, T.shape[1] // 2, T.shape[0] // 2, Image.BILINEAR) * 255).clip(0, 255).astype(np.uint8)).save(f'{A}/farm_m.webp', quality=80, method=5); print('farm_m')
 def walltop(): T = ld('wall_top'); put('wall_top', bleed(sharp(grade(T[..., :3], .86, 1.12, .98), T[..., 3], .7), T[..., 3]), T[..., 3], 88); normal('wall_top_n', 'wall_top_n'); e = ld('wall_top_e'); put('wall_top_e', e[..., :3] * e[..., 3:], None, 84)
+def wallkit(K=2.4, W_=1024):
+    """墙头工位的零件（wall3.py parts、shade.py parts 渲的 wp_*）拼成一张：walltop 是颜色，影子落在地上的那一圈是带透明度的黑；_n 朝向、_m 积雪带着轮廓，_s 光影不带。游戏里 src/walltop.js 照坐标贴到空墙头上"""
+    import re
+    fs = sorted({m[1] for m in (re.match(r'(wp_\w+)_1\.npy$', f) for f in os.listdir(RAW)) if m}); box = json.load(open(f'{RAW}/wp.json')); C, N, M, S, J = [], [], [], [], {}
+    for f in fs:
+        F, a = ld(f + '_1'), ld(f + '_a')[..., 3]; g = grade(F[..., :3], .86, 1.12, .98); h, w = a.shape; fl = np.median(g[(a < .01) & (F[..., 3] > .99)][-400:], 0) if ((a < .01) & (F[..., 3] > .99)).any() else np.ones(3); free = (a < .01).astype(np.float32); lum = nd.gaussian_filter((g / fl).mean(-1) * free, 1.2) / (nd.gaussian_filter(free, 1.2) + 1e-3); ii = nd.distance_transform_edt(free < .5, return_distances=False, return_indices=True); lum = lum[tuple(ii)]; q = np.clip((.965 - lum) * 1.06, 0, .8)        # 轮廓那一圈半透明的地方也要压上影子，不然露一道白边
+        b = box[f[3:-1]]; sy = b[3] - (np.arange(h)[:, None] + .5) / K; sx = b[0] + (np.arange(w)[None] + .5) / K; gx = sx - sy * 90 / 190; q = q * np.clip((gx + 299) / 3, 0, 1) * np.clip(-gx / 2, 0, 1)        # 影子不落到墙外头
+        ys, xs = np.nonzero(a > .02); bx = np.array([xs.min() - 14, ys.min() - 14, xs.max() + 15, ys.max() + 15]); x0, y0 = max(0, bx[0] // 2 * 2), max(0, bx[1] // 2 * 2); x1, y1 = min(w // 2 * 2, (bx[2] + 1) // 2 * 2), min(h // 2 * 2, (bx[3] + 1) // 2 * 2); ex, ey = np.meshgrid(np.arange(w), np.arange(h)); q = q * np.clip(np.minimum(np.minimum(ex - x0, x1 - 1 - ex), np.minimum(ey - y0, y1 - 1 - ey)) / 6, 0, 1); al = a + (1 - a) * q
+        c = bleed(sharp(g, a, .7), a) * (a / np.maximum(al, 1e-4))[..., None]; n = ld(f + '_n'); m = ld(f + '_m'); s = dark(f + '_1'); half = lambda i: i[y0 // 2:y1 // 2, x0 // 2:x1 // 2]
+        C.append(np.dstack([c, al])[y0:y1, x0:x1]); an = n[..., 3]; v = n[..., :3] * 2 - 1; ww = nd.gaussian_filter(an, 9) + 1e-3; md = np.dstack([nd.gaussian_filter(v[..., i] * an, 9) / ww for i in range(2)]); d = np.clip(v[..., :2] - md * .82, -1, 1); N.append(half(np.dstack([bleed(np.dstack([d * .5 + .5, np.ones_like(an)]), an), an]))); M.append(half(np.dstack([bleed(m[..., :3], m[..., 3]), m[..., 3]]))); S.append(half(np.dstack([s, np.zeros(s.shape[:2])])))
+        J[f[3:]] = [0, 0, int(x1 - x0), int(y1 - y0), round(float(-b[0] * K - x0), 1), round(float(b[3] * K - y0), 1)]
+    x = y = row = 0; at = {}
+    for i in sorted(range(len(fs)), key=lambda i: -C[i].shape[0]):
+        h, w = C[i].shape[:2]
+        if x + w > W_: x = 0; y += row + 2; row = 0
+        at[i] = (x, y); x += w + 2; row = max(row, h)
+    H = y + row
+    def sheet(L, k): o = np.zeros((H // k, W_ // k, L[0].shape[2]), np.float32); [o.__setitem__((slice(at[i][1] // k, at[i][1] // k + q.shape[0]), slice(at[i][0] // k, at[i][0] // k + q.shape[1])), q) for i, q in enumerate(L)]; return o
+    for i, f in enumerate(fs): J[f[3:]][:2] = at[i]
+    c, n, m, s = sheet(C, 1), sheet(N, 2), sheet(M, 2), sheet(S, 2); put('walltop', c[..., :3], c[..., 3], 88); put('walltop_n', n[..., :3], n[..., 3], 80); put('walltop_m', m[..., :3], m[..., 3], 78); put('walltop_s', s, None, 86); json.dump({'k': K, 'f': J}, open(f'{OUT}/walltop.json', 'w'), separators=(',', ':')); print(len(fs), '件', W_, H)
 def lane(K=2.4): # 小路：life.py 的 lane 一张大图裁成十六个朝向、各三块木板，和四块边上化开的土。返回 {名: (原图, 遮罩, 范围)}
     T, M = ld('life_lane'), ld('life_lane_m'); H = T.shape[0]; o = {}; C, R_ = 34, 26
     for v in range(3):
@@ -156,7 +176,7 @@ def small(out, NS, B, K=2.4, more={}): # 后院的小件：各裁掉空的，拼
         e, B = (more[n][1], more[n][2]) if n in more else (ld(F_[n] + '_m'), B0); e = bleed(e[..., :3], e[..., 3]); x0, y0 = round((-B[0] * K - r[4]) / 2), round((B[3] * K - r[5]) / 2); h, w = r[3] // 2, r[2] // 2; e = e[y0:y0 + h, x0:x0 + w]; q[r[1] // 2:r[1] // 2 + e.shape[0], r[0] // 2:r[0] // 2 + e.shape[1]] = e
     Image.fromarray((np.clip(q, 0, 1) * 255 + .5).astype(np.uint8)).save(p + '_m.webp', quality=80, method=5)
 import sys
-if sys.argv[1:] == ['top']: walltop()  # 只切墙头
+if sys.argv[1:] == ['top']: walltop(); shade('top'); m = ld('wall_top_m'); put('wall_top_m', bleed(m[..., :3], m[..., 3]), None, 78); wallkit()  # 只切墙头和工位的零件
 elif sys.argv[1:2] == ['camp']: J = json.load(open(f'{OUT}/scene.json')); J['box'].pop('town', 0); J['box'].update(camp=list(BOX['camp']), yard=list(BOX['yard']), west=list(BOX['west'])); [(town(w), os.path.exists(f'{RAW}/{w}_s.npy') and shade(w)) for w in sys.argv[2:] or CAMP]; json.dump(J, open(f'{OUT}/scene.json', 'w'), separators=(',', ':'))  # 只切营地四步和后院
 elif sys.argv[1:] == ['mask']: masks()  # 只切换季、积雪的遮罩（城外、城墙、菜）
 elif sys.argv[1:] == ['med']: small('med', {f'med{i}': f'med{i}' for i in range(4)}, (-216, -72, 268, 200))  # 医务室四级

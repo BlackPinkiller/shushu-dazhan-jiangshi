@@ -7,6 +7,7 @@ const recent = [];
 const available = r => r && !r.hurt && !r.out && !r.rt;
 const safe = ([x,y]) => x>145-OX && x<1455+OX && y>(x<415 ? 300 : 208)-OY && y<755+OY;
 // 跨场景按地图方向，同场景按镜头投影。只有气泡能完整放下时才跟随头顶。
+// 头顶放不下、说话的在另一边：剧情照样从画面边上递过来，闲聊和道别不递（12-30 她要的），道别等看得见那只了再说
 function locate(r) {
   const returning = G.scene.sq.find(m=>!m.out && m.id===r.id);
   if (returning) {
@@ -52,11 +53,11 @@ function hide() {
 export const Talk = {
   relay(text,wall=false) {
     const crew=S.rats.filter(available);
-    const pick=wall?crew.find(r=>S.onWall(r)):crew.find(r=>r.at==='研究所')||crew.find(r=>r.at==='工坊');
-    const r=pick||crew[0];
+    const pick=wall?crew.find(r=>S.onWall(r) && locate(r).point):crew.find(r=>r.at==='研究所')||crew.find(r=>r.at==='工坊');
+    const r=pick||!wall&&crew[0];
     if(!r)return;
     const lines=text.split('\n').map((v,i)=>({id:(i&&crew.find(q=>q!==r)||r).id,text:v}));
-    current={lines,battle:wall};
+    current={lines,battle:wall,ambient:wall};        // 墙上喊的一嗓子，不在城墙这边就不用听见
   },
   chapter(stage) {
     pending = stage;
@@ -93,7 +94,7 @@ export const Talk = {
       pending = null;
     }
     if (!current) {
-      const leaving=S.guests.find(r=>r.stay===1 && !r.saidBye);
+      const leaving=S.guests.find(r=>r.stay===1 && !r.saidBye && locate(r).point);
       if (leaving) {
         const text = leaving.core ? '明早得上路啦。下回见，点点。' : leaving.tr.includes('glut') ? '明早就走了。能再来碗汤吗？' : '谢啦，借我烤了几晚火。明早我就走。';
         current={lines:[{id:leaving.id,text}],farewell:true};
@@ -106,7 +107,8 @@ export const Talk = {
       if (!current) return;
     }
     const line = current.lines[0], r = R(line.id);
-    if (!available(r) || current.farewell && !S.visitor(line.id) || current.battle && !S.alive) {
+    const {point:p,right} = available(r) ? locate(r) : {};
+    if (!available(r) || !p && (current.ambient || current.farewell) || current.farewell && !S.visitor(line.id) || current.battle && !S.alive) {
       current = null;
       hide();
       return;
@@ -121,7 +123,6 @@ export const Talk = {
       box.getAnimations().forEach(a=>a.cancel());
       box.animate([{opacity:0},{opacity:1}],{duration:185});
     }
-    const {point:p,right} = locate(r);
     box.hidden = false;
     box.classList.toggle('relay',!p);
     box.classList.toggle('right',!p && right);

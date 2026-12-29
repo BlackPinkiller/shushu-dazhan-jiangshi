@@ -10,9 +10,9 @@ export const SEAT = {
   探索队: ['小队', '侦察', 'i_comp', '队伍侦察', '编入探索小队，跟队出发'], 林地: ['后勤', '伐木', 'i_wood', '木料产量', '砍树、锯木板'], 工坊: ['后勤', '工匠', 'i_vise', '生产速度', '制造武器、弹药，维修重武器'], 工地: ['后勤', '工匠', 'i_hammer', '建造速度', '建造、升级营地建筑'], 研究所: ['后勤', '研究', 'i_roll', '研究速度', '研究新图纸'],
   训练场: ['后勤', '步兵', 's_board', '经验', '带其他鼠鼠训练'], 菜地: ['后勤', '种植', 'f_carrot', '收成', '种植、收割'], 伙房: ['后勤', '烹饪', 'f_d_carrot', '备餐速度', '做菜、储存成菜、分餐'], 医务室: ['后勤', '医疗', 'i_med', '恢复速度', '治疗伤员'], 据点: ['后勤', '侦察', 'i_barrow', '物资产量', '驻守林场据点，运回木料、零件、建材。小队路程 −1 夜'], 休息: ['后勤', '', 's_beds', '', '精力恢复最快'] };
 // 墙有几级，各排能站几只
-const CAPW = { 前排: [2, 3, 4, 5, 6, 7, 7, 8, 9, 10, 11, 12, 12], 机枪位: [1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 4], 后排: [0, 0, 1, 1, 2, 2, 3, 3, 3, 4, 4, 5, 5], 防空位: [0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 5, 6, 6] };
+export const CAPW = { 前排: [2, 3, 4, 5, 6, 7, 7, 8, 9, 10, 11, 12, 12], 机枪位: [1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 4], 后排: [0, 0, 1, 1, 2, 2, 3, 3, 3, 4, 4, 5, 5], 防空位: [0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 5, 6, 6] };
 // 墙上的位置先开哪几个。前排空出来的四个架重机枪；哨塔那两个给狙击手
-const ORD = { 机枪位: [8, 4, 12, 1], 防空位: [17, 18, 16, 19, 15, 14], 后排: [23, 22, 24, 21, 20], 前排: [6, 10, 2, 9, 5, 13, 0, 11, 3, 7], 塔: [25, 26] };
+export const ORD = { 机枪位: [8, 4, 12, 1], 防空位: [17, 18, 16, 19, 15, 14], 后排: [23, 22, 24, 21, 20], 前排: [6, 10, 2, 9, 5, 13, 0, 11, 3, 7], 塔: [25, 26] };
 export const LSLOT = new Set([...ORD.前排, ...ORD.塔]);        // 拿轻武器的位置，会自己挪
 export const SP = Object.fromEntries(Object.entries(CL).map(([k, c]) => [k, c.job]));
 // 干满几个小时升到几级
@@ -233,7 +233,7 @@ export const Rats = {
   sync() {
     for (const r of this.rats) if (!r.hurt && !r.out) this.dropHeavy(r);
     const S = this.slots, was = S.map(s => [s.du && !s.tmp ? null : s.r, s.lds[0]]), use = new Set(); for (const s of S) { s.r = null; s.du = s.tmp = s.hlp = 0; s.lds[0] = s.lds[1] = null; }
-    for (const k of ['机枪位', '防空位', '后排', '前排']) { const cap = this.seatCap(k), L = this.seated(k).filter(r => !r.out).slice(0, cap), O = ORD[k], put = (r, i) => { r.si = i; use.add(i); S[i].r = r; };
+    for (const k of ['机枪位', '防空位', '后排', '前排']) { const cap = this.seatCap(k), L = this.seated(k).filter(r => !r.out).slice(0, cap), O = ORD[k].slice(0, cap), put = (r, i) => { r.si = i; use.add(i); S[i].r = r; };
       if (k === '前排' && this.wall >= 4) for (const r of L) if (clsOf(this.gid(r)) === 'snip') { const i = ORD.塔.find(i => !use.has(i)); if (i !== undefined) put(r, i); }
       const N = L.filter(r => S[r.si]?.r !== r || !use.has(r.si)); for (const r of N) if (O.includes(r.si) && !use.has(r.si)) put(r, r.si); for (const r of N) if (!(S[r.si]?.r === r)) { const i = O.find(i => !use.has(i)); if (i !== undefined) put(r, i); } }
     if (this.bLv('shop')) this.siteMap('工坊'); this.twoGuns(S); this.manGun(S); this.musMan(S);

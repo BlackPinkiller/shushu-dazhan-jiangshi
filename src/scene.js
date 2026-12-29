@@ -19,6 +19,7 @@ export class Scene {
   }
   step(dt, sim, view, fx) {
     if (this.was && (this.was.k += dt / 1.5) >= 1) { this.was.del(); this.was = null; }
+    if (this.wasTop && (this.wasTop.k += dt / 1.1) >= 1) { this.wasTop.del(); this.wasTop = null; }
     const ph = sim.phase, now = pace(sim.night + (ph === 'night' ? clamp(sim.pt / sim.plan.T) : ph === 'dawn' ? 1 : 0)) - 1; if (ph !== 'lost') sim.prog = Math.max(sim.prog || 0, now); const tp = sim.prog || 0;
     if (this.first) { this.p = tp; this.first = false; this.blown = tp > (this.m.fall.bridge ?? 99); } else this.p += clamp(tp - this.p, 0, dt * .25); this.drift += dt;
     const right = view.right;
@@ -119,7 +120,7 @@ export class Scene {
   // 小营地升级（was：换下来的那套图，k 融到几成）：新图叠在旧图上慢慢显出来，影子和灯先暗下去再亮起来
   half(n, q) { const w = n === 'camp' && this.was; return w ? [w.k < .5 ? w.t[q] : this.T[n + q], Math.abs(1 - 2 * w.k)] : [this.T[n + q], 1]; }
   town(C, fogc, ground) { const R = this.R; for (const n of this.grounds(C)) { const w = n === 'camp' && this.was; if (w) { R.spr(...this.tb(n), 0, .94, .94, .96); R.flush(w.t[''], C, fogc, w.t._n); } R.spr(...this.tb(n), 0, .94, .94, .96, w ? w.k : 1); R.flush(this.T[n], C, fogc, this.T[n + '_n']); const [s, v] = this.half(n, '_s'); R.spr(...this.tb(n), 0, ...this.sw.map(q => q * v), 0); R.flush(s, C, fogc); if (n === 'yard') ground(this.sw); } }
-  wall(C, fogc, H) { const R = this.R, S = R.spr, U = [0, 0, 1, 1]; S(U, ...this.box('wall_face')); R.flush(this.T.wall_face, C, fogc, this.T.wall_face_n, H); S(U, ...this.box('wall_face'), 0, ...this.sw, 0); R.flush(this.T.wall_face_s, C, fogc, this.T.wall_face_n, H); S(U, ...this.box('wall_top', H)); R.flush(this.T.wall_top, C, fogc, this.T.wall_top_n); S(U, ...this.box('wall_top', H), 0, ...this.sw, 0); R.flush(this.T.wall_top_s, C, fogc); }
+  wall(C, fogc, H) { const R = this.R, S = R.spr, U = [0, 0, 1, 1]; S(U, ...this.box('wall_face')); R.flush(this.T.wall_face, C, fogc, this.T.wall_face_n, H); S(U, ...this.box('wall_face'), 0, ...this.sw, 0); R.flush(this.T.wall_face_s, C, fogc, this.T.wall_face_n, H); const b = this.box('wall_top', H), w = this.wasTop, v = w ? Math.abs(1 - 2 * w.k) : 1; S(U, ...b); if (w) { R.flush(w.t.wall_top, C, fogc, w.t.wall_top_n); S(U, ...b, 0, 1, 1, 1, w.k); } R.flush(this.T.wall_top, C, fogc, this.T.wall_top_n); S(U, ...b, 0, ...this.sw.map(q => q * v), 0); R.flush(w && w.k < .5 ? w.t.wall_top_s : this.T.wall_top_s, C, fogc); }
   // 自己发光的：窗户、火
   glow(C, fogc, H, nl, X, tZ, time) {
     const R = this.R, S = R.spr, T = this.T, U = [0, 0, 1, 1];

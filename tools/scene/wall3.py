@@ -1,5 +1,6 @@
-"""三排的墙头：前排十四个射击口，中排垫高的炮台（六门防空炮），后排五个迫击炮坑，小屋和发电机挪到最底下。墙面、瞭望塔、零碎都用 wall.py 的。
-T=1.2 OUT=出图夹 sh run.sh wall3.py top3"""
+"""墙头。top3：空墙头，小屋、发电机、瞭望塔、零碎都在，没有工位。parts：工位的零件，一样渲一两个样子，游戏里照城墙几级一件件摆上去（src/walltop.js）：
+炮坑 pit、炮台板 deck、炮位之间的弹药箱 amm、上炮台的台阶 step、射击口里的矮麻袋 gap、口子之间的麻袋垛 col、还没开射击口的护栏 rail。
+T=1.2 OUT=出图夹 sh run.sh wall3.py top3 parts；渲完 python compile.py top"""
 import os, sys
 SRC = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'wall.py'), encoding='utf8').read(); exec(SRC[:SRC.rindex("if '--' in sys.argv")])
 WD = 300; SH = WD - 152; FZ = [-1.24 + .16 * i for i in range(14)]; MZ = [-1.02, -.65, -.28, .09, .46, .83]; BZ = [-1.08, -.62, -.16, .30, .76]; POST = [z * 230 for z in FZ]; DECK = 21; CAB = 108
@@ -8,32 +9,47 @@ def swap(s, L):
     return s
 T0 = SRC[SRC.index('def top():'):SRC.index("if '--' in sys.argv")]; q = f'{-SH}'
 T0 = swap(T0, [('def top():', 'def top3():'), ('for i in range(3)]; y += q', 'for i in range(6)]; y += q'), ("(-136, 40, 44, 52, 'wd'), (-138, 142, 46, 46, 'wd')", "(-290, 40, 60, 60, 'wd'), (-286, 142, 60, 56, 'wd'), (-240, -30, 52, 70, 'st'), (-236, 90, 50, 60, 'wd')"), ("(-140, -70, 60, 44, 'wd')", "(-290, -80, 60, 54, 'wd')"),
-    ('if y > -66 and not done', 'if y > POST[0] - 26 and not done'), ('(-5 + R(-1, 1), g0 + (i - .5) * 17 + R(-1, 1), 4 + R(-.2, .2)), R(-.1, .1)) for i in (0, 1)]', '(-5 + R(-1, 1), g0 + (i - .5) * 15 + R(-1, 1), 4 + R(-.2, .2)), R(-.1, .1), .9) for i in (0, 1)]'),
-    ('[POST[0] - 27.6] + [g0 + 27.6 for g0 in POST]: [bag(G[\'bag\'], (-5 + R(-1, 1), q + R(-1, 1), 4 + 6.2 * j), R(-.14, .14)) for j in range(4)]; [bag(G[\'bag\'], (-14, q + R(-2, 2), 4 + 6.2 * j), 1.57 + R(-.2, .2)) for j in range(2)]', "[POST[0] - 18.4] + [g0 + 18.4 for g0 in POST]: [bag(G['bag'], (-5 + R(-1, 1), q + R(-1, 1), 4 + 6.2 * j), 1.57 + R(-.2, .2), .86) for j in range(3)]"),
+    ('if y > -66 and not done', 'if y > POST[0] - 26 and not done'), ('for g0 in POST: [bag', 'for g0 in []: [bag'), ('(-5 + R(-1, 1), g0 + (i - .5) * 17 + R(-1, 1), 4 + R(-.2, .2)), R(-.1, .1)) for i in (0, 1)]', '(-5 + R(-1, 1), g0 + (i - .5) * 15 + R(-1, 1), 4 + R(-.2, .2)), R(-.1, .1), .9) for i in (0, 1)]'),
+    ('for q in [POST[0] - 27.6] + [g0 + 27.6 for g0 in POST]: [bag(G[\'bag\'], (-5 + R(-1, 1), q + R(-1, 1), 4 + 6.2 * j), R(-.14, .14)) for j in range(4)]; [bag(G[\'bag\'], (-14, q + R(-2, 2), 4 + 6.2 * j), 1.57 + R(-.2, .2)) for j in range(2)]', "if 0: pass"),
     ('y = POST[-1] + 37; continue', 'y = POST[-1] + 27; continue'), ('max(12, POST[0] - 37 - y)', 'max(12, POST[0] - 27 - y)'), ('y + w > POST[0] - 39', 'y + w > POST[0] - 29'),
     ('((-139, 14, 0)', '((-292, 14, 0)'), ('((-139, 14, 9.8)', '((-292, 14, 9.8)'), ('((-139, 122, 0)', '((-292, 122, 0)'), ('((-138, 208, 0)', '((-290, 208, 0)'), ('((-137, 208, 9.8)', '((-289, 208, 9.8)'), ('((-138, 226, 0)', '((-290, 226, 0)'),
-    ("(-136, -50, '#7a3b2c')", "(-288, -50, '#7a3b2c')"), ("(-124, 232, '#4a5f68')", "(-286, -374, '#4a5f68')"), ("(-136, -28, '#8a7340')", "(-288, -28, '#8a7340')"), ("(-22, -146, '#5d6a4c')", "(-264, -352, '#5d6a4c')"), ("(-24, -128, '#7a3b2c')", "(-288, -396, '#7a3b2c')"), ('for x, y in ((-134, -118), (-26, -190))', 'for x, y in ((-286, -346), (-262, -400))'), ('R(-142, -122), R(-95, -70)', 'R(-294, -274), R(-326, -308)'), ('(-120, -196, 52), 8)', '(-139, -347, 52), 17)'), ("place(G, '墙头', M)", "deck(G); cab(G); place(G, '墙头', M)"),
+    ("(-136, -50, '#7a3b2c')", "(-288, -50, '#7a3b2c')"), ("(-124, 232, '#4a5f68')", "(-286, -374, '#4a5f68')"), ("(-136, -28, '#8a7340')", "(-288, -28, '#8a7340')"), ("(-22, -146, '#5d6a4c')", "(-264, -352, '#5d6a4c')"), ("(-24, -128, '#7a3b2c')", "(-288, -396, '#7a3b2c')"), ('for x, y in ((-134, -118), (-26, -190))', 'for x, y in ((-286, -346), (-262, -400))'), ('R(-142, -122), R(-95, -70)', 'R(-294, -274), R(-326, -308)'), ('(-120, -196, 52), 8)', '(-WD + 1, -178, 33), 8); lights(G, (-WD + 1, -178, 33), (-WD + 1, -312, 33), 7); lights(G, (-WD + 1, -312, 33), (-139, -371, 52), 9)'), ("place(G, '墙头', M)", "cab(G); place(G, '墙头', M)"),
     ("    tb(G['iron'], [(-122, 318, H + 48)", "    if 0: tb(G['iron'], [(-122, 318, H + 48)"), ('((-112, 270), (-66, 300))', '((-112, 270), (-70, 258))'), ('box = (-560, -680, 150, 470)', 'box = (-560, -680, 150, 540)')])      # 原来的天线挪到瞭望亭上
 DY = 140; T0 = swap(T0, [('(-110, -262, 0), 118', f'(-110, {-262 - DY}, 0), 118'), ('(-94, -322.6, 16)', f'(-94, {-322.6 - DY}, 16)'), ('(-78.4, -300, 22)', f'(-78.4, {-300 - DY}, 22)'), ('(-78.4, -246, 22)', f'(-78.4, {-246 - DY}, 22)'), ('for y0 in (-300, -246)', f'for y0 in ({-300 - DY}, {-246 - DY})'), ('(25 if y0 < -260 else 21)', f'(25 if y0 < {-260 - DY} else 21)'), ('(-138 + a * 12, -300, 51)', f'(-138 + a * 12, {-300 - DY}, 51)'),
     ('np.linspace(-316, -212, 60)', f'np.linspace({-316 - DY}, {-212 - DY}, 60)'), ('for y in (-314, -214)]', f'for y in ({-314 - DY}, {-214 - DY})]'), ("(-24, -262, '#4a5f68')", f"(-24, {-262 - DY}, '#4a5f68')"), ('(-20, -282, 6.6)', f'(-20, {-282 - DY}, 6.6)'), ('(-24, -104, 0)', '(-60, -340, 0)'),
     ('(-146, -160, 4)', '(-236, -356, 4)'), ('(-144, -157, 13)', '(-234, -353, 13)'), ('(-143 + i * 3.4, -158.6, 12)', '(-233 + i * 3.4, -354.6, 12)'), ('[(-130, -136, 20), (-130, -136, 30), (-126, -134, 34)]', '[(-220, -332, 20), (-220, -332, 30), (-216, -330, 34)]')]); exec(T0)
+# ---------- 零件 ----------（都以自己那个位置为原点，y = 0；X 是墙头上真的横向位置）
+X0, X1, STEP = -188, -88, 85.1       # 炮台左右两沿、一段多长（正好是两门炮的间隔）
 def deck(G):
-    x0, x1, y0, y1 = -188, -88, -288, 232; UP_ = UP
-    for y in np.arange(y0 + 6, y1, 44): [ibeam(G['iron'], (x, y, -1), (x, y, DECK - 4), 5) for x in (x1 - 4, x0 + 4)]
-    for z in (4, 11, 17): # 朝外那一面：枕木、车门、铁皮挡着
-        y = y0
-        while y < y1: w = min(R(56, 84), y1 - y); plank(G['wood'], (x1 + R(-.5, .5), y, z), (x1 + R(-.5, .5), y + w - 1, z), 6.2, 4, pick(['#5a4636', '#66503c', '#4b3b2f']), OUTX, int(y + z), 6, al=.15); y += w
-    for y, w, c in ((-60, 44, '#6b6f70'), (64, 38, '#7a3b2c'), (150, 46, '#75706a')): slab(G['paint'], (x1 + 2.4, y, 1), B0 @ rot(R(-.04, .04), 0, 0).T, w, 17, 1.4, pick([c]), .12, 6, .01)
-    for z in (4, 11, 17): plank(G['wood'], (x0, y0 - 1, z), (x1, y0 - 1, z), 6.2, 4, pick(['#5a4636', '#66503c']), (0, -1, 0), int(z), 6, al=.15)
-    for i, y in enumerate(np.arange(y0, y1 - 3, 7.4)): plank(G['wood'], (x0 + R(-5, 2), y + 3.6, DECK - 1), (x1 + R(-2, 4), y + 3.6 + R(-.5, .5), DECK - 1), 6.8, 2.6, pick(WOOD), UP_, i, 6)
-    for y in [z * 230 for z in MZ]: slab(G['paint'], (x0 + 14, y - 25, DECK + .6), rot(0, 0, R(-.03, .03)), 74, 50, 1.4, pick(['#5e6264', '#6b655c', '#6a5a4e']), .06, 6, .008)
-    for y in [(a + b) * 115 for a, b in zip(MZ[:-1], MZ[1:])]: # 炮位之间：弹药箱、麻袋
-        crate(G, (x0 + 16, y - 4, DECK), (20, 12, 9), 0, '#5d5f49'); crate(G, (x0 + 17, y - 4, DECK + 9), (18, 11, 8), 0, '#6c6443'); [bag(G['bag'], (x1 - 8 - 0 * j, y + (i - .5) * 15, DECK + 4 + 6.2 * j), 1.57 + R(-.1, .1), .9) for j in range(2) for i in range(2)]
-    for i in range(3): plank(G['wood'], (x0 - 16 + i * 5.6, 196, 5 + i * 6), (x0 - 16 + i * 5.6, 220, 5 + i * 6), 6, 2.4, pick(WOOD), UP_, i, 4)      # 上炮台的几级台阶
-    for y in [z * 230 for z in BZ]: # 迫击炮坑：半圈麻袋，朝里开口
-        for j in range(3):
-            for t in np.linspace(-2.2 + .2 * j, 2.2 - .2 * j, 11 - j): bag(G['bag'], (-240 + 33 * math.cos(t) + R(-.5, .5), y + 37 * math.sin(t), 4 + 6.2 * j), math.atan2(33 * math.sin(t), 37 * math.cos(t)) + R(-.06, .06), .92)
-        crate(G, (-284, y + 22, 0), (18, 12, 9), 1.5, '#6c6443')
+    a, b = -STEP / 2, STEP / 2
+    for y in (a + 6, b - 6): [ibeam(G['iron'], (x, y, -1), (x, y, DECK - 4), 5) for x in (X1 - 4, X0 + 4)]
+    for z in (4, 11, 17): plank(G['wood'], (X1 + R(-.5, .5), a, z), (X1 + R(-.5, .5), b, z), 6.2, 4, pick(['#5a4636', '#66503c', '#4b3b2f']), OUTX, int(z), 6, al=.15); plank(G['wood'], (X0, a + 1, z), (X1, a + 1, z), 6.2, 4, pick(['#5a4636', '#66503c']), (0, -1, 0), int(z), 6, al=.15)
+    slab(G['paint'], (X1 + 2.4, R(-34, -8), 1), B0 @ rot(R(-.04, .04), 0, 0).T, R(36, 44), 17, 1.4, pick(['#6b6f70', '#7a3b2c', '#75706a']), .12, 6, .01)
+    n = 11; w = STEP / n
+    for i in range(n): plank(G['wood'], (X0 + R(-5, 2), a + (i + .5) * w, DECK - 1), (X1 + R(-2, 4), a + (i + .5) * w + R(-.4, .4), DECK - 1), w - .7, 2.6, pick(WOOD), UP, i, 6)
+    slab(G['paint'], (X0 + 14, -25, DECK + .6), rot(0, 0, R(-.03, .03)), 74, 50, 1.4, pick(['#5e6264', '#6b655c', '#6a5a4e']), .06, 6, .008)
+def amm(G): crate(G, (X0 + 16, -4, DECK), (20, 12, 9), 0, '#5d5f49'); crate(G, (X0 + 17, -4, DECK + 9), (18, 11, 8), 0, '#6c6443'); [bag(G['bag'], (X1 - 8, (i - .5) * 15, DECK + 4 + 6.2 * j), 1.57 + R(-.1, .1), .9) for j in range(2) for i in range(2)]
+def step(G): [plank(G['wood'], (X0 - 16 + i * 5.6, -8, 5 + i * 6), (X0 - 16 + i * 5.6, 8, 5 + i * 6), 6, 2.4, pick(WOOD), UP, i, 4) for i in range(3)]
+def pit(G): # 半圈麻袋，朝里开口
+    for j in range(3):
+        for t in np.linspace(-2.2 + .2 * j, 2.2 - .2 * j, 11 - j): bag(G['bag'], (-240 + 33 * math.cos(t) + R(-.5, .5), 37 * math.sin(t), 4 + 6.2 * j), math.atan2(33 * math.sin(t), 37 * math.cos(t)) + R(-.06, .06), .92)
+    crate(G, (-284, 22, 0), (18, 12, 9), 1.5, '#6c6443')
+def gap(G): [bag(G['bag'], (-5 + R(-1, 1), (i - .5) * 15 + R(-1, 1), 4 + R(-.2, .2)), R(-.1, .1), .9) for i in (0, 1)]
+def col(G): [bag(G['bag'], (-5 + R(-1, 1), R(-1, 1), 4 + 6.2 * j), 1.57 + R(-.2, .2), .86) for j in range(3)]
+def rail(G): # 还没垒射击口的地方：两根管子横着拦一下，有的绑块铁皮
+    a, b = -18.4, 18.4; [pipe(G['iron'], (-5, y, -2), (-5 + R(-.6, .6), y, 21), 1.7) for y in (a + 1, b - 1)]; [pipe(G['iron'], (-5, a - 2, z + R(-.8, .8)), (-5, b + 2, z + R(-.8, .8)), 1.3) for z in (10, 19)]
+    if VAR == 1: corr(G['paint'], (-3.4, a + 5, 1), B0 @ rot(R(-.05, .05), 0, 0).T, 23, 15, lin('#7d8486'), 4.6, 1.4, trap=False)
+    if VAR == 2: slab(G['paint'], (-3.4, a + 6, 2), B0 @ rot(.05, 0, 0).T, 25, 13, 1.4, lin('#6d5a4a'), .1, 5, .01)
+KIT = dict(pit=(2, (-300, -50, -180, 70)), deck=(3, (-230, -60, -50, 80)), amm=(2, (-200, -20, -60, 80)), step=(1, (-220, -30, -160, 50)), gap=(3, (-40, -30, 40, 45)), col=(3, (-40, -25, 40, 50)), rail=(3, (-40, -30, 40, 55)))
+def parts():
+    """一件拍四样：a 自己的轮廓；1 站在一块素地上（影子落在地上暗几成，compile.py 拿它除一下）；n 朝向；m 积雪遮罩。光影层是 shade.py parts"""
+    global VAR, rng
+    import kit, scrap; json.dump({n: b for n, (_, b) in KIT.items()}, open(os.path.join(OUT, 'wp.json'), 'w'))
+    for n, (N, box) in KIT.items():
+        for VAR in range(N):
+            begin(); kit.rng = scrap.rng = rng = np.random.default_rng(100 + VAR * 7 + len(n)); M = mats(); G = geos(); globals()[n](G); [setattr(q, 'V', [v + (0, VAR * 460., 0) for v in q.V]) for q in G.values()]; L = place(G, n, M); y = VAR * 460.; s = (-AX * y, -BY * y)
+            m = bpy.data.materials.new('素地'); m.use_nodes = True; m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.24, .23, .21, 1); m.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = 1.; g = Geo(); g.add([(-600, y - 400, 0), (2, y - 400, 0), (2, y + 400, 0), (-600, y + 400, 0)], [(0, 1, 2, 3)]); F = g.obj('地', m, False)
+            sky(.62, 2.6, (-.5, -.42, .76), .6); f = f'wp_{n}{VAR}'; shoot(f + '_1', box, K, SPP, shift=s); F.hide_render = True; override('w'); shoot(f + '_a', box, K, 24, raw=True, shift=s); override(None); normals(f + '_n', box, K / 2, shift=s); kit.season(f + '_m', tuple(b + s[i % 2] * -1 for i, b in enumerate(box)), K / 2)
 def cab(G):
     """指挥官的瞭望亭（12-26 她要的）：塔顶上再搭一层木板台，四根脚手架管，斜顶铁皮，麻袋围一圈；机枪在亭子外沿。脚踩在 z = CAB"""
     x0, x1, y0, y1, Z = -172, -52, 303, 368, CAB; P = lambda x, y, z: np.array([x, y, Z + z], float)

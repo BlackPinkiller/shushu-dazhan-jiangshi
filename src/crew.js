@@ -1,14 +1,14 @@
 // 墙上的鼠：在岗位上打枪、扔手榴弹、装炮、喷火；白天各干各的。帧都是 tools/paint/ 离线画好的：平时的在 art/rats，上墙打仗的在 art/units
 import { clamp } from './core.js';
 import { SHX, SHY, RK } from './sim.js';
-import { MUZ, AIMS } from './muzzle.js'; import { clsOf } from './goods.js';
+import { MUZ, AIMS } from './muzzle.js'; import { Top } from './walltop.js'; import { clsOf } from './goods.js';
 const R = Math.random, rr = (a, b) => a + (b - a) * R();
 export const LADDER = [-306, .405], NEST = [-232, 1.12], BOWL = [-190, 1.14], DEEP = 62;   // 墙后头的梯子；下到 DEEP 就整只藏到墙后面了
 const WALK = 52 * RK, RUN = 84 * RK, MO = [0, 1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 10, 12, 13];   // 装一发炮的先后
-// 脚底下多高：中排那几门炮站的台子
-export const floorY = (x, z) => x > -188 && x < -88 && z > -1.26 && z < 1.01 ? 21 : 0;
+// 脚底下多高：中排那几门炮站的台子，城墙几级搭到哪儿看 walltop.js
+export const floorY = (x, z) => x > -188 && x < -88 && z > Top.lo && z < Top.hi ? 21 : 0;
 // 后排是麻袋坑，口朝后；进出、穿过去都从坑和坑之间走
-const GAP = [.53, .07, -.39, -.85], back = p => p[0] < -204 && p[1] > -1.3 && p[1] < 1; export const way = (a, b) => { const A = back(a), B = back(b); if (!A && !B) return [b]; const o = [], g = GAP.reduce((m, v) => Math.abs(v - a[1]) + Math.abs(v - b[1]) < Math.abs(m - a[1]) + Math.abs(m - b[1]) ? v : m); if (A && a[0] > -284) o.push([-290, a[1]]); if (A !== B) o.push(...(A ? [[-290, g], [-203, g]] : [[-203, g], [-290, g]])); if (B && b[0] > -284) o.push([-290, b[1]]); o.push(b); return o; };
+const GAP = [.53, .07, -.39, -.85], back = p => Top.pits && p[0] < -204 && p[1] > -1.3 && p[1] < 1; export const way = (a, b) => { const A = back(a), B = back(b); if (!A && !B) return [b]; const o = [], g = GAP.reduce((m, v) => Math.abs(v - a[1]) + Math.abs(v - b[1]) < Math.abs(m - a[1]) + Math.abs(m - b[1]) ? v : m); if (A && a[0] > -284) o.push([-290, a[1]]); if (A !== B) o.push(...(A ? [[-290, g], [-203, g]] : [[-203, g], [-290, g]])); if (B && b[0] > -284) o.push([-290, b[1]]); o.push(b); return o; };
 // 瞄到这个角度该用第几格、还差多少（剩下的靠整只歪一点补上）
 const cell = (k, aim) => { const [a, b, n] = AIMS[k], u = clamp(Math.round((-aim - a) / (b - a) * (n - 1)), 0, n - 1); return [u, clamp(aim + a + (b - a) * u / (n - 1), -.3, .3)]; };
 // 岗位上不归鼠拿着的东西：[图, 横, 竖, 转, 红不红]。held：鼠正拿着枪；worn：头盔在头上
