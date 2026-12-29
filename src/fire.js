@@ -273,9 +273,9 @@ export const Fire = {
     if (s.sp1) { s.am = s.sp0; s.sp1 = 0; }
     const r = s.r, side = heavy(s.g) && this.itm(r.side);
     const it = side && side.hp > 0 && !side.fx && (why !== 'melee' || !areaRound(GUN[side.g], GUN[side.g].ammo[0]) && (clsOf(side.g) === 'pistol' || this.amN(side.g) > 0)) ? side : null;
-    const sd = it ? it.g : 'c96', K = s.K;
+    const foot = why === 'foot', sd = foot ? 'stick' : it ? it.g : 'c96', K = s.K;
     s.main = { g: s.g, G: s.G, am: s.am, mag: s.mag, K, it: s.it, why, t: 0, cd: s.cd, rl: s.rl, dry: s.dry, jam: s.jam };
-    this.arm(s, sd, 0, 1); s.it = it; s.dry = s.jam = 0;
+    this.arm(s, sd, 0, 1); s.it = foot ? null : it; s.dry = s.jam = 0;
     if (why === 'melee') s.cd = .15;
     s.K = this.sideStats(s);
     this.emit('side', { i: s.i, why });
@@ -284,7 +284,7 @@ export const Fire = {
     const m = s.main; if (!m) return;
     s.main = null; this.arm(s, m.g, m.am, 1); s.mag = m.mag; s.K = m.K; s.it = m.it;
     s.dry = s.jam = 0;
-    if (m.why === 'melee') { s.cd = Math.max(.3, m.cd); s.rl = m.rl; s.dry = m.dry; s.jam = m.jam; }
+    if (m.why === 'melee' || m.why === 'foot') { s.cd = Math.max(.3, m.cd); s.rl = m.rl; s.dry = m.dry; s.jam = m.jam; }
     this.emit('sideoff', { i: s.i });
   },
   defendSlot(s, i) {
@@ -322,6 +322,7 @@ export const Fire = {
       if (s.ldr && (s.cvA > 0 || (s.main || s).K.lf?.cover && (s.pin > 0 || this.t - (s.hitT ?? -99) < 4))) this.cover(s, dt);
       if (s.pin > 0) { s.pin -= dt; s.on = 0; s.tid = -1; s.tb = null; s.dir = 1; continue; }        // 让鸟啄着、让丧尸扑着，缩着头打不了
       if (!s.main && s.cooling) { s.on = 0; continue; }
+      this.footStep(s, dt);
       if (s.jam > 0) { s.jam -= dt; s.on = 0; continue; } this.roam(s, dt); if (s.mv) { s.aim += (-.12 - s.aim) * .1; continue; }
       if (s.dry && s.main?.why === 'melee') { this.arm(s, 'c96', 0, 1); s.it = null; s.K = this.kOf(s.r, 'c96', 0); s.cd = .15; s.dry = 0; }
       if (s.dry && (s.du || rear(s) && heavy(s.g))) { s.on = 0; if (this.hasRound(s)) s.dry = 0; continue; }
@@ -555,9 +556,10 @@ export const Fire = {
     if (s.act === 'barr') { s.on = 1; s.cyc = this.t * 1.5 % 1; return; }
     const F = s.K.fx || {}, k = A.slow || 1, T = 60 / G.rpm * k, rk = this.rlK(s), q0 = Math.max(.1, 1 - s.K.spr - (F.walk && s.bn ? F.walk : 0) - (s.act === 'precise' || F.lum && this.lumT > 0 ? .5 : 0)); s.cd -= dt * this.rofK(s) * (G.mag < 2 ? rk : 1); if (s.rl > 0) { s.rl -= dt * rk; s.cyc = clamp(1 - s.rl / G.rl, 0, 1); if (s.rl <= 0) s.mag = G.mag; else return; } if (G.mag < 2) s.cyc = clamp(1 - s.cd / T, 0, 1); if (s.cd > 0) return;
     if (s.mag <= 0 && G.mag > 1) { this.load1(s, G); s.cyc = 0; return; } const see = SEE[G.era], rng = maxRange(this, G, A, s.K), mor = G.line === 'mortar', gun = G.kind === 'gun', over = gun && s.row === 'back', dir = G.kind === 'tube' || gun || A.shot, G0 = dir && !over ? s : null; const fixed = mor || over, min = fixed ? lobMin(s, this.wallH, A) : throwMin(this, G, A, s.K); let X = 0, Z = 0, i = -1; const g = dir ? s.tg : null;
-    const near = fixed && !A.lum && !A.shot && rand() < .75 ? this.el.find(j => j < this.n && this.type[j] > 9 && !this.st[j] && this.sees(j, see) && this.inPath(s, A, j)) : undefined;
+    const foe = s.main?.why === 'foot' ? this.footFoe(s) : -1; if (s.main?.why === 'foot' && foe < 0) { s.cd = .15; s.on = 0; return; }
+    const near = foe >= 0 ? foe : fixed && !A.lum && !A.shot && rand() < .75 ? this.el.find(j => j < this.n && this.type[j] > 9 && !this.st[j] && this.sees(j, see) && this.inPath(s, A, j)) : undefined;
     if (g && this.t - g.t < 1.2 && (g.i < 0 || g.i < this.n && this.id[g.i] === g.id && !this.st[g.i] && !this.onDeck(g.i)) && ((g.i < 0 ? g.x : this.x[g.i]) >= min && (g.i < 0 ? g.x : this.x[g.i]) <= rng)) { i = g.i; X = i >= 0 ? this.x[i] : g.x; Z = i >= 0 ? this.z[i] : g.z; } else
-    if (near !== undefined) { X = min; Z = this.z[near]; } else if (A.lum) { if (this.lumT > 3 || !this.horde && this.alive < 8) { s.cd = .3; s.cyc = .96; s.on = 0; return; } X = clamp(420, min, rng); Z = .5; }
+    if (near !== undefined) { X = foe >= 0 ? this.x[foe] : min; Z = this.z[near]; } else if (A.lum) { if (this.lumT > 3 || !this.horde && this.alive < 8) { s.cd = .3; s.cyc = .96; s.on = 0; return; } X = clamp(420, min, rng); Z = .5; }
     else if (A.shot || gun && A.dep) { if (over && !A.shot) i=this.armorTarget(s,see); for (let q = 0; q < 4 && i < 0; q++) { i = this.pick(see, rng, 40, 0, gun ? .6 : 0, G0, min); } if (i < 0) { s.cd = .15; s.on = 0; s.cyc = 1; return; } X = this.x[i]; Z = this.z[i]; }
     else {
       if (A.at) { let bs = 1e9; for (let j = 0; j < this.n; j++) if ((this.type[j] === 2 || this.type[j] === 4 || this.type[j] > 8) && !this.st[j] && !this.onDeck(j) && this.x[j] >= min && this.x[j] < rng && this.sees(j, see) && !(G0 && this.off(s, this.sx(j), this.sy(j)) > .06)) { const v = this.x[j] + rand() * 200; if (v < bs) { bs = v; X = this.x[j]; Z = this.z[j]; if (dir) i = j; } } }

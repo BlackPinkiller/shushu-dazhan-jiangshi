@@ -9,7 +9,7 @@ import { Meals } from './meals.js';
 import { Fire } from './fire.js';
 import { Deeds } from './deeds.js';
 import { safe } from './guard.js';
-import { Boss, bossAt } from './boss.js'; import { BossAct, BKEY } from './bossact.js'; import { Mobs, backPlan, FAR } from './mobs.js'; import { Hold, CLB } from './hold.js';
+import { Boss, bossAt } from './boss.js'; import { BossAct, BKEY } from './bossact.js'; import { Mobs, backPlan, FAR } from './mobs.js'; import { Hold, CLB } from './hold.js'; import { Foot } from './foot.js';
 import { MyGun } from './mygun.js';
 import { Intro } from './intro.js'; import { Foes, TYK } from './foe.js'; import { Weather } from './weather.js'; import { hourOf, subOf, SUB, nightLen } from './stage.js';
 export { SUB } from './stage.js'; export * from './base.js'; export { FIELD, WIREW } from './fire.js'; export { LINES, LINE, GUN, SLOTS } from './arms.js'; export { SKILLS, SUP, SK_MAX } from './support.js'; export { EL } from './elite.js'; export { BOSS, bossAt, bossName } from './boss.js';
@@ -294,7 +294,7 @@ export class Sim {
     b.hp -= d; b.hit = 1; if (b.hp > 0) return;
     const big = b.king && this.boss?.bird === b;
     this.markKill(this.byMe ? this.me : this.shooter, big ? this.boss : null);
-    if (big) this.bossDown(b.x, b.y, b.z); else if (b.v && b.load >= 0) this.dropOne(b, 0);
+    if (big) this.bossDown(b.x, b.y, b.z); else if (b.mob) { if (this.phase === 'night') this.mobPay(4, b.mob, b.x, b.y, b.z); } else if (b.v && b.load >= 0) this.dropOne(b, 0);
     this.foeDie(b.king ? 'king' : b.gas ? 'float' : b.v ? 'vult' : 'crow');
     b.st = 8; b.vx *= .5; b.vy = 60; b.a = rr(-9, 9); this.add1('part', (b.v ? 9 : 2.5) * this.partK); this.kills++;
     if (this.wp) this.gunK[this.wp] = (this.gunK[this.wp] || 0) + 1;
@@ -372,7 +372,7 @@ export class Sim {
   }
 }
 for (const M of [Fire, Support, Deeds, Rats, Stock, Shop, Lab, Site, Meals, Scout, Patrol, Acts, Goal, Bell, Save, Elite, Boss,
-  BossAct, Mobs, Hold, MyGun, Foes, Weather, Intro])
+  BossAct, Mobs, Hold, Foot, MyGun, Foes, Weather, Intro])
   for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(M))) {
     if (k in Sim.prototype) throw Error('重名：' + k);
     Object.defineProperty(Sim.prototype, k, d);

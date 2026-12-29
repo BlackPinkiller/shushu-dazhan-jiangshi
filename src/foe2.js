@@ -23,7 +23,7 @@ export const Foe2 = {
     }
   },
   // 撞在墙上：这一截城头的鼠鼠受伤、站不稳
-  wallHit(z, d, n, w = .05) { this.batter(w); const L = this.slots.filter(s => s.r && s.row === 'front').sort((a, b) => Math.abs(a.z - z) - Math.abs(b.z - z)).slice(0, n); for (const s of L) this.wound(s, d, rr(1, 1.8)); },
+  wallHit(z, d, n, w = .05) { this.batter(w); this.frontHit(z, n, d, d, 1, 1.8); },
   // 精英小队：举盾的在前，吐酸的、尖啸的跟在后头，一条线上来
   packGo(n) { const z = 1 + ((rand() * (LANES - 3)) | 0); for (let q = 0; q < n; q++) { const l = clamp(z + (q % 3), 0, LANES - 1), a = this.spawnElite(4, l); if (a >= 0) this.kdSet(a, KDN.shield); } for (const [ty, dx] of [[7, 90], [5, 130]]) { const a = this.spawnElite(ty, clamp(z + 1, 0, LANES - 1)); if (a >= 0) this.x[a] = this.ax[a] = this.px[a] = this.x[a] + dx; } this.emit('pack', {}); },
   // 场上精英还多，尸王就不再叫卫队：不然枪全打在卫队身上，他站在后头一直不掉血

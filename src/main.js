@@ -123,7 +123,7 @@ const packs = {}, pack = game.pack = n => packs[n] ||= (async () => {
   packs[n].ok = 1;
 })();
 const wantS = game.wantS = id => { const n = sheets[id]; if (n && !packs[n]) pack(n); return n ? packs[n] : null; }; let wantT = 0;
-const wantAll = () => { for (const s of sim.slots) { if (s.g) wantS(s.g); if (s.main) wantS(s.main.g); } wantS(sim.gid(sim.me)); if (!packs.u_me) pack('u_me'); if (!packs.camp) pack('camp'); };
+const wantAll = () => { for (const s of sim.slots) { if (s.g) wantS(s.g); if (s.main) wantS(s.main.g); } if (sim.boss || sim.plan?.el?.some(e => e.bk !== undefined || e.ty === 10)) wantS('stick'); wantS(sim.gid(sim.me)); if (!packs.u_me) pack('u_me'); if (!packs.camp) pack('camp'); };
 function resize() { const d = Math.min(devicePixelRatio || 1, touch ? 1.5 : 2), w = innerWidth, h = innerHeight, k = Math.min(1, 2560 / (w * d)); R.size(Math.max(2, Math.round(w * d * k)), Math.max(2, Math.round(h * d * k))); }
 function save() { if (!game.started || game.dead || hid || sim.intro || Q.has('new')) return false; try { localStorage.setItem(KEY, JSON.stringify({ ...sim.save(), lamp: game.lamp, skA: game.auto, inY: game.inY })); return true; } catch (e) { if (!game.nosave) { game.nosave = 1; Hud.say('无法保存进度', '当前浏览器不支持本地存档，关闭后进度会丢失', 4, 'red'); } } }
 function reset() {
@@ -197,7 +197,7 @@ function onEvents() {
     else if (e.t === 'mount') snd.groan();
     else if (e.t === 'ball') { const [x, y] = sxy(e.x, e.y, e.z); snd.thud(620); cam.sh = Math.max(cam.sh, 5); for (let i = 0; i < 10; i++) part({ k: 'sm', x: x + rr(-30, 30), y: y + rr(-24, 20), vx: rr(-60, 60), vy: rr(6, 50), life: rr(.5, 1.1), s: rr(16, 30), gr: 34, a: .34, f: i & 3, dirt: 1 }); for (let i = 0; i < (e.live ? 5 : 16); i++) gore({ x: e.x + rr(-22, 22), y: e.y + rr(-18, 22), z: e.z, i: 1e9, id: i, v: (Math.random() * 8) | 0, ty: 0, f: 26 + (i & 3), ro: rr(0, 6), had: 0, m: 0, all: 1, p: 240, vx: rr(-60, 60), vy: rr(0, 80), r0: 8, burn: 0 }); }
     else if (e.t === 'captain') { snd.howl(1); cam.sh = Math.max(cam.sh, 4); Hud.say(e.name, '小头目来袭', 3, 'red'); }
-    else if (e.t === 'captdown') Hud.say(`击杀${e.name}`, '', 2.6, 'sun_');
+    else if (e.t === 'captdown') { Hud.say(`击杀${e.name}`, rewardText(e.got), 3.2, 'sun_'); refresh(); } else if (e.t === 'mobpay') { const s = rewardText(e.got); if (s) Hud.up(...sxy(e.x, e.y, e.z), s); }
     else if (e.t === 'giant') { snd.howl(1); cam.sh = Math.max(cam.sh, 5); }
     else if (e.t === 'gslam') { const [x, y] = sxy(e.x, e.y, e.z); snd.thud(700); cam.sh = Math.max(cam.sh, 9); for (let i = 0; i < 16; i++) part({ k: 'sm', x: x + rr(-60, 30), y: y + rr(-6, 14), vx: rr(-60, 60), vy: rr(10, 60), life: rr(.5, 1.2), s: rr(16, 30), gr: 34, a: .4, f: i & 3, dirt: 1 }); for (let i = 0; i < 8; i++) part({ k: 'ch', x: x + rr(-40, 20), y, vx: rr(-120, 120), vy: rr(80, 280), g: 720, life: rr(.5, 1), s: rr(4, 9), r: rr(0, 6), vr: rr(-16, 16), fy: y - 14 }); }
     else if (e.t === 'boss') { snd.howl(1); snd.bell(); cam.sh = Math.max(cam.sh, 6); Hud.say(e.name, e.back ? '再次出现' : 'Boss 来袭', 4, 'red'); }

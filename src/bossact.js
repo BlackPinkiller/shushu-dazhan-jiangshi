@@ -1,6 +1,6 @@
 // Boss 仗怎么打（12-27 她说“boss现在都是会被秒掉的…没有boss的样子, 也对不起他的压迫感, 也没有挑战”）。十个共用一套，挂在 Sim 上用：
 // 血分三段，打到刻度停住、怒吼一次，后面更快更凶，还招来一批丧尸；隔一阵蓄力放一次大招，蓄力那几秒打够了就打断，踉跄一阵、多挨一半伤害。塔顶手动打中的，打断起来顶用得多
-import { LANES, GU, rand, rr, clamp } from './base.js'; import { KDN } from './foe2.js';
+import { LANES, GU, rand, rr, clamp } from './base.js'; import { KDN } from './foe2.js'; import { SOFT } from './mobs.js';
 export const gateOf = k => k === 2 ? [.8, .4, 0] : [2 / 3, 1 / 3, 0];        // 血条上刻度在哪；铁甲巨尸头一段是那层甲，短一点
 // n 界面上写的名字，T 蓄力几秒，need 打掉总血的几成能打断，cd 三段各隔多久来一次，at 走到多近才放
 export const HEAVY = {
@@ -97,7 +97,9 @@ export const BossAct = {
   },
   bossCharge(i, b) { const H = HEAVY[BKEY[b.k]], far = H.far && !b.bird && this.x[i] > 130 ? 1 : 0; b.ch = { t: 0, T: H.T, need: H.need * b.mhp, got: 0, far, n: far ? H.far : H.n }; this.emit('bosscharge', { ...this.bossAt3(i, b), n: b.ch.n }); },
   // 砸在墙头上：离得近的几只挨着，墙掉耐久
-  bossSlam(z, n, lo, hi, w) { const L = this.slots.filter(s => s.r && s.row === 'front').sort((a, b) => Math.abs(a.z - z) - Math.abs(b.z - z)).slice(0, n); for (const s of L) this.wound(s, rr(lo, hi), rr(2, 3)); this.batter(w); this.emit('gslam', { x: 2, y: this.wallH * .9, z }); },
+  // 砸在墙头上：离得最近的 n 只前排挨一下，p0～p1 秒抬不起头。降级的 Boss 出手轻（mobs.js 的 SOFT）
+  frontHit(z, n, lo, hi, p0, p1) { const [kn, kd, kp] = SOFT[this.soft | 0], L = this.slots.filter(s => s.r && s.row === 'front').sort((a, b) => Math.abs(a.z - z) - Math.abs(b.z - z)).slice(0, Math.ceil(n * kn)); for (const s of L) this.wound(s, rr(lo, hi) * kd, rr(p0, p1) * kp); },
+  bossSlam(z, n, lo, hi, w) { this.frontHit(z, n, lo, hi, 2, 3); this.batter(w); this.emit('gslam', { x: 2, y: this.wallH * .9, z }); },
   bossToss(x, z, n, sp = .3) { for (let q = 0; q < n; q++) this.hurlNew({ T: 1 + x / 640 + q * .16, arc: 90 + x * .06, x0: x - 24, y0: 150 * this.gk(), z: clamp(z + rr(-sp, sp), .05, .95), x1: rr(-46, -16), v: (rand() * 8) | 0 }); this.emit('throw', {}); },
   bossBig(i, b, far, { x, y, z }) {
     const k = BKEY[b.k], ph = b.ph; this.emit('bosshit', { x, y, z, k });

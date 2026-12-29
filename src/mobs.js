@@ -1,12 +1,16 @@
 // 打过的 Boss 往后怎么再来（12-29 她定的：“过了那个阶段就应该作为精英wave的小头目加入进来, 慢慢boss变小怪这样…只有第一次, 最难的时候他才是boss”）。
 // 头一回是 Boss（boss.js）；过了那段当小头目，带一队精英来，没有三段血、不吼、不能打断，只留平时那一招；再往后混成硬怪，个头更小、血更少，一夜来几只。挂在 Sim 上用
-import { SUB, LAST, subOf, hourOf } from './stage.js'; import { LANES, TYPES, rand, rr, clamp } from './base.js'; import { KDN } from './foe2.js'; import { FN } from './elite.js'; import { BOSS } from './boss.js';
+import { SUB, LAST, subOf, hourOf } from './stage.js'; import { LANES, TYPES, rand, rr, clamp } from './base.js'; import { KDN } from './foe2.js'; import { FN } from './elite.js'; import { BOSS, bossPay } from './boss.js';
 const OF = BOSS.map(b => SUB.find(s => s.boss === b.name));
 // 第几小时起不再当小头目、混成硬怪；硬怪一夜最多几只（巨尸的硬怪就是 elite.js 里那种，这儿不重复排）；小头目、硬怪各剩 Boss 几成的血（改了跑 tools/mobs.mjs：小头目要走得到墙根）
 const DOWN = { butch: [9, 3, .66, .3], giant: [23, 0, .8, 0], iron: [40, 3, .9, .45], brood: [47, 2, .65, .42], king: [58, 2, .6, .3], tower: [68, 3, .2, .13], digm: [84, 2, .24, .16], hurl: [1e9, 0, .3, 0], wail: [1e9, 0, .8, 0], lord: [1e9, 0, .6, 0] };
 const SC = [1, .86, .7];        // 个头
 // 站着出招的几个先停在多远，过一阵就往墙根压
 const HOLD = { brood: 470, tower: 400, digm: 200, hurl: 820, wail: 420, lord: 480 };
+// 出手比当 Boss 的时候轻：打几只、多重、多久抬不起头各乘多少（0 没降级，1 小头目，2 硬怪）
+export const SOFT = [[1, 1, 1], [1, 1, .6], [.5, 1, .45]];
+// 打死给 Boss 那份的几成（零件木头、建材、资料）。12-29 她说“boss当小精英后奖励断崖式下降, 完全不给了是不是能优化一下”。平时几个加起来，每夜多两成多的零件，再往上就把营地和探索的收获冲淡了
+const CUT = [null, { part: .08, wood: .08, build: .12, book: 1 }, { part: .005, build: .012 }];
 const hash = (n, k) => { const v = Math.sin(n * 91.7 + k * 217.3) * 43758.5453; return v - Math.floor(v); };
 // 第 k 个 Boss 在第几小时算什么：0 Boss，1 小头目，2 硬怪
 export const rankOf = (k, h) => h <= OF[k].t1 ? 0 : h < DOWN[BOSS[k].k][0] ? 1 : 2;
@@ -44,7 +48,8 @@ export const Mobs = {
     const n = Math.min(6, 2 + (this.lv * .5 | 0)), kd = this.night >= FN.shield ? KDN.shield : 0; for (let q = 0; q < n; q++) { const a = this.spawnElite(4, clamp(l + (q % 3) - 1, 0, LANES - 1)); if (a < 0) return; if (kd) this.kdSet(a, kd); }
     const a = this.night >= FN.howl ? this.spawnElite(5, l) : -1; if (a >= 0) this.x[a] = this.ax[a] = this.px[a] = this.x[a] + 110;
   },
-  mobStep(i, b, dt) {
+  mobStep(i, b, dt) { this.soft = b.tr; this.mobAct(i, b, dt); this.soft = 0; },
+  mobAct(i, b, dt) {
     this.fl[i] = this.tum[i] = 0; b.t += dt; const x = this.x[i], z = this.z[i], k = BOSS[b.k].k, s = 44 * this.gk(); if (b.fx === undefined) b.fx = x; if (Math.abs(x - b.fx) > s) { b.fx = x; if (!b.hide) this.emit('bstep', { x, z }); }
     if (b.hold && k !== 'digm' && b.t > 24) b.hold = Math.max(92, b.hold - 7 * dt);
     if (k === 'iron') { // 甲打碎了露出里头的；隔着半条路冲一次墙
@@ -54,5 +59,11 @@ export const Mobs = {
     if (HOLD[k] && x < 125 && (b.claw = (b.claw ?? 1.5) - dt) <= 0) { b.claw = rr(3, 4.2); this.bossSlam(z, 2, 12, 20, .05); }
     if (b.id2) this.boss2Step(i, b, dt); else if (k === 'butch') this.butchStep(i, dt); else if (k === 'brood') this.broodStep(i, dt); else this.giantStep(i, dt);
   },
-  mobDown(i) { const k = this.mobs.findIndex(b => b.id === this.id[i]); if (k < 0) return; const b = this.mobs[k]; this.mobs.splice(k, 1); if (b.tr === 1 && this.phase === 'night') { this.bossFall(this.x[i], this.z[i]); this.emit('captdown', { name: BOSS[b.k].name }); } },
+  mobDown(i) { const k = this.mobs.findIndex(b => b.id === this.id[i]); if (k < 0) return; const b = this.mobs[k]; this.mobs.splice(k, 1); if (this.phase !== 'night') return; if (b.tr === 1) this.bossFall(this.x[i], this.z[i]); this.mobPay(b.k, b.tr, this.x[i], this.y[i] - this.r[i] + this.tall(i) + 14, this.z[i]); },
+  // 同一夜第二个小头目减半
+  mobPay(k, tr, x, y, z) {
+    const W = bossPay(this.hourN), C = CUT[tr], two = tr === 1 && this.captN === this.night ? .5 : 1, got = {};
+    for (const q in C) { const v = this.add1(q, q === 'book' ? C[q] * (two < 1 ? 0 : 1) : Math.max(1, Math.round(W[q] * C[q] * two)) * (W[q] ? 1 : 0)); if (v >= 1) got[q] = Math.round(v); }
+    if (tr === 1) { this.captN = this.night; this.labGift(.5 * two); this.emit('captdown', { name: BOSS[k].name, got }); } else this.emit('mobpay', { got, x, y, z });
+  },
 };

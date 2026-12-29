@@ -17,6 +17,8 @@ const NB = n => { const s = subOf(n); return s.boss && n === s.n1 ? BOSS.findInd
 export const bossAt = n => { if (n > SUB.at(-1).n1) return n % 12 ? null : { k: (n / 12) % BOSS.length, t: 1 }; const k = NB(n); return k < 0 ? null : { k, t: 0 }; };
 const BH = BOSS.map(b => (SUB.find(s => s.boss === b.name) || {}).t1 || HOURS);
 export const bossName = q => BOSS[q.k].name;
+// 头一回打死给多少，跟着钟点涨；回来当小头目、硬怪的给几成在 mobs.js 的 CUT
+export const bossPay = h => ({ part: Math.round(26 + 34 * h ** .85), wood: Math.round(40 + 22 * h ** .8), build: Math.round(h > 9 ? 6 + h * .9 : 0), book: 1 + (h / 14 | 0) });
 const HAND = 1.5, HOLD13 = 470, QU = [1, .8, .65];
 export const Boss = {
   bossNight() { const n = this.night, q = bossAt(n); if (q && this.bossK !== n) { this.bossK = n; this.bossQ.push({ ...q, n, hp: 1 }); } this.boss = null; this.bossUp = false; },
@@ -61,7 +63,7 @@ export const Boss = {
   },
   // 屠夫：半路上抓起一只往墙上扔；到了墙根抡刀劈
   butchStep(i, dt) {
-    this.et[i] -= dt; const x = this.x[i]; if (this.es[i] === 1) { if (this.et[i] < HAND * .48 && !this.dn[i]) { this.dn[i] = 1; const z = this.z[i]; if (x > 130) { this.hurlNew({ T: 1 + x / 640, arc: 90 + x * .06, x0: x - 24, y0: 150 * this.gk(), z, x1: rr(-46, -20), v: (rand() * 8) | 0 }); this.emit('throw', {}); } else { const L = this.slots.filter(s => s.r && s.row === 'front').sort((a, b) => Math.abs(a.z - z) - Math.abs(b.z - z)).slice(0, 2); for (const s of L) this.wound(s, rr(10, 20), rr(1.2, 2)); this.batter(.08); this.emit('gslam', { x: 4, y: this.wallH * .72, z }); } } if (this.et[i] <= 0) { this.es[i] = 0; this.et[i] = (x > 130 ? rr(5.5, 7.5) : rr(2.6, 3.8)) * this.bossQ2(i); } }
+    this.et[i] -= dt; const x = this.x[i]; if (this.es[i] === 1) { if (this.et[i] < HAND * .48 && !this.dn[i]) { this.dn[i] = 1; const z = this.z[i]; if (x > 130) { this.hurlNew({ T: 1 + x / 640, arc: 90 + x * .06, x0: x - 24, y0: 150 * this.gk(), z, x1: rr(-46, -20), v: (rand() * 8) | 0 }); this.emit('throw', {}); } else { this.frontHit(z, 2, 10, 20, 1.2, 2); this.batter(.08); this.emit('gslam', { x: 4, y: this.wallH * .72, z }); } } if (this.et[i] <= 0) { this.es[i] = 0; this.et[i] = (x > 130 ? rr(5.5, 7.5) : rr(2.6, 3.8)) * this.bossQ2(i); } }
     else if (this.et[i] <= 0) { if (x < 130 || x < 820 && this.over < 6 && !this.hurl.length) { this.es[i] = 1; this.dn[i] = 0; this.et[i] = HAND; } else this.et[i] = .5; }
   },
   // 巢母：站在远处一窝一窝地下，隔一阵下几只会爬墙的
@@ -89,7 +91,7 @@ export const Boss = {
   bossGone(why) { const b = this.boss; this.boss = null; if (!b || !this.bossQ.length) return; const u = clamp(b.hp / b.mhp, .02, 1); this.emit('bossgone', { name: b.name, u, why }); },
   bossDown(x, y, z) {
     const b = this.boss; if (!b) return; this.boss = null; this.bossQ.shift(); this.bossN = (this.bossN || 0) + 1; if (!b.bird) this.bossFall(x, z);
-    const h = this.hourN, w = { part: Math.round(26 + 34 * h ** .85), wood: Math.round(40 + 22 * h ** .8), build: Math.round(h > 9 ? 6 + h * .9 : 0), book: 1 + (h / 14 | 0) }; for (const k in w) this.add1(k, w[k]); this.labGift(2); const r = this.invite({}, '幸存者');
+    const w = bossPay(this.hourN); for (const k in w) this.add1(k, w[k]); this.labGift(2); const r = this.invite({}, '幸存者');
     this.emit('bossdown', { name: b.name, got: w, rat: r?.id || 0, x, y, z, k: b.k });
   },
 };
