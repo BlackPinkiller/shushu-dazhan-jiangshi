@@ -1,4 +1,4 @@
-import { resource, preload } from './assets.js';
+import { resource, preload, ahead, urlOf, sweep } from './assets.js';
 import { CROP } from './site.js'; import { clamp, lerp, sstep, TAU, rnd } from './core.js';
 import { Road } from './road.js'; import { Debug } from './debug.js';
 import { WK } from './base.js'; import { Sim, FIRST, LANES, SHX, SHY, DT, wallHOf, MAX, RK, WD, GUN, SKILLS, WIREW, fmt } from './sim.js';
@@ -29,7 +29,7 @@ const chutes = [], flares = []; let chG = 0, brT0 = 0, bellT = 9, danger = 0, au
 const sxy = (x, y, z) => { dep.z = z; return [x + z * SHX, y + z * SHY]; };
 
 async function boot() {
-  const tm = game.tm = [], mark = n => tm.push([n, Math.round(performance.now())]); mark('开始'); const D = VILLAGE.dir, SN = ['land', 'land_n', 'land_c', 'land_h', 'land_w', 'land_v', 'land_p', 'land_e', 'fore', 'wall_top', 'wall_top_n', 'wall_top_e', 'wall_face', 'wall_face_n', 'trench', 'land_ns', 'land_ps', 'wall_top_s', 'wall_face_s', 'west', 'west_n', 'west_e', 'west_s', 'west_m', 'yard', 'yard_n', 'yard_e', 'yard_s', 'yard_g', 'yard_g_n', 'yard_g_s', 'land_m', 'land_v_m', 'land_h_m', 'land_p_m', 'fore_m', 'wall_top_m', 'wall_face_m', 'yard_m', 'yard_g_m']; const kit = preload(loadKit(async (u,panel) => PK || panel || u.startsWith('art/ui/k_') ? URL.createObjectURL(await blobOf(u)) : new URL(u, document.baseURI).href, json, !touch)); await LD.step(.2, '读取图像');
+  const tm = game.tm = [], mark = n => tm.push([n, Math.round(performance.now())]); mark('开始'); const D = VILLAGE.dir, SN = ['land', 'land_n', 'land_c', 'land_h', 'land_w', 'land_v', 'land_p', 'land_e', 'fore', 'wall_top', 'wall_top_n', 'wall_top_e', 'wall_face', 'wall_face_n', 'trench', 'land_ns', 'land_ps', 'wall_top_s', 'wall_face_s', 'west', 'west_n', 'west_e', 'west_s', 'west_m', 'yard', 'yard_n', 'yard_e', 'yard_s', 'yard_g', 'yard_g_n', 'yard_g_s', 'land_m', 'land_v_m', 'land_h_m', 'land_p_m', 'fore_m', 'wall_top_m', 'wall_face_m', 'yard_m', 'yard_g_m']; const kit = preload(loadKit(async (u,panel) => PK || panel || u.startsWith('art/ui/k_') ? URL.createObjectURL(await blobOf(u)) : urlOf(u), json, !touch)); await LD.step(.2, '读取图像');
   if (!touch) snd.start();        // 手机上等点开始再创建音频上下文
  
   R = makeGL(canvas);
@@ -47,6 +47,7 @@ async function boot() {
     names.map(n => read('art/' + n + '.webp'));
   const logs = read(D + 'logs.webp'), rw = read('art/rats_w.webp', true), uw = read('art/units_w.webp', true);
   const sc = SN.map(n => read(D + n + '.webp', /_n$/.test(n)));
+  if (!PK) ahead(['art/sheets.json', D + 'yard_g.json', ...['farm.webp', 'farm.json', 'farm_m.webp', ...['med', 'life', 'site'].flatMap(n => [n + '.webp', n + '_e.webp', n + '_m.webp', n + '.json']), ...['camp', 'u_me'].flatMap(n => [n + '.webp', n + '_w.webp', n + '.json'])].map(n => 'art/' + n)]);
   const [bj, zj, ej, pj, rj, uj, fj, xj, kj, b2j, sj] = await metadata;
   const zi = await zomb(); mark('读图'); await LD.step(.3, '准备丧尸');
   atlas = new Art.Atlas(4096, 8192, touch ? .5 : 1);
@@ -69,7 +70,7 @@ async function boot() {
   await campArt(sim.townLv); Sky.set(sim); await LD.step(.83); wantAll(); { const L = Object.values(packs); let k = 0; await Promise.all(L.map(async p => { await p; LD.set(.83 + .06 * ++k / L.length); })); } await LD.step(.89); yard = game.yard = new Yard(sim); yard.gj = await json(D + 'yard_g.json'); yard.fed = m => { const [x, y] = sxy(m.x, sim.wallH + m.h + 56, m.z); Hud.plus(x, y); }; game.farm = farm; game.scene = scene;
   for (let i = 0; i < sim.slots.length; i++) { const m = new Mate(i); const p = m.post(sim.slots[i]); m.x = p[0]; m.z = p[1]; m.h = sim.slots[i].y; m.seat(sim.slots[i]); if (!sim.slots[i].r) { m.act = 'gone'; m.q.push({ do: 'gone', t: 1e9 }); } game.mates.push(m); }
   for (const s of sim.slots) for (const j of [0, 1]) { const m = new Hand(s.i, j), p = m.post(s); m.x = p[0]; m.z = p[1]; m.h = s.y; m.seat(s); if (!s.lds[j]) { m.act = 'gone'; m.q.push({ do: 'gone', t: 1e9 }); } game.hands.push(m); } game.all = [...game.mates, ...game.hands];
-  cam.p = clamp((sim.wallH - 112) / (27 * 12)); resize(); addEventListener('resize', resize); await LD.step(.92, '准备界面'); await kit(); initKit(game); initHud(); initRats(); await LD.step(.95); initShop(); initLab(); initMap(); initCamp(); initMenu({ save, reset, debug: () => Debug.toggle() }); go('day'); { const a = $('#again'), b = $('#go'); b.textContent = game.saved ? '继续游戏' : '开始游戏'; a.hidden = !game.saved; b.onclick = start; a.onclick = () => { if (a.dataset.s) return reset(); a.dataset.s = 1; a.textContent = '确认删除存档并重新开始'; }; } Road.init(game, wheelScene, fromCamp => go(fromCamp ? wallOf() : 'camp')); Debug.init(game, { key: KEY, save, load: s => { localStorage.setItem(KEY, s); game.dead = 1; location.reload(); } }); ready = true; mark('好了'); await LD.step(1); setTimeout(() => $('#load').remove(), 700); document.body.classList.add('ready'); game.fade = 0;
+  cam.p = clamp((sim.wallH - 112) / (27 * 12)); resize(); addEventListener('resize', resize); await LD.step(.92, '准备界面'); await kit(); initKit(game); initHud(); initRats(); await LD.step(.95); initShop(); initLab(); initMap(); initCamp(); initMenu({ save, reset, debug: () => Debug.toggle() }); go('day'); { const a = $('#again'), b = $('#go'); b.textContent = game.saved ? '继续游戏' : '开始游戏'; a.hidden = !game.saved; b.onclick = start; a.onclick = () => { if (a.dataset.s) return reset(); a.dataset.s = 1; a.textContent = '确认删除存档并重新开始'; }; } Road.init(game, wheelScene, fromCamp => go(fromCamp ? wallOf() : 'camp')); Debug.init(game, { key: KEY, save, load: s => { localStorage.setItem(KEY, s); game.dead = 1; location.reload(); } }); ready = true; mark('好了'); if (!PK) setTimeout(sweep, 20000); await LD.step(1); setTimeout(() => $('#load').remove(), 700); document.body.classList.add('ready'); game.fade = 0;
   view(0); Title.init(game); if (Q.has('play')) { start(); Title.end(); } requestAnimationFrame(loop);
 }
 const PK = globalThis.PK, LD = globalThis.LD; let got = 0;        // PK 是打包以后拆图的（index.html）

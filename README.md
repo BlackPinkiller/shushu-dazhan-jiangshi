@@ -64,6 +64,7 @@
 - `node --test tools/deeds.mjs` 检查铭牌背面的经历和篝火边讲故事。
 - `node --test tools/moon.mjs` 检查血月、回来的 Boss 和尸群碰撞的上限。
 - `node --test tools/patrol.mjs` 检查自动探索，和重武器、后排炮打高个子。
+- `node --test tools/net.mjs` 检查在线版的加载：断了接着下、下完的不重下、断网停着等。`node tools/badnet.mjs 8990 400 600` 开一个每秒 400KB、每 600KB 断一次的服务器，自己打开看。
 - `node --test tools/retrofit.mjs` 检查各项改造在生产、研究、储存、用餐、招募、出行和精力结算中的效果。
 - `node tools/frontier-balance.mjs --ranges` 检查射界并复测射手、探索和访客。这里的引导快进假设每夜守住，完整夜战见 `campaign.mjs`。
 - 改了 `tools/wasm/phys.py` 要跑一遍它，重新生成 `src/phys.js`。

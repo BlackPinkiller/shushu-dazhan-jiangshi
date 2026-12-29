@@ -7,15 +7,21 @@
 <div id="load"><div class="ldk"><span class="kp"></span><em></em><em></em><h2>鼠鼠大战僵尸</h2><div class="tw"><div class="tk"><i></i></div><span class="tc"></span></div><p><span role="status">读取文件</span><b>0%</b><button hidden type="button">重试</button></p></div></div>
 <noscript><p style="position:fixed;inset:0;z-index:99999;padding:12vh 8vw;background:#2a1d12;color:#fff">当前预览无法运行游戏，请用浏览器打开<a style="color:#ffcf77" href="https://blackpinkiller.github.io/shushu-dazhan-jiangshi/">鼠鼠大战僵尸在线版</a>。</p></noscript>
 <script>
-{ const q = s => document.querySelector('#load ' + s), bar = q('.tk i'), say = q('p span'), num = q('b'), retry = q('button'); let P = 0, at = 0;
-  retry.onclick = () => location.reload();
-  window.LD = { set(p, t) { if (!retry.hidden) return; if (p > P) { P = p; bar.style.transform = `translateX(${p * 100 - 100}%)`; num.textContent = Math.round(p * 100) + '%'; } if (t) say.textContent = t; },
-    read(f) { LD.set(.2 * f); }, err(m) { say.textContent = m; num.hidden = true; retry.hidden = false; },
+{ const q = s => document.querySelector('#load ' + s), bar = q('.tk i'), say = q('p span'), num = q('b'), retry = q('button'); let P = 0, at = 0, T = say.textContent, N = '', stuck = 0;
+  const draw = () => { say.textContent = stuck || !N ? stuck ? N : T : T + '　' + N; num.hidden = !!stuck; retry.hidden = !stuck; }, reload = () => location.reload();
+  window.LD = { set(p, t) { if (p > P) { P = p; bar.style.transform = `translateX(${p * 100 - 100}%)`; num.textContent = Math.round(p * 100) + '%'; } if (t) T = t; if (stuck !== 2) draw(); if (p === 1) try { sessionStorage.removeItem('shuda-r'); } catch { } },
+    // 下图的进展：平常跟在后面写下了多少；断了就停在这儿，go 是接着下（assets.js）
+    net(t, go) { if (stuck === 2) return; N = t; stuck = go ? 1 : 0; retry.onclick = go || reload; draw(); },
+    read(f) { LD.set(.2 * f); }, err(m) { stuck = 2; N = m; retry.onclick = reload; draw(); },
     // 等这一步真画到屏幕上再接着干；切到后台时不画，所以给个上限。五分之一秒最多等一回：每等一回显卡都得先把手上的贴图装完，等多了加载慢半秒多
     step(p, t) { LD.set(p, t); if (performance.now() - at < 200) return; return new Promise(r => { const k = setTimeout(r, 34); requestAnimationFrame(() => setTimeout(() => { clearTimeout(k); r(); })); }).then(() => { at = performance.now(); }); } };
   addEventListener('error', e => { if (e.message && !document.body.classList.contains('ready')) LD.err('加载失败：' + e.message); });
   document.addEventListener('error', e => {
-    if (e.target instanceof HTMLScriptElement && e.target.src && !document.body.classList.contains('ready')) LD.err('游戏脚本加载失败');
+    if (!(e.target instanceof HTMLScriptElement && e.target.src) || document.body.classList.contains('ready')) return;
+    // 脚本没下来只能整页再来，下好的都在，不会重下。自己来几回，没网就等网回来
+    let n = 9; try { n = +sessionStorage.getItem('shuda-r') || 0; sessionStorage.setItem('shuda-r', n + 1); } catch { }
+    if (n > 3) return LD.err('游戏脚本加载失败');
+    LD.net('网络中断，恢复后自动继续', () => location.reload()); if (navigator.onLine === false) addEventListener('online', () => location.reload()); else setTimeout(() => location.reload(), 1200 * (n + 1));
   }, true);
   // 打包以后用：图按字节塞在页里（tools/pack.py），用到哪张拆哪张
   window.UNPACK = async () => { try {

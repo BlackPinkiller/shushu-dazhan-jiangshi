@@ -11,10 +11,10 @@ def unraw(s): return re.sub(rb'=(.)', lambda m: bytes([(m[1][0] - 64) & 255]), s
 uni = lambda s: ''.join(c if ord(c) < 128 else f'\\{ord(c):x} ' for c in s)                       # 样式里的中文
 ent = lambda s: ''.join(c if ord(c) < 128 else f'&#{ord(c)};' for c in s)                         # 网页里的中文
 def main():
-    import shrink; shrink.main()
+    import shrink, files; shrink.main(); files.main()
     css = re.sub(r'/\*.*?\*/', '', (R / 'src/ui.css').read_text('utf8'), flags=re.S)
     mods = {f.stem: re.sub(r"from '\./(\w+)\.js'", r"from 'sd/\1'", f.read_text('utf8')) + f'\n//# sourceURL={f.name}' for f in sorted((R / 'src').glob('*.js'))}
-    NO = {'icons', 'food'}  # 只给 tools/plan/gameart.py 当底图，游戏里不用
+    NO = {'icons', 'food', 'files'}  # 前两张只给 tools/plan/gameart.py 当底图，files 是在线版的清单，单文件版都不用
     fs = [p for d in ('art', 'art/scene', 'art/ui') for p in sorted((R / d).glob('*')) if p.suffix in ('.json', '.webp') and p.stem not in NO]
     big = [p for p in fs if p.suffix == '.webp']; js = {p.relative_to(R).as_posix(): p.read_text('utf8') for p in fs if p.suffix == '.json'}
     parts = [('code', gzip.compress(json.dumps(dict(mods=mods, json=js), ensure_ascii=False).encode(), 9, mtime=0))] + [(p.relative_to(R).as_posix(), p.read_bytes()) for p in big]
