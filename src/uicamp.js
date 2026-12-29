@@ -2,7 +2,7 @@ import { Road } from './road.js';
 import { bindWorker, allWorkers } from './uistaff.js';
 import { buildingName, modLink, improvements, visitorCard, visitors, visitorKey, arrivals } from './uifacilities.js';
 // 营地页：镜头挪到后院，直接在实景上点房子、点地；上面的目标、天色条、路牌跟城墙那边是同一套（uihud.js 的 Hud.top）；架子上拖一样下来摆到空地上，选谁去盖；工地随时点开换工人
-import { moraleOverview, $, $$, el, S, G, K, SZ, im, ME, face, page, PG, cur, pop, toast, hintAt, hintOff, pt, scr, clamp, num, tim, eatTx, row, costs, resBar, menuOn, lackOf, lackTx, PIC, rewardText, have, crewBox, put, bdAt, bdOff, bdOn, lvOf, go, refresh, hooks, shakeE, OX, OY, SW } from './uikit.js';
+import { moraleOverview, $, $$, el, S, G, K, SZ, im, ME, face, page, PG, cur, pop, toast, hintAt, hintOff, pt, scr, clamp, num, tim, eatTx, row, costs, resBar, menuOn, lackOf, lackTx, PIC, rewardText, have, crewBox, put, bdAt, bdOff, bdOn, lvOf, go, refresh, hooks, shakeE, VW, VH, SW } from './uikit.js';
 import { GRADE, GRADES, dietGrade, TASTE, DISH, STAPLES, DRY_YIELD, dishName, dishPoints } from './meals.js';
 import { workLabel, freeByMoving, blocksAnother } from './placement.js';
 import { BLD, ZK, KIN, CROP, FORD, OPEN, baseOf, mixOf, ingN } from './site.js'; import { SEAT, moraleNeed } from './rats.js'; import { at, plotAt, toW, PLOTS, PXU, KIT, COOP, inR, CLEAR, spotRadius } from './lot.js'; import { Hud } from './uihud.js'; import { snd } from './audio.js'; import { SUB } from './stage.js';
@@ -443,8 +443,8 @@ export const initCamp = () => {
     if (effects.length) {
       const text = effects.map(([others,fx]) => others.map(buildingName).join('、') + '　' + fx).join('\n');
       if (text !== d.note.textContent) d.note.textContent = text;
-      d.note.style.left = clamp(x,188-OX,1412+OX)+'px';
-      d.note.style.top = Math.min(816+OY,y+58)+'px';
+      d.note.style.left = clamp(x,188,VW-188)+'px';
+      d.note.style.top = Math.min(VH-84,y+58)+'px';
     }
     d.g.classList.toggle('invalid',!p);
     setG(d.g,d.k,d.lv,x,y);
@@ -555,9 +555,9 @@ export const initCamp = () => {
     badge.hidden = !showGuests;
     if (showGuests) {
       const [x,y] = P.at('fire');
-      badge.hidden = x < -OX || x > 1600+OX;
-      badge.style.left = clamp(x,65-OX,1535+OX) + 'px';
-      badge.style.top = Math.max(y,(x<410-OX ? 258 : 185)-OY) + 'px';
+      badge.hidden = x < 0 || x > VW;
+      badge.style.left = clamp(x,65,VW-65) + 'px';
+      badge.style.top = Math.max(y,x<410 ? 258 : 185) + 'px';
       if (badge.dataset.list !== visitorKey()) {
         badge.dataset.list = visitorKey();
         badge.innerHTML = '<b>' + S.guests.length + ' 名访客</b>';
@@ -587,15 +587,15 @@ export const initCamp = () => {
       const s = ['wood', 'part', 'build', 'food'].map(have).join() + S.tripN + Object.keys(S.b).map(k => S.b[k]).join() + S.ups.map(u => u.k).join(); if (s !== sig) { sig = s; res(); if (up && !drag) items(); } }
     const A = S.ups, key = A.map(u => u.k + u.lv + ':' + (u.mod || '') + ':' + u.cr).join(); if (tms.dataset.k !== key) { tms.dataset.k = key; tms.innerHTML = A.map(u => `<button class="tm" data-k="${u.k}"><span class="cr">${u.cr.length ? u.cr.map(i => face(i)).join('') : '<i class="e">+</i>'}</span><p><b>${u.mod ? S.modName(u.mod) : nmOf(u.k)}${!u.mod && u.k !== 'land' && u.lv > 1 ? ` ${u.lv} 级` : ''}</b><span class="n"></span></p><span class="tp">${im('c_tapec')}<i class="tape"></i></span></button>`).join(''); $$('.tm', tms).forEach(b => b.onclick = () => { hintOff(); site(b.dataset.k); }); }
     const labels = [];
-    let wn = 0; A.forEach((u, i) => { const e = tms.children[i]; let x, y; if (u.k === 'land') { [x,y]=scr(...toW(u.pos.x,u.pos.y-65)); } else if (u.k === 'wall') { x = 1440; y = 196 + 96 * wn++; } else if (u.k === 'farm') { const N = G.yard.workPlots(); [x, y] = scr(...at(PLOTS[N[0]][0], PLOTS[N[0]][1] + 40)); } else { const p = workLabel(S, u.k, (BLD[u.k].S === 'L' ? u.lv > 1 ? 150 : 102 : 70) * PXU); [x, y] = scr(...toW(p.x, p.y)); } e.hidden = x < -OX || x > 1600+OX;
+    let wn = 0; A.forEach((u, i) => { const e = tms.children[i]; let x, y; if (u.k === 'land') { [x,y]=scr(...toW(u.pos.x,u.pos.y-65)); } else if (u.k === 'wall') { x = VW - 160; y = 196 + 96 * wn++; } else if (u.k === 'farm') { const N = G.yard.workPlots(); [x, y] = scr(...at(PLOTS[N[0]][0], PLOTS[N[0]][1] + 40)); } else { const p = workLabel(S, u.k, (BLD[u.k].S === 'L' ? u.lv > 1 ? 150 : 102 : 70) * PXU); [x, y] = scr(...toW(p.x, p.y)); } e.hidden = x < 0 || x > VW;
       if (e.hidden) return;
-      x = clamp(x, 125 - OX, 1475 + OX); const minY = x < 440-OX ? 325 : x < 1210-OX ? 261 : 202;
-      y = Math.max(y, minY-OY);
+      x = clamp(x, 125, VW - 125); const minY = x < 440 ? 325 : x < VW - 390 ? 261 : 202;
+      y = Math.max(y, minY);
       for (const other of labels.slice().sort((a,b)=>a.y-b.y)) {
         if (Math.abs(x-other.x)<246 && Math.abs(y-other.y)<115) y = other.y+115;
       }
-      if (y > 883+OY) {
-        y = 883+OY;
+      if (y > VH-17) {
+        y = VH-17;
         for (const other of labels.slice().sort((a,b)=>b.y-a.y))
           if (Math.abs(x-other.x)<246 && Math.abs(y-other.y)<115) y = other.y-115;
       }
@@ -606,7 +606,7 @@ export const initCamp = () => {
       const { rings,mask } = S.lotPlan(drag.k);
       for (const p of rings) {
         const [x,y] = previewAt(p);
-        if (x < -OX+48 || x > 1552+OX || drag.p && Math.hypot(p.x-drag.p.x,2*(p.y-drag.p.y)) < 176) continue;
+        if (x < 48 || x > VW-48 || drag.p && Math.hypot(p.x-drag.p.x,2*(p.y-drag.p.y)) < 176) continue;
         const r = Math.min(72,spotRadius(rings,p))*zoom();
         const shade=drag.p && blocksAnother(mask,drag.p,p) ? ' class="taken"' : '';
         o += `<ellipse${shade} cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${r}" ry="${r/2}"/>`;

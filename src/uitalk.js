@@ -1,11 +1,11 @@
-import { $, el, S, G, R, st, face, cur, bdOn, menuOn, scr, clamp, OX, OY, PG } from './uikit.js';
+import { $, el, S, G, R, st, face, cur, bdOn, menuOn, scr, clamp, VW, VH, PG } from './uikit.js';
 import { SHX, SHY } from './base.js';
 import { chapter, chatter, talkRoll } from './dialogue.js';
 
 let box, stumble, current, pending, gap = 6, turn = 0;
 const recent = [];
 const available = r => r && !r.hurt && !r.out && !r.rt;
-const safe = ([x,y]) => x>145-OX && x<1455+OX && y>(x<415 ? 300 : 208)-OY && y<755+OY;
+const safe = ([x,y]) => x>145 && x<VW-145 && y>(x<415 ? 300 : 208) && y<VH-145;
 // 跨场景按地图方向，同场景按镜头投影。只有气泡能完整放下时才跟随头顶。
 // 头顶放不下、说话的在另一边：剧情照样从画面边上递过来，闲聊和道别不递（12-30 她要的），道别等看得见那只了再说
 function locate(r) {
@@ -76,7 +76,7 @@ export const Talk = {
       const [x,y] = scr(runner.x + runner.z*SHX, runner.y + runner.z*SHY + 48);
       stumble.style.left = x+'px';
       stumble.style.top = y+'px';
-      stumble.hidden = x < -OX || x > 1600+OX;
+      stumble.hidden = x < 0 || x > VW;
       return;
     }
     if (stumble) { stumble.remove(); stumble = null; }
@@ -126,7 +126,7 @@ export const Talk = {
     box.hidden = false;
     box.classList.toggle('relay',!p);
     box.classList.toggle('right',!p && right);
-    box.style.left = p ? clamp(p[0],178-OX,1422+OX)+'px' : '';
+    box.style.left = p ? clamp(p[0],178,VW-178)+'px' : '';
     box.style.top = p ? p[1]+'px' : '';
     if ((current.left -= dt)<=0) {
       hide();

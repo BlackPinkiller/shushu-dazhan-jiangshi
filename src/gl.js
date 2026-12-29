@@ -2,13 +2,13 @@
 import { COATS, COAT_DATA } from './coats.js'; import { TW, TH, TX0, TSX } from './weather.js';
 const VS = `#version 300 es
 layout(location=0) in vec2 q; layout(location=1) in vec4 a; layout(location=2) in vec4 uv; layout(location=3) in vec4 col; layout(location=4) in vec4 m;
-uniform vec4 cam; out vec2 vuv; out vec4 vc; out float vf; out vec3 vq; out vec2 vw;
-void main(){ vec2 p=q*a.zw; float c=cos(m.x), s=sin(m.x); p.x+=p.y*m.z; p=vec2(c*p.x-s*p.y, s*p.x+c*p.y)+a.xy; vq=vec3(p-a.xy,m.w); vw=p; gl_Position=vec4((p-cam.xy)*cam.zw,0.,1.); vuv=mix(uv.xy,uv.zw,vec2(q.x+.5,.5-q.y)); vc=col; vf=m.y; }`;
+uniform vec4 cam; out vec2 vuv; out vec4 vc; out float vf; out vec3 vq; out vec2 vw; flat out float vs;
+void main(){ vs=max(a.z,a.w); vec2 p=q*a.zw; float c=cos(m.x), s=sin(m.x); p.x+=p.y*m.z; p=vec2(c*p.x-s*p.y, s*p.x+c*p.y)+a.xy; vq=vec3(p-a.xy,m.w); vw=p; gl_Position=vec4((p-cam.xy)*cam.zw,0.,1.); vuv=mix(uv.xy,uv.zw,vec2(q.x+.5,.5-q.y)); vc=col; vf=m.y; }`;
 const NOISE = `float h2(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float ns(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
 float fb(vec2 p){ return .53*ns(p)+.27*ns(p*2.03+7.)+.14*ns(p*4.1+3.)+.06*ns(p*8.3); }`;
 const FS = `#version 300 es
-precision highp float; in vec2 vuv, vw; in vec4 vc; in float vf; in vec3 vq; uniform sampler2D t, tn, tm, td; uniform vec4 sea, wea; uniform vec3 wm; uniform vec3 fogc; uniform float mode, cut, wv; uniform vec3 K[${COATS.length * 5}]; layout(location=0) out vec4 o; layout(location=1) out vec4 o2;
+precision highp float; in vec2 vuv, vw; in vec4 vc; in float vf; in vec3 vq; flat in float vs; uniform sampler2D t, tn, tm, td; uniform vec4 sea, wea; uniform vec3 wm; uniform vec3 fogc; uniform float mode, cut, wv; uniform vec3 K[${COATS.length * 5}]; layout(location=0) out vec4 o; layout(location=1) out vec4 o2;
 ${NOISE}
 // 四季和天气改场景的颜色（鼠鼠和丧尸不改）：草木换色、湿了压暗、盖雪。tm 是这张图的遮罩：红 朝上几成，绿 草木几成，蓝 是不是地面；td 是踩踏图。sea 春夏秋冬各几成；wea [雪多厚, 多湿, 夜里几成, 整数是第几帧、小数是雨多大]；wm [有没有遮罩, 是不是城外那片地, 雪打几折]
 vec3 wear(vec3 a){ vec4 q=texture(tm,vuv); vec2 P=vw; float L=dot(a,vec3(.3,.59,.11)), d=L*2.;
@@ -25,7 +25,8 @@ void main(){ vec4 c=texture(t,vuv); if(wm.x>.5&&c.a>.004) c.rgb=wear(c.rgb/c.a)*
   if(mode>1.5&&mode<2.5){ float l=dot(o.rgb,vec3(.34)); vec2 d=vq.z>5.?vec2(cos(vq.z-10.),sin(vq.z-10.))*.8:-vq.xy/(length(vq.xy)+18.); o2=vec4(d*l,0.,0.); }
   else if(mode>.5&&mode<1.5){ vec4 n=texture(tn,vuv); if(cut>0.&&n.a*512.>cut) discard; o2=vec4(n.rg,1.,1.)*o.a; }
   else if(mode<.5&&vq.z>25.){ vec2 N=vq.xy/(length(vq.xy)+13.)*1.05; o2=vec4(N*.5+.5,1.,1.)*o.a; }        // 扬尘：当成鼓起来的一团，灯、照明弹、爆炸从哪边照哪边亮
-  else o2=vec4(.5,.5,mode<.5&&vq.z>19.?0.:1.,1.)*o.a; }        // 蓝格：1 要灯照，0 自己亮（火）`;
+  else if(mode<.5&&vq.z>19.) o2=vec4(.5,.5,0.,1.)*o.a;
+  else o2=vs<170.?vec4(vq.xy/(length(vq.xy)+vs*.22)*.5+.5,.8,1.)*o.a:vec4(.5,.5,1.,1.)*o.a; }        // 蓝格：1 要灯照；.8 没有法线图的小件（鼠、丧尸、杂物），当成鼓起来的，只有枪口、爆炸那一下的光认它；0 自己亮（火）`;
 const QV = `#version 300 es
 layout(location=0) in vec2 q; out vec2 uv; void main(){ uv=q+.5; gl_Position=vec4(q*2.,0.,1.); }`;
 const BLUR = `#version 300 es
@@ -36,7 +37,7 @@ const CAST = `#version 300 es
 precision highp float; in vec2 uv; uniform sampler2D t; uniform vec4 cam, lt[2]; uniform vec3 k; layout(location=0) out vec4 o; layout(location=1) out vec4 o2;
 void main(){ vec2 w=(uv*2.-1.)/cam.zw+cam.xy; float a=smoothstep(.05,.5,texture(t,uv).r); if(k.z>0.) a*=1.-smoothstep(-4.,4.,w.x-(w.y-k.z)*.474); float q=0.; for(int i=0;i<2;i++) q=max(q,(1.-smoothstep(.7,1.5,length(w-lt[i].xy)/lt[i].z))*lt[i].w); a*=mix(k.y,k.x,q); o=vec4(vec3(.012,.018,.045)*a,a); o2=vec4(0.); }`;
 const COMP = `#version 300 es
-precision highp float; precision highp sampler2D; in vec2 uv0; uniform sampler2D sc, li, em, bl, s0, s1, nm, ld; uniform vec4 cam, sky; uniform vec3 aN, aD; uniform float sunX, skyK, time, danger, fade; uniform vec2 px; uniform vec4 wv[6]; uniform int wn; uniform vec4 cl, bo, mn; uniform vec2 rd; uniform float fl, nt, bu; out vec4 o;
+precision highp float; precision highp sampler2D; in vec2 uv0; uniform sampler2D sc, li, em, bl, s0, s1, nm, ld; uniform vec4 cam, sky; uniform vec3 aN, aD; uniform float sunX, skyK, time, danger, fade; uniform vec2 px; uniform vec4 wv[6]; uniform int wn; uniform vec4 cl, bo, mn; uniform vec2 rd; uniform float fl, nt, bu; uniform vec4 fz[12], fk[12]; uniform int fn; out vec4 o;
 float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 ${NOISE}
 // 天气：cl [阴云盖住几成, 雨多大, 雪多大, 风]，fl 闪电多亮，bo [闪电打在哪儿的横坐标, 落到多高, 多亮, 样子]，nt 夜里几成
@@ -55,7 +56,9 @@ void main(){
   // 冲击波（12-26 她说原来那圈“太难看了”）：往外跑的一层压紧的空气，自己没颜色，只把后面的东西往外顶弯一点。wv [x, y, 跑到多远, 顶弯多少]
   for(int i=0;i<wn;i++){ vec2 q=w-wv[i].xy; float d=length(q), s=(d-wv[i].z)/(wv[i].z*.13+4.); if(abs(s)<1.){ float p=1.-s*s; p*=p; dw-=q/(d+1.)*p*wv[i].w; rim+=p*(s*.9+.25)*wv[i].w*.022; } }
   w+=dw; vec2 uv=uv0+dw*cam.zw*.5;
-  vec4 s=texture(sc,uv); vec3 L=texture(li,uv).rgb; vec4 nn=texture(nm,uv); vec2 N=(nn.xy-.5*nn.a)*2.; vec2 D=texture(ld,uv).xy/(dot(L,vec3(.34))+.03); L*=clamp(1.+dot(N,D)*1.9,.22,2.4); vec3 e=texture(em,uv).rgb; vec3 b=texture(bl,uv).rgb;
+  vec4 s=texture(sc,uv); vec3 L=texture(li,uv).rgb; vec4 nn=texture(nm,uv); float nb=nn.a>.01?nn.b/nn.a:1.; vec2 N0=(nn.xy-.5*nn.a)*2., N=N0*clamp(nb*5.-4.,0.,1.); vec2 D=texture(ld,uv).xy/(dot(L,vec3(.34))+.03); L*=clamp(1.+dot(N,D)*1.9,.22,2.4);
+  // 枪口、爆炸那一下的光：贴着面扫过去，朝着它的棱角、木纹、鼓起来的身子亮，背着的照旧黑。fz [x, y, 照多远, 离面多高]，fk 颜色
+  if(fn>0){ vec2 m=N0*1.15; vec3 n3=vec3(m,sqrt(max(.06,1.-dot(m,m)))); for(int i=0;i<fn;i++){ vec2 q=fz[i].xy-w; float R2=fz[i].z*fz[i].z, d2=dot(q,q); if(d2<R2){ float f=1.-d2/R2, H=fz[i].w; f*=f/(1.+5.*d2/R2); L+=fk[i].rgb*f*max(0.,dot(n3,vec3(q,H))/sqrt(d2+H*H)); } } } vec3 e=texture(em,uv).rgb; vec3 b=texture(bl,uv).rgb;
   float gx=w.x-clamp(w.y,0.,190.)*.47; float d=smoothstep(sunX-150.,sunX+70.,gx);
   vec2 su=vec2((w.x-sky.x)/sky.y,1.-(w.y-sky.z)/sky.w); vec3 sk=mix(texture(s0,su).rgb,texture(s1,su).rgb,clamp(skyK*(.75+.25*d),0.,1.));
   if(bu>.01&&s.a<.995) sk=mix(sk,mix(vec3(.36,.55,.80),vec3(.80,.86,.88),smoothstep(.45,1.,su.y))*(.94+.12*fb(vec2(su.x*7.+time*.004,su.y*6.))),bu*clamp(skyK*(.75+.25*d),0.,1.));
@@ -70,7 +73,7 @@ void main(){
   float dx=(gx-sunX)/70., edge=exp(-dx*dx)*step(sunX,8000.);
   vec3 amb=mix(aN,aD,d)*clamp(1.+dot(N,vec2(-.35,.45)),.6,1.5)+vec3(1.,.62,.28)*edge*.9;
   float up=smoothstep(-60.,420.,w.y); amb*=mix(.86,1.12,up); amb+=fl*vec3(.62,.72,.95)*mix(.45,1.,nt)*clamp(1.+dot(N,vec2(-.2,.5)),.6,1.5);
-  float own=nn.a>.01?1.-nn.b/nn.a:0.; vec3 c=sk*(1.-s.a)+s.rgb*mix(amb+L,vec3(1.12),own);
+  float own=clamp(1.-nb*1.25,0.,1.); vec3 c=sk*(1.-s.a)+s.rgb*mix(amb+L,vec3(1.12),own);
   float fog=smoothstep(60.,310.,w.y)*(1.-smoothstep(310.,520.,w.y))*smoothstep(100.,900.,w.x); c=mix(c,mix(mix(vec3(.075,.105,.16),vec3(.19,.062,.055),rd.y),mix(vec3(.78,.55,.42),vec3(.56,.60,.65),max(cl.x,bu)),d*skyK),fog*.32);
   if(cl.x>.01){ float g=(cl.y*.24+cl.z*.18)*smoothstep(-60.,330.,w.y)*(1.-smoothstep(330.,560.,w.y))*smoothstep(-40.,700.,w.x); c=mix(c,mix(vec3(.52,.56,.61),vec3(.055,.072,.11),nt)*(1.+cl.z*.25)+fl*.3,g*(1.-.35*nt)); }
   c*=1.+rim; c+=e+b*.75;
@@ -132,7 +135,7 @@ export function makeGL(canvas) {
     const pass = (src, dst, dx, dy) => { gl.bindFramebuffer(gl.FRAMEBUFFER, dst.f); gl.viewport(0, 0, dst.w, dst.h); gl.bindTexture(gl.TEXTURE_2D, src.t); gl.uniform2f(B.u.d, dx / dst.w, dy / dst.h); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
     pass(F.em, F.b1, 1, 0); pass(F.b1, F.b2, 0, 1); pass(F.b2, F.b1, 2.2, 0); pass(F.b1, F.b2, 0, 2.2);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, F.w, F.h); gl.useProgram(C.p); [['sc', F.sc.t], ['li', F.li.t], ['em', F.em.t], ['bl', F.b2.t], ['s0', o.s0], ['s1', o.s1], ['nm', F.sc.t2], ['ld', F.li.t2]].forEach(([k, t], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(C.u[k], i); });
-    gl.uniform4f(C.u.cam, ...o.cam); gl.uniform4f(C.u.sky, ...o.sky); gl.uniform3f(C.u.aN, ...o.aN); gl.uniform3f(C.u.aD, ...o.aD); gl.uniform4f(C.u.cl, ...o.cl); gl.uniform4f(C.u.bo, ...o.bo); gl.uniform4f(C.u.mn, ...o.mn); gl.uniform2f(C.u.rd, ...o.rd); for (const k of ['sunX', 'skyK', 'time', 'danger', 'fade', 'fl', 'nt', 'bu']) gl.uniform1f(C.u[k], o[k]); gl.uniform2f(C.u.px, F.w, F.h); gl.uniform1i(C.u.wn, o.wv.length >> 2); if (o.wv.length) gl.uniform4fv(C.u['wv[0]'], o.wv); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.uniform4f(C.u.cam, ...o.cam); gl.uniform4f(C.u.sky, ...o.sky); gl.uniform3f(C.u.aN, ...o.aN); gl.uniform3f(C.u.aD, ...o.aD); gl.uniform4f(C.u.cl, ...o.cl); gl.uniform4f(C.u.bo, ...o.bo); gl.uniform4f(C.u.mn, ...o.mn); gl.uniform2f(C.u.rd, ...o.rd); for (const k of ['sunX', 'skyK', 'time', 'danger', 'fade', 'fl', 'nt', 'bu']) gl.uniform1f(C.u[k], o[k]); gl.uniform2f(C.u.px, F.w, F.h); gl.uniform1i(C.u.wn, o.wv.length >> 2); if (o.wv.length) gl.uniform4fv(C.u['wv[0]'], o.wv); gl.uniform1i(C.u.fn, o.fz.length >> 2); if (o.fz.length) { gl.uniform4fv(C.u['fz[0]'], o.fz); gl.uniform4fv(C.u['fk[0]'], o.fk); } gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
   return R;
 }

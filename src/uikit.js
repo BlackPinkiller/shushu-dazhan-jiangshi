@@ -16,7 +16,7 @@ export const siteName = k => { const b = baseOf(k); return BLD[k].n + (S.kin(b).
 export const fitTx = e => { e.style.fontSize = ''; const w = e.clientWidth, n = e.scrollWidth; if (w && n > w + 1) e.style.fontSize = Math.max(.7, w / n) * parseFloat(getComputedStyle(e).fontSize) - .2 + 'px'; };
 export const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)], el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h !== undefined) e.innerHTML = h; return e; };
 export const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[(Math.random() * a.length) | 0], clamp = (v, a, b) => Math.max(a, Math.min(b, v)), CN = '零一二三四五六七八九十';
-export let S = null, G = null, K = 1, OX = 0, OY = 0, st = null;
+export let S = null, G = null, K = 1, VW = 1600, VH = 900, st = null;
 // ---- 图：名字 → 地址。打包以后图是塞在页里的，先换成 blob 地址，免得一遍遍往页面里写几十 KB 的长串 ----
 export const SZ = {}; const URLS = {}, PX = {}, SKIN = {}, HEADS = {};
 export const AS = new Proxy({}, { get: (_, n) => URLS[n] || '' }), im = (n, c = '', s = '') => `<img class="${c}" src="${imageURL(n)}" alt="" draggable="false" decoding="sync" style="${s}">`;
@@ -116,12 +116,18 @@ export async function loadKit(url, json, preload = true) {
 const paint = (t, coat) => { const { a, w, t: T } = PX[t], c = el('canvas'); c.width = a.width; c.height = a.height; const x = c.getContext('2d'), A = new ImageData(new Uint8ClampedArray(a.data), a.width, a.height), o = A.data, Q = COATS[coat % COATS.length]; for (let p = 0; p < o.length; p += 4) { const al = o[p + 3] / 255; if (!al) continue; const u = T[p] / 255, hi = Math.max(0, 2 * u - 1), lo = Math.max(0, 1 - 2 * u); for (let k = 0; k < 3; k++) { const q = Q[0][k] + (Q[3][k] - Q[0][k]) * hi + (Q[4][k] - Q[0][k]) * lo; o[p + k] = Math.min((o[p + k] / 255 * al + 1.6 * (w[p] * q + w[p + 1] * Q[1][k] + w[p + 2] * Q[2][k]) / 255) * 1.16, al) / al * 255; } } x.putImageData(A, 0, 0); return c; };
 export const skin = (t, coat) => t === 'dd' || t === 'ny' ? AS['k_' + t] : SKIN[t + coat] ||= paint(t, coat).toDataURL('image/webp', .92);
 const headOf = (t, coat) => { const k = t + coat; if (HEADS[k]) return HEADS[k]; const [, , , , hx, hy, hs] = SZ['k_' + t], c = el('canvas'); c.width = c.height = 104; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; if (PX[t]) g.drawImage(paint(t, coat), hx, hy, hs, hs, 0, 0, 104, 104); else { const q = sources.get('k_' + t); if (!q?.complete || !q.naturalWidth) return AS['k_' + t]; g.drawImage(q, hx, hy, hs, hs, 0, 0, 104, 104); } return HEADS[k] = c.toDataURL('image/webp', .9); };
-// ---- 舞台：1600×900 的底板整个缩放；窗口比例不一样，平视那几页铺满，翻开的几页两头接着铺底图 ----
-export const fit = () => { const w = innerWidth, h = innerHeight, m = w < 1000 || h < 540; K = Math.min(w / 1600, h / 900); OX = (w / K - 1600) / 2; OY = (h / K - 900) / 2; st.style.setProperty('--ox', OX + 'px'); st.style.setProperty('--oy', OY + 'px'); st.style.transform = `scale(${K}) translate(-50%,-50%)`; document.body.style.setProperty('--k', K); document.body.classList.toggle('ph', m); };
+// ---- 底板就是整个窗口：最窄 1600、最矮 900 单位，按窗口整个缩放，宽出来、高出来的都算进 VW、VH ----
+// 每一页照 VW、VH（样式里是 --W、--H）自己排，不写死坐标；要按大小重算的页自己带一个 fit()
+export const fit = () => {
+  const w = innerWidth, h = innerHeight, m = w < 1000 || h < 540; K = Math.min(w / 1600, h / 900); VW = w / K; VH = h / K;
+  st.style.setProperty('--W', VW + 'px'); st.style.setProperty('--H', VH + 'px'); st.style.setProperty('--f', VH / 900); st.style.transform = `scale(${K})`; document.body.style.setProperty('--k', K); document.body.classList.toggle('ph', m);
+  for (const k in PG) PG[k].fit?.();
+};
+const resized = () => { fit(); if (!G) return; hintOff(); bdOff(); PG[cur]?.sized?.(); };
 export const pt = e => { const r = st.getBoundingClientRect(); return [(e.clientX - r.left) / K, (e.clientY - r.top) / K]; }, rc = e => { const a = e.getBoundingClientRect(), r = st.getBoundingClientRect(); return { x: (a.left - r.left) / K, y: (a.top - r.top) / K, w: a.width / K, h: a.height / K }; };
 // 场景里的一点落在舞台的哪儿
-export const scr = (x, y) => { const [a, b] = G.toScreen(x, y); return [a / K - OX, b / K - OY]; };
-export const bgx = (n, c = '') => `<div class="bgx ${c}">${im(n, 'w')}${im(n + '_v', 'u')}${im(n + '_v', 'd')}</div>`;        // 铺满屏幕的底：中间那张往两边多出 800，上下各接一条
+export const scr = (x, y) => { const [a, b] = G.toScreen(x, y); return [a / K, b / K]; };
+export const bgx = n => `<div class="bgx">${im(n, 'w')}</div>`;        // 铺满屏幕的底：桌面、墙，上头不带东西，按窗口的高缩放
 // ---- 材料 ----
 export const PIC = { meat: 'f_meat', spice: 'f_spice',
   wood: 'i_wood', food: 'i_food', part: 'i_part', ammo: 'i_ammo', shell: 'i_shell', med: 'i_med', seed: 'i_seeds',
@@ -255,7 +261,7 @@ function drawHint() {
     hintW = hint.offsetWidth;
     hintH = hint.offsetHeight;
   }
-  const w = hintW, q = hintH, L = 10 - OX, W = 1590 + OX, T = 10 - OY, B = 890 + OY; let x = r.x + r.w / 2 - w / 2, y = r.y - q - 10; if (side === 'r') { x = r.x + r.w + 12; y = r.y + r.h / 2 - q / 2; if (x + w > W) x = r.x - w - 12; } else if (side === 'l') { x = r.x - w - 12; y = r.y + r.h / 2 - q / 2; } else if (y < T || side === 'b') { y = r.y + r.h + 10; if (y + q > B) y = r.y - q - 10; } hint.style.left = clamp(x, L, W - w) + 'px'; hint.style.top = clamp(y, T, B - q) + 'px'; hint.classList.add('on');
+  const w = hintW, q = hintH, L = 10, W = VW - 10, T = 10, B = VH - 10; let x = r.x + r.w / 2 - w / 2, y = r.y - q - 10; if (side === 'r') { x = r.x + r.w + 12; y = r.y + r.h / 2 - q / 2; if (x + w > W) x = r.x - w - 12; } else if (side === 'l') { x = r.x - w - 12; y = r.y + r.h / 2 - q / 2; } else if (y < T || side === 'b') { y = r.y + r.h + 10; if (y + q > B) y = r.y - q - 10; } hint.style.left = clamp(x, L, W - w) + 'px'; hint.style.top = clamp(y, T, B - q) + 'px'; hint.classList.add('on');
 }
 export function hintAt(read) {
   activeHint = read;
@@ -439,7 +445,7 @@ export let DG = null; export const dragGun = (g, img, e0) => { const a = rc(img)
   const no = async () => { off(); gh.remove(); const d = DG; home_(); await fly(im(picOf(g)), { x: d.x - d.home.w / 2, y: d.y - d.home.h / 2, w: d.home.w, h: d.home.h }, d.home, 260); }, up = async e => { move(e); const t = DG.t; e.stopPropagation(); if (t === null || gidOf(t) === g || sidOf(t) === g || whyNot(t, g)) return no(); off(); gh.remove(); if (!equip(t, g)) return home_(); await PG.rats.worn(t, g, DG); home_(); }; DG.quit = no;
   addEventListener('pointermove', move); addEventListener('pointerup', up, true); addEventListener('pointercancel', no); move(e0); };
 // 公用的小窗：bdAt 说清挨着哪儿，put 往里填
-let bd = null, bdP = [0, 0, 0]; export const bdAt = (x, y, up) => { bdP = [x, y, up]; }, bdOff = () => bd && bd.classList.remove('on'), bdOn = () => bd.classList.contains('on'), put = (w, h) => { bd.style.width = w + 'px'; bd.innerHTML = h; bd.classList.add('on'); const H = bd.offsetHeight, [x, y, up] = bdP; bd.style.left = clamp(x - w / 2, 14 - OX, 1586 + OX - w) + 'px'; bd.style.top = clamp(up ? y - H : y, 14 - OY, 886 + OY - H) + 'px'; return bd; };
+let bd = null, bdP = [0, 0, 0]; export const bdAt = (x, y, up) => { bdP = [x, y, up]; }, bdOff = () => bd && bd.classList.remove('on'), bdOn = () => bd.classList.contains('on'), put = (w, h) => { bd.style.width = w + 'px'; bd.innerHTML = h; bd.classList.add('on'); const H = bd.offsetHeight, [x, y, up] = bdP; bd.style.left = clamp(x - w / 2, 14, VW - 14 - w) + 'px'; bd.style.top = clamp(up ? y - H : y, 14, VH - 14 - H) + 'px'; return bd; };
 /* ---------- 派几只去盖、中途换工人：几个空位，点头像上、点位子下，时间当场变 ----------
    bd 画在哪块小窗里，put(w,h) 摆位置；o：{ title, sub, co 要的材料, sec 一只没练过的盖多久, u 已经开工的那处（改人）, go(ids) 点开始, cls } */
 const hand1 = r => 1 + .06 * Math.max(S.lvOf(r, '工匠'), S.lvOf(r, '伐木')), EASY = ['休息', '林地', '训练场', '菜地', '伙房', '前排', '工坊'];
@@ -465,8 +471,8 @@ export const crewBox = (put, o) => {
 /* ---------- 开头搭好这一层 ---------- */
 // 利用移入和按下的时间恢复可能被回收的背景，不延后开窗。
 const pageArt = {
-  rats: ['sky','gate','bigtag'], shop: ['bench','cloth','paper','drawer'],
-  lab: ['draftb','bluep','bpc'], map: ['mapt','pap','paper'], camp: ['post','shelfw','board']
+  rats: ['sky','gate','bigtag'], shop: ['bench','bn_cloth','bn_tube','cloth','paper','drawer'],
+  lab: ['draftb','bluep','bpc'], map: ['mapt','mapp','pap','paper'], camp: ['post','shelfw','board']
 };
 function prepareJobs() {
   for (const site of S.kin('shop')) {
@@ -494,7 +500,7 @@ function prepareControl(e) {
   if (b.dataset.t?.startsWith('gun:')) warm(picOf(b.dataset.t.slice(4).split(',')[0]));
 }
 export const initKit = game => {
-  G = game; S = game.sim; st = $('#st'); fit(); addEventListener('resize', fit); st.innerHTML = '<div id="pages"></div>'; hint = el('div', 'hint'); veil = el('div', 'veil'); pkr = el('div', 'pkr'); rail = el('nav', 'rail');
+  G = game; S = game.sim; st = $('#st'); fit(); addEventListener('resize', resized); st.innerHTML = '<div id="pages"></div>'; hint = el('div', 'hint'); veil = el('div', 'veil'); pkr = el('div', 'pkr'); rail = el('nav', 'rail');
   rail.innerHTML = `<button class="back" data-t="txt:返回" data-s="r"><svg viewBox="0 0 34 34"><path d="M21 6 10 17l11 11" fill="none" stroke="#f0eadb" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` + DOCK.map(d => `<button data-p="${d[0]}" data-t="txt:${d[1]}" data-s="r">${im(d[2])}</button>`).join('');
   addEventListener('pointerdown', e => { press = e.target.closest?.('.pg:not(.hud)') ? 1 : 0; }, true); ['pointerup', 'pointercancel', 'blur'].forEach(k => addEventListener(k, freed, true));
   addEventListener('pointerover', prepareControl, true);
@@ -513,7 +519,7 @@ export const initKit = game => {
   idle(next);
   st.append(rail, el('button', 'nchip'), el('div', 'mask'), el('aside', 'menu'), el('div', 'toast'), veil, hint, pkr);
   bd = el('div', 'bd'); $('.nchip').before(bd); pop(bd, bdOff);
-  ['post', 'cloth', 'paper', 'board', 'tino', 'tins', 'tiny', 'ting', 'drawer', 'shelfw', 'bez', 'bezr', 'tapes', 'bluep', 'tape', 'pap', 'kraft', 'sheetp', 'bpc', 'pto', 'ptb', 'ptx', 'tabl'].forEach(k => { if (SZ[k]) document.body.style.setProperty('--' + k, `url(${AS[k]})`); });
+  ['post', 'pole', 'rack', 'bn_cloth', 'cloth', 'paper', 'board', 'tino', 'tins', 'tiny', 'ting', 'drawer', 'shelfw', 'bez', 'bezr', 'tapes', 'bluep', 'tape', 'pap', 'kraft', 'sheetp', 'bpc', 'pto', 'ptb', 'ptx', 'tabl'].forEach(k => { if (SZ[k]) document.body.style.setProperty('--' + k, `url(${AS[k]})`); });
   // 浏览器窗口自己有一圈几像素的边：点在那上头，按下算在网页最外一格，松开却报在网页外面，按钮收不到这一下（12-27 她说“鼠标移动到最最边缘会点不到切换”）。这里替它补上
   { let dn = null; addEventListener('pointerdown', e => { dn = e.target.closest?.('button'); }, true); addEventListener('click', e => { const x = e.clientX, y = e.clientY; if (!e.isTrusted || !dn || x >= 0 && y >= 0 && x < innerWidth && y < innerHeight) return; const b = document.elementFromPoint(clamp(x, 0, innerWidth - 1), clamp(y, 0, innerHeight - 1))?.closest('button'); if (b && b === dn) { e.stopPropagation(); b.click(); } }, true); }
   addEventListener('pointerover', e => { if (!hold) over(e); }); addEventListener('pointermove', e => { if (hold && Math.hypot(e.clientX - hold[0], e.clientY - hold[1]) > 7) { hold = null; over(e); } }); addEventListener('pointerdown', e => { hintOff(); hold = [e.clientX, e.clientY]; }, true); addEventListener('pointerup', () => hold = null, true);
