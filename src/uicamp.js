@@ -207,7 +207,10 @@ export const initCamp = () => {
       const dry = c === 'dry', ingredients = dry ? STAPLES : Object.keys(mixOf(c)), g = GRADE[c], can = S.dishCan(c);
       const tip = [dishName(c), '库存：' + qty(stock(c)) + ' 份', '可做：' + qty(can) + ' 份',
         ...(dry ? ['优先用库存多的主粮，可混用', '每份主粮可做 ' + +(DRY_YIELD * S.cookK).toFixed(3) + ' 份干粮'] : []),
-        ...ingredients.map(i => `${ingN(i)}：${qty(has(i))} / ${num(S.larCap)}`),
+        ...ingredients.map(i => {
+          const line = `${ingN(i)}：${qty(has(i))} / ${num(S.larCap)}`;
+          return can < 1e-7 && has(i) < 1e-7 ? `<span class=no>${line}</span>` : line;
+        }),
         '每份士气：' + dishPoints(c, S.dishFx('mor')) + ' 格'];
       if (dry) tip.push('探索队优先携带干粮');
       else tip.push(GRADES[g] + '基础：' + TASTE[g] + ' 格', ...(S.dishFx('mor') ? ['调味：+1 格'] : []), CROP[c].d);
@@ -222,7 +225,13 @@ export const initCamp = () => {
         <div class="ds" role="group" aria-label="${GRADES[g]}">${row.map(card).join('')}</div>
         ${g === 1 ? `<div class="ds dry-shelf">${card('dry')}</div>` : ''}</div>`;
     }).join('');
-    const bd = put(compact ? 614 : 736, `<div class="kitchen${compact ? ' compact' : ''}"><h3>伙房<small>食物 <span class="n">${qty(S.amountOf('food'))} / ${num(S.capR('food'))}</span>　每天吃 <span class="n">${eatTx()}</span> 份</small>${mode('cook')}</h3>
+    const supplies = ['meat', 'spice'].map(c => {
+      const tip = `${ingN(c)}|库存：${qty(has(c))} / ${num(S.larCap)}|探索小镇、农场、超市可获得`;
+      return `<span class="n" data-t="txt:${tip}">${im(PIC[c])}${qty(has(c))}</span>`;
+    }).join('');
+    const bd = put(compact ? 614 : 736, `<div class="kitchen${compact ? ' compact' : ''}"><h3>伙房<small>食物
+      <span class="n">${qty(S.amountOf('food'))} / ${num(S.capR('food'))}</span>　每天吃 <span class="n">${eatTx()}</span> 份</small>
+      <span class="supplies">${supplies}</span>${mode('cook')}</h3>
       <div class="dish-shelves">${cards}</div>
       <div class="meal-slip">${im('c_pin', 'pn')}
         <div class="bill-head"><b>${next()}</b><span class="menu-plan n"></span>${moraleOverview()}</div>

@@ -1,0 +1,58 @@
+// 打过的 Boss 往后怎么再来（12-29 她定的：“过了那个阶段就应该作为精英wave的小头目加入进来, 慢慢boss变小怪这样…只有第一次, 最难的时候他才是boss”）。
+// 头一回是 Boss（boss.js）；过了那段当小头目，带一队精英来，没有三段血、不吼、不能打断，只留平时那一招；再往后混成硬怪，个头更小、血更少，一夜来几只。挂在 Sim 上用
+import { SUB, LAST, subOf, hourOf } from './stage.js'; import { LANES, TYPES, rand, rr, clamp } from './base.js'; import { KDN } from './foe2.js'; import { FN } from './elite.js'; import { BOSS } from './boss.js';
+const OF = BOSS.map(b => SUB.find(s => s.boss === b.name));
+// 第几小时起不再当小头目、混成硬怪；硬怪一夜最多几只（巨尸的硬怪就是 elite.js 里那种，这儿不重复排）；小头目、硬怪各剩 Boss 几成的血（改了跑 tools/mobs.mjs：小头目要走得到墙根）
+const DOWN = { butch: [9, 3, .66, .3], giant: [23, 0, .8, 0], iron: [40, 3, .9, .45], brood: [47, 2, .65, .42], king: [58, 2, .6, .3], tower: [68, 3, .2, .13], digm: [84, 2, .24, .16], hurl: [1e9, 0, .3, 0], wail: [1e9, 0, .8, 0], lord: [1e9, 0, .6, 0] };
+const SC = [1, .86, .7];        // 个头
+// 站着出招的几个先停在多远，过一阵就往墙根压
+const HOLD = { brood: 470, tower: 400, digm: 200, hurl: 820, wail: 420, lord: 480 };
+const hash = (n, k) => { const v = Math.sin(n * 91.7 + k * 217.3) * 43758.5453; return v - Math.floor(v); };
+// 第 k 个 Boss 在第几小时算什么：0 Boss，1 小头目，2 硬怪
+export const rankOf = (k, h) => h <= OF[k].t1 ? 0 : h < DOWN[BOSS[k].k][0] ? 1 : 2;
+// 这一夜来哪几个。Boss 夜不掺，只有尸王那夜带两个小头目；血月多来
+export const backPlan = (N, tH, T, moon) => {
+  const L = [], h = hourOf(N), s = subOf(N), end = N === LAST; if (N <= LAST && s.boss && N === s.n1 && !end) return L;
+  const C = [], M = []; let back = 0;
+  BOSS.forEach((b, k) => { const n0 = OF[k].n1 + 5; if (N < n0) return; const r = rankOf(k, h), q = [N === n0 ? 9 : hash(N, 40 + k), k]; if (N === n0) back = 1; if (r === 1) C.push(q); else if (r === 2 && DOWN[b.k][1]) M.push(q); });
+  C.sort((a, b) => b[0] - a[0]); M.sort((a, b) => b[0] - a[0]);
+  const nc = moon || end ? 2 : back ? 1 : hash(N, 7) < .38 ? h > 45 && hash(N, 8) < .4 ? 2 : 1 : 0;
+  C.slice(0, nc).forEach(([, k], i) => L.push({ t: tH + 5 + i * 12, bk: k, tr: 1 }));
+  const kinds = (h < 30 ? 1 : h < 76 ? 2 : 3) + (moon ? 1 : 0);
+  if (!end) M.slice(0, kinds).forEach(([v, k]) => { if (v < (moon ? .15 : .42)) return; const [h0, max] = DOWN[BOSS[k].k], n = Math.min(max, 1 + ((h - h0) / 14 | 0)); for (let i = 0; i < n; i++) L.push({ t: tH + 3 + (T * .8 - tH) * (i + hash(N, 60 + k + i * 11)) / n, bk: k, tr: 2 }); });
+  return L;
+};
+// 还在路那头的时候远处那些炮削不动，跟 Boss 一样；走进画面才照常挨打
+export const FAR = 1000;
+export const Mobs = {
+  mobTake(i, c) { return this.mobOf(i) ? (this.x[i] > FAR ? .25 : 1) * (c === 'aa' ? .55 : 1) : 1; },
+  mobOf(i) { const id = this.id[i]; for (const b of this.mobs) if (b.id === id) return b; return null; },
+  // 比它当 Boss 的时候小多少（只管大个子）
+  scOf(i) { return this.r0[i] / TYPES[this.type[i]].r; },
+  mobGo({ bk: k, tr }) {
+    const B = BOSS[k], hp = Math.round(B.hp * 1000 * DOWN[B.k][1 + tr] * (this.hourN / OF[k].t1) ** 1.05 * rr(.92, 1.08)), l = tr === 1 ? 3 + ((rand() * 4) | 0) : 1 + ((rand() * 8) | 0), z = (l + .5) / LANES;
+    if (!B.ty) { this.birds.push({ x: this.spawnX + 160, y: this.wallH + 230, z: .5, vx: -200, vy: 0, st: 0, t: rr(0, 3), cd: 3, a: rr(0, 6), dir: -1, hit: 0, v: 2, king: 1, mob: tr, sc: SC[tr], hp, mhp: hp, sp: 170, load: 0, n: 0 }); this.foeSee('king'); }
+    else {
+      const i = this.add(B.ty, this.spawnX + rr(50, 100), l); if (i < 0) return;
+      this.zo[i] = 0; this.z[i] = z; this.hp[i] = this.mhp[i] = hp; this.et[i] = rr(4, 6); this.r0[i] = this.r[i] = this.y[i] = TYPES[B.ty].r * SC[tr]; this.vr[i] = k > 4 ? 100 + k : 0; this.foeSee(B.k);
+      this.mobs.push({ id: this.id[i], k, id2: k > 4 ? B.k : '', tr, ph: 0, t: 0, cd2: rr(4, 7), hold: HOLD[B.k] || 0, rush: 0 });
+    }
+    if (tr > 1) return; this.emit('captain', { name: B.name, k }); this.escort(l);
+  },
+  // 小头目身边的一队：前头几只扛着，后头一只叫的
+  escort(l) {
+    const n = Math.min(6, 2 + (this.lv * .5 | 0)), kd = this.night >= FN.shield ? KDN.shield : 0; for (let q = 0; q < n; q++) { const a = this.spawnElite(4, clamp(l + (q % 3) - 1, 0, LANES - 1)); if (a < 0) return; if (kd) this.kdSet(a, kd); }
+    const a = this.night >= FN.howl ? this.spawnElite(5, l) : -1; if (a >= 0) this.x[a] = this.ax[a] = this.px[a] = this.x[a] + 110;
+  },
+  mobStep(i, b, dt) {
+    this.fl[i] = this.tum[i] = 0; b.t += dt; const x = this.x[i], z = this.z[i], k = BOSS[b.k].k, s = 44 * this.gk(); if (b.fx === undefined) b.fx = x; if (Math.abs(x - b.fx) > s) { b.fx = x; if (!b.hide) this.emit('bstep', { x, z }); }
+    if (b.hold && k !== 'digm' && b.t > 24) b.hold = Math.max(92, b.hold - 7 * dt);
+    if (k === 'iron') { // 甲打碎了露出里头的；隔着半条路冲一次墙
+      if (!this.vr[i] && this.hp[i] < this.mhp[i] * .8) { this.vr[i] = 1; this.emit('gbreak', { x, y: this.y[i], z, mob: 1 }); }
+      if (!b.ram && x < 640) { b.ram = 1; b.rush = 1; } else if (b.rush && x < 110) { b.rush = 0; this.bossSlam(z, 3, 16, 28, .12); }
+    }
+    if (HOLD[k] && x < 125 && (b.claw = (b.claw ?? 1.5) - dt) <= 0) { b.claw = rr(3, 4.2); this.bossSlam(z, 2, 12, 20, .05); }
+    if (b.id2) this.boss2Step(i, b, dt); else if (k === 'butch') this.butchStep(i, dt); else if (k === 'brood') this.broodStep(i, dt); else this.giantStep(i, dt);
+  },
+  mobDown(i) { const k = this.mobs.findIndex(b => b.id === this.id[i]); if (k < 0) return; const b = this.mobs[k]; this.mobs.splice(k, 1); if (b.tr === 1 && this.phase === 'night') { this.bossFall(this.x[i], this.z[i]); this.emit('captdown', { name: BOSS[b.k].name }); } },
+};

@@ -318,12 +318,12 @@ export const Rats = {
   daySupply() {
     // 上餐决定个人恢复，下一餐库存不足再少量减速。生食两份抵一餐。
     const need = this.eatN();
-    return need > 0 ? .8 + .2 * clamp((this.amountOf('food') + this.larSum / 2) / need) : 1;
+    return need > 0 ? .8 + .2 * clamp((this.amountOf('food') + (this.larSum - (this.larder.spice || 0)) / 2) / need) : 1;
   },
   dayRecovery(r, camp = this.restBonus() * this.daySupply()) {
     const meal = r.meal, fed = meal?.full ?? 1, raw = meal?.rawShare || 0;
     const base = r.at === '休息' || r.hurt ? 44 : this.onWall(r) ? 32 : 26;
-    return base * (.2 + .8 * fed) * (1 - .2 * raw) * moraleOf(r).recovery * camp
+    return base * (REST && this.nearBeds('fire') ? 1.15 : 1) * (.2 + .8 * fed) * (1 - .2 * raw) * moraleOf(r).recovery * camp
       * (1 + this.dishK(r, 'en')) * (1 + this.has(r, 'rest'));
   },
   restBonus() { return (1 + this.topFx('医务室', 'en')) * (this.bMax('beds') >= 3 ? 1.5 : 1); },
@@ -357,7 +357,13 @@ export const Rats = {
     // 同一晚按同一份病床名单结算，不能让先康复的伤员把当晚的病床再算给下一只。
     const med = this.res.med, patients = this.sick();
     for (const r of patients) { const v = this.healV(r, patients); if (r.sev && med > 0 && this.bLv('med') && this.res.med >= 1) { this.res.med -= rand() < this.topFx('医务室', 'med') ? 0 : 1; r.heal = (r.heal || 0) + .5; } r.heal = (r.heal || 0) + v; if (r.heal >= r.hurt - 1e-6) this.well(r); }
-    for (const r of this.rats) { const w = this.onWall(r); if (!r.hurt) r.hp = Math.min(100, r.hp + 45 + 60 * (this.dishK(r, 'hp') || 0) + 30 * this.topFx('伙房', 'heal')); if (r.rt && !--r.rt) { r.rt = 0; r.at = '休息'; } if (w && won) r.nights = (r.nights || 0) + 1; }
+    const recovery = !REST && this.nearBeds('fire') ? 1.15 : 1;
+    for (const r of this.rats) {
+      const w = this.onWall(r);
+      if (!r.hurt) r.hp = Math.min(100, r.hp + recovery * (45 + 60 * this.dishK(r, 'hp') + 30 * this.topFx('伙房', 'heal')));
+      if (r.rt && !--r.rt) { r.rt = 0; r.at = '休息'; }
+      if (w && won) r.nights = (r.nights || 0) + 1;
+    }
     if (won && !this.intro && !this.openingDawn) this.me.nights = (this.me.nights || 0) + 1;
     this.storyDay();
     if (won) for (const s of this.slots) if (s.r) { const k = Math.max(0, s.kills - (s.k0 ?? s.kills)); s.r.kills += k; s.k0 = s.kills; } this.shiftDay(); this.morDay(won); if (this.auto.learn) this.setAutoLearn(true, false); this.sync();
@@ -407,20 +413,20 @@ export const Rats = {
   get mor() { return this.moraleStats.value; },
   // 黄昏记录当时的营地条件。预览、实际分餐和存档恢复用同一套加减项。
   campMorale() {
-    const bonus = {}, fire = this.bLv('fire'), commander = this.has(this.me, 'mor'), flowers = this.topFx('菜地', 'mor');
-    if (fire) bonus.篝火 = this.nearBeds('fire') ? 2 : 1;
-    if (this.bLv('table')) bonus.饭棚 = 1;
+    const bonus = {}, commander = this.has(this.me, 'mor');
     if (commander) bonus.鼓舞 = commander;
-    if (flowers) bonus.花圃 = flowers;
     if (this.rats.length > this.beds) bonus.床位不足 = -2;
     if (this.wet > .5 && this.bMax('beds') < 4) bonus.淋雨 = -1;
     return bonus;
   },
   morDay(won) {
     const injuries = this.rats.some(r => !r.out && r.hurt) && !this.topFx('医务室', 'mor') ? 1 : 0;
+    // 合并后取整，失守先记，剩下的才记作伤员扣减。
+    const divisor = this.bLv('fire') ? 2 : 1, loss = won ? 0 : 2;
+    const lost = loss / divisor, penalty = Math.floor((loss + injuries) / divisor);
     for (const r of this.rats) if (!r.out && r.meal) {
-      r.meal.lost = won ? 0 : 2;
-      r.meal.injuries = injuries;
+      r.meal.lost = lost;
+      r.meal.injuries = penalty - lost;
       r.mor = moraleScore(r, r.meal);
     }
   },

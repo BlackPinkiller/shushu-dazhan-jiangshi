@@ -11,9 +11,11 @@ export const BLD = {
   beds: B('鼠窝', '', ['两顶帐篷', '铁皮棚屋', '集装箱楼', '带水箱的大屋'], ['s_beds', 's_beds2', 's_beds3', 's_beds4'], ['床位 8', '床位 24', REST ? '床位 56，疲劳恢复 +50%' : '床位 56', '床位 120，雨天不降士气'], [{ wood: 20 }, { wood: 110, part: 15 }, { wood: 500, part: 200 }, { wood: 1600, part: 900, build: 60 }], [10, 300, 3000, 10800], { soft: 1 }),
   saw: B('伐木场', 'beds', ['伐木场', '带锯棚', '锯木厂'], ['s_saw', 's_saw', 's_saw'], ['可派鼠鼠伐木', '木料产量 +60%', '木料产量 +150%'], [{ wood: 15 }, { wood: 130, part: 45 }, { wood: 500, part: 320, build: 15 }], [15, 600, 3600], { S: 'M', flat: 1 }),
   shop: B('工坊', 'saw', ['露天工作台', '铁皮工棚', '砖墙车间', '铸炮车间', '兵工厂'], ['s_bench', 's_shop2', 's_shop3', 's_shop3', 's_shop3'], ['制造人员 2，可造步枪、手榴弹、滚木', '制造人员 4，可造冲锋枪、维修重武器', '制造人员 6，可造现代武器', '制造人员 8，可造重型支援武器', '制造人员 10，制造速度 +25%'], [{ wood: 30 }, { wood: 160, part: 80 }, { wood: 800, part: 650, build: 20 }, { part: 2200, build: 100 }, { part: 5200, build: 240 }], [20, 900, 4800, 14400, 28800]),
-  fire: B('篝火', 'beds', ['篝火'], ['s_fire'], ['接待访客，士气 +1，靠近鼠窝再 +1'], [{ wood: 8 }], [10], { S: 'M', flat: 1, roof: 1 }),
+  fire: B('篝火', 'beds', ['篝火'], ['s_fire'],
+    ['接待访客，士气惩罚减半，靠近鼠窝再加快' + (REST ? '精力' : '生命') + '恢复'],
+    [{ wood: 8 }], [10], { S: 'M', flat: 1, roof: 1 }),
   lab: B('研究所', 'shop', ['研究棚', '研究所'], ['s_lab1', 's_lab2'], ['研究员 2', '研究员 4，可研究高级项目'], [{ wood: 40 }, { wood: 800, part: 700, build: 30 }], [60, 5400], { S: 'M' }),
-  table: B('饭棚', 'farm', ['饭棚'], ['s_table'], ['用餐士气 +1 格'], [{ wood: 35, part: 4 }], [60], { soft: 1 }),
+  table: B('饭棚', 'farm', ['饭棚'], ['s_table'], ['菜品效果 +50%'], [{ wood: 35, part: 4 }], [60], { soft: 1 }),
   ammo: B('弹药棚', 'shop', ['弹药棚'], ['s_ammo'], ['每批弹药 +30%，挨着工坊再 +10%'], [{ wood: 45, part: 10 }], [90], { soft: 1 }),
   depot: B('仓库', 'shop', ['木棚仓库', '木板仓库', '铁皮仓库', '集装箱仓库'], ['s_depot', 's_depot', 's_depot', 's_depot'], ['材料上限 ×2.5', '材料上限 ×7', '材料上限 ×18', '材料上限 ×45'], [{ wood: 45 }, { wood: 320, part: 110 }, { wood: 1200, part: 600, build: 25 }, { wood: 3200, part: 2400, build: 120 }], [60, 900, 3600, 10800]),
   radio: B('电台', 'shop', ['电台', '发电机'], ['s_radio', 's_radio'], ['开放探索，提前 2 夜预警，支援快 10%', '停电后 1 秒恢复照明'], [{ wood: 40, part: 20 }, { part: 2600, fuel: 40, build: 110 }], [120, 5400], { S: 'M' }),
@@ -33,11 +35,31 @@ export const BEDN = [0, 8, 24, 56, 120], OPEN = [0, 2, 4, 8, 14], FORD = [0, 1, 
 // 城墙第几级：[木料, 零件, 建材]，多少活。到那时候轻松够的钟点大约是 .07 .3 .5 2.3 4.5 8 13 20 29 40 54 72
 const WL = [[30], [60], [90, 10], [420, 45], [700, 75], [1000, 120, 12], [1500, 200, 18], [2100, 320, 27], [2900, 500, 40], [3900, 800, 60], [5100, 1200, 90], [6600, 1800, 130]], WC = l => { const o = {}; ['wood', 'part', 'build'].forEach((k, i) => WL[l][i] && (o[k] = WL[l][i])); return o; }, WT = [20, 90, 150, 480, 900, 1500, 2400, 3600, 4800, 6000, 7200, 9000];
 // 菜：几夜熟、一块地收几份食材、春夏秋冬（0 不长、1 能种、2 丰收）、做成什么、吃了有什么用
+// 每份菜的用料，未列出的只用自身一份。
+const RECIPE = {
+  wheat: { wheat: 1 },
+  cabbage: { cabbage: .7, meat: .3 },
+  pea: { pea: .7, meat: .3 },
+  shroom: { shroom: .7, meat: .3 },
+  tomato: { tomato: .7, egg: .2, spice: .2 },
+  pumpkin: { pumpkin: .8, spice: .3 },
+  berry: { berry: .8, spice: .3 },
+};
 export const CROP = {
-  potato: { n: '土豆', t: 2, y: 9, s: [1, 1, 2, 0], dish: '烤土豆', d: '生命恢复 +30%', k: { hp: .3 } }, carrot: { n: '胡萝卜', t: 1.6, y: 6, s: [2, 1, 2, 1], dish: '炖胡萝卜', d: '精准 +4%', k: { acc: .04 } }, wheat: { n: '小麦', t: 2, y: 9, s: [1, 2, 1, 0], dish: '面包', d: '额外士气 +1 格', k: { mor: 1 } }, pea: { n: '豌豆', t: 2, y: 8, s: [2, 1, 1, 0], dish: '豌豆炖肉', d: '换弹速度 +5%', k: { rl: .05 } },
-  cabbage: { n: '白菜', t: 2, y: 8, s: [1, 0, 2, 1], dish: '白菜炖肉', ...(REST ? { d: '精力恢复 +20%', k: { en: .2 } } : { d: '生命恢复 +20%', k: { hp: .2 } }) }, tomato: { n: '番茄', t: 2.4, y: 9, s: [0, 2, 1, 0], dish: '番茄炒蛋', w: { tomato: .8, egg: .2 }, d: '精准 +3%，额外士气 +1 格', k: { acc: .03, mor: 1 } }, corn: { n: '玉米', t: 3, y: 14, s: [0, 2, 1, 0], dish: '煮玉米', d: '生命恢复 +20%，额外士气 +1 格', k: { hp: .2, mor: 1 } }, shroom: { n: '蘑菇', t: 2, y: 7, s: [1, 0, 1, 1], dish: '蘑菇鸡汤', d: '伤势恢复 +25%', k: { heal: .25 } }, berry: { n: '草莓', t: 3, y: 7, s: [2, 1, 0, 0], dish: '草莓', d: '额外士气 +2 格', k: { mor: 2 } }, pumpkin: { n: '南瓜', t: 4, y: 20, s: [0, 1, 2, 0], dish: '南瓜浓汤', d: '生命恢复 +50%', k: { hp: .5 } } };
+  potato: { n: '土豆', t: 2, y: 9, s: [1, 1, 2, 0], dish: '烤土豆', d: '生命恢复 +30%', k: { hp: .3 } },
+  carrot: { n: '胡萝卜', t: 1.6, y: 6, s: [2, 1, 2, 1], dish: '炖胡萝卜', d: '精准 +4%', k: { acc: .04 } },
+  wheat: { n: '小麦', t: 2, y: 9, s: [1, 2, 1, 0], dish: '面包', d: '额外士气 +1 格', k: { mor: 1 } },
+  pea: { n: '豌豆', t: 2, y: 8, s: [2, 1, 1, 0], dish: '豌豆炖肉', d: '换弹速度 +5%', k: { rl: .05 } },
+  cabbage: { n: '白菜', t: 2, y: 8, s: [1, 0, 2, 1], dish: '白菜炖肉',
+    ...(REST ? { d: '精力恢复 +20%', k: { en: .2 } } : { d: '生命恢复 +20%', k: { hp: .2 } }) },
+  tomato: { n: '番茄', t: 2.4, y: 9, s: [0, 2, 1, 0], dish: '番茄炒蛋', d: '精准 +3%，额外士气 +1 格', k: { acc: .03, mor: 1 } },
+  corn: { n: '玉米', t: 3, y: 14, s: [0, 2, 1, 0], dish: '煮玉米', d: '生命恢复 +20%，额外士气 +1 格', k: { hp: .2, mor: 1 } },
+  shroom: { n: '蘑菇', t: 2, y: 7, s: [1, 0, 1, 1], dish: '蘑菇鸡汤', d: '伤势恢复 +25%', k: { heal: .25 } },
+  berry: { n: '草莓', t: 3, y: 7, s: [2, 1, 0, 0], dish: '草莓酱', d: '额外士气 +2 格', k: { mor: 2 } },
+  pumpkin: { n: '南瓜', t: 4, y: 20, s: [0, 1, 2, 0], dish: '南瓜浓汤', d: '生命恢复 +50%', k: { hp: .5 } } };
 // 一份菜用哪几样食材：没写的就是它自己。鸡蛋是鸡舍下的，不能种
-export const mixOf = c => CROP[c].w || { [c]: 1 }, ingN = c => c === 'egg' ? '鸡蛋' : CROP[c].n;
+for (const [c, w] of Object.entries(RECIPE)) CROP[c].w = w;
+export const mixOf = c => CROP[c].w || { [c]: 1 }, ingN = c => ({ egg: '鸡蛋', meat: '罐头肉', spice: '调料' })[c] || CROP[c].n;
 // 种子是小队带回来的：农场、小镇、超市一共探索过几次就有
 export const SEEDN = { potato: 0, carrot: 0, wheat: 1, cabbage: 2, pea: 3, tomato: 5, corn: 7, shroom: 9, berry: 12, pumpkin: 16 };
 
@@ -74,7 +96,7 @@ export const Site = {
     }
     if (base === 'fire' || base === 'beds') {
       const other = around(base === 'fire' ? 'beds' : 'fire');
-      if (other.length) bonus.push([other,'篝火士气 +1']);
+      if (other.length) bonus.push([other,REST ? '精力恢复 +15%' : '生命恢复 +15%']);
     }
     if (base === 'shop' || base === 'ammo') {
       const other = around(base === 'shop' ? 'ammo' : 'shop');
@@ -215,8 +237,23 @@ export const Site = {
   get openN() { return OPEN[this.bLv('farm')]; }, plotOn(i) { return FORD.indexOf(i) < this.openN; }, get seedK() { return (this.kn.farm || 0) + (this.kn.village || 0) + (this.kn.market || 0); }, get seeds() { const n = this.seedK; return Object.keys(CROP).filter(c => n >= SEEDN[c]); },
   fitOf(c, n = this.night) { const v = CROP[c].s[seasonOf(n)]; return v || (this.modOn('cover') || this.topFx('菜地', 'glass') ? 1 : 0); },
   plant(i, c) { const p = this.plots[i]; if (!p || !this.plotOn(i) || c && (!this.seeds.includes(c) || !this.fitOf(c))) return false; p.w = c; if (p.c === c) return false; p.c = c; p.g = 0; return true; },
-  pickCrop() { const demand = this.cropDemand(); let b = '', bs = -1e9; for (const c of this.seeds) { const f = this.fitOf(c); if (!f) continue; const v = f * 3 + demand(c) - (this.larder[c] || 0) / this.larCap * 8 - 2 * this.plots.filter(p => p.c === c).length + rand(); if (v > bs) { bs = v; b = c; } } return b; },
-  growSpd(c) { const L = this.seated('菜地'); return (!L.length && this.modOn('water') ? 1.35 : 1) * (.55 + Math.min(1.1, this.units('菜地') / Math.max(2, this.openN) * 1.6)) * (1 + this.topFx('菜地', 'grow') + (this.auto.plant ? .15 * this.topFx('菜地', 'auto') : 0)) * (this.season === SPR ? 1.25 : 1) * (this.wet > 0 ? this.topFx('菜地', 'rain') ? 1.3 : 1.1 : 1); },
+  pickCrop() {
+    const demand = this.cropDemand(-1);
+    let b = '', bs = -1e9;
+    for (const c of this.seeds) {
+      const f = this.fitOf(c), bonus = demand(c);
+      if (!f || bonus < 0) continue;
+      const v = f * 3 + bonus - (this.larder[c] || 0) / this.larCap * 8 - 2 * this.plots.filter(p => p.c === c).length + rand();
+      if (v > bs) { bs = v; b = c; }
+    }
+    return b;
+  },
+  growSpd(c) {
+    const r = this.units('菜地') / Math.max(2, this.openN);
+    return (!this.seated('菜地').length && this.modOn('water') ? 1.35 : 1) * (.42 + Math.min(1.23, r * 1.79))
+      * (1 + this.topFx('菜地', 'grow') + (this.auto.plant ? .15 * this.topFx('菜地', 'auto') : 0))
+      * (this.season === SPR ? 1.25 : 1) * (this.wet > 0 ? this.topFx('菜地', 'rain') ? 1.3 : 1.1 : 1);
+  },
   yieldOf(c) { return (this.modOn('soil') && this.seated('菜地').length ? 1.2 : 1) * (this.modOn('compost') && this.fitOf(c) > 1 ? 1.2 : 1) * CROP[c].y * (this.fitOf(c) > 1 ? 1.4 : 1) * (this.season === AUT ? 1.2 : 1) * (1 + .05 * this.seated('菜地').reduce((a, r) => Math.max(a, this.lvOf(r, '种植')), 0)) * (1 + this.topFx('菜地', 'yld') + this.topFx('菜地', 'rot') + this.topFx('菜地', 'mix') + this.topFx('菜地', 'hq') + this.topFx('菜地', 'extra') * .25); },
   setPlantAuto(on) {
     this.auto.plant = +!!on;

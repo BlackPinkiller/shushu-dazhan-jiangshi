@@ -2,16 +2,16 @@
 import { subOf, SUB, HOURS } from './stage.js'; import { LANES, SHX, SHY, GU, HEAD, ARM, LEG, LEGF, HALF, TYPES, rand, rr, clamp } from './base.js';
 // ty 是地上走的那几个在 TYPES 里的号；秃鹫王在天上，算鸟。hp 是血（千），照那个钟点该有的家当量的：跟得上的一夜打得死，差一大截的打不死
 export const BOSS = [
-  { k: 'butch', ty: 11, name: '屠夫', hp: 37, tip: '会把丧尸扔上城墙，靠近后劈砍城墙。使用火炮和重机枪集中攻击' },
+  { k: 'butch', ty: 11, name: '屠夫', hp: 20, tip: '会把丧尸扔上城墙，靠近后劈砍城墙。使用火炮和重机枪集中攻击' },
   { k: 'giant', ty: 10, name: '巨尸', hp: 46, tip: '用手扒城墙，打断双腿后仍会爬行。使用重炮和反坦克武器' },
   { k: 'iron', ty: 12, name: '铁甲巨尸', hp: 75, tip: '装甲完好时子弹几乎无效，先用火炮和反坦克武器击碎装甲' },
-  { k: 'brood', ty: 13, name: '巢母', hp: 360, hold: 470, tip: '先在远处产出丧尸，生命值降低后逼近城墙。使用迫击炮、狙击手和支援火力' },
-  { k: 'king', ty: 0, name: '秃鹫王', hp: 24, tip: '空中单位，俯冲攻击炮手并空投丧尸，依靠防空炮击落' },
+  { k: 'brood', ty: 13, name: '巢母', hp: 165, hold: 470, tip: '先在远处产出丧尸，生命值降低后逼近城墙。使用迫击炮、狙击手和支援火力' },
+  { k: 'king', ty: 0, name: '秃鹫王', hp: 54, tip: '空中单位，俯冲攻击炮手并空投丧尸，依靠防空炮击落' },
   { k: 'tower', ty: 13, name: '尸塔', hp: 420, hold: 400, tip: '一层层丧尸搭成的塔，从高处把丧尸抛上城墙。先用重炮打断底座' },
-  { k: 'digm', ty: 13, name: '掘地母体', hp: 850, hold: 200, tip: '钻入地下时无法命中，冒头的几秒内集中所有火力' },
+  { k: 'digm', ty: 13, name: '掘地母体', hp: 600, hold: 200, tip: '钻入地下时伤害大幅降低，冒头的几秒内集中所有火力' },
   { k: 'hurl', ty: 10, name: '投石巨尸', hp: 1300, hold: 880, tip: '站在最远处投掷汽车，优先砸中排和后排。使用射程最远的火炮和支援' },
-  { k: 'wail', ty: 11, name: '哭丧者', hp: 2400, hold: 420, tip: '哭声会熄灭探照灯，并唤醒周围的尸体。备好照明弹' },
-  { k: 'lord', ty: 12, name: '尸王', hp: 2300, hold: 520, tip: '指挥尸潮分批进攻：先是盾队，再是尸潮，最后全体狂暴' },
+  { k: 'wail', ty: 11, name: '哭丧者', hp: 560, hold: 420, tip: '哭声会熄灭探照灯，震伤城墙上的鼠鼠，并唤醒周围的尸体。备好照明弹' },
+  { k: 'lord', ty: 12, name: '尸王', hp: 680, hold: 520, tip: '指挥尸潮分批进攻：先是盾队，再是尸潮，最后全体狂暴。先用火炮和反坦克武器击碎装甲' },
 ];
 const NB = n => { const s = subOf(n); return s.boss && n === s.n1 ? BOSS.findIndex(b => b.name === s.boss) : -1; };
 export const bossAt = n => { if (n > SUB.at(-1).n1) return n % 12 ? null : { k: (n / 12) % BOSS.length, t: 1 }; const k = NB(n); return k < 0 ? null : { k, t: 0 }; };
@@ -34,6 +34,7 @@ export const Boss = {
     if (b.ram) this.bossRam(i, b);
     if (b.hearth && this.bossHeat(i,b,dt)) return;
     b.hp = Math.max(0,this.hp[i]);
+    if (b.k === 9 && b.ph > 0 && !b.bare) { b.bare = 1; this.emit('gbreak', { x: this.x[i], y: this.y[i], z: this.z[i] }); }
     if (b.k === 2 && !this.vr[i] && b.ph > 0) { this.vr[i] = 1; this.emit('gbreak', { x: this.x[i], y: this.y[i], z: this.z[i] }); } if (this.bossCore(i, b, dt)) return;
     if (b.id2) this.boss2Step(i, b, dt); else if (b.k === 0) this.butchStep(i, dt); else if (b.k === 3) this.broodStep(i, dt);
   },
@@ -65,7 +66,7 @@ export const Boss = {
   },
   // 巢母：站在远处一窝一窝地下，隔一阵下几只会爬墙的
   broodStep(i, dt) {
-    this.et[i] -= dt; const x = this.x[i], z = this.z[i]; if (this.es[i] === 1) { if (this.et[i] < .7 && !this.dn[i]) { this.dn[i] = 1; const kin = ++this.eN % 4 === 0; this.broodOut(i, kin, (kin ? 4 : 7 + Math.min(9, this.lv | 0)) + 3 * (this.boss?.ph || 0)); } if (this.et[i] <= 0) { this.es[i] = 0; this.et[i] = rr(2.6, 3.8) * this.bossQ2(i); } }
+    this.et[i] -= dt; const x = this.x[i], z = this.z[i]; if (this.es[i] === 1) { if (this.et[i] < .7 && !this.dn[i]) { this.dn[i] = 1; const kin = ++this.eN % 4 === 0; this.broodOut(i, kin, Math.round(((kin ? 4 : 7 + Math.min(9, this.lv | 0)) + 3 * (this.bossOf(i)?.ph || 0)) * this.scOf(i) ** 3)); } if (this.et[i] <= 0) { this.es[i] = 0; this.et[i] = rr(2.6, 3.8) * this.bossQ2(i); } }
     else if (this.et[i] <= 0) { if (x < 800) { this.es[i] = 1; this.dn[i] = 0; this.et[i] = 1.4; } else this.et[i] = .4; }
   },
   broodOut(i, kin, n) {
@@ -74,7 +75,7 @@ export const Boss = {
   bossHold() { return this.boss?.hold || HOLD13; },
   // 秃鹫王：0 飞过来 1 在墙头上空盘着、往下扔 2 俯冲 3 拉起来飞远再绕回来
   kingStep(b, dt) {
-    const o = this.boss, ph = o?.ph || 0; let tx, ty, sp = b.sp, turn = 1.8; b.st0 = b.st; if (o && b.st !== 5 && (this.bossBusy(o) || b.st === 2 && o.ch)) { tx = o.ch ? 330 : b.x + (o.sta > 0 ? 60 : -4); ty = this.wallH + (o.sta > 0 ? 130 : o.ch ? 165 : 235); sp = o.ch ? 230 : 60; turn = 3;        /* 蓄力的时候退到墙外前方：塔顶的枪够得着，才打得断 */ b.wd = o.ch ? 1 : 0; if (o.sta > 0) { b.st = 3; b.wd = 0; } }
+    const o = this.boss?.bird === b ? this.boss : null, ph = o?.ph || 0; let tx, ty, sp = b.sp, turn = 1.8; b.st0 = b.st; if (o && b.st !== 5 && (this.bossBusy(o) || b.st === 2 && o.ch)) { tx = o.ch ? 330 : b.x + (o.sta > 0 ? 60 : -4); ty = this.wallH + (o.sta > 0 ? 130 : o.ch ? 165 : 235); sp = o.ch ? 230 : 60; turn = 3;        /* 蓄力的时候退到墙外前方：塔顶的枪够得着，才打得断 */ b.wd = o.ch ? 1 : 0; if (o.sta > 0) { b.st = 3; b.wd = 0; } }
     else if (b.wd && b.st === 1) { b.wd = 0; b.pt = 0; b.st = 2; b.pt = 4; b.more = ph; tx = b.x; ty = b.y; }
     else if (b.st === 5) { tx = b.x + 400; ty = b.y + 260; sp = 300; if (b.x > this.spawnX + 260 || b.y > this.wallH + 900) return false; }
     else if (b.st === 0) { tx = 60; ty = this.wallH + 200 + 14 * Math.sin(b.t * 1.4); if (b.x < 200) { b.st = 1; b.cd = 2; b.pt = 9; } }

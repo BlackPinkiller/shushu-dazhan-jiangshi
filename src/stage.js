@@ -36,7 +36,7 @@ export const STAGE = [
     ['尸王', 9.7, 48, [['guard', '尸王卫队', 1]], '尸王']]]
 ];
 export const SUB = []; { let t = 0, nn = 1; STAGE.forEach(([n, lack, L], i) => L.forEach(([m, h, k, foe, boss], j) => { SUB.push({ i, j, id: `${i + 1}-${j + 1}`, big: n, lack, n: m, h, k, foe, boss, t0: t, t1: t + h, n0: nn, n1: nn + k - 1 }); t += h; nn += k; })); }
-export const HOURS = SUB.at(-1).t1;
+export const HOURS = SUB.at(-1).t1, LAST = SUB[SUB.length - 1].n1;
 export const subAt = t => SUB.find(s => t < s.t1 - 1e-6) || SUB.at(-1);
 // 重武器和支援一共十二级，隔多久一级不一样长
 export const TIER = [[.48, 'vickers', '维克斯重机枪'], [3.1, 'stokes', '斯托克斯迫击炮'], [6.3, 'pdr2', '“砰砰”炮'], [10.4, 'bofors', '博福斯 40 毫米'], [16.8, 'm2', '勃朗宁 M2HB'], [19.6, 'katyusha', '“喀秋莎”'], [29, 'flak36', '88 毫米高射炮'], [38.6, 'pm38', 'PM-38 迫击炮'], [49, 'mk19', 'Mk 19 榴弹'], [62.5, 'm134', 'M134“米尼岗”'], [74, 'a10', 'A-10 攻击机'], [88, 'cram', '“密集阵”']];

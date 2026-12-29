@@ -51,7 +51,7 @@ export const Visitors = {
     const { job, ...initial } = o;
     const r = oldFriend ? this.coreNew('ny') : this.arrival(job || (o.sci ? '研究' : pool[Math.floor(roll() * pool.length)]), initial, source === '幸存者');
     r.source = oldFriend ? '老友' : source;
-    r.stay = (oldFriend ? 8 : road ? 4 : 6) + Math.floor(roll()*4);
+    r.stay = (oldFriend ? 8 : road ? 4 : 6) + Math.floor(roll()*4) + this.topFx('菜地', 'stay');
     if (r.source === '路过' && this.modCount('lodging')) r.stay += 2;
     this.guests.push(r);
     this.emit('visit', { id: r.id });

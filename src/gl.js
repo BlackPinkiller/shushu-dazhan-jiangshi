@@ -36,12 +36,18 @@ const CAST = `#version 300 es
 precision highp float; in vec2 uv; uniform sampler2D t; uniform vec4 cam, lt[2]; uniform vec3 k; layout(location=0) out vec4 o; layout(location=1) out vec4 o2;
 void main(){ vec2 w=(uv*2.-1.)/cam.zw+cam.xy; float a=smoothstep(.05,.5,texture(t,uv).r); if(k.z>0.) a*=1.-smoothstep(-4.,4.,w.x-(w.y-k.z)*.474); float q=0.; for(int i=0;i<2;i++) q=max(q,(1.-smoothstep(.7,1.5,length(w-lt[i].xy)/lt[i].z))*lt[i].w); a*=mix(k.y,k.x,q); o=vec4(vec3(.012,.018,.045)*a,a); o2=vec4(0.); }`;
 const COMP = `#version 300 es
-precision highp float; precision highp sampler2D; in vec2 uv0; uniform sampler2D sc, li, em, bl, s0, s1, nm, ld; uniform vec4 cam, sky; uniform vec3 aN, aD; uniform float sunX, skyK, time, danger, fade; uniform vec2 px; uniform vec4 wv[6]; uniform int wn; uniform vec4 cl, bo; uniform float fl, nt, bu; out vec4 o;
+precision highp float; precision highp sampler2D; in vec2 uv0; uniform sampler2D sc, li, em, bl, s0, s1, nm, ld; uniform vec4 cam, sky; uniform vec3 aN, aD; uniform float sunX, skyK, time, danger, fade; uniform vec2 px; uniform vec4 wv[6]; uniform int wn; uniform vec4 cl, bo, mn; uniform vec2 rd; uniform float fl, nt, bu; out vec4 o;
 float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 ${NOISE}
 // 天气：cl [阴云盖住几成, 雨多大, 雪多大, 风]，fl 闪电多亮，bo [闪电打在哪儿的横坐标, 落到多高, 多亮, 样子]，nt 夜里几成
 float drops(vec2 p, float k, float sp, float len){ p.x+=p.y*cl.w; p*=vec2(k*1.78,k*len); p.y-=time*sp; vec2 i=floor(p); p.y+=h2(vec2(i.x,3.))*9.; i=floor(p); vec2 f=fract(p)-.5; float r=h2(i); return (1.-smoothstep(0.,.09,abs(f.x+(r-.5)*.7)))*(1.-smoothstep(.1,.5,abs(f.y)))*step(.62,r); }
 float flake(vec2 p, float k, float sp){ p*=vec2(k*1.78,k); p.y-=time*sp; p.x+=sin(time*.7+floor(p.y)*1.7)*.35-time*(.22+cl.w); vec2 i=floor(p), f=fract(p)-.5; float r=h2(i); f+=vec2(h2(i+3.)-.5,h2(i+7.)-.5)*.6; return (1.-smoothstep(.02,.13*(.4+r*.8),length(f)))*step(.45,r); }
+// 月亮上的暗斑和坑：几团叠起来，q 是离圆心几个半径
+float spot(vec2 q, vec2 c, vec2 r, float a){ vec2 d=q-c; d=vec2(d.x*cos(a)+d.y*sin(a),d.y*cos(a)-d.x*sin(a))/r; return exp(-dot(d,d)*1.6); }
+float maria(vec2 q){ q+=.035*vec2(sin(q.y*9.+1.)+.5*sin(q.y*21.),sin(q.x*8.+2.)+.5*sin(q.x*19.)); return spot(q,vec2(-.34,.36),vec2(.34,.24),.5)+.8*spot(q,vec2(-.52,-.06),vec2(.24,.40),.2)+.85*spot(q,vec2(.14,.40),vec2(.20,.17),0.)+.75*spot(q,vec2(.36,.16),vec2(.25,.17),-.6)+.55*spot(q,vec2(-.20,-.36),vec2(.24,.15),.3)+.5*spot(q,vec2(.62,.30),vec2(.10,.15),0.)+.4*spot(q,vec2(.50,-.14),vec2(.14,.20),.4); }
+float vn2(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); vec4 v=fract(sin(vec4(dot(i,vec2(12.7,78.2)),dot(i+vec2(1.,0.),vec2(12.7,78.2)),dot(i+vec2(0.,1.),vec2(12.7,78.2)),dot(i+1.,vec2(12.7,78.2))))*437.58); return mix(mix(v.x,v.y,f.x),mix(v.z,v.w,f.x),f.y); }
+float fn2(vec2 p){ return vn2(p)*.5+vn2(p*2.1+7.3)*.27+vn2(p*4.3+1.9)*.15+vn2(p*8.7+4.1)*.08; }
+float pits(vec2 q){ float o=0.; vec4 P[4]=vec4[4](vec4(.04,-.64,.10,1.),vec4(-.44,.02,.055,.8),vec4(.27,-.36,.05,.6),vec4(.58,-.44,.045,.5)); for(int i=0;i<4;i++){ vec2 d=(q-P[i].xy)/P[i].z; float r=length(d); o+=P[i].w*(exp(-r*r*1.4)*.7+exp(-r*.55)*.35*(.6+.4*sin(atan(d.y,d.x)*7.+float(i)))); } return o; }
 float zg(float t, float a){ float i=floor(t); return mix(fract(sin(i*12.7+a*3.1)*437.58),fract(sin((i+1.)*12.7+a*3.1)*437.58),t-i)-.5; }        // 一截一截的折线
 float bolt(vec2 w){ float t=(w.y-bo.y)/100., a=floor(abs(bo.w)); if(t<0.) return 0.; float m=smoothstep(0.,1.1,t), x=bo.x+(zg(t*1.7,a)*92.+zg(t*4.3,a+5.)*34.+zg(t*13.,a+9.)*11.)*m, x2=bo.x+(zg(t*1.7,a)*92.*m+(4.6-t)*(24.+20.*zg(1.5,a))+zg(t*3.9,a+2.)*46.+zg(t*12.,a+4.)*12.); float b=1.1/(abs(w.x-x)+.35), b2=step(1.7,t)*step(t,4.6)*.4/(abs(w.x-x2)+.4); return clamp(b+b2-.03,0.,2.2); }
 void main(){
@@ -53,13 +59,19 @@ void main(){
   float gx=w.x-clamp(w.y,0.,190.)*.47; float d=smoothstep(sunX-150.,sunX+70.,gx);
   vec2 su=vec2((w.x-sky.x)/sky.y,1.-(w.y-sky.z)/sky.w); vec3 sk=mix(texture(s0,su).rgb,texture(s1,su).rgb,clamp(skyK*(.75+.25*d),0.,1.));
   if(bu>.01&&s.a<.995) sk=mix(sk,mix(vec3(.36,.55,.80),vec3(.80,.86,.88),smoothstep(.45,1.,su.y))*(.94+.12*fb(vec2(su.x*7.+time*.004,su.y*6.))),bu*clamp(skyK*(.75+.25*d),0.,1.));
+  // 血月前几夜月亮一夜比一夜大、红；血月那夜从山后升起来，天和雾跟着发红
+  if(rd.y>.01) sk=mix(sk,vec3(dot(sk,vec3(.42,.36,.22)))*mix(vec3(1.35,.46,.46),vec3(1.75,.56,.46),smoothstep(.35,1.,su.y)),rd.y*.84);
+  if(mn.w>.01&&s.a<.995){ vec2 q=(w-mn.xy)/mn.z; float r=length(q), f=smoothstep(1.+2.4/mn.z,1.-2.4/mn.z,r); vec3 mc=mix(vec3(.80,.72,.58),vec3(.78,.225,.125),rd.x);
+    float z=sqrt(max(0.,1.-r*r)), m=maria(q); vec3 disc=mc*(1.02-.46*clamp(m,0.,1.)+.22*pits(q)+.5*(fn2(q*4.2+3.)-.5))*(.50+.50*z)*mix(1.,.86+.34*dot(q,vec2(-.6,-.62)),rd.x);
+    float cb=q.y+.05*vn2(vec2(q.x*2.6+time*.02,3.))+.03*vn2(vec2(q.x*7.,9.)), band=.55*(exp(-pow((cb+.52)/.085,2.))*smoothstep(.62,-.5,q.x)+.75*exp(-pow((cb+.30)/.045,2.))*smoothstep(-.7,.5,q.x)+.5*exp(-pow((cb-.66)/.06,2.))*smoothstep(-.4,.4,q.x));
+    sk=mix(sk,mix(disc,sk*.8+mc*.10,band),f*mn.w); sk+=mc*(.20*exp(-max(r-1.,0.)*1.7)+.10*exp(-max(r-1.,0.)*.42))*(1.-f)*mn.w*(.45+.55*rd.x); }
   if(cl.x>.01&&s.a<.995){ vec2 q=vec2(su.x*7.+su.y*1.1+time*.012*(1.+cl.w*6.),su.y*5.-su.x*.8); q+=.7*vec2(fb(q*.6+5.),fb(q*.6+19.)); float c=fb(q); vec3 v=mix(mix(vec3(.40,.44,.50),vec3(.66,.69,.73),c),mix(vec3(.20,.23,.29),vec3(.40,.43,.49),c),clamp(cl.y*1.3-.35,0.,1.)); v=mix(v,vec3(.70,.74,.80)*(.82+.3*c),cl.z); sk=mix(sk,mix(v,min(sk,vec3(.07,.09,.14))*.5+v*vec3(.10,.125,.18),nt),cl.x*.94); }
   sk+=L*.05+fl*vec3(.42,.46,.58);
   float dx=(gx-sunX)/70., edge=exp(-dx*dx)*step(sunX,8000.);
   vec3 amb=mix(aN,aD,d)*clamp(1.+dot(N,vec2(-.35,.45)),.6,1.5)+vec3(1.,.62,.28)*edge*.9;
   float up=smoothstep(-60.,420.,w.y); amb*=mix(.86,1.12,up); amb+=fl*vec3(.62,.72,.95)*mix(.45,1.,nt)*clamp(1.+dot(N,vec2(-.2,.5)),.6,1.5);
   float own=nn.a>.01?1.-nn.b/nn.a:0.; vec3 c=sk*(1.-s.a)+s.rgb*mix(amb+L,vec3(1.12),own);
-  float fog=smoothstep(60.,310.,w.y)*(1.-smoothstep(310.,520.,w.y))*smoothstep(100.,900.,w.x); c=mix(c,mix(vec3(.075,.105,.16),mix(vec3(.78,.55,.42),vec3(.56,.60,.65),max(cl.x,bu)),d*skyK),fog*.32);
+  float fog=smoothstep(60.,310.,w.y)*(1.-smoothstep(310.,520.,w.y))*smoothstep(100.,900.,w.x); c=mix(c,mix(mix(vec3(.075,.105,.16),vec3(.19,.062,.055),rd.y),mix(vec3(.78,.55,.42),vec3(.56,.60,.65),max(cl.x,bu)),d*skyK),fog*.32);
   if(cl.x>.01){ float g=(cl.y*.24+cl.z*.18)*smoothstep(-60.,330.,w.y)*(1.-smoothstep(330.,560.,w.y))*smoothstep(-40.,700.,w.x); c=mix(c,mix(vec3(.52,.56,.61),vec3(.055,.072,.11),nt)*(1.+cl.z*.25)+fl*.3,g*(1.-.35*nt)); }
   c*=1.+rim; c+=e+b*.75;
   if(bo.z>.01) c+=vec3(.78,.84,1.)*bolt(w)*bo.z*(bo.w<0.?1.-s.a:1.);
@@ -120,7 +132,7 @@ export function makeGL(canvas) {
     const pass = (src, dst, dx, dy) => { gl.bindFramebuffer(gl.FRAMEBUFFER, dst.f); gl.viewport(0, 0, dst.w, dst.h); gl.bindTexture(gl.TEXTURE_2D, src.t); gl.uniform2f(B.u.d, dx / dst.w, dy / dst.h); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
     pass(F.em, F.b1, 1, 0); pass(F.b1, F.b2, 0, 1); pass(F.b2, F.b1, 2.2, 0); pass(F.b1, F.b2, 0, 2.2);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, F.w, F.h); gl.useProgram(C.p); [['sc', F.sc.t], ['li', F.li.t], ['em', F.em.t], ['bl', F.b2.t], ['s0', o.s0], ['s1', o.s1], ['nm', F.sc.t2], ['ld', F.li.t2]].forEach(([k, t], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(C.u[k], i); });
-    gl.uniform4f(C.u.cam, ...o.cam); gl.uniform4f(C.u.sky, ...o.sky); gl.uniform3f(C.u.aN, ...o.aN); gl.uniform3f(C.u.aD, ...o.aD); gl.uniform4f(C.u.cl, ...o.cl); gl.uniform4f(C.u.bo, ...o.bo); for (const k of ['sunX', 'skyK', 'time', 'danger', 'fade', 'fl', 'nt', 'bu']) gl.uniform1f(C.u[k], o[k]); gl.uniform2f(C.u.px, F.w, F.h); gl.uniform1i(C.u.wn, o.wv.length >> 2); if (o.wv.length) gl.uniform4fv(C.u['wv[0]'], o.wv); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.uniform4f(C.u.cam, ...o.cam); gl.uniform4f(C.u.sky, ...o.sky); gl.uniform3f(C.u.aN, ...o.aN); gl.uniform3f(C.u.aD, ...o.aD); gl.uniform4f(C.u.cl, ...o.cl); gl.uniform4f(C.u.bo, ...o.bo); gl.uniform4f(C.u.mn, ...o.mn); gl.uniform2f(C.u.rd, ...o.rd); for (const k of ['sunX', 'skyK', 'time', 'danger', 'fade', 'fl', 'nt', 'bu']) gl.uniform1f(C.u[k], o[k]); gl.uniform2f(C.u.px, F.w, F.h); gl.uniform1i(C.u.wn, o.wv.length >> 2); if (o.wv.length) gl.uniform4fv(C.u['wv[0]'], o.wv); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
   return R;
 }

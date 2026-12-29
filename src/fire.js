@@ -124,6 +124,8 @@ export const Fire = {
         else if(c==='aa' && !['flak36','s60'].includes(this.wp)) d*=pl ? .32 : blast==='core' ? 1.45 : .8;
         else d*=pl?(blast==='core'?1.4:.45):(blast==='core'?2.6:1.2);
       } else if (BLAST.has(c)) d *= pl ? 2 : 3; else if (pl && c !== 'at') { d *= this.ap ? .3 : .04; if (rand() < .3) this.emit('ping', { x: this.x[i], y: this.y[i] + rr(20, this.tall(i) * .8), z: this.z[i] }); } else if (!this.ap && ty !== 11) d *= .3; ix = iy = 0; } else if (ty === 9) { if (BLAST.has(c)) d *= 2; ix *= .1; iy = 0; } }
+    if (ty > 9 && this.mobs.length) d *= this.mobTake(i, c);
+    if (this.vr[i] === 106 && ty === 13 && (this.bossOf(i) || this.mobOf(i))?.hide) d *= BLAST.has(c) ? .35 : .1;        // 掘地母体钻在地下
     if (ty > 9 && this.boss?.id === this.id[i]) {
       const b = this.boss;
       d = this.bossTake(b, this.hp[i], d, c);
@@ -168,7 +170,7 @@ export const Fire = {
   headshot(j, d, c, ix, iy) {
     const ty = this.type[j]; if (ty === 9 || this.st[j] || this.mi[j] & HEAD) return false; const at = { x: this.ax[j], y: this.ay[j], z: this.z[j], i: j, id: this.id[j], ty, kd: this.kd[j], f: this.fr[j], ro: this.dro[j], r0: this.r0[j], v: this.vr[j], vx: ix, d: 0 };
     if (ty < 4 && ty !== 2 && !(this.kd[j] === 1 && d * 13 < 3000) && this.kd[j] !== 6) { this.mi[j] |= HEAD; this.emit('head', at); this.hurt(j, this.hp[j] + this.mhp[j], c, ix, iy); return true; }
-    const D = Math.round(this.bossOf(j) ? d * 4 : d * 2.5 + this.mhp[j] * (HSX[ty] || .3) * (ty === 4 && !this.ap ? .3 : 1));        // Boss 不按总血算，不然一秒上百发的机枪几十秒就磨没了
+    const D = Math.round(this.bossOf(j) || ty > 9 && this.mobOf(j) ? d * 4 : d * 2.5 + this.mhp[j] * (HSX[ty] || .3) * (ty === 4 && !this.ap ? .3 : 1));        // Boss 不按总血算，不然一秒上百发的机枪几十秒就磨没了
     if (this.bhd && (ty === 5 || ty === 8)) this.hp[j] = 1; this.raw = 1; const k = this.hurt(j, D, c, ix, iy); this.raw = 0; if (k && ty < 9) this.mi[j] |= HEAD; at.d = D; at.dead = k; this.emit('head', at); return true;
   },
   // ---------- 找目标 ----------
@@ -462,7 +464,7 @@ export const Fire = {
     this.round(s, G, A, i, fx, A.W || A.N ? { explosive:true, direct:rr(.5,1.5) } : null);
   },
   // 打在它身上是什么：1 肉、2 铁打不穿、3 铁打穿了。打在身子多高（画面上）
-  mat(j, ap) { return this.type[j] === 4 || this.clad(j) ? ap ? 3 : 2 : 1; }, clad(j) { return this.type[j] === 12 && (!this.vr[j] || this.vr[j] > 99); },        // clad：一身甲还没碎
+  mat(j, ap) { return this.type[j] === 4 || this.clad(j) ? ap ? 3 : 2 : 1; }, clad(j) { return this.type[j] === 12 && (!this.vr[j] || this.vr[j] > 99 && this.hp[j] > this.mhp[j] * .66); },        // clad：一身甲还没碎。尸王的掉到头一道刻度就碎，不然站到墙根以后枪打不动他
   up(j) { return this.type[j] > 9 ? this.tall(j) * rr(-.12, .12) : this.type[j] === 9 ? this.r[j] * rr(-.5, .7) : this.y[j] - this.r[j] > 6 ? rr(0, 10) : rr(5, 21) * this.r0[j] / 8; },
   // 画出来的身子有多高（从脚底量）；打它身子中间是多高
   bodyH(i) { const t = this.type[i]; return t > 9 ? this.tall(i) : t === 9 ? 2 * this.r[i] : 4.2 * this.r0[i]; },

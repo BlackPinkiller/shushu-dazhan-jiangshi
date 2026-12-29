@@ -249,6 +249,14 @@ width:1600px;height:900px;position:fixed;left:50%;top:50%;transform-origin:0 0;c
 .plant-actions .all_{margin-left:auto}
 .plant-actions .all_[hidden],.plant-actions:not(:has(button:not([hidden]))){display:none!important}
 /* 每档一层。搁板取自原有木架的下沿，纸签只贴在选中的菜上。 */
+.bd .kitchen h3{align-items:center;flex-wrap:wrap}
+.kitchen h3 small{min-width:0}
+.kitchen .supplies,.kitchen .supplies span{display:flex;align-items:center;gap:4px;white-space:nowrap}
+.kitchen .supplies{margin-left:auto;gap:9px;font-size:16px}
+.kitchen .supplies img{width:34px;height:30px;object-fit:contain}
+.bd .kitchen.compact h3 small{font-size:14px;margin-left:6px}
+.dish-row .ds{min-width:0}
+.ds button>img{width:100%}
 .dish-shelves{display:grid;gap:13px;margin:12px 0 24px}
 .dish-row{display:flex;align-items:center;gap:8px}
 .dish-grade{flex:none;width:82px;text-align:center;font:700 23px/29px var(--kai);color:#f4deb1}
@@ -410,6 +418,7 @@ width:1600px;height:900px;position:fixed;left:50%;top:50%;transform-origin:0 0;c
 .wk:hover::after,.menu button:hover::after,button.rc:hover::after{content:"";position:absolute;top:0;bottom:0;left:100%;width:11px}.gunp button:hover::after{content:"";position:absolute;top:0;bottom:0;right:100%;width:6px}
 .wk,.lines button,.gunp button{position:relative}
 .arc{position:absolute;left:545px;top:12px;width:582px;height:150px}
+.skyb .fm,.skyb .rb{opacity:0;transition:opacity 1.2s}.skyb .blood .fm{opacity:1}.skyb .blood .rb{opacity:.62}.skyb .blood .orb>path{opacity:0}
 .skyb{position:relative;width:582px;height:88px;filter:drop-shadow(0 5px 8px #000a)}.skyb .fr{position:absolute!important;inset:0;width:582px;height:88px;pointer-events:none}
 .sky_{position:absolute;left:18px;top:18px;width:444px;height:52px;border-radius:26px;overflow:hidden}.wx_{position:absolute;left:509px;top:17px;width:54px;height:54px;border-radius:50%;overflow:hidden}.sky_ svg,.wx_ svg{display:block;width:100%;height:100%}
 .sky_::after,.wx_::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 4px 7px #000a,inset 0 -2px 4px #0006;background:linear-gradient(#ffffff3a,#ffffff12 30%,#fff0 46%)}

@@ -1,7 +1,7 @@
 // 四季和天气（12-26 她要的：“加入天气和季节系统,有雨天,暴风雨,雷暴,雪天.分为四季”）。挂在 Sim 上用；画面在 sky.js、gl.js，应对的装备在 build.js
 // 一季 8 夜，从秋天开始轮。天气一夜一变，白天到夜里是同一个天气。对两边都有影响，不单单让守夜更难
 import { LANES, SHX, rand, rr, clamp, REST } from './base.js';
-import { bossAt } from './boss.js';
+import { bossAt } from './boss.js'; import { LAST } from './stage.js';
 export const SLEN = 8, SPR = 0, SUM = 1, AUT = 2, WIN = 3;
 export const seasonOf = n => [AUT, WIN, SPR, SUM][((n - 1) / SLEN | 0) % 4], sdayOf = n => (n - 1) % SLEN + 1;
 // w 各种天气来的机会；fx 给界面看的
@@ -18,13 +18,27 @@ export const WX = {
   storm: { n: '暴风雨', d: '风大，看不远', v: .85, see: .8, fire: .4, mor: 1.25, nofly: 1, wet: 1, fx: [['丧尸', '移动速度 −15%'], ['空中', '尸鸦不会出现，飞机无法支援'], ['视野', '无照明处 −20%'], ['迫击炮', '散布 +25%'], ['火焰', '燃烧时间 −60%'], ['菜地', '生长更快']] },
   bolt: { n: '雷暴', d: '闪电照亮战场', v: .92, see: .85, fire: .7, wet: .9, fx: [['闪电', '亮起时能看到全场'], ['落雷', '一夜 2～3 次，击倒一片丧尸'], ['其他', '与雨天相同']] },
   snow: { n: '雪', d: '积雪拖慢脚步', fire: .8, frag: .9, fx: [['丧尸', '移动速度约 −18%，积雪越厚越慢'], ['炮弹', '破片伤害 −10%'], ['火焰', '燃烧时间 −20%'], ['脚印', '丧尸踩出的路走起来更快']] },
+  blood: { n: '血月', d: '丧尸倾巢而出', v: 1.12, see: 1.15, fx: [['丧尸', '数量大增，移动速度 +12%'], ['高级丧尸', '数量增加'], ['小头目', '最多同时出现两个'], ['奖励', '守住后获得大批物资']] },
 };
 export const TW = 384, TH = 20, TX0 = -60, TSX = 6.8;        // 踩踏图：路面分成多少格，从哪儿起，一格多宽
+// 血月（12-29 她定的，一周目就有）：从第二年起，每个秋天最后一夜，丰收完正好存着粮。32 夜一次，头一回是第 40 夜，大约两小时；撞上 Boss 就提前一夜。通关以后不错开，更凶
+const YEAR = SLEN * 4, MOON1 = YEAR + SLEN;
+export const moonAt = n => { const q = n % YEAR; if (n < MOON1 - 1) return 0; if (n > LAST) return q === SLEN ? 2 : 0; return q === SLEN && !bossAt(n) || q === SLEN - 1 && bossAt(n + 1) ? 1 : 0; };
 export const RODX = [[90, '城墙前'], [430, '道路中段'], [860, '道路外段']];
 const K1 = { v: 1, see: 1, fire: 1, mor: 1, frag: 1, frz: 1, nofly: 0 };
 export const Weather = {
-  wxInit() { this.wx = { L: {}, snow: 0 }; this.trod = new Float32Array(TW * TH); this.trodV = 0; this.flash = 0; this.boltQ = []; this.wk = { ...K1 }; this.wxRoll(); this.wxSet(); },
-  get season() { return seasonOf(this.night); }, get wxId() { return this.wx.L[this.night] || 'sun'; }, wxOf(n) { return this.wx.L[n] || 'sun'; }, get wet() { return WX[this.wxId].wet || 0; },
+  wxInit() { this.wx = { L: {}, snow: 0, moon: 0 }; this.trod = new Float32Array(TW * TH); this.trodV = 0; this.flash = 0; this.boltQ = []; this.wk = { ...K1 }; this.wxRoll(); this.wxSet(); },
+  get season() { return seasonOf(this.night); }, get wxId() { return this.wxOf(this.night); }, wxOf(n) { return this.moonOn(n) ? 'blood' : this.wx.L[n] || 'sun'; },
+  // 过去了的那一夜再守就是平常夜了
+  moonOn(n) { return n > (this.wx.moon || 0) ? moonAt(n) || +(this.wx.L[n] === 'blood') : 0; },
+  // 再过几夜是血月，far 夜以内没有就是 -1
+  moonIn(far = 3) { for (let d = 0; d <= far; d++) if (this.moonOn(this.night + d)) return d; return -1; },
+  // 血月只有一夜：守住给一批物资，没守住也过去了，不会卡在这儿
+  moonEnd(won) {
+    this.wx.moon = this.night; if (!won) return;
+    const h = this.hourN, w = { wood: Math.round(60 + 20 * h ** .8), part: Math.round(40 + 26 * h ** .85), build: Math.round(h > 9 ? 8 + h * .7 : 0), med: 2 + (h / 12 | 0), book: 1 + (h / 18 | 0) };
+    for (const k in w) w[k] = this.add1(k, w[k]); this.emit('moonwin', { got: w });
+  }, get wet() { return WX[this.wxId].wet || 0; },
   // 往后几夜的天气先定好，预报说的就是真的。头两夜晴，第 4 夜头一场雨，入冬头一夜下雪；boss 来的那夜不刮暴风雨
   wxPick(n) {
     if (n < 3) return 'sun'; if (n === 4) return 'rain'; if (seasonOf(n) === WIN && sdayOf(n) === 1) return 'snow';

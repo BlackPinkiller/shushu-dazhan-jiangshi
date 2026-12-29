@@ -9,21 +9,27 @@ import { rand, rr, clamp } from './base.js'; import { GUN as GG } from './arms.j
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)), pickW = o => { let t = 0; for (const k in o) t += o[k]; let r = rand() * t; for (const k in o) if ((r -= o[k]) <= 0) return k; return Object.keys(o)[0]; };
 // d 单程几夜，risk 险度（只管遇上的机会、东西值多少、地图上几个骷髅；打起来多难看 FOE），by 探索过哪个地点以后露出来（地图上挨着的前一个；12-27 她问“已经去过它前面的了, 怎么没解锁”，原来是按钟点露的），w 翻出来各样东西的份量，hv 翻到装备的机会，of 是哪类装备，lock 有锁
 export const PLACE = {
-  village: { n: '河湾小镇', d: 1, risk: .40, by: '', w: { wood: 5, food: 3, part: 2, seed: 1, build: 1 }, hv: .3, of: 'light', who: .10 },
-  farm: { n: '橡树农场', d: 1, risk: .45, by: '', w: { food: 6, seed: 3, wood: 1 }, hv: .1, of: 'light', who: .05 },
-  gas: { n: '公路加油站', d: 1, risk: .55, by: 'village', w: { part: 5, fuel: 4, food: 1, build: 1.2 }, hv: .3, of: 'light', who: .04 },
-  post: { n: '废弃哨站', d: 2, risk: .6, by: 'gas', w: { ammo: 5, shell: 3, part: 2 }, hv: 1.7, of: 'any', lock: 1, who: .02 },
-  market: { n: '大型超市', d: 2, risk: .80, by: 'village', w: { food: 9, med: 1, part: 1 }, hv: .1, of: 'light', who: .06 },
-  police: { n: '警察局', d: 2, risk: .95, by: 'market', w: { ammo: 6, med: 1, part: 2 }, hv: 1.1, of: 'light', lock: 1, who: .03 },
-  clinic: { n: '医院', d: 2, risk: .90, by: 'market', w: { med: 7, food: 1 }, hv: .1, of: 'light', who: .10 },
+  village: { n: '河湾小镇', d: 1, risk: .40, by: '',
+    w: { wood: 5, food: 1.2, meat: 1, spice: .8, part: 2, seed: 1, build: 1 }, hv: .3, of: 'light', who: .10 },
+  farm: { n: '橡树农场', d: 1, risk: .45, by: '',
+    w: { food: 4, meat: 1.2, spice: .8, seed: 3, wood: 1 }, hv: .1, of: 'light', who: .05 },
+  gas: { n: '公路加油站', d: 1, risk: .55, by: 'village',
+    w: { part: 5, fuel: 4, food: .4, meat: .6, build: 1.2 }, hv: .3, of: 'light', who: .04 },
+  post: { n: '废弃哨站', d: 2, risk: .6, by: 'gas', w: { ammo: 5, shell: 3, part: 2, meat: .7 }, hv: 1.7, of: 'any', lock: 1, who: .02 },
+  market: { n: '大型超市', d: 2, risk: .80, by: 'village',
+    w: { food: 3.6, meat: 3.2, spice: 2.2, med: 1, part: 1 }, hv: .1, of: 'light', who: .06 },
+  police: { n: '警察局', d: 2, risk: .95, by: 'market', w: { ammo: 6, med: 1, part: 2, spice: .6 }, hv: 1.1, of: 'light', lock: 1, who: .03 },
+  clinic: { n: '医院', d: 2, risk: .90, by: 'market',
+    w: { med: 7, food: .5, spice: .5 }, hv: .1, of: 'light', who: .10 },
   store: { n: '五金店', d: 2, risk: .75, by: 'police', w: { part: 5, wood: 4, build: 4 }, hv: .2, of: 'light', who: .03 },
-  school: { n: '图书馆', d: 3, risk: .95, by: 'market', w: { book: 6, food: 1, wood: 2 }, hv: .3, of: 'light', who: .12 },
-  rail: { n: '货运站', d: 3, risk: 1.35, by: 'school', w: { part: 9, ammo: 2, build: 4 }, hv: 1.0, of: 'hmg', lock: 1, who: .03 },
+  school: { n: '图书馆', d: 3, risk: .95, by: 'market',
+    w: { book: 6, food: .4, spice: .6, wood: 2 }, hv: .3, of: 'light', who: .12 },
+  rail: { n: '货运站', d: 3, risk: 1.35, by: 'school', w: { part: 9, ammo: 2, build: 4, meat: 1.6, spice: .9 }, hv: 1.0, of: 'hmg', lock: 1, who: .03 },
   quarry: { n: '采石场', d: 3, risk: 1.30, by: 'post', w: { shell: 6, part: 3 }, hv: 1.0, of: 'art', who: .02 },
-  depot: { n: '军械库', d: 4, risk: 1.95, by: 'clinic', w: { ammo: 5, shell: 3, med: 1, part: 2 }, hv: 2.2, of: 'hmg', lock: 1, who: .04 },
-  dock: { n: '造船厂', d: 4, risk: 2.15, by: 'rail', w: { part: 7, build: 6, shell: 1 }, hv: 2.2, of: 'aa', lock: 1, who: .02 },
+  depot: { n: '军械库', d: 4, risk: 1.95, by: 'clinic', w: { ammo: 5, shell: 3, med: 1, part: 2, meat: 1.2 }, hv: 2.2, of: 'hmg', lock: 1, who: .04 },
+  dock: { n: '造船厂', d: 4, risk: 2.15, by: 'rail', w: { part: 7, build: 6, shell: 1, meat: .8, spice: 1 }, hv: 2.2, of: 'aa', lock: 1, who: .02 },
   range: { n: '炮兵靶场', d: 4, risk: 2.25, by: 'quarry', w: { shell: 7, book: 2 }, hv: 2.2, of: 'art', lock: 1, who: .03 },
-  field: { n: '机场', d: 5, risk: 2.75, by: 'dock', w: { fuel: 4, part: 4, ammo: 2 }, hv: 2.6, of: 'sup', lock: 1, who: .03 },
+  field: { n: '机场', d: 5, risk: 2.75, by: 'dock', w: { fuel: 4, part: 4, ammo: 2, meat: 1, spice: .8 }, hv: 2.6, of: 'sup', lock: 1, who: .03 },
   lab: { n: '实验室', d: 5, risk: 3.10, by: 'depot', w: { book: 6, part: 2 }, hv: 2.8, of: 'any', lock: 1, who: .08 },
 };
 // 那儿是什么敌人、什么地形。都是实打实的数，不跟着第几夜涨：枪和手艺到了就打得过（12-27 她：“枪械本身的战力居然没有算在里面”，原来按钟点给枪打折）
@@ -34,7 +40,8 @@ const FOE = {
   rail: [110, 35, 40, 1.23, .1, .8, 4000, 1.5], quarry: [140, 45, 46, 1.32, 0, 1, 4600, 1.5], depot: [100, 20, 30, .97, .5, 1, 6300, 2], dock: [110, 40, 36, 1.1, .1, 1.5, 6600, 2], range: [180, 30, 41, 1.16, .35, 1.4, 6800, 2], field: [200, 60, 39, 1.18, .3, 2, 8500, 2.5], lab: [90, 10, 22.5, .78, .45, 1.8, 9000, 2.2],
 };
 for (const k in PLACE) { const q = FOE[k]; ['so', 'si', 'z', 'fl', 'ar', 'big', 'hp', 'tg'].forEach((n, i) => { PLACE[k][n] = q[i]; }); }
-export const RN = { wood: '木料', food: '口粮', part: '零件', ammo: '弹药', shell: '炮弹', med: '药品', seed: '种子', fuel: '汽油', book: '资料', build: '建材' };
+export const RN = { meat: '罐头肉', spice: '调料',
+  wood: '木料', food: '口粮', part: '零件', ammo: '弹药', shell: '炮弹', med: '药品', seed: '种子', fuel: '汽油', book: '资料', build: '建材' };
 // 带什么：kg 多重
 export const KIT = { food: { n: '口粮', kg: 1 }, ammo: { n: '弹药箱', kg: 3 }, med: { n: '急救包', kg: 1.5 }, tent: { n: '帐篷', kg: 6 }, pick: { n: '撬棍', kg: 3 }, rope: { n: '绳子', kg: 3 }, flare: { n: '照明弹', kg: 2 }, boom: { n: '炸药', kg: 5 } };
 export const CARRY = 22, CART = { none: { n: '背包', kg: 0, slow: 0, noi: 0 }, hand: { n: '手推车', kg: 60, slow: .15, noi: .25 }, mule: { n: '骡子', kg: 110, slow: 0, noi: .2 }, truck: { n: '卡车', kg: 420, slow: -.4, noi: .9 } };
@@ -151,14 +158,18 @@ export const autoPack = (Q, pl, stay, cart = 'none', have = {}, o = {}) => { con
 // 越远的地方剩得越多：一包按远近加
 export const farK = L => 1 + .25 * (L.d - 1);
 // 东西值多少：越难弄的越值，找着装备另算
-const WORTH = { wood: 1, food: 1, seed: 1.2, part: 1.5, fuel: 1.5, ammo: 1.3, shell: 2, med: 1.8, build: 1.6, book: 2.4 }, worth = (g, L) => Object.entries(g.got).reduce((a, [k, n]) => a + n * WORTH[k], 0) * farK(L) + g.hv.length * (8 + 9 * L.risk);
+const WORTH = { meat: 1.6, spice: 2,
+  wood: 1, food: 1, seed: 1.2, part: 1.5, fuel: 1.5, ammo: 1.3, shell: 2, med: 1.8, build: 1.6, book: 2.4 };
+const worth = (g, L) => Object.entries(g.got).reduce((a, [k, n]) => a + n * WORTH[k], 0) * farK(L) + g.hv.length * (8 + 9 * L.risk);
 export const guess = (Q, P, N = 160) => { let rk = 0; const o = { rich: 0, ok: 0, early: 0, break: 0, lost: 0, hurt: 0, nights: 0, got: {} }; for (let i = 0; i < N; i++) { const g = trip(Q, P); o[g.end]++; if (g.end === 'ok' || g.end === 'early') { rk++; o.rich += worth(g, PLACE[P.pl]); } o.hurt += g.bad.length; o.nights += g.nights; for (const k in g.got) o.got[k] = (o.got[k] || 0) + g.got[k]; } for (const k of ['ok', 'early', 'break', 'lost', 'hurt', 'nights']) o[k] /= N; for (const k in o.got) o.got[k] /= N; o.rich = o.rich / (rk || 1) * (1 + (P.sk?.loot || 0)); return o; };
 export const SURE = ['凶多吉少', '很危险', '有风险', '比较稳', '把握很大'], RICH = ['微薄', '一般', '丰厚', '非常丰厚'];
 export const sureOf = o => { const v = o.ok + o.early * .5; return v > .86 ? 4 : v > .7 ? 3 : v > .5 ? 2 : v > .28 ? 1 : 0; }, // 收获看整趟带回来多少，不除以人数（12-27 她：“拉多食物, 携带重量也多, 还是微薄”）；cap 是这时候一队最多几只，队伍越大门槛跟着抬
 richOf = (o, cap) => { const v = o.rich / Math.sqrt(Math.max(4, cap) / 4); return v > 26 ? 3 : v > 14 ? 2 : v > 7 ? 1 : 0; };
 // 一包东西是多少材料：越往后越多。普通的只是零碎（12-27 她一趟带回 255 份口粮：“如果只是普通战利品, 那应该对战利品也分级…如果特别容易拿到一下拿到大笔物资就会稀释掉营地和其他东西的作用”）：营地自己能出的压得低，只有外面才有的（药、种子、汽油、资料、建材）高一点
 // BQ 是撞见的大批物资，一次搬回一大笔，跟翻到武器一样少见。改了跑 node tools/haul.mjs 存档
-const QT = { wood: 5, food: 2.6, part: 3.6, ammo: 22, shell: 4, med: 1, seed: 2, fuel: 2.2, book: 1.5, build: 5 }, BQ = { wood: 110, food: 105, part: 62, ammo: 420, shell: 48, med: 11, seed: 30, fuel: 26, book: 12, build: 62 }, qtK = h => 1 + .075 * h;
+const QT = { meat: 2.2, spice: 1.6, wood: 5, food: 2.6, part: 3.6, ammo: 22, shell: 4, med: 1, seed: 2, fuel: 2.2, book: 1.5, build: 5 };
+const BQ = { meat: 60, spice: 40, wood: 110, food: 105, part: 62, ammo: 420, shell: 48, med: 11, seed: 30, fuel: 26, book: 12, build: 62 };
+const qtK = h => 1 + .075 * h;
 const BIG = .011, bigK = n => cl(.15 + .11 * n, .15, 2);        // 搜一处撞见的几率；离上回几趟了：刚拿过的很难再有，太久没有慢慢变大
 export const bigOf = (G, L, h, loot = 0) => (G.big || []).map(([q, u]) => [q, Math.round(BQ[q] * u * qtK(h) * farK(L) * (1 + loot))]);
 export const haulOf = (G, L, h, loot = 0, st = 1) => {
@@ -355,12 +366,19 @@ export const Scout = {
     const G = S.G, L = PLACE[S.pl], sk = S.departure || this.sqSk(S.ids);
     const returned = G.end === 'break' || G.end === 'lost' ? {} : this.unpackFood(S.provisions, G.left.food);
     delete S.provisions; delete S.foodKg;
+    // 普通和大批收获共用同一份食材仓容，只报实际放下的数量。
+    const deposit = (q, n) => {
+      if (q !== 'meat' && q !== 'spice') return this.add1(q, n);
+      const before = this.larder[q] || 0;
+      this.larIn(q, n);
+      return this.larder[q] - before;
+    };
     const got = haulOf(G, L, this.hourN, sk.loot || 0, this.stockOf(S.pl)); for (const q in got) {
-      got[q] = this.add1(q, got[q]);
+      got[q] = deposit(q, got[q]);
       if (!got[q]) delete got[q];
     }
     const big = G.end === 'lost' ? [] : bigOf(G, L, this.hourN, sk.loot || 0)
-      .map(([q, n]) => [q, this.add1(q, n)]).filter(([, n]) => n > 0);
+      .map(([q, n]) => [q, deposit(q, n)]).filter(([, n]) => n > 0);
     this.bigN = big.length ? 0 : (this.bigN ?? 6) + 1; for (const q of KEEP) if (S.kit[q]) for (const c in KITC[q]) this.add1(c, KITC[q][c] * S.kit[q]); if (G.end !== 'break' && G.end !== 'lost') { this.add1('ammo', G.left.ammo * 24); this.add1('med', G.left.med); }
     const hv = []; for (const it of [...G.hv, ...G.hv.filter(q => q.of !== 'light' && rand() < .4).map(q => ({ ...q, x: 1, up: 0, t: rand() < .5 ? 'whole' : 'bp' }))]) { const light = it.of === 'light', id = light ? this.ltPick() : this.hvPick(it), t = it.t; if (!id) continue; if (t === 'bp') { if (!this.know(id)) this.unlock(id); else { this.add1('book', 2); } } else { const u = this.itNew(id, light ? (rand() < .25 ? 2 : 1) : 1, { hp: t === 'whole' ? 30 + rand() * 40 | 0 : 0 }); if (SUP[id]) this.salvageSupport(id); else this.fieldSupply(id,got); if (!light) this.fragAdd(id, VAL[t]); hv.push([t, id, u.u]); continue; } hv.push([t, id, 0]); }
     // 头一回搜成哨站必有一门迫击炮；去线索地点搜成的，把差的那截补上

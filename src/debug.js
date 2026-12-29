@@ -7,7 +7,7 @@ const bak = () => { try { if (!localStorage.getItem(KEY + '-debug')) { api.save(
 const act = fn => () => { bak(); fn(); refresh(); api.save(); };
 const btn = (t, fn, c = '') => { const b = el('button', c, t); b.onclick = fn; return b; };
 const row = (name, ...L) => { const r = el('div', 'dr'); r.append(el('b', '', name), ...L); return r; };
-const night = n => { S.boss = null; S.bossQ.length = 0; S.bossK = 0; S.night = clamp(n | 0, 1, 999); S.setNight(); S.toDay(false); };
+const night = n => { S.wx.moon = 0; S.boss = null; S.bossQ.length = 0; S.bossK = 0; S.night = clamp(n | 0, 1, 999); S.setNight(); S.toDay(false); };
 const made = k => { const L = BLD[k].L.length; if (S.at_[k] === undefined && !BLD[k].fix) { const p = S.buildPlaces(k); for (let i = 0; i < SITE.length; i++) if (p[i]) { S.at_[k] = i; S.lotXY[i] = p[i]; break; } if (S.at_[k] === undefined) return; } S.b[k] = L; };
 const need = () => { if (S.phase !== 'night') S.startNight(); };
 export const Debug = {
@@ -23,7 +23,7 @@ export const Debug = {
       row('研究', btn('完成当前项目', act(() => { if (S.cur) { (S.pts ||= {})[S.cur] = 1e12; S.labStep(.1); } })), btn('全部武器', act(() => { for (const g in GUN) S.done.add(g); }))), row('武器', inv, btn('获得 1 件', act(() => S.itNew(inv.value, 2))), btn('获得 5 件', act(() => { for (let i = 0; i < 5; i++) S.itNew(inv.value, 2); }))),
       row('鼠鼠', btn('+1 只', act(() => S.join(S.ratNew()))), btn('+10 只', act(() => { for (let i = 0; i < 10; i++) S.join(S.ratNew()); })), btn('等级 +1', act(() => { for (const r of S.rats) { r.lv = Math.min(10, (r.lv || 0) + 1); if (r.job) r.px[r.job] = Math.max(r.px[r.job] || 0, XPH[r.lv]); } for (const r of S.rats) S.regrade(r); })), btn('全部恢复', act(() => { for (const r of S.rats) { r.hurt = 0; r.en = 100; r.hp = 100; } S.sync(); }))),
       row('营地', btn('完成当前建造', act(() => { for (const u of [...S.ups]) u.left = .01; S.upStep(1); })), btn('全部建造', act(() => { for (const k in BLD) made(k); S.lotXY = {}; S.settleCamp(); S.sync(); })), btn('小队立即返回', act(() => { for (const q of S.sqs) if (q.st === 'out') S.home(q); }))),
-      row('天气', ...Object.keys(WX).map(k => btn(WX[k].n, act(() => { S.wx.L[S.night] = k; S.wxSet(); S.boltQ.length = 0; if (S.phase === 'night') S.wxNight(); Sky.set(S); })))), row('季节', ...SEASON.map((q, i) => btn(q.n, act(() => { let n = S.night; do n++; while ([2, 3, 0, 1][((n - 1) / SLEN | 0) % 4] !== i); night(n); Sky.set(S); }))), btn('积雪', act(() => { S.wx.snow = S.wx.snow > .3 ? 0 : .8; })), btn('落雷', act(() => { need(); S.strike(); }))),
+      row('天气', ...Object.keys(WX).map(k => btn(WX[k].n, act(() => { S.wx.L[S.night] = k; S.wx.moon = k === 'blood' ? 0 : S.night; S.wxSet(); S.replan(); S.boltQ.length = 0; if (S.phase === 'night') S.wxNight(); Sky.set(S); })))), row('季节', ...SEASON.map((q, i) => btn(q.n, act(() => { let n = S.night; do n++; while ([2, 3, 0, 1][((n - 1) / SLEN | 0) % 4] !== i); night(n); Sky.set(S); }))), btn('积雪', act(() => { S.wx.snow = S.wx.snow > .3 ? 0 : .8; })), btn('落雷', act(() => { need(); S.strike(); }))),
       row('城墙', btn('+1 级', act(() => { if (S.wall < WALLMAX) S.wall++; S.sync(); })), btn('满级', act(() => { S.wall = WALLMAX; S.sync(); }))), 
       row('夜数', inp, btn('跳转', act(() => night(+inp.value || 1)))),
       row('时间', btn('天黑', act(() => { if (S.phase === 'day') S.startNight(); })), btn('尸潮', act(() => { need(); S.pt = Math.max(S.pt, S.plan.tH - 9.5); })), btn('天亮', act(() => { need(); for (let i = S.n - 1; i >= 0; i--) S.del(i); S.queue.length = 0; S.pt = Math.max(S.pt, S.plan.T + S.plan.late - .1); }))),

@@ -26,6 +26,8 @@ export const Foe2 = {
   wallHit(z, d, n, w = .05) { this.batter(w); const L = this.slots.filter(s => s.r && s.row === 'front').sort((a, b) => Math.abs(a.z - z) - Math.abs(b.z - z)).slice(0, n); for (const s of L) this.wound(s, d, rr(1, 1.8)); },
   // 精英小队：举盾的在前，吐酸的、尖啸的跟在后头，一条线上来
   packGo(n) { const z = 1 + ((rand() * (LANES - 3)) | 0); for (let q = 0; q < n; q++) { const l = clamp(z + (q % 3), 0, LANES - 1), a = this.spawnElite(4, l); if (a >= 0) this.kdSet(a, KDN.shield); } for (const [ty, dx] of [[7, 90], [5, 130]]) { const a = this.spawnElite(ty, clamp(z + 1, 0, LANES - 1)); if (a >= 0) this.x[a] = this.ax[a] = this.px[a] = this.x[a] + dx; } this.emit('pack', {}); },
+  // 场上精英还多，尸王就不再叫卫队：不然枪全打在卫队身上，他站在后头一直不掉血
+  guardLow() { return this.el.length < 26; },
   // ---- 后来的 Boss ----
   boss2Step(i, b, dt) {
     const x = this.x[i], z = this.z[i], B = b.id2; b.u = (b.u || 0) + dt; b.cd2 = (b.cd2 ?? 5) - dt;
@@ -33,7 +35,7 @@ export const Foe2 = {
     else if (B === 'digm') { if (b.hide) { b.cd2 <= 0 && (b.hide = 0, b.cd2 = 8, this.x[i] = this.ax[i] = this.px[i] = rr(260, 620), this.emit('gslam', { x: this.x[i], y: 0, z }), this.wallHit(z, 8, 2)); } else { if (b.cd2 <= 5 && !b.sp) { b.sp = 1; for (let q = 0; q < 5; q++) { const j = this.spawnElite(6, clamp((z * LANES + rr(-3, 3)) | 0, 0, LANES - 1)); if (j < 0) break; this.x[j] = this.ax[j] = this.px[j] = this.x[i] - rr(20, 80); this.kdSet(j, KDN.dig); } this.emit('birth', { x: this.x[i] - 40, y: 30, z }); } if (b.cd2 <= 0) { b.hide = 1; b.sp = 0; b.cd2 = 5.5; this.emit('gfall', { x, y: 0, z }); } } }
     else if (B === 'hurl') { if (x < 900 && b.cd2 <= 0) { b.cd2 = 5.5; this.rockNew(x, z); } }
     else if (B === 'wail') { if (x < 700 && b.cd2 <= 0) { b.cd2 = 9 * this.bossQ2(i); this.dark = this.bLv('radio') > 1 ? 1 : 5; this.do8(i); this.do8(i); this.do5(i); } }
-    else if (B === 'lord') { const p = this.hp[i] / this.mhp[i], s = p > .66 ? 1 : p > .33 ? 2 : 3; if (s !== b.s3) { b.s3 = s; this.emit('howl', { x, y: 180, z }); if (s > 1) { this.packGo(3 + s); this.packGo(3 + s); } } if (b.cd2 <= 0) { b.cd2 = 11 - s * 2; if (s === 1) this.packGo(3); else if (s === 2) { this.queue.push({ n: Math.min(2600, this.plan.H * .06), rate: 260 }); this.do5(i); } else { for (let q = 0; q < this.n; q++) if (!this.st[q] && this.x[q] < 900) this.mad[q] = 5; this.emit('howl', { x, y: 180, z }); } } }
+    else if (B === 'lord') { const p = this.hp[i] / this.mhp[i], s = p > .66 ? 1 : p > .33 ? 2 : 3; if (s !== b.s3) { b.s3 = s; this.emit('howl', { x, y: 180, z }); if (s > 1) { this.packGo(3 + s); if (this.guardLow()) this.packGo(3 + s); } } if (b.cd2 <= 0) { b.cd2 = 11 - s * 2; if (s === 1) { if (this.guardLow()) this.packGo(3); } else if (s === 2) { this.queue.push({ n: Math.min(2600, this.plan.H * .06), rate: 260 }); this.do5(i); } else { for (let q = 0; q < this.n; q++) if (!this.st[q] && this.x[q] < 900) this.mad[q] = 5; this.emit('howl', { x, y: 180, z }); } } }
   },
   // 朝中排、后排扔一辆车；dl 晚几秒出手
   rockNew(x, z, dl = 0) { const L = this.slots.filter(s => s.r && (s.row === 'back' || s.row === 'mid') && !(s.K.fx?.hide && rand() < .7)), s = L.length ? L[(rand() * L.length) | 0] : this.slots.find(s => s.r); if (s) { this.rocks ||= []; this.rocks.push({ t: -dl, T: 1.9, x0: x - 30, y0: 180 * this.gk(), z0: z, x1: s.x, y1: this.wallH + s.y + 20, z1: s.z, i: s.i }); this.emit('throw', {}); } },

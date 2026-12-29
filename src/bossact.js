@@ -87,7 +87,7 @@ export const BossAct = {
     if (!b.in && (b.bird ? p.x < 420 : p.x < Math.min(1000, this.viewR - 90) || p.x < b.hold + 70)) { b.in = 1; this.bossRoar(i, b, 1); }
     if (b.ph < 2 && hp <= gateOf(b.k)[b.ph] * b.mhp + 1) { b.ph++; b.hearth = null; b.bigT = Math.min(b.bigT, 5); this.bossRoar(i, b); }
     if (!b.bird) { const s = 44 * this.gk(); if (b.fx === undefined) b.fx = p.x; if (Math.abs(p.x - b.fx) > s) { b.fx = p.x; if (!b.hide) this.emit('bstep', { x: p.x, z: p.z }); } }
-    if (HOLD[BKEY[b.k]]) { b.hold = HOLD[BKEY[b.k]][b.ph]; if (p.x < 125 && !this.bossBusy(b) && (b.claw = (b.claw ?? 1.5) - dt) <= 0) { b.claw = rr(2.8, 3.8); b.hitT = .75; this.bossSlam(p.z, 3, 14, 26, .07); } }
+    if (HOLD[BKEY[b.k]]) { b.hold = HOLD[BKEY[b.k]][b.ph]; if (p.x < 125 && !this.bossBusy(b) && (b.claw = (b.claw ?? 1.5) - dt) <= 0) { const lord = BKEY[b.k] === 'lord'; b.claw = rr(2.8, 3.8); b.hitT = .75; this.bossSlam(p.z, lord ? 5 : 3, lord ? 20 : 14, lord ? 34 : 26, lord ? .1 : .07); } }
     if (b.hitT > 0) b.hitT -= dt; if (b.roar > 0) { b.roar -= dt; return true; } if (b.sta > 0) { b.sta -= dt; return true; }
     const c = b.ch; if (c) {
       if (c.got >= c.need) { b.ch = null; b.sta = 3.8; b.brk = (b.brk || 0) + 1; b.bigT = H.cd[b.ph]; this.emit('bossbreak', p); return true; }
@@ -109,8 +109,11 @@ export const BossAct = {
     else if (k === 'tower') this.bossToss(x, z, 6 + ph, .45);
     else if (k === 'digm') { this.bossSlam(z, 4, 12, 22, .09); for (let q = 0; q < 5 + ph; q++) { const j = this.spawnElite(6, clamp((z * LANES + rr(-3.5, 3.5)) | 0, 0, LANES - 1)); if (j < 0) break; this.x[j] = this.ax[j] = this.px[j] = rr(90, 260); this.kdSet(j, KDN.dig); this.emit('birth', { x: this.x[j], y: 20, z: this.z[j] }); } }
     else if (k === 'hurl') for (let q = 0; q < 2 + ph; q++) this.rockNew(x, z, q * .35);
-    else if (k === 'wail') { this.dark = this.bLv('radio') > 1 ? 2 : 8; for (let q = 0; q < 3 + ph; q++) this.do8(i); this.do5(i); }
-    else if (k === 'lord') { this.packGo(4 + ph); this.do5(i); for (let q = 0; q < this.n; q++) if (!this.st[q]) this.mad[q] = Math.max(this.mad[q], 5); }
+    else if (k === 'wail') {
+      // 哀嚎：离得越近，墙上被震伤的越多
+      const L = this.slots.filter(s => s.r && s.row !== 'tower'); for (let q = Math.round((3 + 2 * ph) * clamp(1.25 - x / 800, .5, 1)); q > 0 && L.length; q--) { const s = L.splice((rand() * L.length) | 0, 1)[0]; this.wound(s, rr(22, 38), rr(1.6, 2.6)); }
+      this.dark = this.bLv('radio') > 1 ? 2 : 8; for (let q = 0; q < 3 + ph; q++) this.do8(i); this.do5(i); }
+    else if (k === 'lord') { if (this.guardLow()) this.packGo(4 + ph); this.do5(i); for (let q = 0; q < this.n; q++) if (!this.st[q]) this.mad[q] = Math.max(this.mad[q], 5); }
   },
   // 冲到墙根：撞上去
   bossRam(i, b) { if (!b.ram || this.x[i] > 110) return; b.ram = b.rush = 0; b.hitT = .75; this.bossSlam(this.z[i], 4 + b.ph, 22, 38, .2); this.emit('bosshit', { x: this.x[i], y: this.y[i], z: this.z[i], k: 'iron' }); },

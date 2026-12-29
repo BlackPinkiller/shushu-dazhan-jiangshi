@@ -5,7 +5,7 @@ SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src'
 num = lambda k: float(re.search(r'\b' + k + r' = (-?[\d.]+)', BASE).group(1)); MAX, LANES, CELL, X0, NX, NY, COLW, NCOL, WD = (int(num(k)) for k in ('MAX', 'LANES', 'CELL', 'X0', 'NX', 'NY', 'COLW', 'NCOL', 'WD')); NC = NX * NY; assert (X0, CELL, COLW, WD, num('SHX'), num('SHY'), num('GRAV'), num('GU')) == (-620, 18, 16, 300, 90, 190, 1500, .9)        # 下面算小数的地方直接写了这几个数
 FF = 'x y px py vx vy r fl tum ct im ax ay avx avy burn z hit sp drv slow slT slK eye mad life r0 wf zo ph hp mhp bd rot dro hs lu ant et'.split(); TF = 'sx sy sr sm sl sk svx svy'.split()        # 后一排是按格子排好的临时份：排在一起的在内存里也挨着，找得快
 UU = 'lane type st con es km dz tp dn an vr why by mi'.split(); TU = 'sf sc'.split(); II = 'cell ord id rg fr'.split()
-G = globals(); PAIR = 7
+G = globals(); PAIR = 7; NEAR = 28
 for T in (FF + TF, UU + TU, II):
     for i, k in enumerate(T): G['o_' + k] = i * MAX
 NFC, NUC, NIC = len(FF), len(UU), len(II)
@@ -274,13 +274,13 @@ def find_ir():
     def v(x): t[0] += 1; o(f'  %t{t[0]} = {x}'); return f'%t{t[0]}'
     F4, I4 = '<4 x float>', '<4 x i32>'; var = lambda k: o(f'  %{k} = alloca i32'); get = lambda k: v(f'load i32, ptr %{k}'); put = lambda k, x: o(f'  store i32 {x}, ptr %{k}'); ci = lambda i: v(f'load i32, ptr {v(f"getelementptr i32, ptr %C, i32 {i}")}'); add = lambda a, b_: v(f'add i32 {a}, {b_}'); lab = lambda k: o(f'{k}:'); br = lambda k: o(f'  br label %{k}'); cb = lambda c, a, b_: o(f'  br i1 {c}, label %{a}, label %{b_}')
     fp = lambda i: v(f'getelementptr float, ptr %A, i32 {i}'); sh = lambda x, y, m, T: v(f'shufflevector {T} {x}, {T} {y}, <4 x i32> <{", ".join(f"i32 {c}" for c in m)}>'); sp4 = lambda x, T, E: v(f'shufflevector {T} {v(f"insertelement {T} poison, {E} {x}, i32 0")}, {T} poison, <4 x i32> zeroinitializer'); f = lambda op, a, b_: v(f'f{op} nnan ninf nsz contract {F4} {a}, {b_}')
-    lab('entry'); [var(k) for k in ('m', 'l', 'c', 'cy', 'cx', 'a', 'b', 'hi', 'part', 'lo2', 'hi2')]; put('m', 0); put('l', 0); br('lane')
+    lab('entry'); [var(k) for k in ('m', 'l', 'c', 'cy', 'cx', 'a', 'b', 'hi', 'part', 'lo2', 'hi2', 'mr')]; put('m', 0); put('l', 0); br('lane')
     lab('lane'); l = get('l'); o(f'  store i32 {get("m")}, ptr {v(f"getelementptr i32, ptr %C, i32 {add(l, o_ls)}")}'); cb(v(f'icmp slt i32 {l}, {LANES}'), 'lane1', 'out')
     lab('lane1'); put('c', v(f'mul i32 {get("l")}, {NC}')); br('cell')
     lab('cell'); c = get('c'); c0 = v(f'mul i32 {get("l")}, {NC}'); cb(v(f'icmp slt i32 {c}, {add(c0, NC - NX)}'), 'cell1', 'lane2')
     lab('cell1'); c = get('c'); p = add(c, o_cs); a0, a1 = ci(p), ci(add(p, 1)); put('a', a0); cb(v(f'icmp slt i32 {a0}, {a1}'), 'cell2', 'cell3')
     lab('cell2'); p = add(get('c'), o_cs); aend = ci(add(p, 1)); h1 = ci(add(p, 2)); l2 = ci(add(p, NX - 1)); h2 = ci(add(p, NX + 2)); br('row')
-    lab('row'); cb(v(f'icmp slt i32 {get("m")}, {PM - 6000}'), 'row1', 'cell3'); lab('row1'); a = get('a');        # 刚涌出来时一格能挤几百只，写满了就不再记
+    lab('row'); cb(v(f'icmp slt i32 {get("m")}, {PM - 6000}'), 'row1', 'cell3'); lab('row1'); a = get('a'); put('mr', get('m'));        # 刚涌出来时一格能挤几百只，写满了就不再记
     xy = v(f'load <2 x float>, ptr {fp(add(v(f"shl i32 {a}, 1"), o_sx))}, align 4'); x = sp4(v(f'extractelement <2 x float> {xy}, i32 0'), F4, 'float'); y = sp4(v(f'extractelement <2 x float> {xy}, i32 1'), F4, 'float'); r = sp4(v(f'fadd contract float {v(f"load float, ptr {fp(add(a, o_sr))}, align 4")}, 1.5'), F4, 'float'); a4 = sp4(a, I4, 'i32'); br('go0')
     for part, lo, hi in ((0, None, h1), (1, l2, h2)):
         lab(f'go{part}'); lo = lo or add(a, 1); hi4 = sp4(hi, I4, 'i32'); put('b', lo); cb(v(f'icmp slt i32 {lo}, {hi}'), f'in{part}', f'end{part}')
@@ -289,9 +289,10 @@ def find_ir():
         bits = v(f'zext i4 {v(f"bitcast <4 x i1> {near} to i4")} to i32'); cb(v(f'icmp eq i32 {bits}, 0'), f'nx{part}', f'hit{part}')
         lab(f'hit{part}'); pv = v(f'or {I4} {a4}, {v(f"shl {I4} {idx}, <i32 16, i32 16, i32 16, i32 16>")}'); m = get('m')
         for k in range(4): o(f'  store i32 {v(f"extractelement {I4} {pv}, i32 {k}")}, ptr {v(f"getelementptr i32, ptr %C, i32 {add(m, o_pair)}")}'); m = add(m, v(f'and i32 {v(f"lshr i32 {bits}, {k}")}, 1'))
-        put('m', m); br(f'nx{part}'); lab(f'nx{part}'); b_ = add(get('b'), 4); put('b', b_); cb(v(f'icmp slt i32 {b_}, {hi}'), f'in{part}', f'end{part}'); lab(f'end{part}')
+        put('m', m); q = v(f'sub i32 {m}, {get("mr")}'); cb(v(f'icmp slt i32 {q}, {NEAR}'), f'nx{part}', 'rowend')        # 一只最多记这么多：诱饵引得几千只叠在一格的时候，不封顶会写过头，把后面的表冲坏，画面就停了
+        lab(f'nx{part}'); b_ = add(get('b'), 4); put('b', b_); cb(v(f'icmp slt i32 {b_}, {hi}'), f'in{part}', f'end{part}'); lab(f'end{part}')
         if not part: br('go1')
-    a = add(get('a'), 1); put('a', a); cb(v(f'icmp slt i32 {a}, {aend}'), 'row', 'cell3')
+    br('rowend'); lab('rowend'); a = add(get('a'), 1); put('a', a); cb(v(f'icmp slt i32 {a}, {aend}'), 'row', 'cell3')
     lab('cell3'); put('c', add(get('c'), 1)); br('cell'); lab('lane2'); put('l', add(get('l'), 1)); br('lane'); lab('out'); o(f'  ret i32 {get("m")}')
     return 'define i32 @find(ptr %A, ptr noalias %C) {\n' + '\n'.join(L) + '\n}\n'
 
