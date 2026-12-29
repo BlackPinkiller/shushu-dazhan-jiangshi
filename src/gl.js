@@ -37,8 +37,30 @@ void main(){ vec4 s=texture(t,uv)*.227; s+=(texture(t,uv+d*1.385)+texture(t,uv-d
 const CAST = `#version 300 es
 precision highp float; in vec2 uv; uniform sampler2D t; uniform vec4 cam, lt[2]; uniform vec3 k; layout(location=0) out vec4 o; layout(location=1) out vec4 o2;
 void main(){ vec2 w=(uv*2.-1.)/cam.zw+cam.xy; float a=smoothstep(.05,.5,texture(t,uv).r); if(k.z>0.) a*=1.-smoothstep(-4.,4.,w.x-(w.y-k.z)*.474); float q=0.; for(int i=0;i<2;i++) q=max(q,(1.-smoothstep(.7,1.5,length(w-lt[i].xy)/lt[i].z))*lt[i].w); a*=mix(k.y,k.x,q); o=vec4(vec3(.012,.018,.045)*a,a); o2=vec4(0.); }`;
+// 枪口、爆炸那一下的光（12-30 她说“还是和之前一个范围不透明渐变圆没啥区别”，重做）：原来当成一块正对着镜头的平板来照，平板上照出来当然是个圆。
+// 现在每个像素先认出自己在哪个面上：躺着的墙顶、竖着的墙面、外头的地，按场景的投影（kit.py 的 AX、BY，230 一个纵深）推出真的位置和朝向，再叠上法线图的细处；
+// 站着的鼠、丧尸用自己的朝向。光在枪口真在的高度，贴着地扫过去，木板的棱、沙袋、身子朝着它的亮，背着的黑；挡在中间的身子（oc [x, 纵深, 粗, 头顶多高]）在后头拖出影子。
+// 只画光够得着的那一块，没有火光的时候不花时间
+const AX = 90 / 230, BY = 190 / 230, _f = Math.hypot(AX, 1, BY), _r = Math.hypot(1, AX), V3 = v => `vec3(${v.map(q => q.toFixed(5)).join()})`, TO = [AX / _f, -1 / _f, BY / _f], RT = [1 / _r, AX / _r, 0], UP = [TO[1] * RT[2] - TO[2] * RT[1], TO[2] * RT[0] - TO[0] * RT[2], TO[0] * RT[1] - TO[1] * RT[0]];
+const LV = `#version 300 es
+layout(location=0) in vec2 q; uniform vec4 box; void main(){ gl_Position=vec4(box.xy+q*2.*box.zw,0.,1.); }`;
+const LITE = `#version 300 es
+precision highp float; uniform sampler2D nm; uniform vec4 cam; uniform vec2 px; uniform float H, r; uniform vec3 p, k; uniform vec4 oc[10]; uniform int on; out vec4 o;
+const float AX=${AX.toFixed(5)}, BY=${BY.toFixed(5)}; const vec3 RT=${V3(RT)}, UP=${V3(UP)}, TO=${V3(TO)};
+float out1(vec2 u){ vec4 n=texture(nm,u); return 1.-n.a*(1.-smoothstep(.83,.95,n.b/max(n.a,.01))); }        // 这儿是不是身子外头
+void main(){ vec2 uv=gl_FragCoord.xy/px; vec4 nn=texture(nm,uv); if(nn.a<.02) discard; float nb=nn.b/nn.a, g=1.; if(nb<.2) discard; vec2 w=(uv*2.-1.)/cam.zw+cam.xy, m=(nn.xy/nn.a-.5)*2.; vec3 P, N, D=m.x*RT+m.y*UP; bool fig=nb<.9;
+  if(fig){ float y=(w.y-p.z)/BY; P=vec3(w.x-AX*y,y,p.z-6.); N=D+sqrt(max(.04,1.-dot(m,m)))*TO; }
+  else { float y=(w.y-H)/BY, x=w.x-AX*y; if(x<-298.) discard; if(x<0.){ P=vec3(x,y,H); N=vec3(0.,0.,1.); g=smoothstep(H-4.,H+6.,p.z); }
+    else { y=w.y/BY; x=w.x-AX*y; if(x<0.){ y=w.x/AX; P=vec3(0.,y,w.y-BY*y); N=vec3(1.,0.,0.); g=smoothstep(0.,10.,p.x); } else { P=vec3(x,y,0.); N=vec3(0.,0.,1.); if(p.x<0.) g=smoothstep(-14.,14.,p.z*x/(x-p.x)-H); } }
+    N+=D*1.25; }
+  vec3 V=p-P; float d=length(V), q=1.-d*d/(r*r); if(q<=0.||g<=0.) discard; float lam=max(0.,dot(normalize(N),V/d));
+  if(!fig) for(int i=0;i<on;i++){ vec4 c=oc[i]; vec2 a=c.xy-P.xy; float t=clamp(dot(a,V.xy)/dot(V.xy,V.xy),0.,1.), e=length(a-V.xy*t); g*=1.-.92*smoothstep(c.z*1.35,c.z*.6,e)*smoothstep(c.w+6.,c.w-6.,P.z+V.z*t)*step(t,.96); }
+  // 朝着火的那一圈边（她说的“边缘在射击瞬间被照亮”）：身子往火那边探一两个单位就没了的地方最亮，往里两三个单位化开；尾巴、炮管这样细的收一点；棱角朝火翘起来的也算
+  vec2 s=vec2(p.x+AX*p.y,p.z+BY*p.y)-w; float sl=length(s); s/=max(sl,.01); float e=dot(m,s), rim;
+  if(fig){ g*=smoothstep(.3,.95,nn.a); vec2 h=s*cam.zw*.5; float a=.5*out1(uv+h*.6)+.32*out1(uv+h*1.5)+.18*out1(uv+h*2.7); rim=a*smoothstep(-.35,.55,e)*(1.-.55*out1(uv-h*3.4))+.5*pow(max(e,0.),3.); } else rim=.5*smoothstep(.2,.85,e);
+  float f=d*d/(r*r), near=q*q/(1.+f*9.)*g; o=vec4(k*(q*q/(1.+f*16.)*g*lam*(fig?.62:.5)+near*rim*.95),near*rim*max(k.r,k.b)*(fig?1.:.4)); }`;
 const COMP = `#version 300 es
-precision highp float; precision highp sampler2D; in vec2 uv0; uniform sampler2D sc, li, em, bl, s0, s1, nm, ld; uniform vec4 cam, sky; uniform vec3 aN, aD; uniform float sunX, skyK, time, danger, fade; uniform vec2 px; uniform vec4 wv[6]; uniform int wn; uniform vec4 cl, bo, mn; uniform vec2 rd; uniform float fl, nt, bu; uniform vec4 fz[12], fk[12]; uniform int fn; out vec4 o;
+precision highp float; precision highp sampler2D; in vec2 uv0; uniform sampler2D sc, li, em, bl, s0, s1, nm, ld; uniform vec4 cam, sky; uniform vec3 aN, aD; uniform float sunX, skyK, time, danger, fade; uniform vec2 px; uniform vec4 wv[6]; uniform int wn; uniform vec4 cl, bo, mn; uniform vec2 rd; uniform float fl, nt, bu; uniform sampler2D fx; uniform int fn; out vec4 o;
 float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 ${NOISE}
 // 天气：cl [阴云盖住几成, 雨多大, 雪多大, 风]，fl 闪电多亮，bo [闪电打在哪儿的横坐标, 落到多高, 多亮, 样子]，nt 夜里几成
@@ -58,8 +80,8 @@ void main(){
   for(int i=0;i<wn;i++){ vec2 q=w-wv[i].xy; float d=length(q), s=(d-wv[i].z)/(wv[i].z*.13+4.); if(abs(s)<1.){ float p=1.-s*s; p*=p; dw-=q/(d+1.)*p*wv[i].w; rim+=p*(s*.9+.25)*wv[i].w*.022; } }
   w+=dw; vec2 uv=uv0+dw*cam.zw*.5;
   vec4 s=texture(sc,uv); vec3 L=texture(li,uv).rgb; vec4 nn=texture(nm,uv); float nb=nn.a>.01?nn.b/nn.a:1.; vec2 N0=(nn.xy-.5*nn.a)*2., N=N0*clamp(nb*5.-4.,0.,1.); vec2 D=texture(ld,uv).xy/(dot(L,vec3(.34))+.03); L*=clamp(1.+dot(N,D)*1.9,.22,2.4);
-  // 枪口、爆炸那一下的光：贴着面扫过去，朝着它的棱角、木纹、鼓起来的身子亮，背着的照旧黑。fz [x, y, 照多远, 离面多高]，fk 颜色
-  if(fn>0){ vec2 m=N0*1.15; vec3 n3=vec3(m,sqrt(max(.06,1.-dot(m,m)))); for(int i=0;i<fn;i++){ vec2 q=fz[i].xy-w; float R2=fz[i].z*fz[i].z, d2=dot(q,q); if(d2<R2){ float f=1.-d2/R2, H=fz[i].w; f*=f/(1.+5.*d2/R2); L+=fk[i].rgb*f*max(0.,dot(n3,vec3(q,H))/sqrt(d2+H*H)); } } } vec3 e=texture(em,uv).rgb; vec3 b=texture(bl,uv).rgb;
+  vec4 fxl=vec4(0.); if(fn>0){ fxl=texture(fx,uv); L+=fxl.rgb; }        // 枪口、爆炸那一下的光（LITE），第四格是勾亮的边，深色的毛也看得出来
+  vec3 e=texture(em,uv).rgb; vec3 b=texture(bl,uv).rgb;
   float gx=w.x-clamp(w.y,0.,190.)*.47; float d=smoothstep(sunX-150.,sunX+70.,gx);
   vec2 su=vec2((w.x-sky.x)/sky.y,1.-(w.y-sky.z)/sky.w); vec3 sk=mix(texture(s0,su).rgb,texture(s1,su).rgb,clamp(skyK*(.75+.25*d),0.,1.));
   if(bu>.01&&s.a<.995) sk=mix(sk,mix(vec3(.36,.55,.80),vec3(.80,.86,.88),smoothstep(.45,1.,su.y))*(.94+.12*fb(vec2(su.x*7.+time*.004,su.y*6.))),bu*clamp(skyK*(.75+.25*d),0.,1.));
@@ -77,7 +99,7 @@ void main(){
   float own=clamp(1.-nb*1.25,0.,1.); vec3 c=sk*(1.-s.a)+s.rgb*mix(amb+L,vec3(1.12),own);
   float fog=smoothstep(60.,310.,w.y)*(1.-smoothstep(310.,520.,w.y))*smoothstep(100.,900.,w.x); c=mix(c,mix(mix(vec3(.075,.105,.16),vec3(.19,.062,.055),rd.y),mix(vec3(.78,.55,.42),vec3(.56,.60,.65),max(cl.x,bu)),d*skyK),fog*.32);
   if(cl.x>.01){ float g=(cl.y*.24+cl.z*.18)*smoothstep(-60.,330.,w.y)*(1.-smoothstep(330.,560.,w.y))*smoothstep(-40.,700.,w.x); c=mix(c,mix(vec3(.52,.56,.61),vec3(.055,.072,.11),nt)*(1.+cl.z*.25)+fl*.3,g*(1.-.35*nt)); }
-  c*=1.+rim; c+=e+b*.75;
+  c*=1.+rim; c+=e+b*.75+fxl.a*(1.-own)*vec3(.30,.205,.10)*mix(1.,.5,d*skyK);
   if(bo.z>.01) c+=vec3(.78,.84,1.)*bolt(w)*bo.z*(bo.w<0.?1.-s.a:1.);
   if(cl.y>.02||cl.z>.02){ vec2 p=vec2(w.x,-w.y)/850.; float lk=dot(L,vec3(.34)); if(cl.y>.02) c+=(drops(p,34.,16.,.16)*.5+drops(p*1.02+.37,56.,21.,.15)*.36+drops(p*1.05+.71,90.,26.,.14)*.24)*(mix(vec3(.30,.33,.37),vec3(.10,.125,.17),nt)+L*.30+fl*.5)*(.35+.75*cl.y)*smoothstep(0.,.25,cl.y);
     if(cl.z>.02){ float q=flake(p,9.,1.5)*.9+flake(p*1.02+.3,16.,2.2)*.8+flake(p*1.05+.6,28.,3.)*.65+flake(p*1.1+.8,46.,4.)*.5; c=mix(c,mix(vec3(.95,.97,1.),vec3(.26,.30,.38)+L*.55,nt)+fl*.5,clamp(q,0.,1.)*.9*cl.z); } }
@@ -90,7 +112,7 @@ export function makeGL(canvas) {
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: true }); if (!gl) throw new Error('这个浏览器不支持 WebGL2');
   const half = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'); gl.getExtension('OES_texture_float_linear');
   const prog = (v, f) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h)); gl.attachShader(p, h); } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); const u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const k = gl.getActiveUniform(p, i).name; u[k] = gl.getUniformLocation(p, k); } return { p, u }; };
-  const P = prog(VS, FS), B = prog(QV, BLUR), C = prog(QV.replace(/\buv\b/g, 'uv0'), COMP), H = prog(QV, CAST);
+  const P = prog(VS, FS), B = prog(QV, BLUR), C = prog(QV.replace(/\buv\b/g, 'uv0'), COMP), H = prog(QV, CAST), Q = prog(LV, LITE);
   const STR = 16, CAP = 90000, data = new Float32Array(CAP * STR), quad = gl.createBuffer(), vao = gl.createVertexArray(), insts = [0, 1, 2].map(() => gl.createBuffer());
   gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-.5, -.5, .5, -.5, -.5, .5, .5, .5]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   for (const b of insts) { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data.byteLength, gl.DYNAMIC_DRAW); } for (let i = 0; i < 4; i++) { gl.enableVertexAttribArray(i + 1); gl.vertexAttribDivisor(i + 1, 1); }
@@ -109,7 +131,7 @@ export function makeGL(canvas) {
   const fbo = (w, h, hdr) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); if (hdr && half) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { f, t, w, h }; };
   const two = (a, w, h, hdr) => { const b = fbo(w, h, hdr); gl.bindFramebuffer(gl.FRAMEBUFFER, a.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, b.t, 0); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]); gl.deleteFramebuffer(b.f); a.t2 = b.t; return a; };
   let F = null;
-  const size = (w, h) => { if (F && F.w === w && F.h === h) return; if (F) for (const k of ['sc', 'li', 'em', 'b1', 'b2', 'sh', 'sh2']) { gl.deleteTexture(F[k].t); F[k].t2 && gl.deleteTexture(F[k].t2); gl.deleteFramebuffer(F[k].f); } canvas.width = w; canvas.height = h; const q = (d) => [Math.max(1, Math.round(w / d)), Math.max(1, Math.round(h / d))]; F = { w, h, sc: two(fbo(w, h), w, h), li: two(fbo(...q(4), true), ...q(4), true), em: fbo(w, h, true), b1: fbo(...q(5), true), b2: fbo(...q(5), true), sh: fbo(...q(2)), sh2: fbo(...q(2)) }; };
+  const size = (w, h) => { if (F && F.w === w && F.h === h) return; if (F) for (const k of ['sc', 'li', 'em', 'fx', 'b1', 'b2', 'sh', 'sh2']) { gl.deleteTexture(F[k].t); F[k].t2 && gl.deleteTexture(F[k].t2); gl.deleteFramebuffer(F[k].f); } canvas.width = w; canvas.height = h; const q = (d) => [Math.max(1, Math.round(w / d)), Math.max(1, Math.round(h / d))]; F = { w, h, sc: two(fbo(w, h), w, h), li: two(fbo(...q(4), true), ...q(4), true), em: fbo(w, h, true), fx: fbo(w, h, true), b1: fbo(...q(5), true), b2: fbo(...q(5), true), sh: fbo(...q(2)), sh2: fbo(...q(2)) }; };
   // 一批：同一张贴图的一串片子。画的先记下来（ops），一帧攒齐了才一次搬给显卡、挨个画（run）：一批搬一次的话丧尸多的时候光搬就要好几毫秒
   let n = 0, n0 = 0, ib = 0; const ops = [], run = () => { R.rig?.upload(); ib = (ib + 1) % 3; gl.bindBuffer(gl.ARRAY_BUFFER, insts[ib]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, n * STR); for (const f of ops) f(); ops.length = n = n0 = 0; };
   const R = { gl, tex, pages, sub, size, fbo, get F() { return F; }, n: 0 };
@@ -142,8 +164,10 @@ export function makeGL(canvas) {
     gl.disable(gl.BLEND); gl.bindVertexArray(qv); gl.useProgram(B.p); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(B.u.t, 0);
     const pass = (src, dst, dx, dy) => { gl.bindFramebuffer(gl.FRAMEBUFFER, dst.f); gl.viewport(0, 0, dst.w, dst.h); gl.bindTexture(gl.TEXTURE_2D, src.t); gl.uniform2f(B.u.d, dx / dst.w, dy / dst.h); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
     pass(F.em, F.b1, 1, 0); pass(F.b1, F.b2, 0, 1); pass(F.b2, F.b1, 2.2, 0); pass(F.b1, F.b2, 0, 2.2);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, F.w, F.h); gl.useProgram(C.p); [['sc', F.sc.t], ['li', F.li.t], ['em', F.em.t], ['bl', F.b2.t], ['s0', o.s0], ['s1', o.s1], ['nm', F.sc.t2], ['ld', F.li.t2]].forEach(([k, t], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(C.u[k], i); });
-    gl.uniform4f(C.u.cam, ...o.cam); gl.uniform4f(C.u.sky, ...o.sky); gl.uniform3f(C.u.aN, ...o.aN); gl.uniform3f(C.u.aD, ...o.aD); gl.uniform4f(C.u.cl, ...o.cl); gl.uniform4f(C.u.bo, ...o.bo); gl.uniform4f(C.u.mn, ...o.mn); gl.uniform2f(C.u.rd, ...o.rd); for (const k of ['sunX', 'skyK', 'time', 'danger', 'fade', 'fl', 'nt', 'bu']) gl.uniform1f(C.u[k], o[k]); gl.uniform2f(C.u.px, F.w, F.h); gl.uniform1i(C.u.wn, o.wv.length >> 2); if (o.wv.length) gl.uniform4fv(C.u['wv[0]'], o.wv); gl.uniform1i(C.u.fn, o.fz.length >> 2); if (o.fz.length) { gl.uniform4fv(C.u['fz[0]'], o.fz); gl.uniform4fv(C.u['fk[0]'], o.fk); } gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    if (o.lt.length) { gl.bindFramebuffer(gl.FRAMEBUFFER, F.fx.f); gl.viewport(0, 0, F.w, F.h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.useProgram(Q.p); gl.bindTexture(gl.TEXTURE_2D, F.sc.t2); gl.uniform1i(Q.u.nm, 0); gl.uniform4f(Q.u.cam, ...o.cam); gl.uniform2f(Q.u.px, F.w, F.h); gl.uniform1f(Q.u.H, o.H);
+      for (const l of o.lt) { gl.uniform4f(Q.u.box, (l.x - o.cam[0]) * o.cam[2], (l.y - o.cam[1]) * o.cam[3], l.r * 1.075 * o.cam[2], l.r * 1.3 * o.cam[3]); gl.uniform3f(Q.u.p, ...l.p); gl.uniform1f(Q.u.r, l.r); gl.uniform3f(Q.u.k, ...l.k); const m = l.oc.length >> 2; gl.uniform1i(Q.u.on, m); if (m) gl.uniform4fv(Q.u['oc[0]'], l.oc); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } gl.disable(gl.BLEND); }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, F.w, F.h); gl.useProgram(C.p); [['sc', F.sc.t], ['li', F.li.t], ['em', F.em.t], ['bl', F.b2.t], ['s0', o.s0], ['s1', o.s1], ['nm', F.sc.t2], ['ld', F.li.t2], ['fx', F.fx.t]].forEach(([k, t], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(C.u[k], i); });
+    gl.uniform4f(C.u.cam, ...o.cam); gl.uniform4f(C.u.sky, ...o.sky); gl.uniform3f(C.u.aN, ...o.aN); gl.uniform3f(C.u.aD, ...o.aD); gl.uniform4f(C.u.cl, ...o.cl); gl.uniform4f(C.u.bo, ...o.bo); gl.uniform4f(C.u.mn, ...o.mn); gl.uniform2f(C.u.rd, ...o.rd); for (const k of ['sunX', 'skyK', 'time', 'danger', 'fade', 'fl', 'nt', 'bu']) gl.uniform1f(C.u[k], o[k]); gl.uniform2f(C.u.px, F.w, F.h); gl.uniform1i(C.u.wn, o.wv.length >> 2); if (o.wv.length) gl.uniform4fv(C.u['wv[0]'], o.wv); gl.uniform1i(C.u.fn, o.lt.length); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
   return R;
 }

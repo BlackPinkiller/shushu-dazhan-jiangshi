@@ -20,7 +20,7 @@ export function makeShots({ part, flash, decal, cam, sim, snd, chutes }) {
   // 5.56 到人腰，7.92 步枪弹一人高，12.7 将近两人高，20、23 毫米三人高
   // 枪口的火光照多远看药筒装多少药：口径平方乘弹壳长大致就是药量，光照得到的距离跟药量的立方根走。7.92 步枪弹照一只多鼠远，12.7 照到旁边两三只，40 毫米照亮半面墙
   const FR = {}, flareR = g => FR[g] ??= (G => { const [c, l] = G.cal.split('×').map(parseFloat), v = c * c * (G.cal.includes('号') ? 21 : l > 6 ? l : G.kind === 'mortar' || G.kind === 'clip' ? c * .5 : G.kind === 'gun' ? c * 3 : 14); return clamp(88 * Math.cbrt(v / 3575), 56, 620); })(GUN[g]);
-  const muz = (g, x, y, a, d, k, life, tip) => { const R = flareR(g) * rr(.88, 1.12), dx = d * Math.cos(a), dy = d * Math.sin(a); flash(x + dx, y + dy, R, [1, .70, .35], k, life, clamp(R * .2, 12, 90), tip, dx, dy); };
+  const muz = (g, x, y, a, d, k, life, tip, z) => { const R = (flareR(g) * 1.15 + 26) * rr(.9, 1.1), dx = d * Math.cos(a), dy = d * Math.sin(a); flash(x + dx, y + dy, R, [1, .72, .38], k * 1.7, life, clamp(R * .2, 12, 90), tip, dx, dy, z); };
   const DK = {}, dustK = g => DK[g] ??= (([c, l]) => clamp((c * c * l / 3575) ** .4, .78, 3))((GUN[g] ? GUN[g].cal : g || '7.92×57').split('×').map(parseFloat));
   // th：穿出去没有。没穿的就地溅开一小团，比头小；穿了的，中弹的地方只冒一点，血从身后喷出去
   function impact(x, y, a, h, p, g, th, z, my) {
@@ -46,7 +46,7 @@ export function makeShots({ part, flash, decal, cam, sim, snd, chutes }) {
       part({ k: 'tr', tip, x: e.x0, y: e.y0, x1: e.x1, y1: e.y1, a, life: fly, arc, trace:e.trace, w: (hot ? w * rr(.85, 1.1) : Math.min(3, w) * rr(.7, 1)), len: len * (hot ? rr(.6, 1) : rr(.9, 1.5)), c: hot ? c : null, b: rr(.75, 1.1) });
       const k = G.kind === 'snipe' ? .2 : big || G.k >= 1.3 ? .08 : 0; if (k && Math.random() < (auto ? .4 : 1)) part({ k: 'vp', x: e.x0, y: e.y0, x1: e.x1, y1: e.y1, a, life: rr(.28, .5) * (G.kind === 'snipe' ? 1.6 : 1), w: rr(2, 3.4) * (G.k || 1), b: k, vx: rr(-3, 5), vy: rr(2, 8) }); }
     if (e.q) { if (e.h >= 0) late.push([fly * .7, e, a]); return; }
-    part({ k: 'mz', tip, x: e.x0, y: e.y0, a, life: .045, f: (Math.random() * 3) | 0, s: mz * rr(.8, 1.2) }); muz(e.g, e.x0, e.y0, a, 12, 1.5 + li * .8, .06, tip);
+    part({ k: 'mz', tip, x: e.x0, y: e.y0, a, life: .045, f: (Math.random() * 3) | 0, s: mz * rr(.8, 1.2) }); muz(e.g, e.x0, e.y0, a, 12, 1.5 + li * .8, .06, tip, s.z);
     // 旧特效与模拟共用随机序列，接管抛壳时仍取完这一发的随机数。
     if (cs && Math.random() < cs) { const casing = { k: 'cs', x: e.x0 - (big ? 46 : 24) * Math.cos(a), y: e.y0 - 24 * Math.sin(a) + 1, vx: -s.dir * rr(10, 45), vy: rr(45, 95), life: .6, g: 420, r: 0, vr: rr(-14, 14), s: big ? 1.8 : G.k > 1.3 ? 1.5 : 1 }; if (!tip) part(casing); }
     if (big) shake(.35 + .3 * (G.k || 1)); if (G.kind === 'snipe') { smoke(e.x0, e.y0, 1, 9, { vx: 40 * Math.cos(a), vy: 40 * Math.sin(a) }); shake(.6 + .4 * (G.k || 1)); } else if (G.k >= 1.5 && Math.random() < .3) smoke(e.x0, e.y0, 1, 7, { vx: 34 * Math.cos(a), a: .2 });

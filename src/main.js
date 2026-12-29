@@ -28,7 +28,7 @@ const TINY = new Set(['hit', 'jt', 'du', 'pop', 'bh', 'hs', 'em']);        // �
 const PMAX = 2600, ps = [], W1 = [1, 1, 1], RED = [.76, .2, .165], PALE = [.6, .4, .37], BLG = [.27, .045, .036];        // BLG：暗处的血补多少亮，刚好看得见
  const part = (o) => { if (ps.length < PMAX) { o.t ??= 0; o.z ??= dep.z; ps.push(o); } }; const lights = [];
 // h 是光离面多高：枪口贴着面扫（shots.js 自己给），爆炸的火团升起来，平地也照得亮
-const flash = (x, y, r, c, k, life, h, tip, dx, dy) => lights.push(h ? { x, y, r, c, k, life, t: 0, h, tip, dx, dy } : { x, y, r: r * 1.15, c, k: k * 1.5, life, t: 0, h: clamp(r * .32, 16, 170) });
+const flash = (x, y, r, c, k, life, h, tip, dx, dy, z = dep.z) => lights.push({ x, y, r: h ? r : r * 1.15, c, k: h ? k : k * 1.5, life, t: 0, h: h || clamp(r * .32, 16, 170), tip, dx, dy, z });        // z 在哪一排，空着是半空里的
 const decals = []; const decal = (r, x, z, w, a, life) => { if (z < -.02 || z > 1.05 || x < 14) return; if (decals.length > 170) decals.shift(); decals.push({ r, x, z, w, a, life, t: 0, fl: Math.random() < .5 }); };
 const chutes = [], flares = []; let chG = 0, brT0 = 0, bellT = 9, danger = 0, autoT = 0, farK = 0, farHold = 0, heartT = 0, groanT = 0, birdT = 0, ashT = 0;
 const sxy = (x, y, z) => { dep.z = z; return [x + z * SHX, y + z * SHY]; };
@@ -274,7 +274,7 @@ function onEvents() {
     else if (e.t === 'ping') { const [x, y] = sxy(e.x, e.y + 8, e.z); for (let i = 0; i < 3; i++) part({ k: 'em', x: x - 6, y: y + rr(-4, 10), vx: rr(-150, 30), vy: rr(10, 150), g: 500, life: rr(.12, .3), s: rr(1.2, 2.2) }); snd.ping(); }
     else if (e.t === 'die') { if (e.c !== 'sun' && e.y < 26 && Math.random() < .3) decal(X.pool2, e.x + rr(-8, 14), e.z, rr(26, 44) * (e.ty === 2 ? 1.7 : 1), .7, rr(16, 30)); if (e.c !== 'sun' && Math.random() < .5) { const [x, y] = sxy(e.x, e.y, e.z); part({ k: 'sp', x, y: y + 6, vx: rr(-30, 60), vy: rr(20, 90), g: 240, life: .35, s: rr(14, 26) * (e.ty === 2 ? 2 : 1), f: (Math.random() * 3) | 0 }); } if (e.c === 'sun') { const [x, y] = sxy(e.x, e.y, e.z); if (Math.random() < .6) part({ k: 'ash', x: x + rr(-8, 8), y: y + rr(0, 26), vx: rr(-70, -10), vy: rr(10, 60), life: rr(.8, 2), s: rr(1.4, 3.4), g: -14 }); } }
     else if (e.t === 'boom') FX.boom(e); else if (e.t === 'flash') Sky.flash(e);
-    else if (e.t === 'strike') { const x = e.x + (e.rod ? ROD : e.z) * SHX, g = (e.rod ? ROD : e.z) * SHY + (e.rod ? 0 : e.y), y = g + (e.rod ? 176 : 0); Sky.strike(x, y); flash(x, y + 10, 460, [.72, .82, 1], 3.2, .35); decal(X.scorch[0], e.x, e.z, 120, .8, 30); part({ k: 'wv', x, y: g, life: .5, r: 210, w: 5 }); for (let i = 0; i < 16; i++) { const a = rr(.2, 2.94), v = rr(120, 420); part({ k: 'cl', x, y: g + 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 620, life: rr(.6, 1.4), s: rr(2, 6), r: 0, vr: rr(-9, 9), fy: e.z * SHY + 2 }); } for (let i = 0; i < 9; i++) part({ k: 'sm', x: x + rr(-46, 46), y: g + rr(0, 26), vx: rr(-16, 16), vy: rr(16, 52), life: rr(1, 2.4), s: rr(14, 30), gr: 20, a: .42, f: i & 3 }); cam.sh = Math.max(cam.sh, 5); }
+    else if (e.t === 'strike') { const x = e.x + (e.rod ? ROD : e.z) * SHX, g = (e.rod ? ROD : e.z) * SHY + (e.rod ? 0 : e.y), y = g + (e.rod ? 176 : 0); Sky.strike(x, y); flash(x, y + 10, 460, [.72, .82, 1], 3.2, .35, 0, null, 0, 0, e.rod ? ROD : e.z); decal(X.scorch[0], e.x, e.z, 120, .8, 30); part({ k: 'wv', x, y: g, life: .5, r: 210, w: 5 }); for (let i = 0; i < 16; i++) { const a = rr(.2, 2.94), v = rr(120, 420); part({ k: 'cl', x, y: g + 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 620, life: rr(.6, 1.4), s: rr(2, 6), r: 0, vr: rr(-9, 9), fy: e.z * SHY + 2 }); } for (let i = 0; i < 9; i++) part({ k: 'sm', x: x + rr(-46, 46), y: g + rr(0, 26), vx: rr(-16, 16), vy: rr(16, 52), life: rr(1, 2.4), s: rr(14, 30), gr: 20, a: .42, f: i & 3 }); cam.sh = Math.max(cam.sh, 5); }
     
     else if (e.t === 'launch') FX.launch(e);
     else if (e.t === 'railStory') Hud.relay(e.text);
@@ -336,7 +336,7 @@ function burstHead(e) {
 }
 const plume = (x, y, n, v) => { for (let i = 0; i < n; i++) part({ k: 'fe', x: x + rr(-6, 6), y: y + rr(-6, 6), vx: rr(-v, v), vy: rr(-.2, 1) * v, g: 46, life: rr(.7, 1.5), s: rr(4, 8), r: rr(0, 6), vr: rr(-7, 7) }); };
 function bridgeFx() { // 桥炸了
-  const c = .72; for (const [x, y, d] of [[752, 226, 0], [768, 240, .12], [740, 210, .2]]) { part({ k: 'fb', x, y: y + 14, life: .6, s: 120 * c, a: rr(0, TAU) }); flash(x, y + 14, 420, [1, .62, .28], 2.6, .6); for (let i = 0; i < 8; i++) part({ k: 'sm', x: x + rr(-20, 20), y: y + rr(0, 20), vx: rr(-22, 22), vy: rr(20, 66), life: rr(1.6, 3.4), s: rr(18, 34), gr: 22, a: .5, f: i & 3, d: .5 }); for (let i = 0; i < 12; i++) { const a = rr(.4, 2.7), v = rr(120, 330); part({ k: 'cl', x, y: y + 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 520, life: rr(.8, 1.6), s: rr(3, 9), r: 0, vr: rr(-9, 9), fy: 212 }); } } snd.boom(20); cam.sh = Math.max(cam.sh, 6);
+  const c = .72; for (const [x, y, d] of [[752, 226, 0], [768, 240, .12], [740, 210, .2]]) { part({ k: 'fb', x, y: y + 14, life: .6, s: 120 * c, a: rr(0, TAU) }); flash(x, y + 14, 420, [1, .62, .28], 2.6, .6, 0, null, 0, 0, y / SHY); for (let i = 0; i < 8; i++) part({ k: 'sm', x: x + rr(-20, 20), y: y + rr(0, 20), vx: rr(-22, 22), vy: rr(20, 66), life: rr(1.6, 3.4), s: rr(18, 34), gr: 22, a: .5, f: i & 3, d: .5 }); for (let i = 0; i < 12; i++) { const a = rr(.4, 2.7), v = rr(120, 330); part({ k: 'cl', x, y: y + 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 520, life: rr(.8, 1.6), s: rr(3, 9), r: 0, vr: rr(-9, 9), fy: 212 }); } } snd.boom(20); cam.sh = Math.max(cam.sh, 6);
 }
 // ---------- 每帧 ----------
 let last = 0, acc = 0;
@@ -823,8 +823,8 @@ for (let k = 0; k < tossed.length; k += 4) S(tossed[k], tossed[k + 1], tossed[k 
   for (let b = 0; b < bin.length; b++) if (bin[b] > 0) { const bx = b % 48, by = (b / 48) | 0, k = Math.min(.16, .07 + bin[b] * .01) * (.86 + .14 * Math.sin(T * 9 + b)); A(bx * 60 - 10, by * 50 + 44, 130, [1, .42, .13], k); }
   for (const L of logs) if (L.fire) { const [a, b] = sxy(L.x, L.y, L.z); A(a, b + 12, 150, [1, .46, .14], L.rest ? 1 - L.rest / 8 : 1.1); }
   for (const s of sim.fslots) if (s.type === 'trench' && s.on > .05) for (const zz of [.1, .5, .9]) A(s.x + zz * SHX, zz * SHY + 22, 130, [1, .46, .14], 1.1 * s.on);
-  // 枪口、爆炸那一下：最亮的 12 处按法线照（gl.js 的 fz），多出来的还是一圈光晕
-  const fz = [], fkk = []; { for (const l of lights) { l.u = l.k * (1 - l.t / l.life); if (l.tip?.x != null) { l.x = l.tip.x + l.dx; l.y = l.tip.y + l.dy; } } const Q = lights.length > 12 ? [...lights].sort((a, b) => b.u * b.r - a.u * a.r) : lights; Q.forEach((l, i) => { if (i > 11) return A(l.x, l.y, l.r * .8, l.c, l.u * .6); fz.push(l.x, l.y, l.r, l.h); fkk.push(l.c[0] * l.u, l.c[1] * l.u, l.c[2] * l.u, 0); }); }
+  // 枪口、爆炸那一下，照在真的面上（gl.js 的 LITE）
+  const lt = litUp(H);
   for (const P of sim.pools) { const [x, y] = sxy(P.x, 14, P.z); A(x, y + 30, P.r * 2.5, [1, .42, .13], .62 * Math.min(1, P.t * 4, (P.T - P.t) / 1.6) * (.92 + .08 * Math.sin(T * 9 + P.x)), .75); } for (let i = 0; i < fly.length; i += 4) A(fly[i], fly[i + 1], 190 * fly[i + 3], [1, .6, .28], .9);
   for (const c of chutes) if (c.t > 0) { const b = burnK(c); if (b > .004) { const [x, y] = chuteAt(c); A(x, y - 250, 760, N3([1, .6, .3], [1, .93, .76], Math.sqrt(b)), .82 * b * flick(c, b, T), .5); } }
   for (const s of sim.slots) if (s.G?.kind === 'fire' && s.on) { const M = sim.muzzle(s), [mx, my] = sxy(M.x, M.y, M.z); for (const f of [.15, .5, .85]) A(mx + Math.cos(s.aim) * s.range * f, my + Math.sin(s.aim) * s.range * f, 90 + 90 * f, [1, .5, .18], .5); }
@@ -832,7 +832,22 @@ for (let k = 0; k < tossed.length; k += 4) S(tossed[k], tossed[k + 1], tossed[k 
   for (const q of flares) A(q.x, q.y + 10, 200, [1, .16, .1], (.6 + .5 * nl) * (q.k || 0));
   R.flush(tZ, C, fogc);
   game.fade += (((ph === 'lost' && sim.pt > 5.2) ? 0 : 1) - game.fade) * Math.min(1, dt * (ph === 'lost' ? 5 : 2.4));
-  const hz = Art.HOR, skA = 2048 / 900, skH = Math.max(640, cam.bottom + cam.vh - hz + 50, (cam.vw + 120) / skA), skW = skH * skA; const wv = ps.filter(p => p.k === 'wv').map(p => { const u = p.t / p.life; return [p.x, p.y, p.r * (.05 + .95 * Math.pow(u, .6)), p.w * (1 - u) ** 1.3]; }).sort((a, b) => b[3] - a[3]).slice(0, 6).flat(); R.finish({ wv, fz, fk: fkk, ...Sky.out(nl), ...Sky.moon(game.started ? ph === 'night' ? clamp(sim.pt / sim.plan.T) : ph === 'day' ? 0 : 1 : 0, nl, cam.left - cam.kx * .7, cam.vw, hz, cam.bottom + cam.vh, game.started ? 0 : 1), cam: C, sky: [cam.left - 60 - cam.kx - (skW - cam.vw - 120) * .62, skW, hz - 14, skH], s0: tS0, s1: tS1, aN, aD, sunX, skyK, time: T % 100, danger: danger * (.8 + .2 * Math.sin(T * 6)), fade: game.started ? game.fade : Math.max(game.fade * .999, .01) }); game.sprites = R.n;
+  const hz = Art.HOR, skA = 2048 / 900, skH = Math.max(640, cam.bottom + cam.vh - hz + 50, (cam.vw + 120) / skA), skW = skH * skA; const wv = ps.filter(p => p.k === 'wv').map(p => { const u = p.t / p.life; return [p.x, p.y, p.r * (.05 + .95 * Math.pow(u, .6)), p.w * (1 - u) ** 1.3]; }).sort((a, b) => b[3] - a[3]).slice(0, 6).flat(); R.finish({ wv, lt, H, ...Sky.out(nl), ...Sky.moon(game.started ? ph === 'night' ? clamp(sim.pt / sim.plan.T) : ph === 'day' ? 0 : 1 : 0, nl, cam.left - cam.kx * .7, cam.vw, hz, cam.bottom + cam.vh, game.started ? 0 : 1), cam: C, sky: [cam.left - 60 - cam.kx - (skW - cam.vw - 120) * .62, skW, hz - 14, skH], s0: tS0, s1: tS1, aN, aD, sunX, skyK, time: T % 100, danger: danger * (.8 + .2 * Math.sin(T * 6)), fade: game.started ? game.fade : Math.max(game.fade * .999, .01) }); game.sprites = R.n;
+}
+// 枪口、爆炸的光换成真的位置 [x, 纵深, 高]，再挑几只离得近的身子挡光：墙上是鼠和重武器，地上是丧尸（只在亮的那一刻挑一次）。最多 28 处，多了的看不出来
+const LT = [];
+function litUp(H) {
+  for (const l of lights) { l.u = l.k * (1 - (l.t / l.life) ** 2); if (l.tip?.x != null) { l.x = l.tip.x + l.dx; l.y = l.tip.y + l.dy; } } LT.length = 0; if (!lights.length) return LT;
+  const Q = lights.length > 28 ? [...lights].sort((a, b) => b.u * b.r - a.u * a.r).slice(0, 28) : lights, B = []; let crowd = 0;
+  for (const m of game.all) { const s = sim.slots[m.i]; if (m.act !== 'gone' && m.dy >= 0) B.push(m.x, m.z * 230, 9, H + m.h + 44); if (m.j === undefined && s?.G && heavy(s.g)) B.push(s.x + 22, s.z * 230, 11, H + s.y + 24); }
+  for (const l of Q) {
+    if (l.x + l.r * 1.1 < cam.left || l.x - l.r * 1.1 > cam.right) continue; const z = l.z ?? .5, Y = z * 230, X = l.x - z * SHX, Z = l.y - z * SHY, up = X < 6 && Z > H - 20, near = [];
+    if (up) for (let i = 0; i < B.length; i += 4) { const d = (B[i] - X) ** 2 + (B[i + 1] - Y) ** 2; if (d > 90 && d < l.r * l.r) near.push([d, i]); }
+    if (up) { near.sort((a, b) => a[0] - b[0]); l.oc = near.slice(0, 10).flatMap(q => B.slice(q[1], q[1] + 4)); }
+    else if (!l.oc) { l.oc = []; if (l.z != null && l.r > 130 && crowd++ < 3) { const { n, x, z: zz, y, r, st: dead } = sim; for (let i = 0; i < n; i++) { const a = x[i] - X, b = zz[i] * 230 - Y, d = a * a + b * b; if (d > 700 && d < l.r * l.r * .3 && !dead[i]) near.push([d, i]); } near.sort((a, b) => a[0] - b[0]); l.oc = near.slice(0, 10).flatMap(([, i]) => [x[i], zz[i] * 230, 9 * r[i] / 11, y[i] + 40]); } }
+    LT.push({ x: l.x, y: l.y, r: l.r, p: [X, Y, Z], k: l.c.map(v => v * l.u), oc: l.oc });
+  }
+  return LT;
 }
 function drawLog(S, L) { if (L.drum) { const f = (((L.rot / TAU) % 1 + 1) % 1 * 8) | 0, x = L.x + L.z * SHX, y = L.y + L.z * SHY, tp = sim.topIn(L, L.x) * .7, k = sim.phase === 'night' ? 1.15 : 1.05; S(X.shadow, x + 4, tp + L.z * SHY - 2, 44, 36, Math.atan2(SHY, SHX) - RQ, 1, 1, 1, .9 * clamp(1 - (L.y - L.r - tp) / 160)); S(X.drum[f], x, y, L.r * 2.26, L.r * 2.26 * 1.5, L.yaw + Math.atan2(SHY, SHX) - RQ, k, k, k, 1, .05); return; }
   const f = (((L.rot / TAU) % 1 + 1) % 1 * LG.n) | 0, k = L.r / LG.r, b = LG.box;
