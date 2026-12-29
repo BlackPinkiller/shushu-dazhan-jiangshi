@@ -15,7 +15,7 @@ def main():
     rigatlas.main(); shrink.main(); files.main()
     css = re.sub(r'/\*.*?\*/', '', (R / 'src/ui.css').read_text('utf8'), flags=re.S)
     src = R / 'src'; name = lambda p: p.resolve().relative_to(src).with_suffix('').as_posix()        # 骨架的动作分在 src/rig-actions/ 里，按路径起名
-    mods = {name(f): re.sub(r"from '(\.\.?/[\w/-]+\.js)'", lambda m: f"from 'sd/{name(f.parent / m[1])}'", f.read_text('utf8')) + f'\n//# sourceURL={f.name}' for f in sorted([*src.glob('*.js'), *src.glob('rig-actions/*.js')])}
+    mods = {name(f): re.sub(r"from '(\.\.?/[\w/-]+\.js)'", lambda m: f"from 'sd/{name(f.parent / m[1])}'", f.read_text('utf8')) + f'\n//# sourceURL={f.name}' for f in sorted([*src.glob('*.js'), *src.glob('rig-actions/*.js'), *src.glob('arms/*.js')])}
     assert not (bad := [k for k, t in mods.items() if re.search(r"(from|import\()\s*['\"]\.", t)]), bad
     NO = {'icons', 'food', 'files'}  # 前两张只给 tools/plan/gameart.py 当底图，files 是在线版的清单，单文件版都不用
     fs = [p for d in ('art', 'art/scene', 'art/ui') for p in sorted((R / d).glob('*')) if p.suffix in ('.json', '.webp') and p.stem not in NO]

@@ -111,6 +111,7 @@ export class Yard {
         to(o.mesh); o.rigs.draw(o.mesh,p);
         if (!o.rigs.both) return;
       }
+      if(o.rigs?.hasCamp && !o.rigs.off && !o.rigs.both)return;
       const f=q.k ? this.small(rats,q.n,q.k) : rats.f[q.n], x=q.x+(p?52*(q.k||1):0);
       if (!f) return;
       if (!q.up) cast(f,x,q.y,q.fl);

@@ -79,10 +79,11 @@ class Pieces{
     const large=g.reload==='revolver'||this.id==='ks23'
     const gap=(large?8.2:6.4)*(1-push)
     const a=p.e+angle
-    const X=mix(p.waistX,p.gx(x,y)-p.q*gap*cos(a)+p.q*(1-push)*sin(a)*-1.8,lift)
-    const Y=mix(p.waistY,p.gy(x,y)-p.q*gap*sin(a)+p.q*(1-push)*cos(a)*1.8,lift)
+    const sx=p.reserve?.[0]??p.waistX,sy=p.reserve?.[1]??p.waistY
+    const X=mix(sx,p.gx(x,y)-p.q*gap*cos(a)+p.q*(1-push)*sin(a)*-1.8,lift)
+    const Y=mix(sy,p.gy(x,y)-p.q*gap*sin(a)+p.q*(1-push)*cos(a)*1.8,lift)
     p.toolX=X;p.toolY=Y;p.toolA=mix(-.69,a,lift);p.lock=push
-    p.target(mix(X,p.waistX,ret),mix(Y,p.waistY,ret),push>.52&&ret<.6?'press':'shell',mix(p.toolA,-.64,ret))
+    p.target(mix(X,sx,ret),mix(Y,sy,ret),push>.52&&ret<.6?'press':'shell',mix(p.toolA,-.64,ret))
     if(p.toolK&&u>.04&&u<.74){
       const b=this.put(g.item,X,Y,...g.hold,p.toolA,1,1,true)
       const c=cos(p.toolA),s=sin(p.toolA),h=p.q*((large?8.7:6.6)*(1-push)-5.4*push)

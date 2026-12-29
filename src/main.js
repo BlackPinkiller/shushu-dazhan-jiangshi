@@ -3,7 +3,7 @@ import { resource, preload, ahead, urlOf, sweep } from './assets.js';
 import { CROP } from './site.js'; import { clamp, lerp, sstep, TAU, rnd } from './core.js';
 import { closeUp } from './lift.js'; import { Road } from './road.js'; import { Debug } from './debug.js';
 import { WK } from './base.js'; import { Sim, FIRST, LANES, SHX, SHY, DT, wallHOf, MAX, RK, WD, GUN, SKILLS, WIREW, fmt } from './sim.js';
-import { GameRigs, NECK, flyPart, traceLine, queueRat, drawTop, ratQ } from './riggame.js';
+import { GameRigs, NECK, flyPart, traceLine, queueRat, queueGear, drawTop, ratQ } from './riggame.js';
 import { makeGL } from './gl.js';
 import * as Art from './art.js';
 import { Mate, Hand, ME_, gear, LADDER, NEST, BOWL } from './crew.js';
@@ -92,7 +92,7 @@ async function boot() {
   let sv = null; try { sv = JSON.parse(localStorage.getItem(KEY)); } catch (e) { } if (sv && !Q.has('new')) { sim.load(sv); game.saved = sv; if (sv.lamp === 'off') game.lamp = 'off'; if (sv.skA) game.auto = sv.skA; game.inY = sv.inY || null; await LD.step(.81, '结算离线收益'); res0 = { ...sim.res, food: sim.amountOf('food') }; off = gone(sv.at); offAt = Date.now(); }
   await campArt(sim.townLv); await topArt(sim.wall); Sky.set(sim); await LD.step(.83); wantAll(); { const L = Object.values(packs); let k = 0; await Promise.all(L.map(async p => { await p; LD.set(.83 + .06 * ++k / L.length); })); } await LD.step(.89); yard = game.yard = new Yard(sim); yard.gj = await json(D + 'yard_g.json'); yard.fed = m => { const [x, y] = sxy(m.x, sim.wallH + m.h + 56, m.z); Hud.plus(x, y); }; game.farm = farm; game.scene = scene;
   for (let i = 0; i < sim.slots.length; i++) { const m = new Mate(i); const p = m.post(sim.slots[i]); m.x = p[0]; m.z = p[1]; m.h = sim.slots[i].y; m.seat(sim.slots[i]); if (!sim.slots[i].r) { m.act = 'gone'; m.q.push({ do: 'gone', t: 1e9 }); } game.mates.push(m); }
-  for (const s of sim.slots) for (const j of [0, 1]) { const m = new Hand(s.i, j), p = m.post(s); m.x = p[0]; m.z = p[1]; m.h = s.y; m.seat(s); if (!s.lds[j]) { m.act = 'gone'; m.q.push({ do: 'gone', t: 1e9 }); } game.hands.push(m); } game.all = [...game.mates, ...game.hands];
+  for (const s of sim.slots) for (const j of [0, 1]) { const m = new Hand(s.i, j, !rigs || rigs.off), p = m.post(s); m.x = p[0]; m.z = p[1]; m.h = s.y; m.seat(s); if (!s.lds[j]) { m.act = 'gone'; m.q.push({ do: 'gone', t: 1e9 }); } game.hands.push(m); } game.all = [...game.mates, ...game.hands];
   cam.p = clamp((sim.wallH - 112) / (27 * 12)); resize(); addEventListener('resize', resize); await LD.step(.92, '准备界面'); await kit(); initKit(game); initHud(); initRats(); await LD.step(.95); initShop(); initLab(); initMap(); initCamp(); initMenu({ save, reset, debug: () => Debug.toggle() }); go('day'); { const a = $('#again'), b = $('#go'); b.textContent = game.saved ? '继续游戏' : '开始游戏'; a.hidden = !game.saved; b.onclick = start; a.onclick = () => { if (a.dataset.s) return reset(); a.dataset.s = 1; a.textContent = '确认删除存档并重新开始'; }; } Road.init(game, wheelScene, fromCamp => go(fromCamp ? wallOf() : 'camp')); Debug.init(game, { key: KEY, save, load: s => { localStorage.setItem(KEY, s); game.dead = 1; location.reload(); } }); ready = true; mark('好了'); if (!PK) setTimeout(sweep, 20000); await LD.step(1); setTimeout(() => $('#load').remove(), 700); document.body.classList.add('ready'); game.fade = 0;
   view(0); Title.init(game); if (Q.has('play')) { start(); Title.end(); } requestAnimationFrame(loop);
 }
@@ -267,7 +267,7 @@ function onEvents() {
     else if (e.t === 'chapter') Hud.chapter(e.stage);
     else if (e.t === 'goal') { snd.done(); toast(`目标完成：${e.n}`); refresh(); } else if (e.t === 'sub') { const b = SUB[e.i]; if (e.i) Hud.say(b.n, '', 5, 'sun_'); refresh(); } else if (e.t === 'open') { snd.done(); toast(`解锁：${e.n}`); refresh(); } else if (e.t === 'seeds') { toast(`获得种子：${e.L.map(c => CROP[c].n).join('、')}`); refresh(); } else if (e.t === 'truckHome') { snd.done(); toast('已获得：维克斯重机枪（损坏）、制造图纸'); refresh(); } else if (e.t === 'truck') { yard.gatherTruck(game.all); refresh(); } else if (e.t === 'sknew') { toast(e.on ? `技能已装备：${SKILLS[e.k].name}` : `技能已解锁：${SKILLS[e.k].name}，可在菜单中更换`); refresh(); } else if (e.t === 'sup') { toast(`支援装备可用：${nameOf(e.id)}`); refresh(); } else if (e.t === 'supbreak') toast(`${nameOf(e.id)} 损坏，需要维修`);
     else if (e.t === 'eat') { if (e.hungry) toast('有鼠鼠没吃饱，士气下降'); else if (e.raw) toast(sim.cookN ? '熟食不足，部分鼠鼠直接食用食材' : '熟食不足，伙房缺少烹饪人员'); else if (e.low) toast(`${e.low} 只鼠鼠士气不足，可去伙房调整伙食`); } else if (e.t === 'crop') { if (cur === 'camp') PAGE.camp.up(e.i, `<img src="${AS['f_' + e.c]}">+${e.n}`); } else if (e.t === 'gear' || e.t === 'order') refresh();
-    else if (e.t === 'jam') { const m = game.mates[e.i], q = sim.my, [x, y] = m ? sxy(m.x, sim.wallH + m.h, m.z) : sxy(q.x, sim.wallH + q.y, q.z); Hud.jam(x, y + (m ? 58 : 80)); snd.ping(); } else if (e.t === 'hot') { const s = sim.slots[e.i], [x, y] = sxy(s.x + 26, sim.wallH + s.y + 26, s.z); snd.fizz(); for (let i = 0; i < 9; i++) part({ k: 'sm', x: x + rr(-14, 16), y: y + rr(-4, 6), vx: rr(-8, 8), vy: rr(26, 64), life: rr(.7, 1.5), s: rr(6, 12), gr: 20, a: .4, f: i & 3 }); } else if (e.t === 'steam') { const s = sim.slots[e.i], [x, y] = sxy(s.x + 26, sim.wallH + s.y + 26, s.z); snd.fizz(); for (let i = 0; i < 12; i++) part({ k: 'wa', x: x - 24 + rr(-3, 3), y: y + 8 + rr(-3, 3), vx: rr(60, 190), vy: rr(-10, 70), g: 420, life: rr(.2, .4), s: rr(1.6, 3.4) }); for (let i = 0; i < 8; i++) part({ k: 'sm', x: x + rr(-12, 16), y: y + rr(-4, 8), vx: rr(-10, 10), vy: rr(24, 60), life: rr(.6, 1.2), s: rr(8, 15), gr: 26, a: .45, f: i & 3 }); }
+    else if (e.t === 'jam') { const m = game.mates[e.i], q = sim.my, [x, y] = m ? sxy(m.x, sim.wallH + m.h, m.z) : sxy(q.x, sim.wallH + q.y, q.z); Hud.jam(x, y + (m ? 58 : 80)); snd.ping(); } else if (e.t === 'hot') { const s = sim.slots[e.i], [x, y] = sxy(s.x + 26, sim.wallH + s.y + 26, s.z); snd.fizz(); for (let i = 0; i < 9; i++) part({ k: 'sm', x: x + rr(-14, 16), y: y + rr(-4, 6), vx: rr(-8, 8), vy: rr(26, 64), life: rr(.7, 1.5), s: rr(6, 12), gr: 20, a: .4, f: i & 3 }); } else if (e.t === 'steam') { const s = sim.slots[e.i], [x, y] = sxy(s.x + 26, sim.wallH + s.y + 26, s.z); snd.fizz(); const spray=rigs && !rigs.off && (s.main||s.cooling) && (s.main||s).K?.lf?.water && s.lds.some(Boolean)?()=>{}:part; for (let i = 0; i < 12; i++) spray({ k: 'wa', x: x - 24 + rr(-3, 3), y: y + 8 + rr(-3, 3), vx: rr(60, 190), vy: rr(-10, 70), g: 420, life: rr(.2, .4), s: rr(1.6, 3.4) }); for (let i = 0; i < 8; i++) spray({ k: 'sm', x: x + rr(-12, 16), y: y + rr(-4, 8), vx: rr(-10, 10), vy: rr(24, 60), life: rr(.6, 1.2), s: rr(8, 15), gr: 26, a: .45, f: i & 3 }); }
     else if (e.t === 'act') { const r = sim.ratOf(e.id); snd.whistle(); if (r) { const s = sim.slotOf(r); const [x, y] = s ? sxy(s.x, sim.wallH + s.y, s.z) : sxy(sim.my.x, sim.wallH + sim.my.y, sim.my.z); Hud.up(x, y + 74, e.n); } } else if (e.t === 'side' || e.t === 'sideoff') { game.mates[e.i].t0 = 0; } else if (e.t === 'fog') { const [x, y] = sxy(e.x, 20, e.z); for (let i = 0; i < 14; i++) part({ z: e.z, k: 'sm', x: x + rr(-80, 80), y: y + rr(-10, 60), vx: rr(-26, 12), vy: rr(2, 18), life: rr(3, 6), s: rr(40, 70), gr: 26, a: .34, f: i & 3 }); } else if (e.t === 'ring') snd.bell();
     else if (e.t === 'plane') snd.plane(e.id, e.orbit); else if (e.t === 'siren') snd.siren(e.i); else if (e.t === 'throw') snd.toss(1);
     else if (e.t === 'rally') { snd.horn(); const x = 1.1 * SHX - 60, y = sim.wallH + 1.1 * SHY + 60; for (let i = 0; i < 3; i++) part({ k: 'wv', x, y, life: .6 + i * .2, r: 160 + 90 * i, w: 2 }); }
@@ -277,7 +277,7 @@ function onEvents() {
     else if (e.t === 'boom') FX.boom(e); else if (e.t === 'flash') Sky.flash(e);
     else if (e.t === 'strike') { const x = e.x + (e.rod ? ROD : e.z) * SHX, g = (e.rod ? ROD : e.z) * SHY + (e.rod ? 0 : e.y), y = g + (e.rod ? 176 : 0); Sky.strike(x, y); flash(x, y + 10, 460, [.72, .82, 1], 3.2, .35, 0, null, 0, 0, e.rod ? ROD : e.z); decal(X.scorch[0], e.x, e.z, 120, .8, 30); part({ k: 'wv', x, y: g, life: .5, r: 210, w: 5 }); for (let i = 0; i < 16; i++) { const a = rr(.2, 2.94), v = rr(120, 420); part({ k: 'cl', x, y: g + 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 620, life: rr(.6, 1.4), s: rr(2, 6), r: 0, vr: rr(-9, 9), fy: e.z * SHY + 2 }); } for (let i = 0; i < 9; i++) part({ k: 'sm', x: x + rr(-46, 46), y: g + rr(0, 26), vx: rr(-16, 16), vy: rr(16, 52), life: rr(1, 2.4), s: rr(14, 30), gr: 20, a: .42, f: i & 3 }); cam.sh = Math.max(cam.sh, 5); }
     
-    else if (e.t === 'launch') FX.launch(e);
+    else if (e.t === 'launch') FX.launch(e,rigs?.source(sim.slots[e.i] || sim.my,e.g,sim.shells));
     else if (e.t === 'railStory') Hud.relay(e.text);
     else if (e.t === 'railShot') { snd.thud(360); Hud.relay('捂耳朵！',true); }
     else if (e.t === 'flare') { const [x, y] = sxy(e.x, 0, e.z), z = lerp(.86, 1.2, clamp((e.K.wait - 2) / 5)) * rr(.9, 1.12); flares.push({ x, y, z0: e.z, m: e.mark, t: 0, z, wd: rr(1.5, 8), gu: rr(4, 9), tw: rr(6, 15), h: [rr(0, 6), rr(0, 6), rr(0, 6)], f: [rr(.35, .8), rr(1.2, 2.2), rr(.016, .026)], vy: rr(56, 72) * z }); }
@@ -392,7 +392,9 @@ function fx(dt) {
   for (let i = lights.length - 1; i >= 0; i--) { const l = lights[i]; l.t += dt; if (l.t >= l.life) { lights[i] = lights[lights.length - 1]; lights.pop(); } }
   dep.z = null;
   // 喷火
-  for (const s of sim.slots) if (s.G?.kind === 'fire' && s.on) { const M = sim.muzzle(s), [x, y] = sxy(M.x, M.y, M.z), v = (s.range || 220) * 2.1; for (let k = 0, m = 3 + (s.range / 170 | 0); k < m; k++) { const a = s.aim + rr(-.06, .06), q = Math.random() * dt * v; const vv = v * rr(.72, 1.06); part({ k: 'jet', x: x + Math.cos(a) * q, y: y + Math.sin(a) * q, vx: Math.cos(a) * vv, vy: Math.sin(a) * vv, life: rr(.4, .68), s: 7, gr: rr(44, 84) * (s.wide || 1), f: (Math.random() * 8) | 0, g: v * (s.sag || 0) * 2.6 - 40, a: rr(0, TAU) }); } if (Math.random() < .35) { const d = (s.range || 220) * rr(.55, .95); part({ k: 'sm', x: x + Math.cos(s.aim) * d, y: y + Math.sin(s.aim) * d + 8, vx: rr(-10, 24), vy: rr(30, 80), life: rr(.7, 1.3), s: rr(12, 24), gr: 34, a: .3, f: (Math.random() * 4) | 0, d: .5 }); } }
+  for (const s of sim.slots) if (s.G?.kind === 'fire' && s.on) { const M = sim.muzzle(s), [x, y] = sxy(M.x, M.y, M.z), v = (s.range || 220) * 2.1, jets=rigs?.jets(s); for (let k = 0, m = 3 + (s.range / 170 | 0); k < m; k++) { const a = s.aim + rr(-.06, .06), q = Math.random() * dt * v; const vv = v * rr(.72, 1.06); const p={ k: 'jet', x: x + Math.cos(a) * q, y: y + Math.sin(a) * q, vx: Math.cos(a) * vv, vy: Math.sin(a) * vv, life: rr(.4, .68), s: 7, gr: rr(44, 84) * (s.wide || 1), f: (Math.random() * 8) | 0, g: v * (s.sag || 0) * 2.6 - 40, a: rr(0, TAU) };
+    if(jets){p.start=q;p.spread=a-s.aim;p.speed=vv;jets.push(p);}
+    part(p); } if (Math.random() < .35) { const d = (s.range || 220) * rr(.55, .95); part({ k: 'sm', x: x + Math.cos(s.aim) * d, y: y + Math.sin(s.aim) * d + 8, vx: rr(-10, 24), vy: rr(30, 80), life: rr(.7, 1.3), s: rr(12, 24), gr: 34, a: .3, f: (Math.random() * 4) | 0, d: .5 }); } }
   // 信号弹的红烟：慢慢往上冒，越高越散，让风推弯。每一发的风向大小、粗细、一阵浓一阵淡、扭的样子都随机，风还会变；这一轮打完（mark.hold）就停，剩下的三秒左右散完
   // （12-26 她说过烟太低、“现实里应该会飘很大的”，又说第二版“有点固定”“出烟速度确实有点太快了”“支援到了之后一小会儿就消失就好了”，一打到就散也不行）
   for (let i = flares.length - 1; i >= 0; i--) { const q = flares[i], roll = (z, vx, vy, life, gr) => part({ z: q.z0 ?? null, k: 'bf', n: 'smoke' + (Math.random() * 2 | 0), x: q.x + 5 * Math.sin(q.t * 1.7 + q.h[2]) + rr(-5, 5), y: q.y + z * .16, vx, vy, dg: .13, q, life, s: z, gr, a: .86, red: 1, r: rr(-3.1, 3.1), vr: rr(-.2, .2), fl: Math.random() < .5 });
@@ -406,7 +408,7 @@ function fx(dt) {
   { const b = sim.boss, c = b?.ch; if (c && (chG -= dt) <= 0) { const u = c.t / c.T, i = b.bird ? -1 : sim.el.find(j => sim.id[j] === b.id && j < sim.n); chG = .3 - .16 * u; cam.sh = Math.max(cam.sh, 1 + 2.4 * u); if (b.bird) { const [x, y] = sxy(b.bird.x, b.bird.y, b.bird.z); part({ k: 'wv', x, y, life: .3, r: 70 + 60 * u, w: 1.6 + 2 * u }); } else if (i !== undefined) { const [x, y] = sxy(sim.x[i], 0, sim.z[i]); for (let q = 0; q < 4; q++) { const s = q & 1 ? 1 : -1; part({ k: 'sm', x: x + s * rr(30, 90), y: y + rr(-3, 8), vx: -s * rr(20, 70), vy: rr(20, 80), life: rr(.4, .9), s: rr(9, 18), gr: 18, a: .3, f: q, dirt: 1 }); } part({ k: 'ch', x: x + rr(-60, 60), y: y + 4, vx: rr(-30, 30), vy: rr(90, 210) * (.5 + u), g: 620, life: rr(.4, .8), s: rr(3, 6), r: rr(0, 6), vr: rr(-10, 10), fy: y - 4 }); } } }
   for (const L of sim.lures) { L.w = (L.w || 0) - dt; if (L.w <= 0) { L.w = 1.1; const [x, y] = sxy(L.x, 10, L.z); part({ k: 'wv', x, y, life: .9, r: 120, w: 1.2 }); } }
   for (const p of sim.planes) if (p.on && p.K.rps > 30) p.rip = 1; { let v = 0, hz = 30, G = PG.a10; for (const p of sim.planes) if (p.on) { v = p.pass ? .24 : .13; hz = p.pass ? p.K.rps : 100; G = !p.pass ? PG.gun : p.K.rps > 30 ? PG.a10 : PG.il2; } snd.rip('ripP', v, hz, G); }
-  FX.trail(dt); { let k = chutes.length ? 0 : sim.lumT > 0 ? 1 : 0; for (const c of chutes) k = Math.max(k, burnK(c)); game.lum += (k - game.lum) * Math.min(1, dt * 1.6); } for (let i = chutes.length - 1; i >= 0; i--) { const c = chutes[i]; c.t += dt; if (sim.phase === 'day') c.T = Math.min(c.T, c.t + 3.2); const k = burnK(c); if (c.t > c.T + GONE) chutes.splice(i, 1); else if (c.t > 0 && c.t < c.T + 2.4 && Math.random() < dt * (5 + 9 * (1 - k))) { const [x, y] = chuteAt(c); part({ k: 'sm', x, y: y - 6, vx: rr(-8, 8), vy: rr(4, 18), life: rr(1, 2), s: 5, gr: 9, a: .2, f: 1 }); } }
+  FX.trail(dt,rigs); { let k = chutes.length ? 0 : sim.lumT > 0 ? 1 : 0; for (const c of chutes) k = Math.max(k, burnK(c)); game.lum += (k - game.lum) * Math.min(1, dt * 1.6); } for (let i = chutes.length - 1; i >= 0; i--) { const c = chutes[i]; c.t += dt; if (sim.phase === 'day') c.T = Math.min(c.T, c.t + 3.2); const k = burnK(c); if (c.t > c.T + GONE) chutes.splice(i, 1); else if (c.t > 0 && c.t < c.T + 2.4 && Math.random() < dt * (5 + 9 * (1 - k))) { const [x, y] = chuteAt(c); part({ k: 'sm', x, y: y - 6, vx: rr(-8, 8), vy: rr(4, 18), life: rr(1, 2), s: 5, gr: 9, a: .2, f: 1 }); } }
   for (const P of sim.pools) if (Math.random() < dt * 9) { const a = rr(0, TAU), q = Math.sqrt(Math.random()) * P.r, z = clamp(P.z + Math.sin(a) * q / 170, 0, 1), [x, y] = sxy(P.x + Math.cos(a) * q, sim.topAt(clamp((z * LANES) | 0, 0, LANES - 1), P.x), z); part({ k: 'sm', x, y: y + 58, vx: rr(-4, 20), vy: rr(40, 86), life: rr(1, 2), s: rr(12, 20), gr: 30, a: .2 * Math.min(1, (P.T - P.t) / 2), f: (Math.random() * 4) | 0, d: .5 }); if (Math.random() < .7) part({ k: 'em', x, y: y + rr(4, 40), vx: rr(-14, 30), vy: rr(60, 150), g: -20, life: rr(.5, 1.2), s: rr(1.4, 2.6) }); }
   bellT += dt; for (let i = decals.length - 1; i >= 0; i--) if ((decals[i].t += dt) > decals[i].life) decals.splice(i, 1); omenStep(dt); scene.step(dt, sim, cam, { bridge: bridgeFx }); if (topLv(sim.wall) !== topW) topArt(sim.wall, 1);
   for (const L of sim.logs) if (L.wait <= 0) { if (L.fire && Math.random() < dt * 9) { const [x, y] = sxy(L.x, L.y, L.z + rr(-.17, .17)); part({ k: 'sm', x, y: y + 12, vx: rr(-20, 10), vy: rr(30, 70), life: rr(.6, 1.1), s: rr(9, 16), gr: 26, a: .3, f: (Math.random() * 4) | 0, d: .5, lt: .5 }); } if (!L.rest && L.vx > 150 && Math.random() < .35) { const [x, y] = sxy(L.x - 8, Math.max(0, L.y - L.r), L.z + rr(-.17, .17)); part({ k: 'sm', x, y, vx: rr(-30, 30), vy: rr(6, 30), life: rr(.4, .8), s: rr(8, 15), gr: 26, a: .24, f: (Math.random() * 4) | 0 }); } }
@@ -522,7 +524,7 @@ function render(dt) {
   // ===== 场景 =====
   R.begin('sc'); if (cam.bottom < -128) { S(X.px, cam.left + cam.vw / 2, -210, cam.vw + 200, 150, 0, .2, .185, .14); R.flush(tZ, C, fogc); } scene.sw = [lerp(.62, .28, nl) * clr * (1 - .4 * Sky.cover * nl), lerp(.62, .42, nl)]; scene.land(C, fogc, { omen: omen.on > 0 && omen.B ? (h, dx) => { const u = 1 - omen.on / omen.L, k = omen.k, X0 = omen.x + dx - 90 * u * omen.L / 10; bones(S, omen.B, X0, h[1] + h[3] / 2 - 104, k, { L: .22, al: sstep(0, .2, u) * sstep(1, .78, u) * .8, fog: .5, F: X0 / (33 * k), sw: 1 }); R.flush(omen.t1, C, fogc); } : null, Z, X, tZ, time: T, farK, right, nl, cx: cam.left + cam.vw / 2 }); R.flush(tZ, C, fogc); scene.front(C, fogc, nl); const refs = scene.refs(rats, sim);
   scene.town(C, fogc, sw => yard.ground(ST, C, fogc, R, sw));
-  const mesh = R.rig, pair = rigs?.both;
+  const mesh = R.rig, pair = rigs?.both, legacy=!rigs || rigs.off || pair;
   if (rigs) rigs.pressed=pressedRat() ?? (PAGE.camp?.dn?.t==='guest' ? PAGE.camp.dn.i : null);
   // 梯子上的鼠还在墙后，用同一只播放器接到墙头。
   {
@@ -534,11 +536,11 @@ function render(dt) {
       const x=m.x+m.z*SHX, y=H+m.z*SHY+m.dy;
       const q=rigs?.wall(sim,m,s,k,fl,held,x,y);
       if (q) { to(mesh); rigs.draw(mesh,q); }
-      if (f && (!q || pair)) { to(f.t || rats.t); ratAt(f,x+(q?52:0),y,0,fl,1.16,0,coat); }
+      if (f && legacy) { to(f.t || rats.t); ratAt(f,x+(q?52:0),y,0,fl,1.16,0,coat); }
     };
     for (const m of game.all) if (m.dy<0 && m.act!=='gone') {
       const [k,fl,,held]=m.frame(sim), s=sim.slots[m.i];
-      climb(m,s,k,fl,held,pose_(m,s,k),m.ct);
+      climb(m,s,k,fl,held,legacy && pose_(m,s,k),m.ct);
     }
     for (const c of yard.folk) if (c.dy<0 && !(c.wait>0)) {
       const k=yard.fr(c,T); climb(c,c,k,false,false,rats.f[k],c.coat);
@@ -569,12 +571,13 @@ function render(dt) {
   // 雨棚、火炉、避雷针（营地里造的，build.js）
   const LF = farm.life.f, prop = (n, x, z, s = 1) => { const r = LF[n], [ox, oy, w, h] = r.o; add(z, () => { S(r, x + z * SHX + (w / 2 - ox) * s, H + z * SHY + (oy - h / 2) * s, w * s, h * s); mask.push([r, x + z * SHX + (w / 2 - ox) * s, H + z * SHY + (oy - h / 2) * s, w * s, h * s, 0, 0, 0, 0, 1, 0, false]); }, r.t); };
   // 同一个脚底原点。旧格、骨骼二选一，并排时把旧格挪到右边。
-  const wallLayer={mesh,rigs,add,foot,tcs,rats,mask,ratAt};
+  const wallLayer={mesh,rigs,add,foot,tcs,rats,mask,ratAt,miss:name=>{game.miss=name;}};
   // 玩家那挺
-  { const s = sim.my, px = s.x + s.z * SHX, py = H + s.y + s.z * SHY; foot(px + 28, py + .6, 34, 8, .75); for (const [g, x, y, a, heat = 0] of gear(s, true, true)) { const f = rats.f[g], k = s.sc; if (f) add(s.z, () => mask.push(ratAt({ ...f, o: f.o.map(v => v * k) }, px + x * k, py + y * k, a, false, 1.25, heat * heat)), f.t); }
+  { const s = sim.my, px = s.x + s.z * SHX, py = H + s.y + s.z * SHY; foot(px + 28, py + .6, 34, 8, .75);
     const [key,,rot=0]=ME_.frame(sim,rigs?.dt ?? dt), f=rats.f[key] || rats.f['x.bos1s0'], k=s.sc;
-    if (!rats.f[key]) game.miss=key;
     const q=rigs?.wall(sim,ME_,s,key,false,true,px,py,k);
+    if (legacy && !rats.f[key]) game.miss=key;
+    queueGear(wallLayer,s,q,px,py,true,true,true);
     foot(px,py+.6,50,10,.8);
     queueRat(wallLayer,q,f && {...f,0:f[0],o:f.o.map(v=>v*k),fur:true},px,py,s.z-.001,rot,false,sim.me.coat,false,1.2,k);
   }
@@ -586,25 +589,32 @@ function render(dt) {
     const [k,fl,rot=0,held=false,worn=false]=m.frame(sim), px=s.x+s.z*SHX, py=H+s.y+s.z*SHY;
     const K=s.G?.kind, crew=K==='crew'||K==='cram', o=s.main && heavy(s.main.g) ? 1 : 0;
     const mx=m.x+m.z*SHX-5*o, my=H+m.h+m.z*SHY-5*o, up=m.act!=='gone' && m.dy>=0 && m.actorId!==inHand;
-    const q=up && rigs?.wall(sim,m,s,k,fl,held,mx,my);
-    const carrying=q && !q.P.bare;
+    const q=up ? rigs?.wall(sim,m,s,k,fl,held,mx,my) : null;
+    const carrying=q && !q.P.bare || rigs && !rigs.off && m.actorId===inHand && !heavy(s.g);
     if (s.g && K !== 'rifle' && K !== 'snipe' && K !== 'lmg') foot(px + (s.row === 'mid' ? 26 : s.type === 'gren' && K !== 'hmg' || s.type === 'fire' ? -16 : 18), py + .6, crew ? 78 : s.row === 'mid' ? 60 : 40, crew ? 11 : 9, .9, s.y < 90);
-    for (const [g,x,y,a,heat=0] of gear(s,held || carrying,worn || carrying)) {
-      const f=rats.f[g]; if (!f) { game.miss=g; continue; }
-      if (s.y<90) tcs(f.t,ratQ(f,px+x,py+y,a,false),px,py,.92);
-      add(s.z+.002,()=>mask.push(ratAt(f,px+x,py+y,a,false,1.12,heat*heat)),f.t);
-    }
+    queueGear(wallLayer,s,q,px,py,held || carrying,worn || carrying);
     if (!up) continue;
-    const f=(!q || pair) && pose_(m,s,k);
-    foot(mx+1,my+.6,44,9,1,m.h<90);
+    const f=legacy && pose_(m,s,k);
+    foot((rigs?.bodyAt(m)?.cx??mx)+1,my+.6,44,9,1,m.h<90);
     queueRat(wallLayer,q,f,mx,my,m.z-.03*o,rot,fl,m.ct,m.h<90);
   }
   for (const m of game.hands) {
     if (m.act==='gone' || m.dy<0 || m.actorId===inHand) continue;
     const [k,fl,rot=0]=m.frame(sim), s=sim.slots[m.i], mx=m.x+m.z*SHX, my=H+m.h+m.z*SHY;
-    const q=rigs?.wall(sim,m,s,k,fl,false,mx,my), f=(!q || pair) && pose_(m,s,k);
-    foot(mx+1,my+.6,44,9,1,m.h<90);
+    const q=rigs?.wall(sim,m,s,k,fl,false,mx,my), f=legacy && pose_(m,s,k);
+    foot((rigs?.bodyAt(m)?.cx??mx)+1,my+.6,44,9,1,m.h<90);
     queueRat(wallLayer,q,f,mx,my,m.z,rot,fl,m.ct,m.h<90);
+    const water=q?.P.pour;
+    if(water?.flow) add(m.z-.001,()=>{
+      const [u,v]=water.lip,[a,b]=water.target,k=q.scale*RK;
+      // 水从桶沿落到随炮身转的水套上。水汽相位只读画面时钟。
+      for(let i=0;i<12;i++){
+        const t=(i/12+T*4)%1;
+        S(X.dot,q.x+k*lerp(u,a,t),my-k*lerp(v,b,t*t),1.7,3,0,.62,.76,.9,.72*water.flow);
+        const w=(T*1.5+i/12)%1;
+        S(X.soft,q.x+k*a+Math.sin(i*7+T)*6*w,my-k*b+19*w,9+12*w,8+15*w,0,.86,.9,1,.35*water.steam*(1-w));
+      }
+    });
   }
   for (const c of yard.folk) {
     if (c.dy<0 || c.wait>0) continue;
@@ -674,7 +684,7 @@ function render(dt) {
       };
       stand(r.x);
       if (pair && r.pose) stand(r.x+52*c);
-      if (l>.05 && (!r.pose || pair)) {
+      if (l>.05 && legacy) {
         const m=r.y>192 ? .5 : 1;
         S(X.soft,r.x+17*c*m+(r.pose?52*c:0),r.y+6.4*c*m,54*c*m,15*c*(.4+.6*m),.38,1,1,1,r.a*l);
       }
@@ -706,7 +716,7 @@ function render(dt) {
     const to = t => { if (cur && t!==cur) R.flush(cur,C,fogc); cur=t; };
     for (const r of refs) {
       if (r.pose) { to(mesh); rigs.draw(mesh,r.pose); }
-      if (!r.pose || pair) {
+      if (legacy) {
         if (r.pose) r.q[1]+=52*r.c;
         to(r.q[0].t); S(...r.q);
       }
@@ -740,11 +750,11 @@ function render(dt) {
       const f = rats.f[dn ? `dd.napL${r.t < .8 ? 0 : 1}` : `dd.runL${((r.ph % 1) * 8) | 0}`];
       const a = up ? -Math.PI / 2 : r.a, h = up ? 0 : r.act === 'leap' ? 15 * (1 + r.a / Math.PI * 2) : 15;
       const x=r.x+r.z*SHX+Math.sin(a)*h, y=r.y+r.z*SHY+h-Math.cos(a)*h;
-      if (f) things.push({z:r.z,f:()=>{
+      if (rigs || f) things.push({z:r.z,f:()=>{
         R.flush(tZ,C,fogc);
-        const q=r.act==='run' && rigs?.sample(r,{act:'run',mode:'relax',empty:true,who:'dd',dir:-1,id:0},x,y,1);
-        if (q) { q.light=1.16; q.coat=0; rigs.draw(mesh,q); R.flush(mesh,C,fogc); }
-        if (!q || pair) { ratAt(f,x+(q?52:0),y,a,true,1.16); R.flush(f.t,C,fogc); }
+        const q=rigs?.intro(mesh,r,x,y,a,dn);
+        if (q) R.flush(mesh,C,fogc);
+        if (legacy && f) { ratAt(f,x+(q?52:0),y,a,true,1.16); R.flush(f.t,C,fogc); }
       }});
       things.sort((a,b)=>b.z-a.z);
     }
@@ -814,8 +824,8 @@ for (let k = 0; k < tossed.length; k += 4) S(tossed[k], tossed[k + 1], tossed[k 
     const X1 = lerp(p.x,p.x1,f), Y1 = lerp(p.y,p.y1,f) + (p.arc || 0)*4*f*(1-f);
     const angle = Math.atan2(p.y1-p.y + (p.arc || 0)*4*(1-2*f+len/d), p.x1-p.x);
     const cx = Math.cos(angle), cy = Math.sin(angle), b = p.b ?? 1, c = p.c, m = len * .34; if (!c) E(X.trail, X1 - cx * len / 2, Y1 - cy * len / 2, len, p.w * 1.7, angle, [.8, .82, .84], .13 * b); else { E(X.trail, X1 - cx * len / 2, Y1 - cy * len / 2, len, p.w * 2.4, angle, c, .42 * b); E(X.trail, X1 - cx * m / 2, Y1 - cy * m / 2, m, p.w * 1.2, angle, [c[0], c[1] * .5 + .45, c[2] * .5 + .4], .55 * b); } } else if (p.k === 'hit') { const w = p.s * (.45 + .6 * Math.sqrt(u)); if (nl > .02) E(X.burst[p.f], p.x, p.y, w, w * p.q, p.a, BLG, (1 - u) * nl * p.dk); } else if (p.k === 'jt') { const w = p.s * (.35 + .75 * Math.sqrt(u)), o = w * .44; if (nl > .02) E(X.spray[p.f], p.x + Math.cos(p.a) * o, p.y + Math.sin(p.a) * o, w, w * .333 * p.q, p.a, BLG, (1 - u) * nl * p.dk); } else if (p.k === 'du') { const e = 1 - (1 - u) ** 2.4, w = p.s * (.6 + .55 * e) * p.q, h = p.h * (.3 + .8 * e); if (nl > .02) E(X.dust[p.f], p.x - Math.sin(p.r) * h * .31, p.y + Math.cos(p.r) * h * .31, w, h, p.r, [.2, .18, .15], (1 - u) * nl * p.dk, p.fl < 0); } else if (p.k === 'pop') { const w = p.s * (.42 + .75 * Math.sqrt(u)), q = (1 - u) * nl; E(X.pop[p.f], p.x, p.y, w, w * p.q, p.r, [.3, .06, .05], q); } else if (p.k === 'bh') { const v = Math.hypot(p.vx, p.vy), l = Math.min(4.2 - Math.max(0, p.s - 1.6) * 1.1, 1.15 + v / 105), z = p.s * (1 - .45 * u); E(X.dot, p.x, p.y, z * l, z / Math.sqrt(l) * 1.25, Math.atan2(p.vy, p.vx), BLG, clamp(1.15 - u * 1.5) * nl * .3); } else if (p.k === 'hs') { const a = clamp(1 - u * 1.25) ** 1.3, w = p.s * (.8 + .5 * Math.sqrt(u)), l = p.s * (.8 + .8 * Math.sqrt(u)); E(X.star[p.f], p.x, p.y, w, w * p.q, p.r, [1, .86, .62], 1.3 * a); if (p.sl) { const e = p.a + (p.d > 0 ? 0 : Math.PI), m = l * p.sl; E(X.tracer, p.x + Math.cos(e) * m * .16, p.y + Math.sin(e) * m * .16, m, 4.2 * (1 - u * .6), e, [1, .5, .26], .62 * a); } } else if (p.k === 'mz') { const w = 44 * p.s, a = p.tip?.a ?? p.a; E(X.muzzle[p.f], (p.tip?.x ?? p.x) + Math.cos(a) * w * .4, (p.tip?.y ?? p.y) + Math.sin(a) * w * .4, w, w * .62, a, [1, .9, .7], 1.1 * (1 - u * .5)); } else if (p.k === 'em') E(X.dot, p.x, p.y, p.s, p.s, 0, [1, .6 - .3 * u, .2], 1 - u); else if (p.k === 'jet') { const c = u < .12 ? [.8, .85, 1] : N3([1, .82, .5], [1, .5, .16], sstep(.12, .8, u)); if (u > .05 && u < .5) E(X.fireball[clamp((u * 5) | 0, 0, 5)], p.x, p.y, p.s * lerp(2.8, 1.5, u * 2), p.s * lerp(1.05, 1.3, u * 2), Math.atan2(p.vy, p.vx), c, .5 * (1 - u * 1.9) * Math.min(1, (u - .05) * 7), p.f & 1); if (u > .25 && p.a > 2.6) E(X.flame[(p.f + p.t * 14 | 0) & 7], p.x, p.y + p.s * .3, p.s * .7, p.s * 1.1, (p.a - Math.PI) * .16, [1, .9, .8], .62 * Math.min(1, (u - .25) * 5) * (1 - u), p.f & 1); } }
-  for (const s of sim.slots) if (s.G?.kind === 'fire' && s.on) { const M = sim.muzzle(s), [mx, my] = sxy(M.x, M.y, M.z), l = clamp((s.range || 200) * .5, 80, 270), n = 16; for (let k = 0; k < n; k++) { const q = (k + (T * 11) % 1) / n, a = s.aim + Math.sin(T * 19 + k * 1.9 + s.i) * .05 * q, h = 5 + 9 * q + 26 * q * q; E(X.soft, mx + Math.cos(a) * l * q, my + Math.sin(a) * l * q - (s.sag || 0) * l * .7 * q * q + 3 * Math.sin(T * 27 + k * 2.3) * q, l * .13 + h * 1.1, h * 1.3, a - (s.sag || 0) * q, N3([1, .86, .5], [1, .42, .1], Math.sqrt(q)), .66 * (1 - q * q) * Math.min(1, .5 + q * 6)); } }
-  for (const s of sim.slots) if (s.G?.kind === 'hmg' && s.g !== 'vickers' && s.heat > .45) { const M = sim.muzzle(s), [mx, my] = sxy(M.x, M.y, M.z); E(X.soft, mx - Math.cos(s.aim) * 10, my - Math.sin(s.aim) * 10, 25, 5, s.aim, [1, .3, .1], 1.3 * (s.heat - .45)); }
+  for (const s of sim.slots) if (s.G?.kind === 'fire' && s.on) { const tip=rigs?.nozzle(s),aim=tip?.angle??s.aim,M=tip||sim.muzzle(s),[mx,my]=tip?[tip.x,tip.y]:sxy(M.x,M.y,M.z), l = clamp((s.range || 200) * .5, 80, 270), n = 16; for (let k = 0; k < n; k++) { const q = (k + (T * 11) % 1) / n, a = aim + Math.sin(T * 19 + k * 1.9 + s.i) * .05 * q, h = 5 + 9 * q + 26 * q * q; E(X.soft, mx + Math.cos(a) * l * q, my + Math.sin(a) * l * q - (s.sag || 0) * l * .7 * q * q + 3 * Math.sin(T * 27 + k * 2.3) * q, l * .13 + h * 1.1, h * 1.3, a - (s.sag || 0) * q, N3([1, .86, .5], [1, .42, .1], Math.sqrt(q)), .66 * (1 - q * q) * Math.min(1, .5 + q * 6)); } }
+  for (const s of sim.slots) if (s.G?.kind === 'hmg' && s.g !== 'vickers' && s.heat > .45) { const tip=rigs?.nozzle(s), M=tip||sim.muzzle(s), [mx,my]=tip?[tip.x,tip.y]:sxy(M.x,M.y,M.z); E(X.soft, mx - Math.cos(tip?.angle??s.aim) * 10, my - Math.sin(tip?.angle??s.aim) * 10, 25, 5, tip?.angle??s.aim, [1, .3, .1], 1.3 * (s.heat - .45)); }
   // 远方的火光先到，落弹时拖出炽热的长尾。直接使用模拟炮弹的弧线。
   for (const s of sim.shells) if (s.c==='barrage' && !s.rocket && s.t>0 && s.big>=1) {
     const u=s.t/s.T,v=Math.max(0,u-(s.big>=4?.23:.115));
@@ -842,7 +852,7 @@ for (let k = 0; k < tossed.length; k += 4) S(tossed[k], tossed[k + 1], tossed[k 
   const lt = litUp(H);
   for (const P of sim.pools) { const [x, y] = sxy(P.x, 14, P.z); A(x, y + 30, P.r * 2.5, [1, .42, .13], .62 * Math.min(1, P.t * 4, (P.T - P.t) / 1.6) * (.92 + .08 * Math.sin(T * 9 + P.x)), .75); } for (let i = 0; i < fly.length; i += 4) A(fly[i], fly[i + 1], 190 * fly[i + 3], [1, .6, .28], .9);
   for (const c of chutes) if (c.t > 0) { const b = burnK(c); if (b > .004) { const [x, y] = chuteAt(c); A(x, y - 250, 760, N3([1, .6, .3], [1, .93, .76], Math.sqrt(b)), .82 * b * flick(c, b, T), .5); } }
-  for (const s of sim.slots) if (s.G?.kind === 'fire' && s.on) { const M = sim.muzzle(s), [mx, my] = sxy(M.x, M.y, M.z); for (const f of [.15, .5, .85]) A(mx + Math.cos(s.aim) * s.range * f, my + Math.sin(s.aim) * s.range * f, 90 + 90 * f, [1, .5, .18], .5); }
+  for (const s of sim.slots) if (s.G?.kind === 'fire' && s.on) { const tip=rigs?.nozzle(s),aim=tip?.angle??s.aim,M=tip||sim.muzzle(s),[mx,my]=tip?[tip.x,tip.y]:sxy(M.x,M.y,M.z); for (const f of [.15, .5, .85]) A(mx + Math.cos(aim) * s.range * f, my + Math.sin(aim) * s.range * f, 90 + 90 * f, [1, .5, .18], .5); }
   if (game.lift?.wx != null && !game.lift.over) A(game.lift.wx, game.lift.wy, 82, [1, .88, .7], .85 * nl);        // 夜里拎在半空的也看得清是谁
   for (const q of flares) A(q.x, q.y + 10, 200, [1, .16, .1], (.6 + .5 * nl) * (q.k || 0));
   R.flush(tZ, C, fogc);
@@ -852,9 +862,12 @@ for (let k = 0; k < tossed.length; k += 4) S(tossed[k], tossed[k + 1], tossed[k 
 // 枪口、爆炸的光换成真的位置 [x, 纵深, 高]，再挑几只离得近的身子挡光：墙上是鼠和重武器，地上是丧尸（只在亮的那一刻挑一次）。最多 28 处，多了的看不出来
 const LT = [];
 function litUp(H) {
-  for (const l of lights) { l.u = l.k * (1 - (l.t / l.life) ** 2); if (l.tip?.x != null) { l.x = l.tip.x + l.dx; l.y = l.tip.y + l.dy; } } LT.length = 0; if (!lights.length) return LT;
+  for (const l of lights) { l.u = l.k * (1 - (l.t / l.life) ** 2); if (l.tip?.x != null) {
+    const d=Math.hypot(l.dx,l.dy),a=l.tip.a;
+    l.x=l.tip.x+(a==null?l.dx:d*Math.cos(a)); l.y=l.tip.y+(a==null?l.dy:d*Math.sin(a));
+  } } LT.length = 0; if (!lights.length) return LT;
   const Q = lights.length > 28 ? [...lights].sort((a, b) => b.u * b.r - a.u * a.r).slice(0, 28) : lights, B = []; let crowd = 0;
-  for (const m of game.all) { const s = sim.slots[m.i]; if (m.act !== 'gone' && m.dy >= 0) B.push(m.x, m.z * 230, 9, H + m.h + 44); if (m.j === undefined && s?.G && heavy(s.g)) B.push(s.x + 22, s.z * 230, 11, H + s.y + 24); }
+  for (const m of game.all) { const s = sim.slots[m.i]; if (m.act !== 'gone' && m.dy >= 0) { const q=rigs?.bodyAt(m); B.push(q?q.cx-m.z*SHX:m.x, m.z * 230, 9, q?q.cy-m.z*SHY+27:H+m.h+44); } if (m.j === undefined && s?.G && heavy(s.g)) B.push(s.x + 22, s.z * 230, 11, H + s.y + 24); }
   for (const l of Q) {
     if (l.x + l.r * 1.1 < cam.left || l.x - l.r * 1.1 > cam.right) continue; const z = l.z ?? .5, Y = z * 230, X = l.x - z * SHX, Z = l.y - z * SHY, up = X < 6 && Z > H - 20, near = [];
     if (up) for (let i = 0; i < B.length; i += 4) { const d = (B[i] - X) ** 2 + (B[i + 1] - Y) ** 2; if (d > 90 && d < l.r * l.r) near.push([d, i]); }

@@ -22,7 +22,7 @@ function six(b){
   const lockX=rear.x-p.q*(4*rear.k*cos(rear.a)+2.9*sin(rear.a))
   const lockY=rear.y+p.q*(2.9*cos(rear.a)-4*rear.k*sin(rear.a))
   p.move(.014,.052,lockX,lockY,'button',rear.a)
-  p.move(.156,.24,p.waistX,p.waistY,'shell',-.69)
+  p.move(.156,.24,p.reserve?.[0]??p.waistX,p.reserve?.[1]??p.waistY,'shell',-.69)
   let loaded=0
   for(let i=0;i<6;i++){
     const a=i*PI/3,dx=width*5.05*cos(a),dy=5.05*sin(a)

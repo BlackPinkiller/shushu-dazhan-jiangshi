@@ -20,7 +20,7 @@ export function freezeCamp(p){
   const joints={}
   for(const k in p.joints)joints[k]=p.joints[k].slice()
   return {r:p.r,who:p.who,hero:p.hero,side:p.side,yaw:p.yaw,camp:p.camp,softArm:p.softArm,config:p.config,
-    hat:p.hat,hx:p.hx,hy:p.hy,lean:p.lean,hr:p.hr,ha:p.ha,farA:p.farA,hand:p.hand,handF:p.handF,
+    hat:p.hat,hx:p.hx,hy:p.hy,lean:p.lean,hr:p.hr,ha:p.ha,farA:p.farA,hand:p.hand,handF:p.handF,partsAt:p.partsAt,
     meshes,joints,sp:p.sp.map(v=>v.slice()),tail:p.tail.map(v=>v.slice()),receiver:find(p.receiver),barrel:find(p.barrel),
     held:p.held?.map(find),contacts:p.contacts?.map(c=>({...c}))}
 }
@@ -45,12 +45,12 @@ function rotateMix(m,a,b,u,yaw){
 }
 function anchor(m,p){
   if(m.weapon)return p.camp?'H':'O'
-  if(m.slot.startsWith('camp')||m.slot.startsWith('far')||!p.camp&&m.slot.endsWith('_stock'))return 'F'
+  if(/^(camp|far|C_far_|dFar)/.test(m.slot)||!p.camp&&m.slot.endsWith('_stock'))return 'F'
   if(/^[pf]_|cuff/.test(m.slot))return 'H'
   if(/hat|ear|Ear|eye|lid|head|cheek/.test(m.slot))return 'hd'
   return p.contacts?.find(c=>c.slot===m.slot)?.h||'hip'
 }
-function palm(m){return /^(?:[pf]_|farPalm|farFingers|campPalm|campDigits)/.test(m.slot)}
+function palm(m){return /^(?:[pf]_|farPalm|farFingers|campPalm|campDigits|C_far_|dFar)/.test(m.slot)}
 function align(m,x,y,r,s,angle,dir){
   const d=m.data,c=cos(angle),v=sin(angle)
   for(let i=0;i<d.length;i+=7){
@@ -70,10 +70,23 @@ function normal(m){
 }
 // 点点在两次换脚之间略停，步点、正面皮毛和朝向切换仍由主体负责。
 export function turnProgress(who,t){return who==='dd'?t+.042*sin(4*PI*t):t}
+// 装填手换到炮身另一侧时，转身的落脚处在两姿中间，不在新岗位的原点。
+function shiftPose(p,x,y){
+  for(const m of p.meshes)shift(m,x,y)
+  for(const a of [p.sp,p.tail,Object.values(p.joints)])for(const v of a){v[0]+=x;v[1]+=y}
+  p.hx+=x*p.yaw;p.hy+=y
+  return p
+}
 export function joinCamp(a,b,t){
   if(t<=0)return a
   if(t>=1)return b
   if(a.yaw!==b.yaw){
+    if(a.partsAt||b.partsAt){
+      const turn=createRig(a.r).frame({who:a.who,dir:a.yaw,gun:'gew98',act:'turn',t:turnProgress(a.who,t),empty:true})
+      const [x,y]=joint(a.joints.hip,b.joints.hip,.5)
+      shiftPose(turn,x-turn.joints.hip[0],y-turn.joints.hip[1])
+      return t<.5?joinCamp(a,turn,t*2):joinCamp(turn,b,t*2-1)
+    }
     // 变向留给原转身，两端各留一小段收手、接手。
     const v=turnProgress(a.who,clamp((t-.29)/.42))
     const turn=createRig(a.r).frame({who:a.who,dir:a.yaw,gun:'gew98',act:'turn',t:v,empty:true})
@@ -81,10 +94,11 @@ export function joinCamp(a,b,t){
   }
   const u=step(0,1,t),base=t<.5?a:b,other=t<.5?b:a,dir=base.yaw
   // 收物、移手、拿物分开。仍可见的两手道具保持原来的握距。
-  const hand=step(.13,.87,t)
+  const hand=a.partsAt||b.partsAt?u:step(.13,.87,t)
   const p=createRig(base.r),J=p.joints
   p.who=base.who;p.side=base.side;p.hero=base.hero;p.bare=true;p.yaw=dir;p.softArm=base.softArm
   p.config=base.config;p.act='join';p.progress=t;p.hat=base.hat
+  p.partsAt=base.partsAt
   p.lean=angle(a.lean,b.lean,u);p.hr=angle(a.hr,b.hr,u)
   p.c=cos(p.lean-.12);p.s=sin(p.lean-.12)
   p.hx=mix(a.hx,b.hx,u);p.hy=mix(a.hy,b.hy,u)

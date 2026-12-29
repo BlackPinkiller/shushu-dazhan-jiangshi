@@ -1,4 +1,5 @@
 // 墙上的鼠：在岗位上打枪、扔手榴弹、装炮、喷火；白天各干各的。帧都是 tools/paint/ 离线画好的：平时的在 art/rats，上墙打仗的在 art/units
+import { crewSpot } from './rig-actions/crew-spots.js';
 import { clamp } from './core.js';
 import { SHX, SHY, RK } from './sim.js';
 import { MUZ, AIMS } from './muzzle.js'; import { Top } from './walltop.js'; import { clsOf } from './goods.js';
@@ -149,9 +150,15 @@ export class Mate {
 // 装填手：站在炮边上，照着这门炮这会儿在干什么递弹链、送弹匣、抱炮弹。站哪：[离射手多远, 往近处挪多少]
 const SPOT = { hmg: [[11, -.078]], aa: [[-24, -.085], [-20, .10]], aamg: [[-24, -.085], [-20, .10]], mortar: [[-23, -.05], [-25, .06]], ig: [[-27, -.085], [-31, .08]] };
 export class Hand extends Mate {
-  constructor(i, j) { super(i); this.j = j; this.o = R(); }
+  constructor(i, j, legacy=false) { super(i); this.legacy=legacy; this.j = j; this.o = R(); }
   rat(s) { return s.lds[this.j]; }
-  post(s) { const [x, z] = (SPOT[(s.main?.G || s.G)?.kind === 'hmg' ? 'hmg' : s.main?.G.line || s.type] || SPOT.hmg)[this.j] || [-20, .05]; return [s.x + x, s.z + z]; }
+  post(s) {
+    const spot=crewSpot(s,this);
+    if(spot){
+      const dz=spot[1]*RK/SHY,dir=s.main?1:s.dir||1;
+      return [s.x+dir*spot[0]*RK-dz*SHX,s.z+dz];
+    }
+    const [x, z] = (SPOT[(s.main?.G || s.G)?.kind === 'hmg' ? 'hmg' : s.main?.G.line || s.type] || SPOT.hmg)[this.j] || [-20, .05]; return [s.x + x, s.z + z]; }
   hand(s, sim) {
     const G = s.main?.G || s.G, h = G.hat, p = G.hold, T = this.t, br = (n, sp) => ((T * sp % 1) * n) | 0, o = k => [`x.ld${p}${h}${k}`, false, 0, false, true]; if (s.pin > 0) return [`x.duck${h}${br(2, 4)}`, false, 0, false, true];
     const rest = sim.phase !== 'night' || this.idle > 2.4;

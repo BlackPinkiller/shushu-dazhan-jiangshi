@@ -159,8 +159,8 @@ function breech(rig,g){
   const raise=step(.339,.516,t),push=step(.548,.662,t)
   rig.lock=push;rig.toolK=t>.307&&t<.69?1:0;rig.toolA=mix(-.91,rig.e+rig.partA,raise)
   const gap=((g.gap||11.2)-1)*(1-push)
-  rig.toolX=mix(rig.waistX,rig.gx(X,Y)-gap*cos(rig.toolA),raise)
-  rig.toolY=mix(rig.waistY,rig.gy(X,Y)-gap*sin(rig.toolA),raise)
+  rig.toolX=mix(rig.reserve?.[0]??rig.waistX,rig.gx(X,Y)-gap*cos(rig.toolA),raise)
+  rig.toolY=mix(rig.reserve?.[1]??rig.waistY,rig.gy(X,Y)-gap*sin(rig.toolA),raise)
   if(g.fire!=='bolt')rig.reach(.014,.066,g.action[0],g.action[1],'button')
   rig.move(g.fire==='bolt'?.22:.194,.316,rig.toolX,rig.toolY,'shell',rig.toolA)
   if(g.fire==='bolt'){

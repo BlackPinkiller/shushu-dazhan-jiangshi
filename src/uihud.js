@@ -72,7 +72,16 @@ const matOf = s => G.mates[s.i], headAt = (s, up = 52) => { const m = matOf(s), 
 let bellQ = 0; const bellAt = () => scr(-214 + 1.0 * SHX, S.wallH + 1.0 * SHY + 34), BSVG = '<svg viewBox="0 0 48 48"><defs><linearGradient id="blg"><stop offset="0" stop-color="#8a6326"/><stop offset=".36" stop-color="#f3d488"/><stop offset="1" stop-color="#5c3c14"/></linearGradient></defs><path d="M20 9h8v5h-8z" fill="#5c3c14"/><path d="M18 12c-3 11-3 15-8 23h28c-5-8-5-12-8-23z" fill="url(#blg)" stroke="#3d280f" stroke-width="1.600"/><path d="M9 34h30v3.400H9z" fill="#7a5520" stroke="#3d280f" stroke-width="1.400"/><circle cx="24" cy="40" r="3.400" fill="#5c3c14"/></svg>';
 const wallAt = () => scr(4 + .42 * SHX, S.wallH * .5 + .42 * SHY);
 // 鼠标底下是哪只：先塔顶，再墙上
-const near = (px, py, rad = 19) => { const u = G.cam.u, at = (x, y, kx) => { const [a, b] = G.toScreen(x, y); return Math.hypot((px - a) * kx, py - b) * u; }; if (at(S.my.x + S.my.z * SHX - 4, S.wallH + S.my.y + S.my.z * SHY + 18, .7) < rad * 1.5) return ME; let b = -9, d = rad; for (const s of S.slots) { if (!s.r || !s.g || s.r.mil) continue; const m = matOf(s); if (!m || m.act === 'gone') continue; const e = at(m.x + m.z * SHX + 4, S.wallH + m.h + (m.dy || 0) + m.z * SHY + 17, s.row === 'mid' ? .6 : .8); if (e < d) { d = e; b = s.r.id; } } return b; };
+const near = (px, py, rad = 19) => { const u = G.cam.u, at = (x, y, kx) => { const [a, b] = G.toScreen(x, y); return Math.hypot((px - a) * kx, py - b) * u; }; if (at(S.my.x + S.my.z * SHX - 4, S.wallH + S.my.y + S.my.z * SHY + 18, .7) < rad * 1.5) return ME; let b = -9, d = rad; for (const s of S.slots) { if (!s.r || !s.g || s.r.mil) continue; const m = matOf(s); if (!m || m.act === 'gone') continue; const q=G.rigs?.bodyAt(m), e = at(q?.cx ?? m.x + m.z * SHX + 4, q?.cy ?? S.wallH + m.h + (m.dy || 0) + m.z * SHY + 17, s.row === 'mid' ? .6 : .8); if (e < d) { d = e; b = s.r.id; } }
+  // 装填手的跨步和交接已经算进当帧躯干，不能再拿炮手的脚下做命中点。
+  for(const m of G.hands){
+    const q=G.rigs?.bodyAt(m);
+    if(!q||m.act==='gone'||m.dy<0||m.actorId!==S.slots[m.i].lds[m.j]?.id)continue;
+    const e=at(q.cx,q.cy,.8);
+    if(e<d){d=e;b=m.actorId;}
+  }
+  return b;
+};
 const canFire = (x, y) => G.started && !G.paused && (!S.myAuto || S.intro) && S.phase === 'night' && S.myCan(...G.toWorld(x, y)), hud = () => (cur === 'night' || cur === 'day') && !menuOn();
 // 场景上浮着的小东西：一样一个池子，按名字留着，谁不在了就收
 const POOL = {}; const hang = (k, c, html, x, y, f) => { let e = POOL[k]; if (!e) { e = POOL[k] = el(c.startsWith('skm') ? 'button' : 'div', c, html); if (f) f(e); over.append(e); } e.live = 2; const t = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; if (e.tr !== t) e.style.transform = e.tr = t; return e; }, sweep = () => { for (const k in POOL) if (--POOL[k].live <= 0) { POOL[k].remove(); delete POOL[k]; } };
@@ -230,8 +239,9 @@ Hud.frame = dt => {
   // 移上去：谁，或者准星
   const q = G.mouse, on = q && !G.aim && !G.trig && !touch && document.body.dataset.over === '1' && ratI === null ? near(...q) : -9; if (on !== hov) { hov = on; if (on > -9) hintAt(() => {
       const s = on === ME ? null : S.slots.find(q=>q.r?.id===on);
-      if (on!==hov || on!==ME && !s) return;
-      const [x,y] = on===ME ? meAt(20) : headAt(s,20);
+      const q=!s && on!==ME && G.rigs?.bodyAt(G.hands.find(m=>m.actorId===on));
+      if (on!==hov || on!==ME && !s && !q) return;
+      const [x,y] = on===ME ? meAt(20) : q?scr(q.cx,q.cy):headAt(s,20);
       return {r:{x:x-34,y:y-30,w:68,h:60},h:TIPS.rat(on),side:'r'};
     });
     else hintOff(); } const sel = ratI ?? (hov > -9 ? hov : twr.classList.contains('on') ? ME : null); if (sel !== null) { const s = S.slots.find(q => q.r && q.r.id === sel); if (sel === ME || s) { const [x, y] = sel === ME ? meAt(64) : headAt(s, 64); hang('mk', 'mk3', '', x, y); } }
@@ -239,7 +249,7 @@ Hud.frame = dt => {
 };
 const acts = (r, at, dx) => { const a = S.actOf(r); if (!a) return; const [x, y] = at(), k = 'a' + r.id, e = hang(k, 'skm on', `${im(a.ic || 'i_boom')}<b class="n"></b>`, x + dx, y, e => { e.dataset.t = `sk:${r.job},${a.n},3`; e.onclick = () => { hintOff(); if (!S.useAct(r)) shakeE(e); }; }); cls(e, 'cd', a.left > 0); txt($('b', e), a.left > 0 ? String(Math.ceil(a.left)) : ''); };
 /* ---------- 鼠标、手指点在场景上 ---------- */
-const tap = id => { if (id === ME) { hintOff(); return tower(); } popr(id); }, useAt = (x, y) => { const [a, b] = G.toWorld(x, y); if(G.aim==='siege' && S.sup.siege==='gustav' && !S.railCanHit(a,b))return toast('超出列车炮射界'); if (S.use(G.aim, a, b)) aim(null); else snd.no?.(); };
+const tap = id => { if (id === ME) { hintOff(); return tower(); } if(G.hands.some(m=>m.actorId===id&&G.rigs?.bodyAt(m))){hintOff();go('rats');PG.rats.show(id);return;} popr(id); }, useAt = (x, y) => { const [a, b] = G.toWorld(x, y); if(G.aim==='siege' && S.sup.siege==='gustav' && !S.railCanHit(a,b))return toast('超出列车炮射界'); if (S.use(G.aim, a, b)) aim(null); else snd.no?.(); };
 // 按住一只鼠拖动就拎起来，没动就松手才算点
 let gr = null;
 export const pressedRat = () => gr?.i;
@@ -248,7 +258,7 @@ export const holdRat = (i, e, from, click) => { gr = { i, from, click, id: e.poi
 addEventListener('pointermove', e => { if (!gr || e.pointerId !== gr.id || Math.hypot(e.clientX - gr.x, e.clientY - gr.y) < 8) return; const q = gr; gr = null; if (q.i !== ME && can1(R(q.i))) grabRat(q.i, e, q.from()); });
 addEventListener('pointerup', e => { if (!gr || e.pointerId !== gr.id) return; const q = gr; gr = null; q.click(); });
 for (const k of ['pointercancel', 'blur']) addEventListener(k, () => gr = null);
-const mateAt = i => { const s = S.slots.find(s => s.r?.id === i), m = s && matOf(s); return m ? [m.x + m.z * SHX, S.wallH + m.h + m.z * SHY] : null; };
+const mateAt = i => { const s = S.slots.find(s => s.r?.id === i), m = s ? matOf(s) : G.hands.find(m=>m.actorId===i); return m ? [m.x + m.z * SHX, S.wallH + m.h + m.z * SHY] : null; };
 const bindScene = () => { const c = G.canvas; addEventListener('pointermove', e => { document.body.dataset.over = e.target === c ? '1' : '0'; if (e.isPrimary) G.mouse = [e.clientX, e.clientY]; }); addEventListener('contextmenu', e => { if (!e.target.closest?.('input,textarea,.dbg')) e.preventDefault(); });
   // iPhone 不认网页里写的“不许缩放”，双指一捏整页就放大了，得在这儿拦
   for (const k of ['gesturestart', 'gesturechange']) document.addEventListener(k, e => e.preventDefault(), { passive: false }); const stop = () => { G.trig = 0; clearTimeout(holdT); }; addEventListener('pointerup', e => { if (e.isPrimary) stop(); }); addEventListener('pointercancel', stop); addEventListener('blur', stop);

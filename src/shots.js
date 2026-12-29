@@ -12,6 +12,11 @@ const STY = {}; export const style = id => STY[id] || (STY[id] = (() => { const 
     case 'hmg': return G.line === 'gren' ? [3.4, 30, .5, .5, YEL, .3] : [2.2 + .9 * k, 160, .4 + .14 * k, (.42 + .12 * k) * fast, c, .5]; case 'lob': return [1.6, 60, .5, .7, YEL, 0]; default: return [2.6 + 1.2 * k, 140, .5 + .26 * k, .72 * fast, c, .25]; } })());
 export function makeShots({ part, flash, decal, cam, sim, snd, chutes }) {
   const smoke = (x, y, n, s, o = {}) => { for (let i = 0; i < n; i++) part({ k: 'sm', x: x + rr(-s, s) * .4, y: y + rr(-s, s) * .3, vx: rr(-20, 20), vy: rr(10, 46), life: rr(.6, 1.2), s: rr(.6, 1.1) * s, gr: s * 1.2, a: .3, f: i & 3, ...o }); };
+  // 烟团只随出膛点校正一次。火光还要在随后几帧跟着炮管复进。
+  const puff=(p,tip,x,y,a,rear=false)=>{
+    if(tip?.flash)(tip.pending??=[]).push({p,base:rear?tip.rear:tip,x,y,a});
+    part(p);
+  };
   const shake = v => { cam.sh = Math.max(cam.sh, v); };
   // 子弹打到东西：肉上往背后喷一股血、闪一下；铁上迸火星；地上窜起一股土；鸟身上掉毛。p 是能打穿多深，口径越大动静越大。每次角度、大小、样子都随机
   // 一帧里太密就只画那一下，再密就不画了，不然尸潮里全糊住；玩家自己打的那挺（my）发发都画全，不然不知道打没打中
@@ -46,21 +51,24 @@ export function makeShots({ part, flash, decal, cam, sim, snd, chutes }) {
       part({ k: 'tr', tip, x: e.x0, y: e.y0, x1: e.x1, y1: e.y1, a, life: fly, arc, trace:e.trace, w: (hot ? w * rr(.85, 1.1) : Math.min(3, w) * rr(.7, 1)), len: len * (hot ? rr(.6, 1) : rr(.9, 1.5)), c: hot ? c : null, b: rr(.75, 1.1) });
       const k = G.kind === 'snipe' ? .2 : big || G.k >= 1.3 ? .08 : 0; if (k && Math.random() < (auto ? .4 : 1)) part({ k: 'vp', x: e.x0, y: e.y0, x1: e.x1, y1: e.y1, a, life: rr(.28, .5) * (G.kind === 'snipe' ? 1.6 : 1), w: rr(2, 3.4) * (G.k || 1), b: k, vx: rr(-3, 5), vy: rr(2, 8) }); }
     if (e.q) { if (e.h >= 0) late.push([fly * .7, e, a]); return; }
-    part({ k: 'mz', tip, x: e.x0, y: e.y0, a, life: .045, f: (Math.random() * 3) | 0, s: mz * rr(.8, 1.2) }); muz(e.g, e.x0, e.y0, a, 12, 1.5 + li * .8, .06, tip, s.z);
+    part({ k: 'mz', tip:tip?.flash||tip, x: e.x0, y: e.y0, a, life: .045, f: (Math.random() * 3) | 0, s: mz * rr(.8, 1.2) }); muz(e.g, e.x0, e.y0, a, 12, 1.5 + li * .8, .06, tip?.flash||tip, s.z);
     // 旧特效与模拟共用随机序列，接管抛壳时仍取完这一发的随机数。
-    if (cs && Math.random() < cs) { const casing = { k: 'cs', x: e.x0 - (big ? 46 : 24) * Math.cos(a), y: e.y0 - 24 * Math.sin(a) + 1, vx: -s.dir * rr(10, 45), vy: rr(45, 95), life: .6, g: 420, r: 0, vr: rr(-14, 14), s: big ? 1.8 : G.k > 1.3 ? 1.5 : 1 }; if (!tip) part(casing); }
+    if (cs && Math.random() < cs) { const casing = { k: 'cs', x: e.x0 - (big ? 46 : 24) * Math.cos(a), y: e.y0 - 24 * Math.sin(a) + 1, vx: -s.dir * rr(10, 45), vy: rr(45, 95), life: .6, g: 420, r: 0, vr: rr(-14, 14), s: big ? 1.8 : G.k > 1.3 ? 1.5 : 1 }; if (tip?.case) {
+      (tip.casings??=[]).push({p:casing,x:casing.x,y:casing.y}); casing.z=s.z; part(casing);
+    } else if (!tip) part(casing); }
     if (big) shake(.35 + .3 * (G.k || 1)); if (G.kind === 'snipe') { smoke(e.x0, e.y0, 1, 9, { vx: 40 * Math.cos(a), vy: 40 * Math.sin(a) }); shake(.6 + .4 * (G.k || 1)); } else if (G.k >= 1.5 && Math.random() < .3) smoke(e.x0, e.y0, 1, 7, { vx: 34 * Math.cos(a), a: .2 });
     if (e.h >= 0) late.push([fly * .7, e, a]); snd.gun(G, e.x0); if (e.h >= 0 && e.h < 4 && Math.random() < .45) snd.hit(Math.min(e.h, 2), e.hx, fly);
   }
   // 扔出去、打出去：手榴弹没有火，榴弹噗一声，火箭筒往后喷一大口
   function toss(e, tip) {
-    const [x, y] = sxy(e.x, e.y, e.z), G = GUN[e.g], a = e.a || .4; if (G.kind === 'stick') { snd.toss(0); return; }
+    const [x, y] = sxy(e.x, e.y, e.z), G = GUN[e.g], a = e.a || .4, light=tip?.flash||tip, z=tip?.z??e.z; if (G.kind === 'stick') { snd.toss(0); return; }
     // 步兵炮：炮口一大口火、一团烟贴着炮口往前滚；无后坐力炮后头也喷一大口
-    if (G.kind === 'gun') { const c = Math.cos(a), q = Math.sin(a), k = G.k || 1; part({ k: 'mz', x, y, a, life: .07, f: (Math.random() * 3) | 0, s: 1.1 * k }); muz(e.g, x, y, a, 26, 2.7 + .3 * k, .1); for (let i = 0, m = G.id === 'nap12' ? 11 : 6; i < m; i++) part({ k: 'sm', x: x + c * (6 + i * 5), y: y + q * (6 + i * 5), vx: c * rr(40, 170), vy: q * 80 + rr(-6, 26), life: rr(.6, 1.2) * (G.id === 'nap12' ? 1.7 : 1), s: rr(8, 14) * k, gr: 26, a: G.id === 'nap12' ? .5 : .3, f: i & 3 }); if (G.rr) { const L = 62; part({ k: 'mz', x: x - c * L, y: y - q * L, a: a + Math.PI, life: .1, f: 1, s: 1.5 * k }); for (let i = 0; i < 7; i++) part({ k: 'sm', x: x - c * (L + 6 + i * 7), y: y - q * (L + i * 7), vx: -c * rr(80, 220), vy: -q * 60 + rr(-8, 30), life: rr(.6, 1.3), s: rr(9, 17), gr: 32, a: .34, f: i & 3 }); } snd.cannon(k, x); shake(1.3 + .9 * k); return; }
-    if (G.kind === 'tube') { const c = Math.cos(a), q = Math.sin(a), L = 27; part({ k: 'mz', x: x - c * L, y: y - q * L, a: a + Math.PI, life: .09, f: 1, s: 1.25 }); part({ k: 'mz', x, y, a, life: .06, f: 0, s: .5 }); flash(x - c * 44, y - q * 44, 260, [1, .68, .34], 3, .12, 52); for (let i = 0; i < 6; i++) part({ k: 'sm', x: x - c * (L + 8 + i * 7), y: y - q * (L + i * 7), vx: -c * rr(60, 190), vy: -q * 60 + rr(-8, 26), life: rr(.6, 1.2), s: rr(8, 15), gr: 30, a: .34, f: i & 3 }); snd.rocket(x); shake(1.6); return; }
-    part({ k: 'mz', tip, x, y, a: .4, life: .05, f: 1, s: .45 }); muz(e.g, x, y, a, 8, 1.4, .07, tip); smoke(x, y, 1, 7, { vx: 26 }); snd.toss(1, x);
+    if (G.kind === 'gun') { const c = Math.cos(a), q = Math.sin(a), k = G.k || 1; part({ k: 'mz', tip:light, x, y, a, life: .07, f: (Math.random() * 3) | 0, s: 1.1 * k }); muz(e.g, x, y, a, 26, 2.7 + .3 * k, .1,light,z); for (let i = 0, m = G.id === 'nap12' ? 11 : 6; i < m; i++) puff({ k: 'sm', x: x + c * (6 + i * 5), y: y + q * (6 + i * 5), vx: c * rr(40, 170), vy: q * 80 + rr(-6, 26), life: rr(.6, 1.2) * (G.id === 'nap12' ? 1.7 : 1), s: rr(8, 14) * k, gr: 26, a: G.id === 'nap12' ? .5 : .3, f: i & 3 },tip,x,y,a); if (G.rr) { const L = 62; if(light?.rear)flash(x-c*L,y-q*L,174,[1,.68,.34],2.3,.09,40,light.rear,0,0,z); part({ k: 'mz', tip:light?.rear, x: x - c * L, y: y - q * L, a: a + Math.PI, life: .1, f: 1, s: 1.5 * k }); for (let i = 0; i < 7; i++) puff({ k: 'sm', x: x - c * (L + 6 + i * 7), y: y - q * (L + i * 7), vx: -c * rr(80, 220), vy: -q * 60 + rr(-8, 30), life: rr(.6, 1.3), s: rr(9, 17), gr: 32, a: .34, f: i & 3 },tip,x-c*L,y-q*L,a+Math.PI,true); } snd.cannon(k, x); shake(1.3 + .9 * k); return; }
+    if (G.kind === 'tube') { const c = Math.cos(a), q = Math.sin(a), L = 27; part({ k: 'mz', tip:light?.rear, x: x - c * L, y: y - q * L, a: a + Math.PI, life: .09, f: 1, s: 1.25 }); part({ k: 'mz', tip:light, x, y, a, life: .06, f: 0, s: .5 }); flash(x - c * 44, y - q * 44, 260, [1, .68, .34], 3, .12, 52,light?.rear,-17*c,-17*q,z);
+      if(light)flash(x,y,106,[1,.72,.38],1.4,.06,20,light,0,0,z); for (let i = 0; i < 6; i++) puff({ k: 'sm', x: x - c * (L + 8 + i * 7), y: y - q * (L + i * 7), vx: -c * rr(60, 190), vy: -q * 60 + rr(-8, 26), life: rr(.6, 1.2), s: rr(8, 15), gr: 30, a: .34, f: i & 3 },tip,x-c*L,y-q*L,a+Math.PI,true); snd.rocket(x); shake(1.6); return; }
+    part({ k: 'mz', tip:light, x, y, a: .4, life: .05, f: 1, s: .45 }); muz(e.g, x, y, a, 8, 1.4, .07, light,z); smoke(x, y, 1, 7, { vx: 26 }); snd.toss(1, x);
   }
-  function launch(e) { const [x, y] = sxy(e.x, e.y, e.z), k = GUN[e.g].k || 1; part({ k: 'mz', x, y, a: 1.05, life: .07, f: 1, s: .75 * k }); muz(e.g, x, y, 1.57, 10, 3.2, .12); for (let i = 0; i < 5; i++) part({ k: 'sm', x: x + rr(-3, 3), y: y + rr(0, 7), vx: rr(4, 26), vy: rr(16, 52), life: rr(.7, 1.3), s: rr(8, 14) * k, gr: 18, a: .32, f: i & 3 }); snd.launch(k, x); shake(1.1 + .5 * k); }
+  function launch(e,tip) { const [x, y] = sxy(e.x, e.y, e.z), k = GUN[e.g].k || 1; part({ k: 'mz', tip:tip?.flash, x, y, a: 1.05, life: .07, f: 1, s: .75 * k }); muz(e.g, x, y, 1.57, 10, 3.2, .12,tip?.flash,tip?.z??e.z); for (let i = 0; i < 5; i++) puff({ k: 'sm', x: x + rr(-3, 3), y: y + rr(0, 7), vx: rr(4, 26), vy: rr(16, 52), life: rr(.7, 1.3), s: rr(8, 14) * k, gr: 18, a: .32, f: i & 3 },tip,x,y,1.57); snd.launch(k, x); shake(1.1 + .5 * k); }
   // 爆炸看装药：机关炮的只冒一小团，榴弹有土有火，大炮翻起一柱土、烟半天不散
   function boom(e) {
     const [x, y] = sxy(e.x, e.y, e.z), W = e.W || 0, R = e.R, low = sim.topAt(clamp((e.z * LANES) | 0, 0, LANES - 1), e.x) < 40;
@@ -96,7 +104,7 @@ export function makeShots({ part, flash, decal, cam, sim, snd, chutes }) {
   const pool = e => { const [x, y] = sxy(e.x, e.y, e.z); part({ k: 'fb', x, y: y + 16, life: .4, s: e.r * 1.7, a: rr(0, TAU) }); flash(x, y + 20, e.r * 4, [1, .55, .2], 1.6, .35); for (let i = 0; i < 14; i++) { const a = rr(.2, 2.95), v = rr(80, 260); part({ k: 'em', x, y: y + 8, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .8, g: 420, life: rr(.4, .9), s: rr(2.4, 5) }); } snd.whoosh(); };
   const flares = e => { snd.toss(1); for (let i = 0; i < e.n; i++) chutes.push({ x: e.x + (i - (e.n - 1) / 2) * 330 + rr(-30, 30), z: .5, y0: 470 + rr(-30, 40), t: -.25 * i, T: e.T, p: rr(0, 6) }); };
   // 每一帧：火箭拖的烟
-  const trail = dt => { bud = 0; for (let i = late.length - 1; i >= 0; i--) { const L = late[i]; if ((L[0] -= dt) > 0) continue; late[i] = late[late.length - 1]; late.pop(); const [, e, a] = L; impact(e.hx, e.hy, a, e.h, e.p, e.g, e.th & 1, e.hz, e.i < 0); if (e.h > 0 && Math.abs(e.x1 - e.hx) > 14) impact(e.x1, e.y1, a, 1, e.p * .7, e.g, e.th & 2, e.hz); } for (const s of sim.shells) { if (s.t < 0 || !s.rocket && !(s.big > 2)) continue; const u = s.t / s.T, [x, y] = sxy(lerp(s.x0, s.x1, u), sim.shellY(s, u), lerp(s.z0, s.z1, u)); if (Math.random() < dt * (s.rocket === 2 ? 46 : 60)) part({ k: 'sm', x: x + rr(-3, 3), y: y + rr(-3, 3), vx: rr(-8, 8), vy: rr(-4, 14), life: rr(.6, 1.3), s: s.rocket === 2 ? 10 : 6, gr: 18, a: .32, f: (Math.random() * 4) | 0 }); } };
+  const trail = (dt,rigs) => { bud = 0; for (let i = late.length - 1; i >= 0; i--) { const L = late[i]; if ((L[0] -= dt) > 0) continue; late[i] = late[late.length - 1]; late.pop(); const [, e, a] = L; impact(e.hx, e.hy, a, e.h, e.p, e.g, e.th & 1, e.hz, e.i < 0); if (e.h > 0 && Math.abs(e.x1 - e.hx) > 14) impact(e.x1, e.y1, a, 1, e.p * .7, e.g, e.th & 2, e.hz); } for (const s of sim.shells) { if (s.t < 0 || !s.rocket && !(s.big > 2)) continue; const u = s.t / s.T, [x, y] = sxy(lerp(s.x0, s.x1, u), sim.shellY(s, u), lerp(s.z0, s.z1, u)); if (Math.random() < dt * (s.rocket === 2 ? 46 : 60)) {const p={ k: 'sm', x: x + rr(-3, 3), y: y + rr(-3, 3), vx: rr(-8, 8), vy: rr(-4, 14), life: rr(.6, 1.3), s: s.rocket === 2 ? 10 : 6, gr: 18, a: .32, f: (Math.random() * 4) | 0 };rigs?.trail(s,p,x,y);part(p);} } };
   return { shot, burst, impact, toss, launch, boom, pool, flares, trail };
 }
 // 飞着的炮弹长什么样：[图, 长, 高]

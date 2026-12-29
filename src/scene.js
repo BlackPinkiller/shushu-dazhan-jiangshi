@@ -104,7 +104,7 @@ export class Scene {
       const f = fl && w !== 'x' && rats.f[w + '.' + n.replace(/(\d)$/, 'L$1')] || rats.f[w + '.' + n];
       if (!f) return;
       const [ox,oy,W,h] = f.o, a = clamp(u * 9);
-      L.push({id,x,y,c:1,a,actor:u<1?r:null,act:'walk',who:w,q:[f,x+(W/2-ox)*(fl?-1:1),y+oy-h/2,W,h,0,1.1,1.1,1.1,a,.04,fl,0,r.core ? -1 : r.coat]});
+      L.push({id,x,y,c:1,a,actor:r,act:u<1?'walk':w==='x'?'look':'dig',who:w,q:[f,x+(W/2-ox)*(fl?-1:1),y+oy-h/2,W,h,0,1.1,1.1,1.1,a,.04,fl,0,r.core ? -1 : r.coat]});
     });
   }
   refs(rats, S) { const L = []; if (S.truckT > 0) this.truckMen(L, rats, S); for (const r of this.ref) { if (!(r.a > 0)) continue; const f = rats.f[`x.run${((r.ph % 1) * 8) | 0}`]; if (!f) continue; const [ox, oy, w, h] = f.o, c = depS(r.y) * r.sc, fl = r.left, x = r.x + lag(r.y) * this.off; L.push({ actor:r, act:'run', who:r.who, x, y: r.y, c, a: r.a, q: [f, x + (w / 2 - ox) * c * (fl ? -1 : 1), r.y + (oy - h / 2) * c, w * c, h * c, 0, 1.1, 1.1, 1.1, r.a, .04, fl, 0, r.w] }); }
