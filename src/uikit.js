@@ -119,11 +119,20 @@ const headOf = (t, coat) => { const k = t + coat; if (HEADS[k]) return HEADS[k];
 // ---- 底板就是整个窗口：最窄 1600、最矮 900 单位，按窗口整个缩放，宽出来、高出来的都算进 VW、VH ----
 // 每一页照 VW、VH（样式里是 --W、--H）自己排，不写死坐标；要按大小重算的页自己带一个 fit()
 export const fit = () => {
-  const w = innerWidth, h = innerHeight, m = w < 1000 || h < 540; K = Math.min(w / 1600, h / 900); VW = w / K; VH = h / K;
+  const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), m = w < 1000 || h < 540; K = Math.min(w / 1600, h / 900); VW = w / K; VH = h / K;
   st.style.setProperty('--W', VW + 'px'); st.style.setProperty('--H', VH + 'px'); st.style.setProperty('--f', VH / 900); st.style.transform = `scale(${K})`; document.body.style.setProperty('--k', K); document.body.classList.toggle('ph', m);
   for (const k in PG) PG[k].fit?.();
 };
-const resized = () => { fit(); if (!G) return; hintOff(); bdOff(); PG[cur]?.sized?.(); };
+const resized = () => {
+  fit();
+  if (!G) return;
+  hintOff();
+  for (const e of $$('.flyer', st)) e.getAnimations().forEach(a => a.finish());
+  PG[cur]?.sized?.();
+  DG?.position?.();
+  // 场景镜头要到下一帧 view() 才更新，留给 hudTick 在投影完成后定位。
+  bdView = null;
+};
 export const pt = e => { const r = st.getBoundingClientRect(); return [(e.clientX - r.left) / K, (e.clientY - r.top) / K]; }, rc = e => { const a = e.getBoundingClientRect(), r = st.getBoundingClientRect(); return { x: (a.left - r.left) / K, y: (a.top - r.top) / K, w: a.width / K, h: a.height / K }; };
 // 场景里的一点落在舞台的哪儿
 export const scr = (x, y) => { const [a, b] = G.toScreen(x, y); return [a / K, b / K]; };
@@ -260,8 +269,13 @@ function drawHint() {
     hint.innerHTML = hintHTML = h;
     hintW = hint.offsetWidth;
     hintH = hint.offsetHeight;
+    // 提示不接收鼠标事件，极长的内容整张缩小，不能靠滚动显示。
+    const z = Math.min(1, (VH - 20) / hintH);
+    hint.style.scale = z < 1 ? z : '';
+    hintW *= z;
+    hintH *= z;
   }
-  const w = hintW, q = hintH, L = 10, W = VW - 10, T = 10, B = VH - 10; let x = r.x + r.w / 2 - w / 2, y = r.y - q - 10; if (side === 'r') { x = r.x + r.w + 12; y = r.y + r.h / 2 - q / 2; if (x + w > W) x = r.x - w - 12; } else if (side === 'l') { x = r.x - w - 12; y = r.y + r.h / 2 - q / 2; } else if (y < T || side === 'b') { y = r.y + r.h + 10; if (y + q > B) y = r.y - q - 10; } hint.style.left = clamp(x, L, W - w) + 'px'; hint.style.top = clamp(y, T, B - q) + 'px'; hint.classList.add('on');
+  const w = hintW, q = hintH, L = 10, W = VW - 10, T = 10, B = VH - 10; let x = r.x + r.w / 2 - w / 2, y = r.y - q - 10; if (side === 'r') { x = r.x + r.w + 12; y = r.y + r.h / 2 - q / 2; if (x + w > W) x = r.x - w - 12; } else if (side === 'l') { x = r.x - w - 12; y = r.y + r.h / 2 - q / 2; if (x < L) x = r.x + r.w + 12; } else if (y < T || side === 'b') { y = r.y + r.h + 10; if (y + q > B) y = r.y - q - 10; } hint.style.left = clamp(x, L, W - w) + 'px'; hint.style.top = clamp(y, T, B - q) + 'px'; hint.classList.add('on');
 }
 export function hintAt(read) {
   activeHint = read;
@@ -273,7 +287,11 @@ export function hudTick(dt) {
     hintClock = .12;
     drawHint();
   }
-  if (bdOn()) $('.upb',bd)?.update?.();
+  if (bdOn()) {
+    $('.upb',bd)?.update?.();
+    const {left, bottom, u} = G.cam;
+    if (!bdView || left !== bdView.left || bottom !== bdView.bottom || u !== bdView.u) positionBoard();
+  }
 }
 export const hintOff = () => { activeHint = null; hintHTML = null; clearTimeout(hT); clearTimeout(hO); hE = null; hint.classList.remove('on'); };
 export const tipOf = e => { const t = e.dataset.t, i = t.indexOf(':'), a = t.slice(i + 1); return TIPS[t.slice(0, i)](...(t.startsWith('gun:') ? a.split(',') : [a])); };
@@ -298,7 +316,7 @@ function syncDock() {
 hooks.push(syncDock);
 export const go = id => { hintOff(); if (cur === id) return; preparePage(id); const a = PG[cur], b = PG[id]; if (a && !(a.hud && b.hud)) veil.animate([{ opacity: .5 }, { opacity: 0 }], { duration: 190, easing: 'ease-out' }); if (a) { a.e.classList.remove('on'); a.out && safe('页面', () => a.out()); } cur = id; if (b.hud) base = id === 'camp' ? id : ''; G.pageT = performance.now(); b.e.classList.add('on'); document.body.dataset.pg = id; b.in && safe('页面', () => b.in()); const sub = DOCK.some(d => d[0] === id); rail.classList.toggle('on', sub); rail.classList.toggle('cp', id === 'camp'); $$('button[data-p]', rail).forEach(e => { e.classList.toggle('on', e.dataset.p === id); }); syncDock(); menu(0); };
 const mask = () => { const on = pkr.classList.contains('on') || $('.menu').classList.contains('on'); $('.mask').classList.toggle('on', on); document.body.classList.toggle('dim_', on); };
-export const pk = on => { pkr.classList.toggle('on', !!on); mask(); }, menu = on => { $('.menu').classList.toggle('on', !!on); if (on) PG.menu_?.(); if (!on) pkr.classList.remove('on'); mask(); }, menuOn = () => pkr.classList.contains('on') || $('.menu').classList.contains('on');
+export const pk = on => { if (on) pkr.scrollTop = 0; pkr.classList.toggle('on', !!on); mask(); }, menu = on => { $('.menu').classList.toggle('on', !!on); if (on) PG.menu_?.(); if (!on) pkr.classList.remove('on'); mask(); }, menuOn = () => pkr.classList.contains('on') || $('.menu').classList.contains('on');
 export const wxPic = k => { const dk = k === 'storm' || k === 'bolt', cl = (y, a, b) => `<g transform="translate(0 ${y})"><path d="M13 29a8 8 0 0 1 1-16 11.500 11.500 0 0 1 21.500-2.500A9.500 9.500 0 0 1 41 29z" fill="url(#wc${k})"/><path d="M13 29a8 8 0 0 1-6-4c6 2 28 2 41-1a9.500 9.500 0 0 1-7 5z" fill="${b}" opacity=".55"/><path d="M16 14.500a9.500 9.500 0 0 1 17-3" fill="none" stroke="#fff" stroke-width="1.600" stroke-linecap="round" opacity="${a}"/></g>`, drop = (n, v) => `<g class="wd ${v}">${Array.from({ length: n }, (_, i) => `<path d="M${13 + i * 27 / (n - 1)} ${33 + i % 2 * 4}l-2.600 6.500"/>`).join('')}</g>`; return `<svg viewBox="0 0 54 54"><defs><linearGradient id="wb${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${{ sun: '#4f8fc4', snow: '#7d93a8', blood: '#170a12' }[k] || (dk ? '#20293a' : '#39485c')}"/><stop offset="1" stop-color="${{ sun: '#bfe0f0', snow: '#cfdbe4', blood: '#5a1c1c' }[k] || (dk ? '#4a5670' : '#7f909f')}"/></linearGradient><linearGradient id="wc${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${dk ? '#8d99a8' : '#f2f4f5'}"/><stop offset="1" stop-color="${dk ? '#4a5563' : '#9dabb8'}"/></linearGradient></defs><rect width="54" height="54" fill="url(#wb${k})"/>${k === 'sun' ? '<g stroke="#ffd978" stroke-width="2.600" stroke-linecap="round">' + Array.from({ length: 8 }, (_, i) => `<path d="M27 8v4.500" transform="rotate(${i * 45} 27 27)"/>`).join('') + '</g><circle cx="27" cy="27" r="10" fill="#ffc94f"/><circle cx="24" cy="24" r="5" fill="#ffe9a8" opacity=".7"/>' : k === 'blood' ? '<circle cx="27" cy="25" r="17" fill="#e0492c" opacity=".22"/><circle cx="27" cy="25" r="12.500" fill="#d9482c"/><g fill="#9c2a1c" opacity=".75"><ellipse cx="23" cy="21" rx="4.400" ry="3.200"/><ellipse cx="31" cy="27" rx="3.600" ry="4.600"/><circle cx="24" cy="31" r="2.300"/></g><path d="M16 21a12.500 12.500 0 0 1 9-8.300" fill="none" stroke="#ffb08c" stroke-width="1.500" stroke-linecap="round" opacity=".8"/><path d="M0 47c9-4 16-2 25-3s18-4 29-1v11H0z" fill="#0d060a"/>' : cl(2, dk ? .25 : .75, dk ? '#1d2430' : '#6d7d8c') + (k === 'snow' ? `<g class="wd s">${[13, 21, 29, 37].map((x, i) => `<circle cx="${x}" cy="${36 + i % 2 * 5}" r="1.900"/>`).join('')}</g>` : k === 'bolt' ? '<path d="M29 29 21 40h5.500L23 50l10.500-13H28l4-8z" fill="#ffd34d" stroke="#7a4d08" stroke-width=".7"/>' : drop(k === 'storm' ? 6 : 4, k))}</svg>`; };
 // ---- 岗位、挑鼠鼠 ----
 export const unit = (i, k) => S.unit(R(i), k);
@@ -347,20 +365,23 @@ export const jobTarget = (b, hit) => {
   if (!b || hit?.closest('[data-away]')) return null;
   return hit?.closest('[data-relieve]') || $('.sl i.nx, .sl .out', b) || b;
 };
-export const postJob = async (i, b, from, active, to) => {
-  const r = R(i), key = b.dataset.k, [k, site] = key.split('@'), o = to.dataset.relieve || b.dataset.o;
-  const slot = [...to.parentElement.children].indexOf(to);
-  await fly(face(i), from, rc(to), 300, 65);
+// put：拎着放下来的，不飞头像。o 换下谁，si 站哪个工位，at 落在场景里哪儿
+export const postJob = async (i, b, from, active, to, put) => {
+  const r = R(i), key = b.dataset.k, [k, site] = key.split('@'), o = put ? put.o : to.dataset.relieve || b.dataset.o;
+  const slot = put ? -1 : [...to.parentElement.children].indexOf(to);
+  if (!put) await fly(face(i), from, rc(to), 300, 65);
   if (!active() || !b.isConnected) return;
   const prev = keyOf(r), g0 = S.gid(r), L = site ? S.siteStaff(k, site) : S.staff(k);
   // 动画期间人数可能变化，不能临时挤掉另一只鼠鼠。
   const other = o ? L.find(q => q.id === +o && !S.busyAt(q) && can1(q)) : null;
+  const si0 = r.si; if (put?.si != null) r.si = put.si; if (put) { G.yard.landed = { id: r.id, at: put.at }; const f = G.yard.life.L.find(f => f.id === r.id); if (f) { [f.x, f.y] = put.at; f.q = []; } }
   if ((o ? !other : L.length >= (site ? S.siteCap(site) : S.seatCap(k))) || !S.post(r, k, other, site)) {
+    r.si = si0; G.yard.landed = null;
     toast(r.out ? '外出中，返回后才能安排' : '无法安排');
     return;
   }
   const g1 = S.gid(r);
-  const grid = b.closest('.jobs,.post-grid');
+  const grid = b.closest('.jobs,.post-tags');
   for (const q of new Set([prev, ...(other ? ['休息'] : [])])) {
     const old = $(`.jc[data-k="${q}"]`, grid);
     if (old) old.outerHTML = jobCard(i, q);
@@ -440,12 +461,32 @@ export let SW = null; export const endSwap = () => { SW = null; PG.shop.swap(nul
 // 武器库里拖一支枪：一拖就到鼠鼠页，松在谁身上谁装备，完了自己回武器库
 export let DG = null; export const dragGun = (g, img, e0) => { const a = rc(img), gh = el('div', 'dgun', `${im(picOf(g))}<div class="chip"></div>`), [key, need] = NEED(g); DG = { g, key, home: a, t: null, x: 0, y: 0 }; st.append(gh); document.body.classList.add('dragging'); hintOff(); PG.rats.drop(DG); go('rats');
   const chip = $('.chip', gh), find = e => { const q = document.elementFromPoint(e.clientX, e.clientY), m = q && q.closest('#p-rats .ms,#p-rats .hs button'); return m ? +m.dataset.i : null; };
-  const move = e => { const [x, y] = pt(e); DG.x = x; DG.y = y; gh.style.transform = `translate(${x}px,${y}px)`; const t = find(e); if (t === DG.t && chip.dataset.t === String(t)) return; DG.t = t; chip.dataset.t = t; PG.rats.aim(t); if (t === null) { chip.className = 'chip'; chip.innerHTML = ''; return; } const w = whyNot(t, g); if (w) { chip.className = 'chip on low'; chip.innerHTML = `${im('c_lock', 'ic')}<div><b>${NM(t)}</b><small class="w">${w}</small></div>`; return; } const sl = slotOf(t, g), h = sl ? sidOf(t) : gidOf(t), o = loan(t, g), low = lvOf(t, key) < need; chip.className = 'chip on' + (low ? ' low' : ''); chip.innerHTML = h === g ? '<b>已装备</b>' : `${im(h !== 'c96' ? 'c_swap' : 'c_ups', 'ic')}<div>${im(picOf(h), 'now')}${sl ? '<small>随身武器</small>' : ''}<b>${nameOf(h)}</b>${need ? `<small class="${low ? 'w' : ''}">${key} ${lvOf(t, key)} 级${low ? `　需要 ${need} 级` : ''}</small>` : ''}${o !== -9 ? `<small>与${NM(o)}交换</small>` : ''}</div>`; };
-  const off = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up, true); removeEventListener('pointercancel', no); document.body.classList.remove('dragging'); PG.rats.aim(null); }, home_ = () => { DG = null; PG.rats.drop(null); go('shop'); PG.shop.sw(1); };
-  const no = async () => { off(); gh.remove(); const d = DG; home_(); await fly(im(picOf(g)), { x: d.x - d.home.w / 2, y: d.y - d.home.h / 2, w: d.home.w, h: d.home.h }, d.home, 260); }, up = async e => { move(e); const t = DG.t; e.stopPropagation(); if (t === null || gidOf(t) === g || sidOf(t) === g || whyNot(t, g)) return no(); off(); gh.remove(); if (!equip(t, g)) return home_(); await PG.rats.worn(t, g, DG); home_(); }; DG.quit = no;
+  let pointer = e0;
+  const move = e => { pointer = e; const [x, y] = pt(e); DG.x = x; DG.y = y; gh.style.transform = `translate(${x}px,${y}px)`; chip.classList.toggle('left', x > VW / 2); chip.classList.toggle('above', y > VH / 2); const t = find(e); if (t === DG.t && chip.dataset.t === String(t)) return; DG.t = t; chip.dataset.t = t; PG.rats.aim(t); if (t === null) { chip.className = 'chip'; chip.innerHTML = ''; return; } const w = whyNot(t, g); if (w) { chip.classList.add('on', 'low'); chip.innerHTML = `${im('c_lock', 'ic')}<div><b>${NM(t)}</b><small class="w">${w}</small></div>`; return; } const sl = slotOf(t, g), h = sl ? sidOf(t) : gidOf(t), o = loan(t, g), low = lvOf(t, key) < need; chip.classList.add('on'); chip.classList.toggle('low', low); chip.innerHTML = h === g ? '<b>已装备</b>' : `${im(h !== 'c96' ? 'c_swap' : 'c_ups', 'ic')}<div>${im(picOf(h), 'now')}${sl ? '<small>随身武器</small>' : ''}<b>${nameOf(h)}</b>${need ? `<small class="${low ? 'w' : ''}">${key} ${lvOf(t, key)} 级${low ? `　需要 ${need} 级` : ''}</small>` : ''}${o !== -9 ? `<small>与${NM(o)}交换</small>` : ''}</div>`; };
+  DG.position = () => move(pointer);
+  const off = () => { DG.position = null; removeEventListener('pointermove', move); removeEventListener('pointerup', up, true); removeEventListener('pointercancel', no); document.body.classList.remove('dragging'); PG.rats.aim(null); }, home_ = () => { DG = null; PG.rats.drop(null); go('shop'); PG.shop.sw(1); };
+  const no = async () => { off(); gh.remove(); const d = DG; home_(); const gun = $(`.peg[data-g="${g}"] img`, PG.shop.e); if (gun) d.home = rc(gun); await fly(im(picOf(g)), { x: d.x - d.home.w / 2, y: d.y - d.home.h / 2, w: d.home.w, h: d.home.h }, d.home, 260); }, up = async e => { move(e); const t = DG.t; e.stopPropagation(); if (t === null || gidOf(t) === g || sidOf(t) === g || whyNot(t, g)) return no(); off(); gh.remove(); if (!equip(t, g)) return home_(); await PG.rats.worn(t, g, DG); home_(); }; DG.quit = no;
   addEventListener('pointermove', move); addEventListener('pointerup', up, true); addEventListener('pointercancel', no); move(e0); };
 // 公用的小窗：bdAt 说清挨着哪儿，put 往里填
-let bd = null, bdP = [0, 0, 0]; export const bdAt = (x, y, up) => { bdP = [x, y, up]; }, bdOff = () => bd && bd.classList.remove('on'), bdOn = () => bd.classList.contains('on'), put = (w, h) => { bd.style.width = w + 'px'; bd.innerHTML = h; bd.classList.add('on'); const H = bd.offsetHeight, [x, y, up] = bdP; bd.style.left = clamp(x - w / 2, 14, VW - 14 - w) + 'px'; bd.style.top = clamp(up ? y - H : y, 14, VH - 14 - H) + 'px'; return bd; };
+let bd = null, boardAnchor, bdView;
+export const bdAt = anchor => { boardAnchor = anchor; };
+export const bdOff = () => { bd?.classList.remove('on'); };
+export const bdOn = () => bd.classList.contains('on');
+function positionBoard() {
+  const [x, y, up] = boardAnchor(), w = bd.offsetWidth, h = bd.offsetHeight;
+  bd.style.left = clamp(x - w / 2, 14, VW - 14 - w) + 'px';
+  bd.style.top = clamp(up ? y - h : y, 14, VH - 14 - h) + 'px';
+  const {left, bottom, u} = G.cam;
+  bdView = {left, bottom, u};
+}
+export function put(w, h) {
+  bd.style.width = w + 'px';
+  bd.innerHTML = h;
+  if (!bdOn()) bd.scrollTop = 0;
+  bd.classList.add('on');
+  positionBoard();
+  return bd;
+}
 /* ---------- 派几只去盖、中途换工人：几个空位，点头像上、点位子下，时间当场变 ----------
    bd 画在哪块小窗里，put(w,h) 摆位置；o：{ title, sub, co 要的材料, sec 一只没练过的盖多久, u 已经开工的那处（改人）, go(ids) 点开始, cls } */
 const hand1 = r => 1 + .06 * Math.max(S.lvOf(r, '工匠'), S.lvOf(r, '伐木')), EASY = ['休息', '林地', '训练场', '菜地', '伙房', '前排', '工坊'];

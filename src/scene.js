@@ -34,8 +34,8 @@ export class Scene {
     // 提前召回、立即再派遣都接管原队员，走散的队员不再出现在返程队列。
     this.sq = this.sq.filter(m=>!s.ids.includes(m.id));
     const F = this.m.flee.path, g = F[F.length - 1], P = this.blown ? [g, [690, 105], [1500, 101]] : [...F].reverse(), L = out ? P : [...P].reverse(), era = Math.min(3, 1 + (sim.siN > 9) + (sim.siN > 18)); s.ids.map(id=>sim.ratOf(id)).filter(Boolean).forEach((r, j) => {
-      const two = j % 2, gap = 25, c = clsOf(sim.gid(r));
-      this.sq.push({ id:r.id, ready, out, path: L, d: -(j >> 0) * gap - (j > 4 ? 26 : 0) - 6, k: (two ? -7 : 6), kx: rr(-3, 3), ph: Math.random(), f: `x.sq${era}${c === 'smg' || c === 'shot' ? 's' : c === 'lmg' ? 'm' : c === 'gren' ? 'g' : 'r'}`, w: r.coat, sp: out ? 78 : 118, bag: !out }); });
+      const two = j % 2, gap = 25, gun = sim.gid(r), c = clsOf(gun);
+      this.sq.push({ id:r.id, gun, who:r.core, ready, out, path: L, d: -(j >> 0) * gap - (j > 4 ? 26 : 0) - 6, k: (two ? -7 : 6), kx: rr(-3, 3), ph: Math.random(), f: `x.sq${era}${c === 'smg' || c === 'shot' ? 's' : c === 'lmg' ? 'm' : c === 'gren' ? 'g' : 'r'}`, w: r.coat, sp: out ? 78 : 118, bag: !out }); });
   }
   sqGo(dt, sim) {
     for (let i = this.sq.length - 1; i >= 0; i--) {
@@ -81,7 +81,7 @@ export class Scene {
   }
   // 逃过来的鼠：q 是画那张片子的参数，x、y 是脚踩着的地方。影子跟丧尸一起投（main.js 的 R.cast），人在影子之后画
   // 有鼠来投奔的那天，从村子那边跑过来（w 他的毛色）；村子没了就不从那儿来。folk：每天逃难来的普通鼠鼠，大小不一，桥炸了以后从河这边的大路来
-  refIn(w, folk) { const F = this.m.flee, ok = F && this.p < F.until && !this.blown; if (ok || folk && F) this.ref.push({ s: 0, path: ok ? F.path : [[1500, 101], [690, 105], F.path[F.path.length - 1]], d: -rr(0, 60), k: rr(-5, 5), w, sp: rr(88, 112), ph: Math.random(), lan: !folk || Math.random() < .4, sc: folk && Math.random() < .25 ? .74 : rr(.92, 1.02) }); }
+  refIn(w, folk, who) { const F = this.m.flee, ok = F && this.p < F.until && !this.blown; if (ok || folk && F) this.ref.push({ who, s: 0, path: ok ? F.path : [[1500, 101], [690, 105], F.path[F.path.length - 1]], d: -rr(0, 60), k: rr(-5, 5), w, sp: rr(88, 112), ph: Math.random(), lan: !folk || Math.random() < .4, sc: folk && Math.random() < .25 ? .74 : rr(.92, 1.02) }); }
   // 去拆机枪的：从墙根跑过去，在车头那儿忙一阵，再跑回来
   truckMen(L, rats, S) {
     const exit = S.truckExit ?? WK.T, t = exit - S.truckT;
@@ -104,11 +104,11 @@ export class Scene {
       const f = fl && w !== 'x' && rats.f[w + '.' + n.replace(/(\d)$/, 'L$1')] || rats.f[w + '.' + n];
       if (!f) return;
       const [ox,oy,W,h] = f.o, a = clamp(u * 9);
-      L.push({id,x,y,c:1,a,q:[f,x+(W/2-ox)*(fl?-1:1),y+oy-h/2,W,h,0,1.1,1.1,1.1,a,.04,fl,0,r.core ? -1 : r.coat]});
+      L.push({id,x,y,c:1,a,actor:u<1?r:null,act:'walk',who:w,q:[f,x+(W/2-ox)*(fl?-1:1),y+oy-h/2,W,h,0,1.1,1.1,1.1,a,.04,fl,0,r.core ? -1 : r.coat]});
     });
   }
-  refs(rats, S) { const L = []; if (S.truckT > 0) this.truckMen(L, rats, S); for (const r of this.ref) { if (!(r.a > 0)) continue; const f = rats.f[`x.run${((r.ph % 1) * 8) | 0}`]; if (!f) continue; const [ox, oy, w, h] = f.o, c = depS(r.y) * r.sc, fl = r.left, x = r.x + lag(r.y) * this.off; L.push({ x, y: r.y, c, a: r.a, q: [f, x + (w / 2 - ox) * c * (fl ? -1 : 1), r.y + (oy - h / 2) * c, w * c, h * c, 0, 1.1, 1.1, 1.1, r.a, .04, fl, 0, r.w] }); }
-    for (const r of this.sq) { if (!(r.a > 0)) continue; const f = rats.f[r.f + (((r.ph % 1) * 8) | 0)]; if (!f) continue; const [ox, oy, w, h] = f.o, c = depS(r.y), fl = r.left, x = r.x + lag(r.y) * this.off; L.push({ x, y: r.y, c, a: r.a, q: [f, x + (w / 2 - ox) * c * (fl ? -1 : 1), r.y + (oy - h / 2) * c, w * c, h * c, 0, 1.12, 1.12, 1.12, r.a, .04, fl, 0, r.w] }); } return L; }
+  refs(rats, S) { const L = []; if (S.truckT > 0) this.truckMen(L, rats, S); for (const r of this.ref) { if (!(r.a > 0)) continue; const f = rats.f[`x.run${((r.ph % 1) * 8) | 0}`]; if (!f) continue; const [ox, oy, w, h] = f.o, c = depS(r.y) * r.sc, fl = r.left, x = r.x + lag(r.y) * this.off; L.push({ actor:r, act:'run', who:r.who, x, y: r.y, c, a: r.a, q: [f, x + (w / 2 - ox) * c * (fl ? -1 : 1), r.y + (oy - h / 2) * c, w * c, h * c, 0, 1.1, 1.1, 1.1, r.a, .04, fl, 0, r.w] }); }
+    for (const r of this.sq) { if (!(r.a > 0)) continue; const f = rats.f[r.f + (((r.ph % 1) * 8) | 0)]; if (!f) continue; const [ox, oy, w, h] = f.o, c = depS(r.y), fl = r.left, x = r.x + lag(r.y) * this.off; L.push({ actor:r, act:'walk', who:r.who, gun:r.gun, x, y: r.y, c, a: r.a, q: [f, x + (w / 2 - ox) * c * (fl ? -1 : 1), r.y + (oy - h / 2) * c, w * c, h * c, 0, 1.12, 1.12, 1.12, r.a, .04, fl, 0, r.w] }); } return L; }
   // 墙后的废土营地，四步长大（12-26 她要的：“后面城镇换成废土风的营地”），用到哪一步装哪一步的图；镜头往左挪了才画后院（菜地、伙房、鸡舍）
   // 后院在的时候，营地那张从左边裁掉五十格：那一条后院的图里也有，留着的话没开田也露着半辆推车
   // 同一块坡面分开拍摄。颜色、阴影和夜间遮光始终使用同一组地块。

@@ -20,7 +20,7 @@ export function makeShots({ part, flash, decal, cam, sim, snd, chutes }) {
   // 5.56 到人腰，7.92 步枪弹一人高，12.7 将近两人高，20、23 毫米三人高
   // 枪口的火光照多远看药筒装多少药：口径平方乘弹壳长大致就是药量，光照得到的距离跟药量的立方根走。7.92 步枪弹照一只多鼠远，12.7 照到旁边两三只，40 毫米照亮半面墙
   const FR = {}, flareR = g => FR[g] ??= (G => { const [c, l] = G.cal.split('×').map(parseFloat), v = c * c * (G.cal.includes('号') ? 21 : l > 6 ? l : G.kind === 'mortar' || G.kind === 'clip' ? c * .5 : G.kind === 'gun' ? c * 3 : 14); return clamp(88 * Math.cbrt(v / 3575), 56, 620); })(GUN[g]);
-  const muz = (g, x, y, k, life) => { const R = flareR(g) * rr(.88, 1.12); flash(x, y, R, [1, .70, .35], k, life, clamp(R * .2, 12, 90)); };
+  const muz = (g, x, y, a, d, k, life, tip) => { const R = flareR(g) * rr(.88, 1.12), dx = d * Math.cos(a), dy = d * Math.sin(a); flash(x + dx, y + dy, R, [1, .70, .35], k, life, clamp(R * .2, 12, 90), tip, dx, dy); };
   const DK = {}, dustK = g => DK[g] ??= (([c, l]) => clamp((c * c * l / 3575) ** .4, .78, 3))((GUN[g] ? GUN[g].cal : g || '7.92×57').split('×').map(parseFloat));
   // th：穿出去没有。没穿的就地溅开一小团，比头小；穿了的，中弹的地方只冒一点，血从身后喷出去
   function impact(x, y, a, h, p, g, th, z, my) {
@@ -35,31 +35,32 @@ export function makeShots({ part, flash, decal, cam, sim, snd, chutes }) {
     if (full) for (let i = 0, n = th ? 3 + k : 2; i < n; i++) { const b = th ? a + rr(-.22, .26) : rr(0, TAU), v = th ? rr(110, 290) * m : rr(40, 110); part({ k: 'bh', x: x + c * (th ? 6 : 1), y: y + q * (th ? 6 : 1), vx: Math.cos(b) * v, vy: Math.sin(b) * v + 40, g: 520, dg: 4, life: rr(.26, .5), s: rr(.9, 1.7) * m, c: Math.random() }); }
   }
   const late = [];        // 子弹飞到了才炸开，跟弹道对得上
-  function shot(e) {
+  function shot(e, tip) {
     dep.z = null;
     const s = sim.slots[e.i] || sim.my, G = GUN[e.g], a = Math.atan2(e.y1 - e.y0, e.x1 - e.x0), [w, len, mz, li, c, cs] = style(e.g), big = G.L.id === 'aa', miss = e.fly == null && trajectory(G,G.ammo[0],Math.hypot(e.x1-e.x0,e.y1-e.y0)),
       fly = Math.max(.001,e.fly ?? miss.time), arc = e.arc ?? (miss.drop / 4);
     if (miss && e.h < 0) e.y1 -= miss.drop;
-    if (e.sh) for (let i = 0, m = e.q ? 22 : 9; i < m; i++) { const b = a + rr(-.09, .09) * (e.q ? 1.5 : 1), d = Math.hypot(e.x1 - e.x0, e.y1 - e.y0) * rr(.85, 1.15); part({ k: 'tr', x: e.x0, y: e.y0, x1: e.x0 + Math.cos(b) * d, y1: e.y0 + Math.sin(b) * d, a: b, life: fly, arc, trace:e.trace, w: w * rr(.8, 1.3), len: len * rr(.7, 1.3), c, b: rr(.6, 1) }); }
+    if (e.sh) for (let i = 0, m = e.q ? 22 : 9; i < m; i++) { const b = a + rr(-.09, .09) * (e.q ? 1.5 : 1), d = Math.hypot(e.x1 - e.x0, e.y1 - e.y0) * rr(.85, 1.15); part({ k: 'tr', tip, x: e.x0, y: e.y0, x1: e.x0 + Math.cos(b) * d, y1: e.y0 + Math.sin(b) * d, a: b, life: fly, arc, trace:e.trace, w: w * rr(.8, 1.3), len: len * rr(.7, 1.3), c, b: rr(.6, 1) }); }
     else { // 写实一点（12-26 她说：“现实里子弹看不到, 除非是曳光弹”“写实一点, 但是让子弹变得可见”）：普通弹只有一道很淡的灰影，不发光。真的曳光弹才有颜色：机枪弹链里隔几发一发，防空炮密一些，装了曳光弹的发发都是
       const auto = G.rpm > 200 && G.line !== 'rifle', n = s.tn = (s.tn || 0) + 1, hot = e.m || auto && n % (big ? 2 : 4) === 0;
-      part({ k: 'tr', x: e.x0, y: e.y0, x1: e.x1, y1: e.y1, a, life: fly, arc, trace:e.trace, w: (hot ? w * rr(.85, 1.1) : Math.min(3, w) * rr(.7, 1)), len: len * (hot ? rr(.6, 1) : rr(.9, 1.5)), c: hot ? c : null, b: rr(.75, 1.1) });
+      part({ k: 'tr', tip, x: e.x0, y: e.y0, x1: e.x1, y1: e.y1, a, life: fly, arc, trace:e.trace, w: (hot ? w * rr(.85, 1.1) : Math.min(3, w) * rr(.7, 1)), len: len * (hot ? rr(.6, 1) : rr(.9, 1.5)), c: hot ? c : null, b: rr(.75, 1.1) });
       const k = G.kind === 'snipe' ? .2 : big || G.k >= 1.3 ? .08 : 0; if (k && Math.random() < (auto ? .4 : 1)) part({ k: 'vp', x: e.x0, y: e.y0, x1: e.x1, y1: e.y1, a, life: rr(.28, .5) * (G.kind === 'snipe' ? 1.6 : 1), w: rr(2, 3.4) * (G.k || 1), b: k, vx: rr(-3, 5), vy: rr(2, 8) }); }
     if (e.q) { if (e.h >= 0) late.push([fly * .7, e, a]); return; }
-    part({ k: 'mz', x: e.x0, y: e.y0, a, life: .045, f: (Math.random() * 3) | 0, s: mz * rr(.8, 1.2) }); muz(e.g, e.x0 + 12 * Math.cos(a), e.y0 + 12 * Math.sin(a), 1.5 + li * .8, .06);
-    if (cs && Math.random() < cs) part({ k: 'cs', x: e.x0 - (big ? 46 : 24) * Math.cos(a), y: e.y0 - 24 * Math.sin(a) + 1, vx: -s.dir * rr(10, 45), vy: rr(45, 95), life: .6, g: 420, r: 0, vr: rr(-14, 14), s: big ? 1.8 : G.k > 1.3 ? 1.5 : 1 });
+    part({ k: 'mz', tip, x: e.x0, y: e.y0, a, life: .045, f: (Math.random() * 3) | 0, s: mz * rr(.8, 1.2) }); muz(e.g, e.x0, e.y0, a, 12, 1.5 + li * .8, .06, tip);
+    // 旧特效与模拟共用随机序列，接管抛壳时仍取完这一发的随机数。
+    if (cs && Math.random() < cs) { const casing = { k: 'cs', x: e.x0 - (big ? 46 : 24) * Math.cos(a), y: e.y0 - 24 * Math.sin(a) + 1, vx: -s.dir * rr(10, 45), vy: rr(45, 95), life: .6, g: 420, r: 0, vr: rr(-14, 14), s: big ? 1.8 : G.k > 1.3 ? 1.5 : 1 }; if (!tip) part(casing); }
     if (big) shake(.35 + .3 * (G.k || 1)); if (G.kind === 'snipe') { smoke(e.x0, e.y0, 1, 9, { vx: 40 * Math.cos(a), vy: 40 * Math.sin(a) }); shake(.6 + .4 * (G.k || 1)); } else if (G.k >= 1.5 && Math.random() < .3) smoke(e.x0, e.y0, 1, 7, { vx: 34 * Math.cos(a), a: .2 });
     if (e.h >= 0) late.push([fly * .7, e, a]); snd.gun(G, e.x0); if (e.h >= 0 && e.h < 4 && Math.random() < .45) snd.hit(Math.min(e.h, 2), e.hx, fly);
   }
   // 扔出去、打出去：手榴弹没有火，榴弹噗一声，火箭筒往后喷一大口
-  function toss(e) {
+  function toss(e, tip) {
     const [x, y] = sxy(e.x, e.y, e.z), G = GUN[e.g], a = e.a || .4; if (G.kind === 'stick') { snd.toss(0); return; }
     // 步兵炮：炮口一大口火、一团烟贴着炮口往前滚；无后坐力炮后头也喷一大口
-    if (G.kind === 'gun') { const c = Math.cos(a), q = Math.sin(a), k = G.k || 1; part({ k: 'mz', x, y, a, life: .07, f: (Math.random() * 3) | 0, s: 1.1 * k }); muz(e.g, x + c * 26, y + q * 26, 2.7 + .3 * k, .1); for (let i = 0, m = G.id === 'nap12' ? 11 : 6; i < m; i++) part({ k: 'sm', x: x + c * (6 + i * 5), y: y + q * (6 + i * 5), vx: c * rr(40, 170), vy: q * 80 + rr(-6, 26), life: rr(.6, 1.2) * (G.id === 'nap12' ? 1.7 : 1), s: rr(8, 14) * k, gr: 26, a: G.id === 'nap12' ? .5 : .3, f: i & 3 }); if (G.rr) { const L = 62; part({ k: 'mz', x: x - c * L, y: y - q * L, a: a + Math.PI, life: .1, f: 1, s: 1.5 * k }); for (let i = 0; i < 7; i++) part({ k: 'sm', x: x - c * (L + 6 + i * 7), y: y - q * (L + i * 7), vx: -c * rr(80, 220), vy: -q * 60 + rr(-8, 30), life: rr(.6, 1.3), s: rr(9, 17), gr: 32, a: .34, f: i & 3 }); } snd.cannon(k, x); shake(1.3 + .9 * k); return; }
+    if (G.kind === 'gun') { const c = Math.cos(a), q = Math.sin(a), k = G.k || 1; part({ k: 'mz', x, y, a, life: .07, f: (Math.random() * 3) | 0, s: 1.1 * k }); muz(e.g, x, y, a, 26, 2.7 + .3 * k, .1); for (let i = 0, m = G.id === 'nap12' ? 11 : 6; i < m; i++) part({ k: 'sm', x: x + c * (6 + i * 5), y: y + q * (6 + i * 5), vx: c * rr(40, 170), vy: q * 80 + rr(-6, 26), life: rr(.6, 1.2) * (G.id === 'nap12' ? 1.7 : 1), s: rr(8, 14) * k, gr: 26, a: G.id === 'nap12' ? .5 : .3, f: i & 3 }); if (G.rr) { const L = 62; part({ k: 'mz', x: x - c * L, y: y - q * L, a: a + Math.PI, life: .1, f: 1, s: 1.5 * k }); for (let i = 0; i < 7; i++) part({ k: 'sm', x: x - c * (L + 6 + i * 7), y: y - q * (L + i * 7), vx: -c * rr(80, 220), vy: -q * 60 + rr(-8, 30), life: rr(.6, 1.3), s: rr(9, 17), gr: 32, a: .34, f: i & 3 }); } snd.cannon(k, x); shake(1.3 + .9 * k); return; }
     if (G.kind === 'tube') { const c = Math.cos(a), q = Math.sin(a), L = 27; part({ k: 'mz', x: x - c * L, y: y - q * L, a: a + Math.PI, life: .09, f: 1, s: 1.25 }); part({ k: 'mz', x, y, a, life: .06, f: 0, s: .5 }); flash(x - c * 44, y - q * 44, 260, [1, .68, .34], 3, .12, 52); for (let i = 0; i < 6; i++) part({ k: 'sm', x: x - c * (L + 8 + i * 7), y: y - q * (L + i * 7), vx: -c * rr(60, 190), vy: -q * 60 + rr(-8, 26), life: rr(.6, 1.2), s: rr(8, 15), gr: 30, a: .34, f: i & 3 }); snd.rocket(x); shake(1.6); return; }
-    part({ k: 'mz', x, y, a: .4, life: .05, f: 1, s: .45 }); muz(e.g, x, y, 1.4, .07); smoke(x, y, 1, 7, { vx: 26 }); snd.toss(1, x);
+    part({ k: 'mz', tip, x, y, a: .4, life: .05, f: 1, s: .45 }); muz(e.g, x, y, a, 8, 1.4, .07, tip); smoke(x, y, 1, 7, { vx: 26 }); snd.toss(1, x);
   }
-  function launch(e) { const [x, y] = sxy(e.x, e.y, e.z), k = GUN[e.g].k || 1; part({ k: 'mz', x, y, a: 1.05, life: .07, f: 1, s: .75 * k }); muz(e.g, x, y + 10, 3.2, .12); for (let i = 0; i < 5; i++) part({ k: 'sm', x: x + rr(-3, 3), y: y + rr(0, 7), vx: rr(4, 26), vy: rr(16, 52), life: rr(.7, 1.3), s: rr(8, 14) * k, gr: 18, a: .32, f: i & 3 }); snd.launch(k, x); shake(1.1 + .5 * k); }
+  function launch(e) { const [x, y] = sxy(e.x, e.y, e.z), k = GUN[e.g].k || 1; part({ k: 'mz', x, y, a: 1.05, life: .07, f: 1, s: .75 * k }); muz(e.g, x, y, 1.57, 10, 3.2, .12); for (let i = 0; i < 5; i++) part({ k: 'sm', x: x + rr(-3, 3), y: y + rr(0, 7), vx: rr(4, 26), vy: rr(16, 52), life: rr(.7, 1.3), s: rr(8, 14) * k, gr: 18, a: .32, f: i & 3 }); snd.launch(k, x); shake(1.1 + .5 * k); }
   // 爆炸看装药：机关炮的只冒一小团，榴弹有土有火，大炮翻起一柱土、烟半天不散
   function boom(e) {
     const [x, y] = sxy(e.x, e.y, e.z), W = e.W || 0, R = e.R, low = sim.topAt(clamp((e.z * LANES) | 0, 0, LANES - 1), e.x) < 40;

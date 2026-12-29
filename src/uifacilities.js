@@ -1,4 +1,4 @@
-import { siteName, namePlate, $, $$, S, SZ, G, put, crewBox, bdAt, bdOff, bodyOf, im, face, costs, toast, refresh, hintOff, tim } from './uikit.js';
+import { VW, VH, siteName, namePlate, $, $$, S, SZ, G, put, crewBox, bdAt, bdOff, bodyOf, im, face, costs, toast, refresh, hintOff, tim } from './uikit.js';
 import { TEMP, talentName, talentTier } from './rats.js';
 import { baseOf, BLD } from './site.js';
 import { PLANS } from './retrofit.js';
@@ -74,7 +74,7 @@ export function improvements(k, back, index) {
     const y = 105 + (j - (parts.length - 1) / 2) * (parts.length>3?46:62);
     return `<path d="M${edge} 105 H358 L395 ${y} H452" class="${active === i ? 'active' : ''}"/>`;
   }).join('');
-  bdAt(800, 164);
+  bdAt(() => [VW / 2, VH / 2 - 286]);
   const bd = put(762,`<h3>${siteName(k)}<small>${lv} 级</small><button class="lnk return">返回</button></h3>
     <div class="refit">
       <div class="drawing" style="--art-w:${width}px;--art-h:${height}px">
@@ -104,7 +104,7 @@ export function improvements(k, back, index) {
     if (!selected) return;
     const w = S.modWhy(selected,k);
     if (w) return toast(w);
-    bdAt(800,210);
+    bdAt(() => [VW / 2, VH / 2 - 240]);
     crewBox(put, {
       title: siteName(k), sub: S.modName(selected), btn: slot.expand ? '开始扩建' : '开始改造',
       co: price, sec:S.modTime(selected), lv,
@@ -156,7 +156,7 @@ export function visitorCard(id, back) {
 
 export const visitorKey = () => [S.beds, S.rats.length, S.guestLimit, ...S.guests.map(r => r.id + (r.stay===1 ? '!' : ''))].join();
 export function visitors(back) {
-  bdAt(800, 160);
+  bdAt(() => [VW / 2, VH / 2 - 290]);
   const list = S.guests.map(r => {
     const tags = r.tr.map(t => TEMP[t] ? `<span data-talent="${talentTier(t)}" data-t="txt:${TEMP[t][0]}|${talentName(t)}|${TEMP[t][1]}">${TEMP[t][0]}</span>` : '').join('');
     const job = r.job ? (r.sci ? '科学家' : r.job) + ' ' + r.lv + ' 级' : '新手';

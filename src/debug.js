@@ -1,55 +1,273 @@
-import { encode, decode } from './savecode.js';
-// 调试面板：F2 或者右上角“调试”。第一次动手脚之前自动备份一份存档，随时能恢复
-import { GUN, SKILLS, TYPES, EL, BOSS, WALLMAX, fmt, clamp } from './sim.js'; import { SUP } from './support.js'; import { ROWN } from './arms.js'; import { XPH } from './rats.js'; import { nameOf, RES } from './goods.js'; import { WX, SEASON, SLEN } from './weather.js'; import { BLD, SITE } from './site.js'; import { SUB } from './stage.js'; import { Sky } from './sky.js'; import { refresh } from './uikit.js';
-let G, S, api, box = null, KEY, tab = 'main', acc = 0, fps = 60, last = 0, tbl = null, info = null, shot = {};
-const el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h !== undefined) e.innerHTML = h; return e; };
-const TAB = { main: '进度', spawn: '召唤', rats: '鼠鼠状态', save: '存档' };
-const bak = () => { try { if (!localStorage.getItem(KEY + '-debug')) { api.save(); const s = localStorage.getItem(KEY); if (s) localStorage.setItem(KEY + '-debug', s); } } catch (e) { } };
-const act = fn => () => { bak(); fn(); refresh(); api.save(); };
-const btn = (t, fn, c = '') => { const b = el('button', c, t); b.onclick = fn; return b; };
-const row = (name, ...L) => { const r = el('div', 'dr'); r.append(el('b', '', name), ...L); return r; };
-const night = n => { S.wx.moon = 0; S.boss = null; S.bossQ.length = 0; S.bossK = 0; S.night = clamp(n | 0, 1, 999); S.setNight(); S.toDay(false); };
-const made = k => { const L = BLD[k].L.length; if (S.at_[k] === undefined && !BLD[k].fix) { const p = S.buildPlaces(k); for (let i = 0; i < SITE.length; i++) if (p[i]) { S.at_[k] = i; S.lotXY[i] = p[i]; break; } if (S.at_[k] === undefined) return; } S.b[k] = L; };
-const need = () => { if (S.phase !== 'night') S.startNight(); };
+// F2 或菜单里的调试。面板在游戏舞台外，按浏览器可用空间排版。
+import { menuFor, execute } from './debugMenu.js';
+import { saves } from './debugSave.js';
+import { Title } from './title.js';
+import { Sky } from './sky.js';
+import { ROWN } from './arms.js';
+import { fmt, clamp } from './sim.js';
+import { SEASON, WX } from './weather.js';
+import { refresh, go, cur, PG, wallOf, menu, menuOn, bdOff, hintOff } from './uikit.js';
+import { Hud } from './uihud.js';
+
+let G, S, files, key, box, pane, bar, info, status, search, table;
+let tab = '常用', pos, drag, code = '', query = '', message = '', warn = false;
+let fps = 60, last = 0, acc = 0, signature, confirm = '';
+const values = {}, scroll = {};
+const el = (tag,cls,text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+};
+function button(name,fn,cls) {
+  const b = el('button',cls,name); b.type = 'button'; b.onclick = fn; return b;
+}
+function tell(text,error = false) {
+  message = text; warn = error;
+  if (status) { status.textContent = text; status.classList.toggle('dbg-error',error); }
+}
+function attempt(fn) {
+  try { fn(); } catch (e) { tell(e.name === 'QuotaExceededError' ? '存储空间不足' : e.message || '操作失败',true); }
+}
+function remember() {
+  try { localStorage.setItem(key,JSON.stringify(pos)); } catch { tell('无法保存面板位置',true); }
+}
+function place() {
+  if (!box) return;
+  const w = box.offsetWidth, h = box.offsetHeight, dx = Math.max(0,innerWidth-w), dy = Math.max(0,innerHeight-h);
+  let x = pos.x*dx, y = pos.y*dy;
+  if (!drag && y < innerHeight*.52 && y+h > innerHeight*.48 && x < innerWidth*.52 && x+w > innerWidth*.48) {
+    if (w <= innerWidth*.48) x = pos.x < .5 ? innerWidth*.48-w : innerWidth*.52;
+    else y = pos.y < .5 ? Math.max(0,innerHeight*.48-h) : Math.min(dy,innerHeight*.52);
+  }
+  box.style.left = Math.round(x)+'px'; box.style.top = Math.round(y)+'px';
+}
+function handle(e) {
+  if (e.button !== 0) return;
+  const r = box.getBoundingClientRect(), grip = e.currentTarget;
+  drag = [e.clientX-r.left,e.clientY-r.top]; grip.setPointerCapture(e.pointerId);
+  grip.onpointermove = a => {
+    if (!drag) return;
+    pos.x = clamp((a.clientX-drag[0])/Math.max(1,innerWidth-box.offsetWidth));
+    pos.y = clamp((a.clientY-drag[1])/Math.max(1,innerHeight-box.offsetHeight));
+    place();
+  };
+  grip.onlostpointercapture = () => { drag = null; place(); remember(); };
+}
+function draw() {
+  box.textContent = ''; box.classList.toggle('dbg-mini',!!pos.mini);
+  const h = el('div','dh'), grip = el('strong','dbg-grip','调试');
+  grip.title = '拖动面板'; grip.onpointerdown = handle;
+  h.append(grip);
+  search = el('input','dbg-search'); search.type = 'search'; search.value = query; search.placeholder = '搜索功能、物品或角色';
+  search.oninput = () => { query = search.value; confirm = ''; render(true); };
+  if (!pos.mini) h.append(search);
+  h.append(button(pos.mini ? '展开' : '收起',() => { pos.mini = !pos.mini; remember(); draw(); }),
+    button('关闭',() => Debug.toggle()));
+  box.append(h);
+  table = null;
+  if (!pos.mini) {
+    bar = el('nav','dbg-tabs'); pane = el('div','db'); status = el('div','dbg-msg'); status.setAttribute('role','status');
+    info = el('div','di'); box.append(bar,pane,status,info); tell(message,warn); render(); stats();
+  }
+  place();
+}
+function syncPage(reset = false) {
+  bdOff(); hintOff();
+  if (menuOn()) menu(0);
+  if (reset || cur === 'night' || cur === 'day') go(wallOf());
+  if (reset) {
+    G.aim = null; G.trig = G.tap = G.ate = 0;
+    G.scene.sq.length = G.yard.life.departing.length = G.yard.cooks.length = 0;
+    G.yard.off = 0;
+    G.called = false;
+    if (window.__sd?.sim === S) window.__sd.rags.reset(S);
+    for (const m of G.all) {
+      const s = S.slots[m.i];
+      m.old = m.dy = m.joy = 0;
+      if (s.g && m.rat(s)) {
+        [m.x,m.z] = m.post(s); m.h = s.y; m.seat(s); m.day(S,G.mates);
+      } else { m.act = 'gone'; m.q = [{do:'gone',t:1e9}]; }
+    }
+  }
+  Sky.set(S); refresh();
+}
+function speech(result) {
+  bdOff(); if (menuOn()) menu(0);
+  const text = result.text || result.lines.map(q=>q.text).join('\n');
+  if (!['camp','day','night'].includes(cur)) go(wallOf());
+  Hud.chapter(null); Hud.relay(text);
+  return result.lines ? result.lines.map(q=>q.n+'　'+q.text).join('\n') : text;
+}
+function apply(item,inputs) {
+  attempt(() => {
+    const restart = item.id === 'intro' || item.id === 'tutorial';
+    if (restart && confirm !== item.id) {
+      confirm = item.id; tell('将从新档开始，再按一次确认',true); return;
+    }
+    confirm = '';
+    const read = item.tab === '剧情' || item.id === 'report' || item.id.startsWith('speed');
+    if (!read) files.backup();
+    const result = execute(S,item,inputs.map(e=>e.value));
+    if (item.id === 'clear' && window.__sd?.sim === S) window.__sd.rags.reset(S);
+    let msg = typeof result === 'string' ? result : item.name+'　已执行';
+    if (item.tab === '剧情') msg = speech(result);
+    else if (item.id === 'report') {
+      bdOff(); menu(0); go('map');
+      const t = PG.map.e.querySelector('.sqt>button[data-i="'+result.report+'"]');
+      if (!t) throw Error('小队未开放');
+      t.click();
+    } else if (!read) {
+      if (restart) { G.auto = {}; G.inY = null; }
+      syncPage(restart || item.id === 'offline');
+      if (restart && G.paused) Hud.pause();
+      files.commit();
+    }
+    tell(msg); render(); stats();
+  });
+}
+function control(a,f,i,term) {
+  const key = a.id+'/'+i, e = el(f.opts ? 'select' : 'input');
+  e.title = f.label; e.setAttribute('aria-label',f.label);
+  let value = values[key] ?? f.value;
+  if (f.opts) {
+    const matches = term && f.opts.filter(([,t])=>t.toLowerCase().includes(term));
+    const opts = matches?.length ? matches : f.opts;
+    for (const [k,name] of opts) {
+      const opt = el('option','',name); opt.value = k; e.append(opt);
+    }
+    if (!opts.length) { e.append(el('option','','暂无')); e.disabled = true; }
+    if (!opts.some(o=>String(o[0])===String(value))) value = opts[0]?.[0];
+  } else {
+    e.type = 'number'; e.min = f.min; e.max = f.max; e.step = f.step;
+    if (a.id === 'wall' || a.id === 'jump') value = f.value;
+  }
+  if (value != null) e.value = value;
+  e.onchange = () => { values[key] = e.value; confirm = ''; };
+  return e;
+}
+function row(a,term) {
+  const r = el('div','dr'), inputs = a.fields.map((f,i)=>control(a,f,i,term));
+  const b = button(a.button,()=>apply(a,inputs),a.on ? 'on' : '');
+  b.dataset.action = a.id; b.disabled = inputs.some(o=>o.disabled);
+  if (inputs.length) {
+    r.append(el('b','',a.name),...inputs,b);
+    if (a.id === 'clock') inputs[1].placeholder = '秒';
+    if (a.id === 'build') {
+      const update = () => {
+        const k = inputs[0].value; inputs[1].value = S.bLv(k) || 1;
+      };
+      inputs[0].addEventListener('change',update); update();
+    }
+    pane.append(r);
+  } else {
+    let group = pane.lastElementChild;
+    if (!group?.classList.contains('dbg-strip') || a.id === 'god') {
+      group = el('div','dbg-strip'); pane.append(group);
+    }
+    group.append(b);
+  }
+}
+function saveRows(term) {
+  const t = el('textarea'); t.value = code; t.placeholder = '在这里粘贴存档'; t.spellcheck = false;
+  t.oninput = () => { code = t.value; };
+  const strip = el('div','dbg-strip');
+  const act = (name,fn) => {
+    if (!term || name.includes(term) || '存档'.includes(term)) strip.append(button(name,()=>attempt(fn)));
+  };
+  act('导出',() => {
+    t.value = code = files.export(); t.select(); tell('已导出 '+code.length+' 字');
+    globalThis.navigator?.clipboard?.writeText(code).then(()=>tell('已复制存档'),()=>tell('请手动复制存档'));
+  });
+  act('导入',() => { files.import(t.value); if (!G.dead) { syncPage(true); tell('已导入'); render(); } });
+  act('立即备份',() => { files.backup(true); tell('已备份当前进度'); render(); });
+  act('恢复备份',() => { files.restore(); if (!G.dead) { syncPage(true); tell('已恢复'); render(); } });
+  if (!strip.children.length) return;
+  pane.append(strip,t);
+  attempt(() => pane.append(el('p','',files.has() ? '已有调试备份' : '首次改动前自动备份')));
+}
+function showTable() {
+  if (!table) return;
+  table.textContent = '';
+  const line = (tag,cells,cls) => {
+    const tr = el('tr',cls); for (const q of cells) tr.append(el(tag,'',q));
+    table.append(tr);
+  };
+  line('th',['位置','鼠鼠','武器','弹药','状态','本夜','累计']);
+  const row = {};
+  for (const s of S.slots) {
+    row[s.row] = (row[s.row] || 0) + 1;
+    if (!s.G) continue;
+    const state = !s.r ? '空位' : S.phase === 'day' ? '白天' : s.pin > 0 ? '受压制' :
+      s.rl > 0 ? '装填 '+s.rl.toFixed(1) : s.on || S.t-(s.ls || 0)<1.5 ? '开火' : s.tid>=0 || s.tb || s.gc ? '瞄准' : '无目标';
+    line('td',[(ROWN[s.row] || '哨塔').slice(0,2)+row[s.row],s.r?.n || '空',s.G.name,
+      s.G.mag ? (s.mag|0)+'/'+s.G.mag : '',state,fmt(s.kills-(s.k0||0)),fmt(s.kills)],state === '无目标' ? 'w' : '');
+  }
+}
+function version() {
+  return [S.ruid,S.rats.length,S.guests.length,S.jobs.length,S.ups.length,S.night,S.wall,S.done.size,S.sqs.map(q=>q.st).join()].join('/');
+}
+function render(top = false) {
+  const term = query.trim().toLowerCase(), list = menuFor(S,G,Title), tabs = [...new Set(list.map(a=>a.tab)),'守军','存档'];
+  const y = top ? 0 : pane.scrollTop;
+  signature = version(); pane.textContent = bar.textContent = ''; table = null;
+  for (const t of tabs) bar.append(button(t,() => {
+    if (!query) scroll[tab] = pane.scrollTop;
+    tab = t; query = search.value = confirm = ''; tell(''); render(true); pane.scrollTop = scroll[t] || 0;
+  },!term && tab === t ? 'on' : ''));
+  let prev;
+  for (const a of list) {
+    const group = a.id.startsWith('speed') ? '倍速' : '';
+    const hit = (a.name+a.tab+a.button+group).toLowerCase().includes(term);
+    if (term ? !hit && !a.fields.some(f=>f.opts?.some(o=>o[1].toLowerCase().includes(term))) : tab !== a.tab) continue;
+    if (term && prev !== a.tab) { pane.append(el('h4','dbg-title',a.tab)); prev = a.tab; }
+    row(a,hit ? '' : term);
+  }
+  if (term ? '守军鼠鼠状态'.includes(term) : tab === '守军') { table = el('table','dt'); pane.append(table); showTable(); }
+  if (term || tab === '存档') saveRows(term);
+  if (!pane.children.length) pane.append(el('p','','没有匹配的功能'));
+  pane.scrollTop = y;
+}
+function stats() {
+  if (!box || pos.mini) return;
+  const p = S.plan;
+  info.textContent = ['第 '+S.night+' 夜',SEASON[S.season].n+'季'+WX[S.wxId].n,
+    ({night:'夜晚',day:'白天',lost:'失守',dawn:'天亮'})[S.phase]+' '+Math.floor(S.pt)+' / '+Math.floor(S.phase === 'day' ? S.dayLen : p.T)+' 秒',
+    '尸潮 '+Math.round(p.tH)+' 秒 '+fmt(p.H)+' 只','在场 '+S.alive+' / '+S.n,'墙 '+S.wall+' 级',
+    '×'+G.speed,Math.round(fps)+' 帧',(G.ms || 0).toFixed(1)+' 毫秒','贴图 '+fmt(G.sprites || 0)].join('　');
+}
 export const Debug = {
   get on() { return !!box; },
-  init(game, a) { G = game; S = game.sim; api = a; KEY = a.key; addEventListener('keydown', e => { if (e.key === 'F2') { e.preventDefault(); if (G.started) this.toggle(); } }); },
-  toggle() { if (box) { box.remove(); box = null; return; } box = el('div', 'dbg'); for (const t of ['keydown']) box.addEventListener(t, e => { if (/INPUT|TEXTAREA/.test(e.target.tagName)) e.stopPropagation(); }); document.body.append(box); this.draw(); },
-  draw() {
-    box.innerHTML = ''; tbl = info = null; const h = el('div', 'dh'); for (const k in TAB) h.append(btn(TAB[k], () => { tab = k; this.draw(); }, tab === k ? 'on' : '')); h.append(btn('×', () => this.toggle(), 'x')); box.append(h); const b = el('div', 'db'); box.append(b); this[tab](b); info = el('div', 'di'); box.append(info); this.info();
+  init(game,a) {
+    G = game; S = game.sim; key = a.key+'-debug-panel';
+    const temporary = new URLSearchParams(location.search).has('new');
+    // 读写本地存储也可能抛错。面板仍可打开，改档前报告错误。
+    files = saves(G,a,{getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)},temporary);
+    pos = {x:.98,y:.45,mini:false};
+    try {
+      const p = JSON.parse(localStorage.getItem(key));
+      if (Number.isFinite(p?.x) && Number.isFinite(p.y)) pos = {x:clamp(p.x),y:clamp(p.y),mini:!!p.mini};
+    } catch {}
+    addEventListener('resize',place);
+    addEventListener('keydown',e => {
+      if (e.key === 'F2' && G.started) { e.preventDefault(); if (!e.repeat) this.toggle(); }
+    },true);
   },
-  main(b) {
-    const inp = el('input'); inp.type = 'number'; inp.min = 1; inp.value = S.night; const inv = el('select'); inv.innerHTML = [...Object.keys(GUN), ...Object.keys(SUP)].map(g => `<option value="${g}">${nameOf(g)}</option>`).join(''); const sub = el('select'); sub.innerHTML = SUB.map((q, i) => `<option value="${q.n0}" ${i === S.siN ? 'selected' : ''}>${q.big}　${q.n}</option>`).join('');
-    b.append(row('材料', ...[100, 1000, 100000].map(v => btn('全部 +' + fmt(v), act(() => { for (const k in RES) S.res[k] += v; })))), row('阶段', sub, btn('跳转', act(() => night(+sub.value)))),
-      row('研究', btn('完成当前项目', act(() => { if (S.cur) { (S.pts ||= {})[S.cur] = 1e12; S.labStep(.1); } })), btn('全部武器', act(() => { for (const g in GUN) S.done.add(g); }))), row('武器', inv, btn('获得 1 件', act(() => S.itNew(inv.value, 2))), btn('获得 5 件', act(() => { for (let i = 0; i < 5; i++) S.itNew(inv.value, 2); }))),
-      row('鼠鼠', btn('+1 只', act(() => S.join(S.ratNew()))), btn('+10 只', act(() => { for (let i = 0; i < 10; i++) S.join(S.ratNew()); })), btn('等级 +1', act(() => { for (const r of S.rats) { r.lv = Math.min(10, (r.lv || 0) + 1); if (r.job) r.px[r.job] = Math.max(r.px[r.job] || 0, XPH[r.lv]); } for (const r of S.rats) S.regrade(r); })), btn('全部恢复', act(() => { for (const r of S.rats) { r.hurt = 0; r.en = 100; r.hp = 100; } S.sync(); }))),
-      row('营地', btn('完成当前建造', act(() => { for (const u of [...S.ups]) u.left = .01; S.upStep(1); })), btn('全部建造', act(() => { for (const k in BLD) made(k); S.lotXY = {}; S.settleCamp(); S.sync(); })), btn('小队立即返回', act(() => { for (const q of S.sqs) if (q.st === 'out') S.home(q); }))),
-      row('天气', ...Object.keys(WX).map(k => btn(WX[k].n, act(() => { S.wx.L[S.night] = k; S.wx.moon = k === 'blood' ? 0 : S.night; S.wxSet(); S.replan(); S.boltQ.length = 0; if (S.phase === 'night') S.wxNight(); Sky.set(S); })))), row('季节', ...SEASON.map((q, i) => btn(q.n, act(() => { let n = S.night; do n++; while ([2, 3, 0, 1][((n - 1) / SLEN | 0) % 4] !== i); night(n); Sky.set(S); }))), btn('积雪', act(() => { S.wx.snow = S.wx.snow > .3 ? 0 : .8; })), btn('落雷', act(() => { need(); S.strike(); }))),
-      row('城墙', btn('+1 级', act(() => { if (S.wall < WALLMAX) S.wall++; S.sync(); })), btn('满级', act(() => { S.wall = WALLMAX; S.sync(); }))), 
-      row('夜数', inp, btn('跳转', act(() => night(+inp.value || 1)))),
-      row('时间', btn('天黑', act(() => { if (S.phase === 'day') S.startNight(); })), btn('尸潮', act(() => { need(); S.pt = Math.max(S.pt, S.plan.tH - 9.5); })), btn('天亮', act(() => { need(); for (let i = S.n - 1; i >= 0; i--) S.del(i); S.queue.length = 0; S.pt = Math.max(S.pt, S.plan.T + S.plan.late - .1); }))),
-      row('倍速', ...[.25, .5, 1, 5, 10].map(v => { const q = btn('×' + v, () => { G.dbg = 1; G.speed = v; for (const o of q.parentNode.querySelectorAll('button')) o.classList.toggle('on', o === q); }, G.speed === v ? 'on' : ''); return q; })),
-      row('开关', ...[['god', '无敌'], ['freeCd', '技能无冷却'], ['mute1', '停止开火'], ['frz', '丧尸不动']].map(([k, t]) => { const q = btn(t, () => { bak(); S[k] = S[k] ? 0 : 1; if (k === 'freeCd') for (const c in S.cd) S.cd[c] = 0; q.classList.toggle('on', !!S[k]); }, S[k] ? 'on' : ''); return q; })));
+  toggle() {
+    if (box) { box.remove(); box = table = drag = null; confirm = ''; return; }
+    box = el('section','dbg');
+    for (const k of ['keydown','keyup','wheel','pointerdown','click','contextmenu']) box.addEventListener(k,e=>e.stopPropagation());
+    document.body.append(box); draw();
   },
-  spawn(b) {
-    const put = (ty, n) => act(() => { need(); for (let i = 0; i < n; i++) if (ty > 3) S.spawnElite(ty); else S.add(ty, S.spawnX + Math.random() * 260, (Math.random() * 10) | 0); });
-    b.append(row('普通', btn('100', put(0, 100)), btn('500', put(0, 500)), btn('2000', put(0, 2000))), row('种类', ...[1, 2, 3].map(t => btn({ 1: '疾行 ×20', 2: '巨汉 ×5', 3: '胀气 ×10' }[t], put(t, { 1: 20, 2: 5, 3: 10 }[t])))), row('高级', ...Object.keys(EL).map(t => btn(EL[t].name, put(+t, 1)))),
-      row('飞行', btn('尸鸦 ×8', act(() => { need(); S.flock({ c: 8, v: 0 }); })), btn('秃鹫', act(() => { need(); S.flock({ c: 0, v: 1 }); }))),
-      row('Boss', ...BOSS.map((B, k) => btn(B.name, act(() => { need(); if (S.boss) { const o = S.boss; if (o.bird) S.birds.splice(S.birds.indexOf(o.bird), 1); else { const i = S.el.find(j => S.id[j] === o.id); S.boss = null; if (i !== undefined) S.del(i); } S.boss = null; } S.bossQ = [{ k, t: 0, n: S.night, hp: 1 }]; S.spawnBoss(S.bossQ[0]); })))),
-      row('Boss 血量', btn('减到一半', act(() => this.bhp(.5))), btn('减到 1%', act(() => this.bhp(.01)))), row('清场', btn('清除全部丧尸', act(() => { const o = S.boss; S.boss = null; for (let i = S.n - 1; i >= 0; i--) S.del(i); S.birds.length = S.queue.length = S.hurl.length = 0; if (o) S.bossQ.shift(); S.gridN = 0; }))));
+  frame(dt) {
+    const t = performance.now(); if (last) fps += (1000/Math.max(1,t-last)-fps)*.06; last = t;
+    if (S.freeCd) clearSkills();
+    if (!box || pos.mini || (acc += dt) < .35) return;
+    acc = 0; stats(); showTable();
+    if (version() !== signature && !box.contains(document.activeElement) && !box.matches(':active')) render();
   },
-  bhp(u) { const b = S.boss; if (!b) return; if (b.bird) b.bird.hp = Math.min(b.bird.hp, b.mhp * u); else { const i = S.el.find(j => S.id[j] === b.id); if (i !== undefined) S.hp[i] = Math.min(S.hp[i], b.mhp * u); } },
-  rats(b) { tbl = el('table', 'dt'); b.append(tbl); this.table(); },
-  // 谁在干什么：好几秒不开火的标出来
-  table() {
-    const st = s => { const q = shot[s.i] ||= { b: s.kills, t: 0 }; if (!s.r) return '空位'; if (S.phase === 'day') return '白天'; if (s.pin > 0) return '被压制'; if (s.rl > 0) return `装填 ${s.rl.toFixed(1)} 秒`; return s.on ? '开火' : S.t - (s.ls || 0) < 1.5 ? '开火' : s.tid >= 0 || s.tb || s.gc ? '瞄准' : '无目标'; };
-    let h = '<tr><th>位置</th><th>鼠鼠</th><th>武器</th><th>弹药</th><th>状态</th><th>本夜</th><th>共</th></tr>', n = {}; for (const s of S.slots) { n[s.row] = (n[s.row] || 0) + 1; if (!s.g) continue; h += `<tr${s.r && S.phase === 'night' && !s.on && s.rl <= 0 ? ' class="w"' : ''}><td>${(ROWN[s.row] || '哨塔').slice(0, 2)}${n[s.row]}</td><td>${s.r ? s.r.n : '—'}</td><td>${s.G.name}</td><td>${s.G.mag ? `${s.mag | 0}/${s.G.mag}` : ''}</td><td>${st(s)}</td><td>${fmt(s.kills - (s.k0 || 0))}</td><td>${fmt(s.kills)}</td></tr>`; } tbl.innerHTML = h;
-  },
-  save(b) {
-    const t = el('textarea'); t.placeholder = '把存档内容粘贴到这里，再点“导入”'; t.spellcheck = false; const has = localStorage.getItem(KEY + '-debug'), msg = el('p', '', has ? '已有调试前的备份' : '还没有备份。第一次使用调试功能时会自动备份');
-    const put = s => { try { const d = JSON.parse(s); if (!d || !d.night) throw 0; api.load(s); } catch (e) { msg.textContent = '存档内容不正确'; } };
-    b.append(row('存档', btn('导出', () => { api.save(); const code = encode(localStorage.getItem(KEY) || ''); t.value = code; t.select(); navigator.clipboard?.writeText(t.value).then(() => { msg.textContent = '已复制到剪贴板，共 ' + code.length + ' 字'; }, () => { }); }), btn('导入', () => { try { put(decode(t.value)); } catch { msg.textContent = '存档内容不正确'; } })), t, row('备份', btn('立即备份', () => { api.save(); localStorage.setItem(KEY + '-debug', localStorage.getItem(KEY)); msg.textContent = '已备份当前进度'; }), btn('恢复备份', () => { const s = localStorage.getItem(KEY + '-debug'); if (!s) { msg.textContent = '还没有备份'; return; } localStorage.removeItem(KEY + '-debug'); put(s); })), msg);
-  },
-  info() { if (!info) return; const P = S.plan, a = [`${fps.toFixed(0)} 帧`, `每帧 ${(G.ms || 0).toFixed(1)} 毫秒`, `丧尸 ${S.alive} / ${S.n}`, `贴图 ${fmt(G.sprites || 0)}`, `第 ${S.night} 夜 ${S.phase === 'night' ? `${S.pt.toFixed(0)} / ${P.T.toFixed(0)} 秒，尸潮 ${P.tH.toFixed(0)} 秒` : ''}`, `尸潮数量 ${fmt(P.H)}`, `城墙 ${S.wall} 级`]; info.textContent = a.join('　'); },
-  frame(dt) { const t = performance.now(); if (last) fps += (1000 / Math.max(1, t - last) - fps) * .06; last = t; if (!box) return; if ((acc += dt) < .3) return; acc = 0; this.info(); if (tab === 'rats' && tbl) this.table(); },
 };
+function clearSkills() {
+  for (const k in S.cd) S.cd[k] = 0;
+  for (const r of [S.me,...S.rats]) r.ac = 0;
+}

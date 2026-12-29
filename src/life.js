@@ -99,6 +99,16 @@ export class Life {
     if (now || Math.hypot(x-f.x,y-f.y) < 4) { f.x = x; f.y = y; f.q = []; this.sit(f); }
     else f.q = route(f.x, f.y, x, y);
   }
+  // 营地里点到了谁（炊事班、小队里正走着的不算）
+  ratAt(x, y) {
+    let to = null, best = 1;
+    for (const f of this.L) {
+      if (f.role === '访客' || f.hide || !f.walk && f.act === 'in') continue;
+      const d = ((x - f.x) / 20) ** 2 + ((y - f.y - (f.up || 0) - 17) / 24) ** 2;
+      if (d < best) { best = d; to = f; }
+    }
+    return to;
+  }
   visitorAt(x,y) {
     let target, best = 1;
     for (const f of this.L) {
@@ -193,7 +203,8 @@ export class Life {
       let f=this.L.find(q=>q.id===r.id);
       if (!f) {
         f={id:r.id,r,role,sd:R(),dir:1,q:[],wk:0,act:'idle',up:0};
-        if (!first) [f.x,f.y]=toW(1590,330);
+        const on=this.yard.landed;
+        if (!first) [f.x,f.y]=on?.id===r.id ? on.at : toW(1590,330);
         this.next(f,r,first || role==='访客');
         if (first) f.t*=R();
         this.L.push(f);
@@ -222,7 +233,7 @@ export class Life {
   // 要画的：{ n 哪一格, x, y, up 抬多高, fl 朝左, c 毛色, k 多大, on 在哪处脚手架上 }。点点和奶油用他们自己的图
   list() {
     const o = []; for (const k of this.K) o.push({ n: k.run ? 'x.run' + (((k.wk % 1) * 8) | 0) : 'x.idle' + ((k.wk * 3 | 0) % 4), x: k.x, y: k.y, up: 0, fl: k.dir < 0, c: k.c, k: .66 });
-    for (const f of this.departing.length ? this.L.concat(this.departing) : this.L) { if (f.hide || !f.walk && f.act === 'in') continue; const w = f.r.core || 'x', fl = f.dir < 0; let n = f.walk ? (f.box ? 'x.lca' : f.uniform || w + '.walk') + (((f.wk % 1) * 8) | 0) : (FR[f.act] || FR.idle)(f.wk, f.sd); if (w !== 'x' && !f.walk) n = n.replace(/^x\.(nap|wash|look|idle|dine)/, w + '.$1'); if (w !== 'x' && fl) { const m = n.match(/^(\w+\.(?:walk|run|nap|idle))(\d)$/); if (m) n = m[1] + 'L' + m[2]; } o.push({ n, x: f.x, y: f.y, up: f.up || 0, fl, c: n.startsWith('x.') ? f.r.coat : -1, on: f.on || 0, id: f.id }); }
+    for (const f of this.departing.length ? this.L.concat(this.departing) : this.L) { if (f.hide || f.id === this.yard.inHand || !f.walk && f.act === 'in') continue; const w = f.r.core || 'x', fl = f.dir < 0; let n = f.walk ? (f.box ? 'x.lca' : f.uniform || w + '.walk') + (((f.wk % 1) * 8) | 0) : (FR[f.act] || FR.idle)(f.wk, f.sd); if (w !== 'x' && !f.walk) n = n.replace(/^x\.(nap|wash|look|idle|dine)/, w + '.$1'); if (w !== 'x' && fl) { const m = n.match(/^(\w+\.(?:walk|run|nap|idle))(\d)$/); if (m) n = m[1] + 'L' + m[2]; } o.push({ n, x: f.x, y: f.y, up: f.up || 0, fl, c: n.startsWith('x.') ? f.r.coat : -1, on: f.on || 0, id: f.id }); }
     return o;
   }
 }

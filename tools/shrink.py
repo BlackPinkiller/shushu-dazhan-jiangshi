@@ -40,7 +40,7 @@ def one(p):
     n = join([(k, N[k] if k in N and len(N[k]) < len(v) else v) for k, v in C])
     return str(p), len(b), n if len(n) < len(b) and all(fits(x, y) for x, y in zip(V, views(px(n), shade))) else b
 def main():
-    done = set(json.loads(LOG.read_text())) if LOG.exists() else set(); L = [p for d in ('art', 'art/scene', 'art/ui') for p in (R / d).glob('*.webp') if p.stem not in ('icons', 'food')]
+    done = set(json.loads(LOG.read_text())) if LOG.exists() else set(); L = [p for d in ('art', 'art/scene', 'art/ui') for p in (R / d).glob('*.webp') if p.stem not in ('icons', 'food', 'rig')]
     L = sorted((p for p in L if sha(p.read_bytes()) not in done), key=lambda p: -p.stat().st_size)
     if not L: return
     a = b = 0

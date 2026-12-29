@@ -19,7 +19,7 @@ export function gear(s, held, worn) {
   if (!worn) o.push([`hat${G.hat}h`, k === 'fire' || k === 'stick' || k === 'lob' || k === 'rg' || k === 'tube' ? -7 : 0, 0, 0]); return o;
 }
 // 塔顶的自己：跟墙头的鼠用同一套取帧，名字用 y 那套（tools/paint/me.py），白天坐着歇的用 x.bos1s
-export const ME_ = { t: 0, idle: 0, c: 0, frame(sim, dt) { const s = sim.my, G = s.G, day = sim.phase !== 'night'; this.t += dt; this.idle = s.fire || s.on ? 0 : this.idle + dt; if (s.rec > .9) this.c = 0; else this.c = Math.min(1, this.c + dt * Math.max(G.rpm, 20) / 60); const br = (this.t * .45 % 1 * 2) | 0; if (day && (this.t / 7 | 0) % 3 === 1) return [`x.bos1s${br}`, false, 0]; const q = Mate.prototype.frame.call({ i: -1, who: 'y', kin: () => 'y', act: 'post', dir: 1, wk: 0, t: this.t, idle: this.idle }, { phase: sim.phase, slots: { [-1]: { ...s, cyc: this.c, dz: 0, pin: 0, dir: 1, mv: 0 } } }); return q; } };
+export const ME_ = { i: -1, act: 'post', t: 0, idle: 0, c: 0, frame(sim, dt) { const s = sim.my, G = s.G, day = sim.phase !== 'night'; this.t += dt; this.idle = s.fire || s.on ? 0 : this.idle + dt; if (s.rec > .9) this.c = 0; else this.c = Math.min(1, this.c + dt * Math.max(G.rpm, 20) / 60); const br = (this.t * .45 % 1 * 2) | 0; if (day && (this.t / 7 | 0) % 3 === 1) return [`x.bos1s${br}`, false, 0]; const q = Mate.prototype.frame.call({ i: -1, who: 'y', kin: () => 'y', act: 'post', dir: 1, wk: 0, t: this.t, idle: this.idle }, { phase: sim.phase, slots: { [-1]: { ...s, cyc: this.c, dz: 0, pin: 0, dir: 1, mv: 0 } } }); return q; } };
 // 拿着走的家伙是哪一种（端枪走路的图按这个分）；重武器留在墙上，空手走
 const CARRY = { smg: 's', shot: 's', pistol: 's', lmg: 'm', gren: 'g', rifle: 'r', snip: 'r' };
 export class Mate {
@@ -54,6 +54,9 @@ export class Mate {
   swap(s, wait) { if (s.row === 'tower' || this.dy < 0 || this.act === 'gone' ) { this.old = 0; return; } const rest = this.q; this.q = []; this.old = 1; this.q.push({ do: 'idle', t: wait }, { sp: rr(82, 104) }); this.go(...LADDER, { climb: -1 }); this.q.push({ do: 'gone', t: .5, seat: 1 }, { climb: 1 }, { sp: rr(82, 104) }); this.go(...this.post(s)); this.q.push(...rest); }
   // 刚打开游戏，还没动的时候
   seat(s) { const r = this.rat(s); if (r) { this.coat = r.coat; this.actorId = r.id; } }
+  // 拎上来放下的：落在哪儿就从哪儿走到位。原来那个位置上的直接撤掉，不再走梯子
+  land(s, p) { this.old = this.cy = 0; this.seat(s); this.who = this.kin(s); this.q.length = 0; this.joy = this.dy = this.h = 0; [this.x, this.z] = this.post(s); if (s.row === 'tower') this.h = s.y; this.q.push({ do: 'idle', t: .5 }, { do: 'post', t: 1e9 }); }
+  vanish() { this.q.length = 0; this.q.push({ do: 'gone', t: 1e9 }); this.act = 'gone'; this.actorId = 0; }
   // 从墙外翻上来的（开局的点点）：站稳了先洗把脸，再到自己的位置上
   vault(s, z) { this.old = 0; this.seat(s); this.who = this.kin(s); this.q.length = 0; this.joy = this.dy = this.h = 0; this.x = -12; this.z = z; this.q.push({ sp: 104 }); this.go(...this.post(s)); this.q.push({ do: 'wash', t: 2.1 }, { do: 'post', t: 1e9 }); }
   // 装填手直接过来顶上：从炮边上走到枪后头。w：原来那只受了伤，自己跑下去（借装填手那个位置画）

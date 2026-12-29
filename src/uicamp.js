@@ -2,12 +2,12 @@ import { Road } from './road.js';
 import { bindWorker, allWorkers } from './uistaff.js';
 import { buildingName, modLink, improvements, visitorCard, visitors, visitorKey, arrivals } from './uifacilities.js';
 // 营地页：镜头挪到后院，直接在实景上点房子、点地；上面的目标、天色条、路牌跟城墙那边是同一套（uihud.js 的 Hud.top）；架子上拖一样下来摆到空地上，选谁去盖；工地随时点开换工人
-import { moraleOverview, $, $$, el, S, G, K, SZ, im, ME, face, page, PG, cur, pop, toast, hintAt, hintOff, pt, scr, clamp, num, tim, eatTx, row, costs, resBar, menuOn, lackOf, lackTx, PIC, rewardText, have, crewBox, put, bdAt, bdOff, bdOn, lvOf, go, refresh, hooks, shakeE, VW, VH, SW } from './uikit.js';
+import { moraleOverview, $, $$, el, S, G, K, SZ, im, ME, face, page, PG, cur, pop, toast, hintAt, hintOff, pt, scr, clamp, num, tim, eatTx, row, costs, resBar, menuOn, lackOf, lackTx, PIC, rewardText, have, crewBox, put, bdAt, bdOff, bdOn, lvOf, can1, R, go, refresh, hooks, shakeE, VW, VH, SW } from './uikit.js';
 import { GRADE, GRADES, dietGrade, TASTE, DISH, STAPLES, DRY_YIELD, dishName, dishPoints } from './meals.js';
 import { workLabel, freeByMoving, blocksAnother } from './placement.js';
-import { BLD, ZK, KIN, CROP, FORD, OPEN, baseOf, mixOf, ingN } from './site.js'; import { SEAT, moraleNeed } from './rats.js'; import { at, plotAt, toW, PLOTS, PXU, KIT, COOP, inR, CLEAR, spotRadius } from './lot.js'; import { Hud } from './uihud.js'; import { snd } from './audio.js'; import { SUB } from './stage.js';
+import { BLD, ZK, KIN, CROP, FORD, OPEN, baseOf, mixOf, ingN } from './site.js'; import { SEAT, moraleNeed } from './rats.js'; import { at, plotAt, toW, PLOTS, CAMV, PXU, KIT, COOP, inR, CLEAR, spotRadius } from './lot.js'; import { Hud, holdRat } from './uihud.js'; import { dragRat } from './jobdrag.js'; import { snd } from './audio.js'; import { SUB } from './stage.js';
 export const initCamp = () => {
-  const P = page('camp', `<div class="shade t"></div><svg class="ovl" viewBox="0 0 1600 900"></svg><div class="tms"></div><button class="visitorPin" hidden></button>${Hud.top()}<button class="stake" hidden aria-label="开拓空地" data-t="txt:开拓空地">${im('i_clear')}</button><div class="rs"></div><button class="lnk cancelLot" hidden>取消</button><button class="tg">${im('i_hammer')}<b>建造</b></button><div class="shelf" inert><button class="lnk cl">收起</button><button class="shift prev" aria-label="上一组建筑"></button><div class="its"></div><button class="shift next" aria-label="下一组建筑"></button></div>`, 1), shelfE = $('.shelf', P.e), ovl = $('.ovl', P.e), tms = $('.tms', P.e);
+  const P = page('camp', `<div class="shade t"></div><svg class="ovl"></svg><div class="tms"></div><button class="visitorPin" hidden></button>${Hud.top()}<button class="stake" hidden aria-label="开拓空地" data-t="txt:开拓空地">${im('i_clear')}</button><div class="rs"></div><button class="lnk cancelLot" hidden>取消</button><button class="tg">${im('i_hammer')}<b>建造</b></button><div class="shelf" inert><button class="lnk cl">收起</button><button class="shift prev" aria-label="上一组建筑"></button><div class="its"></div><button class="shift next" aria-label="下一组建筑"></button></div>`, 1), shelfE = $('.shelf', P.e), ovl = $('.ovl', P.e), tms = $('.tms', P.e);
   const JOBOF = { shop: '工坊', lab: '研究所', med: '医务室', board: '训练场', saw: '林地' }, imOf = (k, l) => BLD[k].im[Math.max(0, l - 1)], nmOf = k => k === 'land' ? '开拓空地' : k === 'wall' ? '城墙' : BLD[k].n;
   P.nm = nmOf; let up = false, drag = null, pv = null, hot = null, hk = '', ht, sig = '', open_ = null, skip = 0, slow = 0;
   /* ---------- 画面坐标 ---------- */
@@ -34,7 +34,19 @@ export const initCamp = () => {
     return front ? { t: 'b', k: front } : null;
   };
   /* ---------- 小窗 ---------- */
-  const near = (r, w) => { const q = box(...r); bdAt(q.x + q.w / 2 > 800 ? q.x - w / 2 - 26 : q.x + q.w + w / 2 + 26, q.y - 40); };
+  const near = (r, w) => bdAt(() => {
+    const q = box(...r);
+    return [q.x + q.w / 2 > VW / 2 ? q.x - w / 2 - 26 : q.x + q.w + w / 2 + 26, q.y - 40];
+  });
+  const beside = (point, dx, dy) => bdAt(() => {
+    const [x, y] = point();
+    return [x + (x < VW / 2 ? dx : -dx), y - dy];
+  });
+  const landBoard = () => {
+    // 保留原来在西侧开拓标牌旁的位置，随视口和镜头一起移动。
+    const point = toW(P.pan + 485, 240);
+    bdAt(() => scr(...point));
+  };
   const lvs = (k, lv) => k === 'farm' ? `<div class="lv fm">${OPEN.slice(1).map((n, i) => `<div class="${i > lv ? 'f' : ''} ${i === lv - 1 ? 'c' : ''}" data-t="txt:${i + 1} 级|地块：${n}"><span style="--n:${Math.min(4, Math.ceil(n / 2))}">${'<i></i>'.repeat(n)}</span></div>`).join('')}</div>` : `<div class="lv">${BLD[k].im.map((m, i) => `<div class="${i > lv ? 'f' : ''} ${i === lv - 1 ? 'c' : ''}" data-t="txt:${i + 1} 级　${BLD[k].L[i]}|${BLD[k].d[i]}">${im(m)}</div>`).join('')}</div>`;
   const hand_ = (job, site) => {
     const L = site ? S.siteStaff(job, site) : S.staff(job), cap = site ? S.siteCap(site) : S.seatCap(job), key = SEAT[job][1];
@@ -70,7 +82,7 @@ export const initCamp = () => {
     return `<p class="r" data-t="txt:营地里 3 级以下的鼠鼠每夜获得${s.job}经验"><span>讲故事</span><b>${s.rat.n}　${s.job}</b></p>`;
   };
   const info = k => {
-    const b = BLD[k], lv = S.bLv(k), u = S.upOf(k), N = b.L.length, n = S.nextOf(k), bs = baseOf(k), job = JOBOF[bs] || (k === 'farm' ? '菜地' : ''), w = n ? S.upWhy(k) : '', one = JOBOF[bs] && S.kin(bs).length > 1 ? k : '', re = () => info(k), r = k === 'farm' ? null : rectOf(k); open_ = re; if (u) return site(k); if (r) near(r, 448); else { const g = G.yard.sign(), q = scr(...(g || at(...PLOTS[1]))); bdAt(q[0] < 800 ? q[0] + 330 : q[0] - 330, q[1] - 180); }
+    const b = BLD[k], lv = S.bLv(k), u = S.upOf(k), N = b.L.length, n = S.nextOf(k), bs = baseOf(k), job = JOBOF[bs] || (k === 'farm' ? '菜地' : ''), w = n ? S.upWhy(k) : '', one = JOBOF[bs] && S.kin(bs).length > 1 ? k : '', re = () => info(k), r = k === 'farm' ? null : rectOf(k); open_ = re; if (u) return site(k); if (r) near(r, 448); else beside(() => scr(...(G.yard.sign() || at(...PLOTS[1]))), 330, 180);
     const effects = b.fix || !lv ? [] : S.neighbors(k,S.spotOf(k)).map(([others,fx])=>row(others.map(buildingName).join('、'),fx));
     if (bs === 'fire' && lv) {
       const story = storyRow();
@@ -87,7 +99,7 @@ export const initCamp = () => {
   };
   const start = (k, i, L) => { const w = S.build(k, i, L); if (w) { toast(w); return false; } snd.build?.(); pv = null; bdOff(); refresh(); return true; };
   // 正在盖的：换工人、加人、撤人
-  const site = k => { const u = S.upOf(k); if (!u) return; open_ = () => site(k); if (k === 'land') bdAt(485, 240); else if (k === 'wall') bdAt(1100, 180); else if (k === 'farm') { const q = scr(...at(...PLOTS[G.yard.workPlots()[0]])); bdAt(q[0] < 800 ? q[0] + 340 : q[0] - 340, q[1] - 160); } else near(rectOf(k), 470); crewBox(put, { title: nmOf(k), sub: k === 'land' ? '开拓中' : u.mod ? S.modName(u.mod) : u.lv > 1 ? `升级到 ${u.lv} 级` : '建造中', u, done: bdOff }); };
+  const site = k => { const u = S.upOf(k); if (!u) return; open_ = () => site(k); if (k === 'land') landBoard(); else if (k === 'wall') bdAt(() => [VW - 500, 180]); else if (k === 'farm') { const p = PLOTS[G.yard.workPlots()[0]]; beside(() => scr(...at(...p)), 340, 160); } else near(rectOf(k), 470); crewBox(put, { title: nmOf(k), sub: k === 'land' ? '开拓中' : u.mod ? S.modName(u.mod) : u.lv > 1 ? `升级到 ${u.lv} 级` : '建造中', u, done: bdOff }); };
   P.site = site; P.info = info; P.at = k => { if (k === 'cook') { const q = box(...KIT); return [q.x + q.w / 2, q.y + q.h * .62]; } const r = k === 'farm' ? null : rectOf(k); if (r) return scr((r[0] + r[2]) / 2, r[3]); const g = G.yard.sign(); return g ? scr(g[0], g[1] + 52) : scr(...at(...PLOTS[1])); };
   // 从目标点过来：没盖的拉出建造架，盖了的、正在盖的打开它那扇小窗
   const visit = k => {
@@ -102,7 +114,7 @@ export const initCamp = () => {
       if (job) { P.focus(job.k); return site(job.k); }
       return S.bLv('radio') ? improvements('radio', () => info('radio')) : P.want('radio');
     }
-    if (k === 'cook') { /* 镜头停稳了再开，不然卡片落不到伙房边上 */ const w = (q, n) => { const x = box(...KIT).x; if (Math.abs(x - q) < 1 || n > 60) kitchen(); else setTimeout(() => cur === 'camp' && w(x, n + 1), 60); }; return w(1e9, 0); } if (S.upOf(k)) return site(k); if (S.bLv(k) || BLD[k].fix) return info(k); P.shelf(true); const b = $(`.its [data-k="${k}"]`, P.e); if (b) b.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(1.7)' }, { filter: 'brightness(1)' }], { duration: 700, delay: 250, iterations: 2 }); };
+    if (k === 'cook') { /* 镜头停稳了再开，不然卡片落不到伙房边上 */ const w = (q, n) => { const x = box(...KIT).x; if (Math.abs(x - q) < 1 || n > 60) kitchen(); else setTimeout(() => cur === 'camp' && w(x, n + 1), 60); }; return w(1e9, 0); } if (S.upOf(k)) return site(k); if (S.bLv(k) || BLD[k].fix) return info(k); P.shelf(true); const b = $(`.its [data-k="${k}"]`, P.e); if (b) { list.scrollLeft = clamp(list.scrollLeft, b.offsetLeft + b.offsetWidth - list.clientWidth, b.offsetLeft); arrows(); b.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(1.7)' }, { filter: 'brightness(1)' }], { duration: 700, delay: 250, iterations: 2 }); } };
   const mode = key => {
     const auto = !!S.auto[key], farm = key === 'plant', name = farm ? '种植' : '做菜';
     const tips = farm ? '自动按季节、库存和伙食需求选种|手动在收获后续种指定作物' : '自动优先补足分餐所需的菜|手动可指定 ' + S.menuSize + ' 道菜，缺料时等待';
@@ -114,9 +126,12 @@ export const initCamp = () => {
     if (b) b.onclick = () => { S.setPlantAuto(+b.dataset.mode); hintOff(); snd.click?.(); re(); };
   };
   const cols = n => n < 6 ? n : Math.ceil(n / 2);
-  const crops = i => { const p = S.plots[i], left = c => { const q = Math.max(1, Math.ceil((c === p.c ? 1 - p.g : 1) * CROP[c].t / Math.max(.05, S.growSpd(c)))); return q; }; open_ = () => crops(i); const q = PLOTS[i], a = scr(...at(q[0] - 50, q[1])), b = scr(...at(q[0] + 50, q[1])); const n = S.nextOf('farm');
+  const crops = i => { const p = S.plots[i], left = c => { const q = Math.max(1, Math.ceil((c === p.c ? 1 - p.g : 1) * CROP[c].t / Math.max(.05, S.growSpd(c)))); return q; }; open_ = () => crops(i); const q = PLOTS[i]; const n = S.nextOf('farm');
     const columns = cols(S.seeds.length), w = Math.max(466, 68 + 120 * columns);
-    bdAt(b[0] + w > 1580 ? a[0] - w / 2 : b[0] + w / 2, a[1] - 190);
+    bdAt(() => {
+      const a = scr(...at(q[0] - 50, q[1])), b = scr(...at(q[0] + 50, q[1]));
+      return [b[0] + w > VW - 20 ? a[0] - w / 2 : b[0] + w / 2, a[1] - 190];
+    });
     const bd = put(w, `<h3>${p.c ? CROP[p.c].n : '空地'}<small>${p.c ? `约 <span class="n">${left(p.c)}</span> 夜后成熟` : ''}</small>${mode('plant')}</h3>
       <div class="sd plots-pick" data-plot="${i}" data-crop="${p.c}" style="--n:${columns}">${S.seeds.map(c => { const f = S.fitOf(c); return `<button data-c="${c}" class="${p.c === c ? 'on' : ''} ${f ? '' : 'lk'}" data-t="txt:${CROP[c].n}|成熟：约 ${left(c)} 夜|产量：+${Math.round(S.yieldOf(c))}|库存：${Math.floor(S.larder[c] || 0)} / ${num(S.larCap)}|菜肴：${CROP[c].dish}|${CROP[c].d}${f > 1 ? '|当季：产量 +40%' : f ? '' : '|本季无法种植'}">${im('f_' + c)}<b>${CROP[c].n}</b><small>${f ? `<span class="n">${left(c)}</span> 夜${f > 1 ? '<em>当季</em>' : ''}` : '非当季'}</small></button>`; }).join('')}</div>
       <div class="plant-actions">${p.c ? `<div class="growth"><span>生长</span><i class="tape" style="--p:${p.g * 100}%"></i><b class="n">${Math.floor(p.g * 100)}%</b></div>` : ''}
@@ -196,7 +211,7 @@ export const initCamp = () => {
   let shownMeal = '';
   const kitchen = () => {
     open_ = kitchen; shownMeal = kitchenKey();
-    const q = box(...KIT); bdAt(q.x + q.w / 2, q.y + q.h + 12);
+    bdAt(() => { const q = box(...KIT); return [q.x + q.w / 2, q.y + q.h + 12]; });
     const has = c => S.larder[c] || 0;
     const seeds = S.seeds, stock = c => c === 'dry' ? S.res.food : S.dishes[c] || 0;
     const shelves = GRADES.map(() => []);
@@ -373,7 +388,7 @@ export const initCamp = () => {
     const stage = S.landLevel, next = CLEAR[stage];
     if (drag || up || bdOn() || !next || S.upOf('land')) return;
     if (S.ups.length >= 3) return toast('最多同时建造 3 处');
-    bdAt(485,240);
+    landBoard();
     crewBox(put, {title:'开拓空地',sub:'',co:next.c,lv:stage+1,sec:next.w,btn:'开始开拓',go:ids=>{
       if (!S.clearLand(stage,ids)) return toast('无法开拓');
       bdOff(); snd.build?.(); refresh(); G.save?.();
@@ -390,16 +405,20 @@ export const initCamp = () => {
     const hint = freeByMoving(S,k);
     toast(hint ? '挪开'+buildingName(hint.k)+'可放下'+BLD[k].n : '没有放得下的空地');
   };
+  // 地块坐标以原营地左缘为零。宽屏往左多看的部分受镜头西界限制（main.view）。
+  const westInset = () => Math.min((VW - 1600) / 2, (CAMV.left + 2246) * PXU);
+  const screenX = p => p.x - target + westInset();
+  const centerPan = p => p.x + westInset() - VW / 2;
   P.focus = k => {
     const p = k === 'land' ? S.clearingPoint : S.spotOf(k);
-    const to = !p ? 0 : p.x-target < 180 || p.x-target > 1420 ? p.x-800 : target;
+    const to = !p ? 0 : screenX(p) < 180 || screenX(p) > VW - 180 ? centerPan(p) : target;
     pan(to,true);
   };
   const ask = (d) => {
-    const {k,p,g} = d, n = S.nextOf(k), q = previewAt(p);
+    const {k,p,g} = d, n = S.nextOf(k);
     pv = {k,p,g};
     g.className = 'gh pv';
-    bdAt(q[0] > 800 ? q[0]-440 : q[0]+440,q[1]-230);
+    beside(() => previewAt(p), 440, 230);
     open_ = null;
     crewBox(put,{title:BLD[k].n,sub:'建造',co:n.c,sec:n.t,lv:1,go:L=>{
       if (pv?.g !== g) return;
@@ -434,6 +453,7 @@ export const initCamp = () => {
     const e = d.pointer;
     if (!e) return;
     d.lastPan = P.pan;
+    d.lastView = G.cam.u; d.lastBottom = G.cam.bottom; d.lastLeft = G.cam.left;
     d.lastPlan = S.lotPlan(d.k);
     const p = d.p = S.aimLot(d.k,...W(e));
     const [x,y] = p ? previewAt(p) : pt(e);
@@ -444,7 +464,7 @@ export const initCamp = () => {
       const text = effects.map(([others,fx]) => others.map(buildingName).join('、') + '　' + fx).join('\n');
       if (text !== d.note.textContent) d.note.textContent = text;
       d.note.style.left = clamp(x,188,VW-188)+'px';
-      d.note.style.top = Math.min(VH-84,y+58)+'px';
+      d.note.style.top = clamp(y + 58, 8, VH - 8 - d.note.offsetHeight)+'px';
     }
     d.g.classList.toggle('invalid',!p);
     setG(d.g,d.k,d.lv,x,y);
@@ -492,23 +512,27 @@ export const initCamp = () => {
     if (first?.type === 'pointermove') {
       d.pressed = first.pointerId;
       move(first);
-    } else if (!rings.some(p => p.x-target >= 110 && p.x-target <= 1490)) {
-      pan(rings[0].x-800);
+    } else if (!rings.some(p => screenX(p) >= 110 && screenX(p) <= VW - 110)) {
+      pan(centerPan(rings[0]));
     }
   };
   /* ---------- 鼠标 ---------- */
   const tapAt = q => { clearTimeout(ht); if (!q) return; hintOff(); if (q.t === 'guest') {
     const f = G.yard.life.L.find(f => f.id === q.i);
     if (!f || !S.visitor(q.i)) return;
-    const [x,y] = scr(f.x,f.y);
-    bdAt(x > 800 ? x - 300 : x + 300, y - 190);
+    beside(() => scr(f.x, f.y), 300, 190);
+
     visitorCard(q.i, () => visit('fire'));
   } else if (q.t === 'b') { S.upOf(q.k) ? site(q.k) : info(q.k); } else if (q.t === 'p') crops(q.i); else if (q.t === 'k') kitchen(); };
   G.canvas.addEventListener('pointerdown', e => {
     if (cur !== 'camp' || drag || !e.isPrimary || bdOn() || menuOn() || performance.now()-skip<80) return;
-    const q = hit(...W(e));
+    const q = hit(...W(e)), f = !e.button && !up && G.yard.life.ratAt(...W(e)), me = f && can1(R(f.id));
     if (up) shelf(false);
     P.dn = e.button ? null : q;
+    // 按在鼠鼠身上：鼠标拖动、手指按住就拎起来；没动就松手，照旧算点后面的房子
+    clearTimeout(P.ht);
+    if (me && e.pointerType !== 'touch') { Road.moved = false; return holdRat(f.id, e, () => { P.dn = null; return [f.x, f.y]; }, () => {}); }
+    if (me) P.ht = setTimeout(() => { if (!Road.still()) return; Road.drop(); P.dn = null; dragRat(f.id, e, () => {}, { from: [f.x, f.y] }); }, 280);
     Road.grab(e, {pan:P.pan, move:x=>pan(x,true)});
   });
   G.canvas.addEventListener('click', () => {
@@ -529,6 +553,7 @@ export const initCamp = () => {
   const badge = $('.visitorPin', P.e);
   badge.onclick = () => visit('fire');
   let lastVisitors = '';
+  P.sized = () => { arrows(); if (drag) drag.lastPan = null; };
   P.tick = dt => {
     if (S.campWest !== previousWest) {
       if (target <= previousWest + 145 && !drag && !up && !bdOn()) pan(S.campWest);
@@ -545,7 +570,7 @@ export const initCamp = () => {
       const [x,y]=previewAt(S.clearingPoint);
       stake.style.left=x+'px'; stake.style.top=y+'px';
     }
-    if (drag?.pointer && (P.pan !== target || drag.lastPan !== P.pan || drag.lastPlan !== S.lotPlan(drag.k))) point(drag);
+    if (drag?.pointer && (P.pan !== target || drag.lastPan !== P.pan || drag.lastView !== G.cam.u || drag.lastBottom !== G.cam.bottom || drag.lastLeft !== G.cam.left || drag.lastPlan !== S.lotPlan(drag.k))) point(drag);
     const keyGuests = JSON.stringify(S.spotOf('fire')) + ':' + visitorKey();
     if (keyGuests !== lastVisitors) {
       lastVisitors = keyGuests;
@@ -556,12 +581,14 @@ export const initCamp = () => {
     if (showGuests) {
       const [x,y] = P.at('fire');
       badge.hidden = x < 0 || x > VW;
-      badge.style.left = clamp(x,65,VW-65) + 'px';
-      badge.style.top = Math.max(y,x<410 ? 258 : 185) + 'px';
+
+      badge.style.top = clamp(y, x < 410 ? 258 : 185, VH - 10) + 'px';
       if (badge.dataset.list !== visitorKey()) {
         badge.dataset.list = visitorKey();
         badge.innerHTML = '<b>' + S.guests.length + ' 名访客</b>';
       }
+      const inset = Math.max(65, badge.offsetWidth / 2 + 6);
+      badge.style.left = clamp(x, inset, VW - inset) + 'px';
     }
     if (pv && !bdOn()) { const p = pv; pv = null; p.g.remove(); if (cur === 'camp') shelf(true); } G.yard.hot = hot && hot.t === 'b' && !drag ? hot.k : '';
     if ((slow -= dt) <= 0) {

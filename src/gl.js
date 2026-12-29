@@ -1,4 +1,5 @@
 // 画面底层：一种带实例的贴图片 + 三张中间图（场景颜色、灯光、自己发光的），最后合到一起
+import { gameRigDraw } from './rigdraw.js';
 import { COATS, COAT_DATA } from './coats.js'; import { TW, TH, TX0, TSX } from './weather.js';
 const VS = `#version 300 es
 layout(location=0) in vec2 q; layout(location=1) in vec4 a; layout(location=2) in vec4 uv; layout(location=3) in vec4 col; layout(location=4) in vec4 m;
@@ -110,8 +111,15 @@ export function makeGL(canvas) {
   let F = null;
   const size = (w, h) => { if (F && F.w === w && F.h === h) return; if (F) for (const k of ['sc', 'li', 'em', 'b1', 'b2', 'sh', 'sh2']) { gl.deleteTexture(F[k].t); F[k].t2 && gl.deleteTexture(F[k].t2); gl.deleteFramebuffer(F[k].f); } canvas.width = w; canvas.height = h; const q = (d) => [Math.max(1, Math.round(w / d)), Math.max(1, Math.round(h / d))]; F = { w, h, sc: two(fbo(w, h), w, h), li: two(fbo(...q(4), true), ...q(4), true), em: fbo(w, h, true), b1: fbo(...q(5), true), b2: fbo(...q(5), true), sh: fbo(...q(2)), sh2: fbo(...q(2)) }; };
   // 一批：同一张贴图的一串片子。画的先记下来（ops），一帧攒齐了才一次搬给显卡、挨个画（run）：一批搬一次的话丧尸多的时候光搬就要好几毫秒
-  let n = 0, n0 = 0, ib = 0; const ops = [], run = () => { ib = (ib + 1) % 3; gl.bindBuffer(gl.ARRAY_BUFFER, insts[ib]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, n * STR); for (const f of ops) f(); ops.length = n = n0 = 0; };
+  let n = 0, n0 = 0, ib = 0; const ops = [], run = () => { R.rig?.upload(); ib = (ib + 1) % 3; gl.bindBuffer(gl.ARRAY_BUFFER, insts[ib]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, n * STR); for (const f of ops) f(); ops.length = n = n0 = 0; };
   const R = { gl, tex, pages, sub, size, fbo, get F() { return F; }, n: 0 };
+  R.loadRig = (atlas, im, scale) => {
+    const t = tex(im, { scale, raw: true });
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, scale < 1 ? 1 : 2);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    R.rig = gameRigDraw(gl, prog, ops, atlas, t);
+  };
   R.spr = (r, x, y, w, h, rot = 0, cr = 1, cg = 1, cb = 1, a = 1, fog = 0, flip = false, skew = 0, dir = 0) => { if (n >= CAP) return; const o = n++ * STR; data[o] = x; data[o + 1] = y; data[o + 2] = w; data[o + 3] = h; data[o + 4] = flip ? r[2] : r[0]; data[o + 5] = r[1]; data[o + 6] = flip ? r[0] : r[2]; data[o + 7] = r[3]; data[o + 8] = cr; data[o + 9] = cg; data[o + 10] = cb; data[o + 11] = a; data[o + 12] = rot; data[o + 13] = fog; data[o + 14] = skew; data[o + 15] = dir; };
   // 一串拼好的片子（horde.js 的 parts 算的）：整串挪到 x、y，转 ro（c、s 是它的余弦正弦），放大 k 倍，乘上颜色
   R.many = (q, m, x, y, c, s, k, cr, cg, cb, a, fog, ro = 0) => { if (n + m > CAP) return; let o = n * STR; n += m; for (let j = 0, e = m * 12; j < e; j += 12, o += STR) { const u = q[j + 4] * k, v = q[j + 5] * k; data[o] = x + c * u - s * v; data[o + 1] = y + s * u + c * v; data[o + 2] = q[j + 6] * k; data[o + 3] = q[j + 7] * k; data[o + 4] = q[j]; data[o + 5] = q[j + 1]; data[o + 6] = q[j + 2]; data[o + 7] = q[j + 3]; data[o + 8] = q[j + 9] * cr; data[o + 9] = q[j + 10] * cg; data[o + 10] = q[j + 11] * cb; data[o + 11] = a; data[o + 12] = q[j + 8] + ro; data[o + 13] = fog; data[o + 14] = 0; data[o + 15] = 0; } };
@@ -122,7 +130,7 @@ export function makeGL(canvas) {
   const aim = (which, clear) => { const f = typeof which === 'string' ? F[which] : which; gl.bindFramebuffer(gl.FRAMEBUFFER, f.f); gl.viewport(0, 0, f.w, f.h); if (clear) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); } gl.enable(gl.BLEND); if (which === 'sc' || which === f) gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); else gl.blendFunc(gl.ONE, gl.ONE); };
   let now = ''; R.drop = () => { ops.length = n = n0 = 0; }; R.begin = (which, clear = true) => { now = which; ops.push(() => aim(which, clear)); }; R.add = on => ops.push(() => gl.blendFunc(gl.ONE, on ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA));        // add：叠亮还是盖上去
   const draw = (cur, at, m, t, cam, fogc, nt, cut) => { gl.useProgram(P.p); const co = cur === 'sc' && !nt ? CO.get(t) : null; if (co) { nt = co[0]; gl.uniform1f(P.u.wv, co[1]); gl.uniform3fv(P.u['K[0]'], COAT_DATA); } gl.uniform1f(P.u.mode, cur === 'sh' ? 4 : SHD.has(t) ? 5 : cur === 'li' ? 2 : co ? 3 : nt ? 1 : 0); gl.uniform1f(P.u.cut, cut); gl.uniform1i(P.u.tn, 1); { const m = cur === 'sc' ? MK.get(t) : null; gl.uniform3f(P.u.wm, m ? 1 : 0, m && m[1] ? 1 : 0, m ? m[2] : 1); gl.uniform1i(P.u.tm, 2); gl.uniform1i(P.u.td, 3); if (m) { gl.uniform4f(P.u.sea, ...R.wea.sea); gl.uniform4f(P.u.wea, ...R.wea.w); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, m[0]); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, td); } } if (nt) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, nt); } gl.uniform4f(P.u.cam, ...cam); gl.uniform3f(P.u.fogc, ...fogc); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(P.u.t, 0); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, insts[ib]); for (let i = 0; i < 4; i++) gl.vertexAttribPointer(i + 1, 4, gl.FLOAT, false, STR * 4, at * STR * 4 + i * 16); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, m); };
-  R.flush = (t, cam, fogc, nt = null, cut = 0) => { const m = n - n0, at = n0, c = now; if (!m) return; n0 = n; R.n += m; ops.push(() => draw(c, at, m, t, cam, fogc, nt, cut)); };
+  R.flush = (t, cam, fogc, nt = null, cut = 0) => { if (t && t === R.rig) return t.flush(); const m = n - n0, at = n0, c = now; if (!m) return; n0 = n; R.n += m; ops.push(() => draw(c, at, m, t, cam, fogc, nt, cut)); };
   // 投影：draw 里把轮廓都画进影子图（叠着的取最浓的，不会越叠越黑），化开一点，盖回场景上。k [照亮处多浓, 暗处多浓, 墙头高（0 是地上）]，lt 两盏灯各 [x, y, 半径, 夜里几成]
   R.cast = (cam, k, lt, draw) => {
     R.begin('sh'); ops.push(() => gl.blendEquation(gl.MAX)); draw(); now = 'sc'; ops.push(() => {

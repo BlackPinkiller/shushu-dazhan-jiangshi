@@ -10,9 +10,20 @@ export const Road = {
   max: 1, maxY: 0, home: 0,
   wallOffset(u, vw, left) { return clamp(.39 * vw + left, 0, Math.min(2 * 100 * WHEEL * u, left + 1000)); },
   init(game, wheelScene, switchScene) {
-    G = game; S = game.sim; bar = document.querySelector('#road'); const c = bar.querySelector('canvas'), d = Math.min(2, devicePixelRatio || 1); c.width = W * d; c.height = H * d; g = c.getContext('2d'); g.scale(d, d);
+    G = game; S = game.sim; bar = document.querySelector('#road'); const c = bar.querySelector('canvas');
+    g = c.getContext('2d');
+    const sizeBar = () => {
+      const r = bar.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1);
+      if (!r.width || !r.height) return;
+      const w = Math.round(r.width * d), h = Math.round(r.height * d);
+      if (c.width === w && c.height === h) return;
+      c.width = w; c.height = h;
+      g.setTransform(c.width / W, 0, 0, c.height / H, 0, 0);
+    };
+    new ResizeObserver(sizeBar).observe(bar);
+    addEventListener('resize', sizeBar);
     const go = e => { const r = bar.getBoundingClientRect(); tgt = clamp((e.clientX - r.left) / r.width * this.full() - G.cam.vw / 2, 0, this.max); };
-    bar.addEventListener('pointerdown', e => { bar.setPointerCapture(e.pointerId); bar.d = 1; go(e); }); bar.addEventListener('pointermove', e => { if (bar.d) go(e); }); bar.addEventListener('pointerup', () => { bar.d = 0; });
+    bar.addEventListener('pointerdown', e => { bar.setPointerCapture(e.pointerId); bar.d = 1; go(e); }); bar.addEventListener('pointermove', e => { if (bar.d) go(e); }); bar.addEventListener('lostpointercapture', () => { bar.d = 0; });
     let last = -Infinity, sum = 0, coast = 0;
     addEventListener('wheel', e => {
       const scene = wheelScene(), d = wheelDelta(e);
@@ -34,14 +45,20 @@ export const Road = {
       switchScene(camp);
     }, { passive: false });
     addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (!drag.on && Math.hypot(dx, dy) < (drag.touch ? 9 : 5)) return; if (!drag.on) { drag.on = 1; document.body.classList.add('pan'); }
-      if (drag.camp) return drag.camp.move(drag.camp.pan - dx * 1600 / Math.min(innerWidth,innerHeight*16/9));
-      tgt = this.x = clamp(drag.p - dx * G.cam.u, 0, this.max); this.y = clamp(drag.q + dy * G.cam.u, 0, this.maxY); });
+      // 按每段拖动当时的比例换算，窗口变化后不回算已经拖过的部分。
+      drag.x = e.clientX; drag.y = e.clientY;
+      if (drag.camp) {
+        drag.p -= dx / Math.min(innerWidth / 1600, innerHeight / 900);
+        return drag.camp.move(drag.p);
+      }
+      drag.p -= dx * G.cam.u; drag.q += dy * G.cam.u;
+      tgt = this.x = clamp(drag.p, 0, this.max); this.y = clamp(drag.q, 0, this.maxY); });
     const end = () => { this.moved = !!(drag && drag.on); drag = null; document.body.classList.remove('pan'); }; addEventListener('pointerup', end, true); addEventListener('pointercancel', end); addEventListener('blur', () => { end(); held = 0; });
     const K = { a: -1, A: -1, ArrowLeft: -1, d: 1, D: 1, ArrowRight: 1 }; addEventListener('keydown', e => { if (K[e.key] && !e.ctrlKey && !e.metaKey && !/INPUT|TEXTAREA/.test(e.target.tagName)) held = K[e.key]; }); addEventListener('keyup', e => { if (K[e.key] === held) held = 0; });
   },
   full() { return G.cam.vw + this.max; },
   drop() { drag = null; document.body.classList.remove('pan'); }, still: () => !!drag && !drag.on,
-  grab(e,camp) { this.moved=false; drag = { camp, x: e.clientX, y: e.clientY, p: this.x, q: this.y, on: 0, touch: e.pointerType === 'touch' }; },
+  grab(e,camp) { this.moved=false; drag = { camp, x: e.clientX, y: e.clientY, p: camp ? camp.pan : this.x, q: this.y, on: 0, touch: e.pointerType === 'touch' }; },
   // 左边多出来一截（标题页让镜头多往左挪一点）：画面停在原处
   shift(d) { this.x += d; tgt += d; h0 += d; if (drag && !drag.camp) drag.p += d; },
   to(x) { tgt = clamp(x - G.cam.left0 - G.cam.vw / 2, 0, this.max); },

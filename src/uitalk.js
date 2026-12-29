@@ -13,7 +13,7 @@ function locate(r) {
   if (returning) {
     if (cur==='camp' || !returning.a) return {right:true};
     const p = scr(returning.x,returning.y+42);
-    return {point:safe(p) ? p : null, right:p[0]>800};
+    return {point:safe(p) ? p : null, right:p[0]>VW/2};
   }
   const walking = G.yard.life.departing.find(f=>f.id===r.id);
   const wall = G.all.find(m=>m.actorId===r.id && m.act!=='gone') || !walking && G.yard.cooks.find(c=>c.id===r.id);
@@ -31,7 +31,7 @@ function locate(r) {
     p = scr(f.x,f.y+(f.up || 0)+42);
     visible = !f.hide && (f.walk || !['in','nap','sick'].includes(f.act));
   }
-  return {point:visible && safe(p) ? p : null, right:p[0]>800};
+  return {point:visible && safe(p) ? p : null, right:p[0]>VW/2};
 }
 function ambient() {
   const battle = cur==='night';
@@ -74,8 +74,8 @@ export const Talk = {
         st.append(stumble);
       }
       const [x,y] = scr(runner.x + runner.z*SHX, runner.y + runner.z*SHY + 48);
-      stumble.style.left = x+'px';
-      stumble.style.top = y+'px';
+      stumble.style.left = clamp(x, 48, VW-48)+'px';
+      stumble.style.top = clamp(y, 70, VH-8)+'px';
       stumble.hidden = x < 0 || x > VW;
       return;
     }

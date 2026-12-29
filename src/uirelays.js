@@ -166,6 +166,12 @@ export function mapSignals(P,xy,reset,route,along){
     const b=$('.yard-price',note);
     if(b)b.innerHTML=costs(p.cost);
   }
+  function position(){
+    if(!key)return;
+    const [x,y]=P.onTable(loc(key));
+    note.style.left=clamp(x>VW*.52?x-495:x+102,76,VW-510)+'px';
+    note.style.top=clamp(y-note.offsetHeight*.5,90,VH-25-note.offsetHeight)+'px';
+  }
   function show(k){
     if(!S.posts[k])return;
     if(!key)reset();
@@ -184,9 +190,9 @@ export function mapSignals(P,xy,reset,route,along){
       ${k==='air'&&done&&S.plans.aviation?'<button class="patrol">'+(r.patrol?'✓':'□')+' 升空待命　每夜 2 汽油</button>':''}
       ${j?'<div class="progress"><i></i></div><em></em>':!done&&!focus?'<div class="yard-price"></div><small>'+(why||tim(p.work/(1+S.shopFx(S.shopFor('restore',k),'fix'))/S.pwAt(S.shopFor('restore',k))))+'</small>':''}
       <footer>${done?'<button class="b2" data-study>研究</button>':''}<button class="b2 act-yard">${action}</button></footer>`;
-    const [x,y]=P.onTable(loc(k));
-    note.style.left=clamp(x>VW*.52?x-495:x+102,76,VW-510)+'px';note.classList.add('on');
-    note.style.top=clamp(y-note.offsetHeight*.5,90,VH-25-note.offsetHeight)+'px';
+    note.classList.add('on');
+
+
     const study=g=>{close();go('lab');PG.lab.focusGun(g)};
     for(const b of $$('[data-at]',note))b.onclick=()=>{r.point=+b.dataset.at;snd.click?.();G.save?.();update()};
     const patrol=$('.patrol',note);if(patrol)patrol.onclick=()=>{r.patrol=!r.patrol;G.save?.();update()};
@@ -198,9 +204,9 @@ export function mapSignals(P,xy,reset,route,along){
       if(err)return toast(err);
       snd.click?.();G.save?.();refresh();pins();show(k);
     };
-    current=status();update();
+    current=status();update();position();
   }
   pop(note,close,e=>e.closest('.yard-site'));
   P.key=()=>{if(key||reveal?.playState==='running'){close();return true}};
-  return {pins,show,close,update};
+  return {pins,show,close,update,position};
 }
