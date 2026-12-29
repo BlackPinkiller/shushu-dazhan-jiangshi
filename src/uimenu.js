@@ -20,7 +20,7 @@ export const initMenu = act => {
   const store = () => {
     const food = Object.entries({ dry: S.res.food, ...S.dishes }).filter(([, v]) => v > 1e-7).sort(([a], [b]) => GRADE[a] - GRADE[b]);
     const amount = v => v < .005 ? '不足 0.01' : +v.toFixed(2);
-    const ready = food.map(([c, v]) => `<div data-t="txt:${dishName(c)}|每份士气：${dishPoints(c, S.dishFx('mor'))} 格|库存：${amount(v)} 份">${im(DISH[c] || 'f_' + c)}<span>${dishName(c)}</span><small>${GRADE[c] ? GRADES[GRADE[c]] : ''}</small><i></i><b class="n">${amount(v)}</b></div>`).join('');
+    const ready = food.map(([c, v]) => `<div data-t="txt:${dishName(c)}|每份士气：${dishPoints(c)} 格|库存：${amount(v)} 份">${im(DISH[c] || 'f_' + c)}<span>${dishName(c)}</span><small>${GRADE[c] ? GRADES[GRADE[c]] : ''}</small><i></i><b class="n">${amount(v)}</b></div>`).join('');
     const raw = Object.entries(S.larder).filter(([, v]) => v > 1e-7).map(([c, v]) => `<div data-t="txt:${ingN(c)}|库存：${amount(v)} / ${num(S.larCap)}|用途：做菜">${im('f_' + c)}<span>${ingN(c)}</span><i></i><b class="n">${amount(v)}</b></div>`).join('');
     const stock = (name, list, total, cls) => `<section><h4>${name}<small><b class="n">${amount(total)}</b> 份</small></h4><div class="stores ${cls}">${list}</div></section>`;
     const K = Object.keys(GN).filter(k => k !== 'meat' && k !== 'spice');

@@ -8,7 +8,7 @@ export const dietGrade = v => Number.isInteger(v) && v >= 0 && v < GRADES.length
 export const GRADE = { dry: 0, carrot: 1, potato: 1, corn: 1, wheat: 1, cabbage: 2, pea: 2, shroom: 2, tomato: 3, pumpkin: 3, berry: 3 };
 export const TASTE = [2, 4, 8, 12];
 export const STAPLES = ['potato', 'wheat', 'corn'], DRY_YIELD = 1.5;
-export const dishPoints = (c, spice = 0) => c.startsWith('raw_') ? 0 : c === 'dry' ? TASTE[0] : TASTE[GRADE[c]] + (CROP[c].k.mor || 0) + spice;
+export const dishPoints = c => c.startsWith('raw_') ? 0 : c === 'dry' ? TASTE[0] : TASTE[GRADE[c]] + (CROP[c].k.mor || 0);
 export const DISH = { wheat: 'f_d_bread', tomato: 'f_d_tomegg', pumpkin: 'f_s_pump', carrot: 'f_d_carrot', cabbage: 'f_d_cabbage', dry: 'i_food' };
 export const dishName = c => c === 'dry' ? '干粮' :
   c === 'raw_meat' ? ingN('meat') : c.startsWith('raw_') ? '生' + ingN(c.slice(4)) : CROP[c].dish;
@@ -88,7 +88,7 @@ export const Meals = {
   },
   dishFx(k) { return this.topFx('伙房', k); },
   dishK(r, k) { return r.meal?.fx?.[k] || 0; },
-  needOf(r) { return r.out ? 0 : this.fx(r).eat > .3 ? 1.5 : 1; },
+  needOf(r) { return r.out ? 0 : this.fx(r).hungry ? 1.5 : 1; },
   get portion() { return (this.modOn('salt') ? .92 : 1) * (this.bLv('smoke') ? .85 : 1) * (1 - this.dishFx('meat') * .5); },
   eatN() { return this.rats.reduce((a, r) => a + this.needOf(r), 0) * this.portion; },
   dishCan(c, K = this.cookK, raw = this.larder) {
@@ -101,11 +101,11 @@ export const Meals = {
   get menuSize() { return this.dishFx('two') ? 2 : 1; },
   // 自动选种时优先补足能满足当前需求的那档，仍然考虑季节和现有库存。
   cropDemand(blocked = 0) {
-    const demand = GRADES.map(() => 0), portion = this.portion, spice = this.dishFx('mor');
+    const demand = GRADES.map(() => 0), portion = this.portion;
     const camp = Object.values(this.campMorale()).reduce((a, b) => a + b, 0);
     for (const r of this.rats) if (!r.out) {
       const grade = this.diet[this.onWall(r) ? 'wall' : 'camp'];
-      const goal = TASTE.findIndex((v, g) => v + (g ? spice : 0) + camp >= moraleNeed(r));
+      const goal = TASTE.findIndex(v => v + camp >= moraleNeed(r));
       const target = grade < 0 ? (goal < 0 ? 3 : goal) : grade;
       if (grade >= 0 || target > 0) demand[target] += this.needOf(r) * portion;
     }
@@ -220,8 +220,8 @@ export const Meals = {
     const pool = { ...this.dishes, dry: this.res.food }, raw = { ...this.larder }, portion = this.portion;
     for (const [q, n] of Object.entries(plan.U)) raw[q] = Math.max(0, raw[q] - n);
     for (const [c, n] of Object.entries(plan.made)) pool[c] = (pool[c] || 0) + n;
-    const spice = this.dishFx('mor'), camp = this.campMorale(), campPoints = sum(camp);
-    const order = Object.keys(pool).filter(c => pool[c] > EPS).sort((a, b) => dishPoints(b, spice) - dishPoints(a, spice) || pool[b] - pool[a]);
+    const camp = this.campMorale(), campPoints = sum(camp);
+    const order = Object.keys(pool).filter(c => pool[c] > EPS).sort((a, b) => dishPoints(b) - dishPoints(a) || pool[b] - pool[a]);
     const diners = this.rats.filter(r => !r.out).sort((a, b) => moraleNeed(b) - moraleNeed(a) || moraleGap(a) - moraleGap(b) || a.id - b.id).map(r => {
       const group = this.onWall(r) ? 'wall' : 'camp', need = this.needOf(r) * portion;
       return { r, group, need, left: need, grade: this.diet[group], items: {} };
@@ -246,7 +246,7 @@ export const Meals = {
         // 能拿到最高加成的菜有多种时，先吃够用的那种，给后续用餐留出好菜。
         const target = moraleNeed(d.r) + MORALE[MORALE.length - 1].min - campPoints;
         for (let i = order.length - 1; i >= 0 && d.left > EPS; i--) {
-          if (dishPoints(order[i], spice) >= target) give(d, order[i], pool);
+          if (dishPoints(order[i]) >= target) give(d, order[i], pool);
         }
       }
       for (const c of order) give(d, c, pool);
@@ -261,20 +261,24 @@ export const Meals = {
       }
     }
     const boost = 1 + .06 * this.cookLv + this.dishFx('sig') + (this.bLv('table') ? .5 : 0);
+    // 双菜单：当餐桌上还有别的菜，再沾它一半的效果
+    const extra = this.dishFx('two') ? order.filter(c => c !== 'dry' && Object.keys(CROP[c].k).some(k => k !== 'mor')) : [];
     for (const d of diners) {
-      d.meal = this.mealOf(d.items, d.need, camp, boost, spice);
+      d.meal = this.mealOf(d.items, d.need, camp, boost);
+      const c = d.meal.full > 0 && extra.find(c => !(d.items[c] > EPS));
+      if (c) for (const [k, x] of Object.entries(CROP[c].k)) if (k !== 'mor') d.meal.fx[k] = (d.meal.fx[k] || 0) + x * .5 * boost;
       d.mor = moraleScore(d.r, d.meal);
     }
     const { dry, ...dishes } = pool;
     return { diners, dry: dry + saved.dry, dishes, raw, aid };
   },
-  // 菜品的额外士气和调味按实际份额算，混餐只在最后取整一次。厨艺强化其他菜品效果。
-  mealOf(items, need, camp, boost, spice) {
+  // 菜品的额外士气按实际份额算，混餐只在最后取整一次。厨艺强化其他菜品效果。
+  mealOf(items, need, camp, boost) {
     const fx = {};
     let points = 0, rawShare = 0;
     for (const [c, v] of Object.entries(items)) {
       const share = v / need;
-      points += dishPoints(c, spice) * share;
+      points += dishPoints(c) * share;
       if (c.startsWith('raw_')) rawShare += share;
       else if (c !== 'dry') for (const [k, x] of Object.entries(CROP[c].k)) {
         if (k !== 'mor') fx[k] = (fx[k] || 0) + x * share * boost;
@@ -294,7 +298,7 @@ export const Meals = {
       return;
     }
     const need = meal.full > 0 ? sum(meal.items) / meal.full : 1;
-    r.meal = this.mealOf(meal.items, need, r.out ? {} : this.campMorale(), 1, 0);
+    r.meal = this.mealOf(meal.items, need, r.out ? {} : this.campMorale(), 1);
     for (const [k, v] of Object.entries(meal.fx || {})) if (k !== 'mor') r.meal.fx[k] = v;
     r.mor = moraleScore(r, r.meal);
   },

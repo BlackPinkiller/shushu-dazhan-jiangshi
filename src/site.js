@@ -223,6 +223,7 @@ export const Site = {
       if (this.modOn('cart', k) && i === from[j]) rate *= 1.3;
       if (this.modOn('shed', k)) rate *= this.wet > .3 ? 1.2 : 1;
       else if (winter && !this.topFx('林地', 'cold')) rate *= .8;
+      if (!winter && this.topFx('林地', 'cold')) rate *= 1.1;
       if (!winter && this.modOn('mill', k)) rate *= 1.1;
       v += u * rate;
     });
@@ -234,14 +235,16 @@ export const Site = {
   // ---- 菜地 ----
   get openN() { return OPEN[this.bLv('farm')]; }, plotOn(i) { return FORD.indexOf(i) < this.openN; }, get seedK() { return (this.kn.farm || 0) + (this.kn.village || 0) + (this.kn.market || 0); }, get seeds() { const n = this.seedK; return Object.keys(CROP).filter(c => n >= SEEDN[c]); },
   fitOf(c, n = this.night) { const v = CROP[c].s[seasonOf(n)]; return v || (this.modOn('cover') || this.topFx('菜地', 'glass') ? 1 : 0); },
-  plant(i, c) { const p = this.plots[i]; if (!p || !this.plotOn(i) || c && (!this.seeds.includes(c) || !this.fitOf(c))) return false; p.w = c; if (p.c === c) return false; p.c = c; p.g = 0; return true; },
-  pickCrop() {
-    const demand = this.cropDemand(-1);
+  plant(i, c) { const p = this.plots[i]; if (!p || !this.plotOn(i) || c && (!this.seeds.includes(c) || !this.fitOf(c))) return false; p.w = c; if (p.c === c) return false; p.c = c; p.g = 0; if (c) this.sow(p); return true; },
+  // 播种：库里有种子就用一份，这一茬多收一些
+  sow(p) { if (p.sd) return; if (this.res.seed >= 1) { this.res.seed--; p.sd = 1; } },
+  pickCrop(p) {
+    const demand = this.cropDemand(-1), rot = p?.pv && this.topFx('菜地', 'rot') ? 1 : 0;
     let b = '', bs = -1e9;
     for (const c of this.seeds) {
       const f = this.fitOf(c), bonus = demand(c);
       if (!f || bonus < 0) continue;
-      const v = f * 3 + bonus - (this.larder[c] || 0) / this.larCap * 8 - 2 * this.plots.filter(p => p.c === c).length + rand();
+      const v = f * 3 + bonus - (this.larder[c] || 0) / this.larCap * 8 - 2 * this.plots.filter(p => p.c === c).length + rot * (p?.pv !== c) + rand();
       if (v > bs) { bs = v; b = c; }
     }
     return b;
@@ -252,15 +255,17 @@ export const Site = {
       * (1 + this.topFx('菜地', 'grow') + (this.auto.plant ? .15 * this.topFx('菜地', 'auto') : 0))
       * (this.season === SPR ? 1.25 : 1) * (this.wet > 0 ? this.topFx('菜地', 'rain') ? 1.3 : 1.1 : 1);
   },
-  yieldOf(c) { return (this.modOn('soil') && this.seated('菜地').length ? 1.2 : 1) * (this.modOn('compost') && this.fitOf(c) > 1 ? 1.2 : 1) * CROP[c].y * (this.fitOf(c) > 1 ? 1.4 : 1) * (this.season === AUT ? 1.2 : 1) * (1 + .05 * this.seated('菜地').reduce((a, r) => Math.max(a, this.lvOf(r, '种植')), 0)) * (1 + this.topFx('菜地', 'yld') + this.topFx('菜地', 'rot') + this.topFx('菜地', 'mix') + this.topFx('菜地', 'hq') + this.topFx('菜地', 'extra') * .25); },
+  yieldOf(c) { return (this.modOn('soil') && this.seated('菜地').length ? 1.2 : 1) * (this.modOn('compost') && this.fitOf(c) > 1 ? 1.2 : 1) * CROP[c].y * (this.fitOf(c) > 1 ? 1.4 : 1) * (this.season === AUT ? 1.2 : 1) * (1 + .05 * this.seated('菜地').reduce((a, r) => Math.max(a, this.lvOf(r, '种植')), 0)) * (1 + this.topFx('菜地', 'yld') + this.topFx('菜地', 'mix') + this.topFx('菜地', 'extra')); },
   setPlantAuto(on) {
     this.auto.plant = +!!on;
     if (!on) for (const p of this.plots) if (p.c) p.w = p.c;
   },
-  farmStep(dt) { if (!this.openN || this.season === undefined) return; const g = this.growSpd() * dt / this.cycL; for (let i = 0; i < 14; i++) { const p = this.plots[i]; if (!this.plotOn(i)) continue; if (!p.c) { p.c = this.auto.plant ? this.pickCrop() : p.w && this.fitOf(p.w) ? p.w : ''; if (p.c) p.g = 0; continue; } if (!this.fitOf(p.c)) { p.c = ''; continue; } p.g += g / CROP[p.c].t; if (p.g >= 1) this.reap1(i); } },
-  reap1(i) { const p = this.plots[i], c = p.c, v = this.yieldOf(c); this.larIn(c, v); this.cropN = (this.cropN || 0) + 1; if (this.topFx('菜地', 'seed')) this.add1('seed', .5); p.g = 0; p.c = this.auto.plant ? '' : p.w || c; this.emit('crop', { i, c, n: Math.round(v) }); },
+  farmStep(dt) { if (!this.openN || this.season === undefined) return; const g = this.growSpd() * dt / this.cycL; for (let i = 0; i < 14; i++) { const p = this.plots[i]; if (!this.plotOn(i)) continue; if (!p.c) { p.c = this.auto.plant ? this.pickCrop(p) : p.w && this.fitOf(p.w) ? p.w : ''; if (p.c) { p.g = 0; this.sow(p); } continue; } if (!this.fitOf(p.c)) { p.c = ''; continue; } p.g += g / CROP[p.c].t; if (p.g >= 1) this.reap1(i); } },
+  reap1(i) { const p = this.plots[i], c = p.c, v = this.yieldOf(c) * (p.sd ? 1.15 : 1) * (p.pv && p.pv !== c ? 1 + this.topFx('菜地', 'rot') : 1); p.pv = c; p.sd = 0; this.larIn(c, v); this.cropN = (this.cropN || 0) + 1; if (this.topFx('菜地', 'seed')) this.add1('seed', .5); p.g = 0; p.c = this.auto.plant ? '' : p.w || c; if (p.c) this.sow(p); this.emit('crop', { i, c, n: Math.round(v) }); },
+  // 捡废料：一天带回多少零件，跟着等级和到手武器的价钱走
+  junkN(r) { return Math.round((2 + r.lv) * (1 + this.hourN / 12)); },
   // 天亮前后的零碎：鸡、烧炭、草药……
-  siteDay() { const F = (s, k) => this.topFx(s, k); this.larIn('egg', this.hens + F('菜地', 'egg') * 3); this.larIn('shroom', F('菜地', 'shroom') * 5); this.larIn('pumpkin', F('菜地', 'pump') * 7.5); if (F('菜地', 'herb')) this.add1('med', .4); if (F('林地', 'coal')) this.add1('fuel', .5); if (F('林地', 'over')) this.add1('wood', this.woodSpd * this.cycL * .3); this.folkDay(); this.gearDay(); this.visitorDay(); },
+  siteDay() { const F = (s, k) => this.topFx(s, k); this.larIn('egg', this.hens + F('菜地', 'egg') * 3); this.larIn('shroom', F('菜地', 'shroom') * 5); this.larIn('pumpkin', F('菜地', 'pump') * 7); if (F('菜地', 'herb')) this.add1('med', .8); if (F('林地', 'coal')) this.add1('fuel', 1); for (const r of this.seated('林地')) if (this.has(r, 'junk')) this.add1('part', this.junkN(r)); if (F('林地', 'over')) this.add1('wood', this.woodSpd * this.cycL * .3); this.folkDay(); this.gearDay(); this.visitorDay(); },
   // ---- 城墙后面的小营地 ----
   // 12-27 她要回来的：“每天都有从村庄逃难的普通鼠鼠,不是我可以操纵的鼠鼠,这样更像一个真实的世界”。每天来一到三只，也有接着往别处走的，几百夜以后稳在一百来只；只是背景，不吃粮、不占床
   // 人口算上自己的鼠鼠，四级各要几只在 TOWN；换图在 main.js 的 campArt

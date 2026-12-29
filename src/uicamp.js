@@ -192,7 +192,7 @@ export const initCamp = () => {
       $('.n', reserve).textContent = qty(dry);
     }
   };
-  const kitchenKey = () => JSON.stringify([S.larder, S.dishes, S.res.food, S.auto.cook, S.dryReserve, S.capR('food'), S.season, S.cookN, S.eatN(), S.phase, S.campMorale(), S.menuSize, S.dishFx('mor'), S.rats.map(r => [r.at, r.lv, r.mor, r.out, r.hurt])]);
+  const kitchenKey = () => JSON.stringify([S.larder, S.dishes, S.res.food, S.auto.cook, S.dryReserve, S.capR('food'), S.season, S.cookN, S.eatN(), S.phase, S.campMorale(), S.menuSize, S.rats.map(r => [r.at, r.lv, r.mor, r.out, r.hurt])]);
   let shownMeal = '';
   const kitchen = () => {
     open_ = kitchen; shownMeal = kitchenKey();
@@ -213,9 +213,9 @@ export const initCamp = () => {
           const line = `${ingN(i)}：${qty(has(i))} / ${num(S.larCap)}`;
           return can < 1e-7 && has(i) < 1e-7 ? `<span class=no>${line}</span>` : line;
         }),
-        '每份士气：' + dishPoints(c, S.dishFx('mor')) + ' 格'];
+        '每份士气：' + dishPoints(c) + ' 格'];
       if (dry) tip.push('探索队优先携带干粮');
-      else tip.push(GRADES[g] + '基础：' + TASTE[g] + ' 格', ...(S.dishFx('mor') ? ['调味：+1 格'] : []), CROP[c].d);
+      else tip.push(GRADES[g] + '基础：' + TASTE[g] + ' 格', CROP[c].d);
       return `<button data-c="${c}" class="${can < 1e-7 ? 'sh' : ''}" data-t="txt:${tip.join('|')}">
         ${im(DISH[c] || 'f_' + c)}<b${stock(c) >= 100 ? ' class="bulk"' : ''}>${dishName(c)}${stock(c) ? `<span class="n">×${qty(stock(c))}</span>` : ''}</b></button>`;
     };

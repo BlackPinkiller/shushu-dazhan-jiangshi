@@ -52,7 +52,7 @@ export const Elite = {
       this.et[i] -= dt; if (this.es[i] === 1) { if (this.et[i] < 1 && !this.dn[i]) { this.dn[i] = 1; if (this.kd[i] === 9) { this.fogT = 9; this.emit('fog', { x: this.x[i], z: this.z[i] }); } else this['do' + ty](i); if (this.kd[i] === 12) this.do8(i); } if (this.et[i] <= 0) { this.es[i] = 0; this.et[i] = ty === 5 ? rr(6, 9) : ty === 7 ? rr(3.6, 5.6) : rr(6, 8.5); } }
       else if (this.et[i] <= 0) { if (this.x[i] < (ty === 7 ? 760 : 880)) { this.es[i] = 1; this.dn[i] = 0; this.et[i] = 1.7; } else this.et[i] = 1; }
     }
-    for (let k = this.acid.length - 1; k >= 0; k--) { const A = this.acid[k]; if ((A.t += dt) < A.T) continue; this.acid.splice(k, 1); const s = this.slots[A.i]; this.emit('acid', { x: s.x + 6, y: this.wallH + s.y + 12, z: s.z }); this.wound(s, rr(24, 44), rr(1, 1.8)); }
+    for (let k = this.acid.length - 1; k >= 0; k--) { const A = this.acid[k]; if ((A.t += dt) < A.T) continue; this.acid.splice(k, 1); const s = this.slots[A.i]; this.emit('acid', { x: s.x + 6, y: this.wallH + s.y + 12, z: s.z }); this.wound(s, rr(24, 44), rr(1, 1.8), 'acid'); }
   },
   // 疾行者、巨汉挤到墙根就抡胳膊砸墙（12-27 她点的：“让它们砸墙，疾行者、巨汉到墙根砸墙，普通小丧尸照旧”）。墙根就那么宽，一条道上挤得下三只疾行者，或者一只巨汉加一只疾行者，后头的够不着
   bashStep(dt) {

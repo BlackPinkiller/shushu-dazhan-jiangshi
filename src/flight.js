@@ -61,6 +61,7 @@ export const Flight = {
         const previous = this.wp;
         this.shooter = s.i < 0 ? this.me : q.gunner || q.who;
         this.wp = G.id;
+        this.kingK = K.fx?.king || 0;
         if (q.blast) this.flak(X,Y,q.blast,q.damage,A.W);
         else if (!(b.st >= 8) && this.air().includes(b) &&
           Math.hypot(b.x + b.z * SHX - X, b.y + b.z * SHY - Y) <= (b.king ? 65 : b.hz ? 32 : 26)) {
@@ -68,7 +69,7 @@ export const Flight = {
           this.birdHurt(b, (q.damage ?? A.dep / 13) * q.energy, G.line);
           this.emit('imp',{g:G.id,z,x:X,y:Y,h:b.hz ? 1 : 4,p:A.dep});
         }
-        this.shooter = null;
+        this.shooter = null; this.kingK = 0;
         this.wp = previous;
         continue;
       }
@@ -108,7 +109,6 @@ export const Flight = {
       if (owner && !q.sidearm) {
         s.kills += a.kills; s.hd = (s.hd || 0) + (a.hd || 0); s.h3 = a.h3; s.cold = a.cold;
         if (a.nrT) s.nrT = a.nrT;
-        if (q.act === 'sure' && !a.act && s.act === 'sure') s.act = '';
         if (q.act === 'reap' && this.kills > before) { s.cd = .1; s.tid = -1; if (G.mag > 1) s.mag = Math.min(G.mag,s.mag+1); }
       }
       this.shooter = null;

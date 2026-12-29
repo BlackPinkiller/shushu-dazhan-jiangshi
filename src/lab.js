@@ -48,9 +48,9 @@ export const Lab = {
     const [id, k] = split(key), i = lineOf(id), l = RL[i]; if (this.labDone(key)) return '已解锁'; if (k) return this.know(id) || this.ownN(id) ? '' : '先解锁武器'; if (GUN[id].bp || l?.out) return '需要图纸'; const prev = l.G[l.G.indexOf(id) - 1]; return prev && !this.know(prev) ? '先解锁 ' + nameOf(prev) : ''; },
   labOn() { return this.bLv('lab') > 0; }, bookOf(key) { const [id, k] = split(key), h = labHour(id); return h < 8 ? 0 : Math.round((1 + h / 14) * (k ? .5 : 1) * (1 - this.topFx('研究所', 'book'))); },
   // 一只研究员加多少，一样一样列出来
-  labParts(r) { const a = [], l = this.lvOf(r, '研究'), g = this.lvOf(r, '工匠'), key = this.cur, f = this.fx(r); a.push(['研究 ' + l + ' 级', l * 22]); if (g) a.push(['工匠 ' + g + ' 级', g * 5]); if (key) { const [id] = split(key), j = jobOf(id), v = this.lvOf(r, j); if (v) a.push([j + ' ' + v + ' 级', v * 6]); if (f.match && r.job2 === j) a.push(['对口', 25]); } if (f.night && this.phase === 'night') a.push(['夜读', 15]); if (r.sci) a.push(['科学家', 150 * (this.topFx('研究所', 'chief') ? 2 : 1)]); const m = moraleOf(r).speed; if (m) a.push(['士气', Math.round(m * 100)]); if (this.tired(r)) a.push(['疲劳', -25]); return a; },
+  labParts(r) { const a = [], l = this.lvOf(r, '研究'), g = this.lvOf(r, '工匠'), key = this.cur; a.push(['研究 ' + l + ' 级', l * 22]); if (g) a.push(['工匠 ' + g + ' 级', g * 5]); if (key) { const [id] = split(key), j = jobOf(id), v = this.lvOf(r, j); if (v) a.push([j + ' ' + v + ' 级', v * 6]); } if (r.sci) a.push(['科学家', 150 * (this.topFx('研究所', 'chief') ? 2 : 1)]); const m = moraleOf(r).speed; if (m) a.push(['士气', Math.round(m * 100)]); if (this.tired(r)) a.push(['疲劳', -25]); return a; },
   labOne(r) { return Math.max(.2, 1 + this.labParts(r).reduce((a, q) => a + q[1], 0) / 100); },
-  get labSpd() { const L = this.crewAt('研究所'); let v = 0; for (const [r, , k] of L) v += this.labOne(r) * k; return v * (1 + this.topFx('研究所', 'team')) * (L.some(q => q[0].sci) ? 1.3 : 1) * (1 + .1 * Math.max(0, this.bMax('lab') - 1)); },
+  get labSpd() { const L = this.crewAt('研究所'); let v = 0; for (const [r, , k] of L) v += this.labOne(r) * k; return v * this.mealK * (1 + (this.phase === 'night' ? this.topFx('研究所', 'night') : 0)) * (1 + this.topFx('研究所', 'team')) * (L.some(q => q[0].sci) ? 1.3 : 1) * (1 + .1 * Math.max(0, this.bMax('lab') - 1)); },
   // 这一项的倍率：超前太多慢、没科学家的高级项目慢、资料不够慢
   labBoost(key) {
     if (!this.kin('lab').some(k => this.mods[k])) return 1;
@@ -74,7 +74,10 @@ export const Lab = {
     if(h>=HIGH && !this.seated('研究所').some(r=>r.sci))v*=support?.6:.25;
     if(model)v*=2;
     if(id==='m240fr' && this.relays.survey)v*=1.6;
+    if (this.matchOn(id)) v *= 1.25;
     v *= this.labBoost(key); if (this.lackB?.[key]) v *= .5; if (this.topFx('研究所', 'insp') && this.labPoints(key) < LAB[key] * .3) v *= 2; return v; },
+  // 对口：研究所里有这个技能的，副专精正好用这种武器
+  matchOn(id) { const j = jobOf(id); return !!j && this.seated('研究所').some(r => this.has(r, 'match') && r.job2 === j); },
   labPoints(key) { return this.pts[key] ?? this.relays.pending?.[key] ?? 0; },
   // 课题未开工时单独保存测绘成果，不提前消耗或免除开工资料。最后一步必须由研究员完成。
   fieldStudy(id,pct) {
@@ -124,7 +127,7 @@ export const Lab = {
     for (const slot of ['cur', 'cur2']) {
       const key = this[slot];
       if (!key) continue;
-      const luck = this.topFx('研究所', 'luck') && rand() < .05 ? 2 : 1;
+      const luck = rand() < this.topFx('研究所', 'luck') ? 2 : 1;
       this.pts[key] = (this.pts[key] || 0) + sp * this.labK(key) * rate * dt * luck;
       if (this.pts[key] >= LAB[key]) { this.labFin(key); this[slot] = null; }
     }

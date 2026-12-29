@@ -89,7 +89,7 @@ const WHENCE = { meat: '来源：探索', spice: '来源：探索',
   med: '来源：探索', seed: '来源：探索', book: '来源：探索', fuel: '来源：探索', build: '来源：探索' };
 const WHITHER = { meat: '用途：做菜', spice: '用途：做菜',
   wood: '用途：建造、制造', food: '用途：伙食、探索补给', part: '用途：制造、维修、升级建筑', ammo: '用途：所有枪械（手枪除外）、探索补给', shell: '用途：防空炮、火炮、支援',
-  med: '用途：治疗、探索补给', seed: '用途：种植', book: '用途：研究高级项目', fuel: '用途：卡车、燃烧桶、飞机支援', build: '用途：升级建筑、重武器' };
+  med: '用途：治疗、探索补给', seed: '用途：播种，产量 +15%', book: '用途：研究高级项目', fuel: '用途：卡车、燃烧桶、飞机支援', build: '用途：升级建筑、重武器' };
 // 弹药：墙上这些武器打一夜用多少、够打几夜。食物：在家的鼠鼠一天做多少、吃多少，现有成菜和干粮够吃几天
 export const eatTx = () => { const v = S.eatN(); return v % 1 > .05 && v < 100 ? v.toFixed(1) : num(v); };
 const useN = k => { if (k === 'food') {
@@ -175,12 +175,12 @@ export const TIPS = {
       + useN(k) + `<p>${WHENCE[k]}</p><p>${WHITHER[k]}</p>`;
   },
   gun: (g, x) => { const A = GUN[g], n = S.ownN(g), H = heatOf(g), [k, l] = NEED(g); return gunHead(g) + (S.gunK[g] ? row('已击杀', num(S.gunK[g])) : '') + (k && l ? row('等级要求', `${k} ${l} 级`) : '') + (g !== 'c96' && x !== '0' && n ? row('已拥有', n) + (clsOf(g) === 'sup' ? '' : row('已装备', S.inv.filter(q => q.g === g && S.holder(q.u)).length)) : '') + (H ? row('过热', `连续射击 ${H[0]} 秒`) + row('冷却', `${H[1]} 秒（${H[2]}）`) : '') + (A?.note || SUP[g]?.note ? `<p>${A?.note || SUP[g].note}</p>` : ''); },
-  it: u => { const q = S.itm(+u); if (!q) return ''; const h = S.holder(q.u); return gunHead(q.g, h) + row('品质', `<u class="q${q.q}">${QN[q.q]}</u>`) + row('耐久', q.hp > 0 ? `${Math.ceil(q.hp)} / 100` : '损坏') + (q.by ? row('制造', q.by) : '') + (q.sp ? row('特点', SPN[q.sp]) : '') + (h ? row('使用者', h.n) : ''); },
+  it: u => { const q = S.itm(+u); if (!q) return ''; const h = S.holder(q.u); return gunHead(q.g, h) + row('品质', `<u class="q${q.q}">${QN[q.q]}</u>`) + row('耐久', q.hp > 0 ? `${Math.ceil(q.hp)} / 100` : '损坏') + (q.by ? row('制造', q.by) : '') + (q.sp ? row('特点', SPN[q.sp]) : '') + (q.sc && q.sp !== 'scope' ? row(q.sp ? '' : '特点', SPN.scope) : '') + (h ? row('使用者', h.n) : ''); },
   rat: i => { const r = R(i); if (!r) return ''; const g = S.gid(r); return `<h5>${r.n}<small>${S.visitor(r.id) ? '访客' : where(r)}</small></h5>${r.me ? '' : row(gradeText(r), gradeEffect(r))}${r.job ? row(r.job, r.lv + ' 级') : row('等级', '新手')}${r.job2 ? row(r.job2, r.lv2 + ' 级') : ''}${row('武器', nameOf(g))}${heavy(g) ? row('随身武器', nameOf(S.sid(r))) : ''}<h6>属性</h6>${attOf(r).map(a => row(a[0], a[1])).join('')}<h6>状态</h6>${vitOf(r).map(a => `<p class="r vt ${a[2]} ${a[1] < 30 ? 'low' : ''}"><span>${a[0]}</span><i style="--p:${a[1]}%"></i><b>${a[1]}%</b></p>`).join('')}${r.me ? '' : row('士气', moraleGrid(r.mor, moraleNeed(r))) + row('上餐', shortMeal(r))}${S.tired(r) ? '<p class="w">疲劳：射速、工作速度 −15%</p>' : ''}${r.hurt ? `<p class="w">${r.sev ? '重伤' : '受伤'}：${S.restN(r)} 夜后恢复</p>` : ''}${S.canLearn(r) ? '<p class="u">可学习技能</p>' : ''}`; },
   sk: n => { const [j, t, k] = n.split(','), q = SKD[j + '.' + t]; return `<h5>${t}<small>${STN[k] || ''}</small></h5><p>${q ? q.d : ''}</p>${q?.k.cd ? row('冷却', q.k.cd + ' 秒') : ''}`; },
   job: k => { const J = SEAT[k]; return `<h5>${k}</h5><p>${J[4]}</p>${J[1] ? row('适合', J[1]) : ''}${k === '休息' ? '' : row('岗位', `${S.staff(k).length} / ${S.seatCap(k)}`)}`; },
   wx: n => { const w = S.wxOf(+n), W = WX[w]; return `<h5 class="wxTitle">${+n === S.night ? '今天' : '明天'}　${W.n}<small>${SEASON[seasonOf(+n)].n}季</small></h5>${W.fx.map(q => row(...q)).join('')}`; } };
-export const SPN = { barrel: '精选枪管，精准 +5%', scope: '校准准星，爆头率 +4%', rust: '发蓝处理，耐久下降 −30%', light: '减重，换弹速度 +10%' };
+export const SPN = { barrel: '精选枪管，精准 +6%', scope: '瞄准镜，精准 +8%', rust: '发蓝处理，耐久下降 −30%', light: '减重，换弹速度 +10%' };
 let hint, hT, hO, hE = null, hold = null;
 // 只跟踪正在看的那一张卡。内容不变时保留节点，避免反复排版和重启动画。
 let activeHint, hintHTML, hintW, hintH, hintClock;

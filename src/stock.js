@@ -69,9 +69,9 @@ export const Stock = {
   amHas(id, k) { return !k || (this.amk[id] || []).includes(k); }, amN(id) { return this.res[shellGun(id) ? 'shell' : 'ammo']; },
   bestAm(r) { const id = this.gid(r); return r.am && this.amHas(id, r.am) && r.amg === id ? r.am : 0; },
   setAm(r, k) { const id = this.gid(r); if (!GUN[id].ammo[k] || !this.amHas(id, k)) return false; r.am = k; r.amg = id; this.sync(); return true; },
-  // 备弹手、指挥官和研究所的减耗只应用一次。
+  // 射手自己的省弹技能、指挥官和研究所的减耗只应用一次。
   supplyK(id,K) {
-    return (BATTERY[id]?processCost(this,id):1) * (K?.fx?.thrifty ? .9 : 1)
+    return (BATTERY[id]?processCost(this,id):1) * (1-Math.min(.5,K?.fx?.ammo||0))
       * (1-(this.meK?.amall||0));
   },
   roundCost(s) {
@@ -94,7 +94,7 @@ export const Stock = {
       this.usedA=(this.usedA||0)+v;
       this.usedN[k]+=v;
     }
-    if(s.it)this.wearGun(s.it,s.K.fx,share);
+    if(s.it)this.wearGun(s.it,s.K.fx,share,s.K.lf?.ldrust);
     return true;
   },
   feed(s) {
@@ -112,8 +112,8 @@ export const Stock = {
     }
     return true;
   },
-  wearGun(it, fx, nights) {
-    const rust = 1 - (fx?.rust || 0) - (it.sp === 'rust' ? .3 : 0);
+  wearGun(it, fx, nights, care = 0) {
+    const rust = 1 - (fx?.rust || 0) - care - (it.sp === 'rust' ? .3 : 0);
     it.hp = Math.max(1, it.hp - 1.15 * nights * (BATTERY[it.g] && this.plans.hoist ? .75 : 1) * QWEAR[it.q] * Math.max(.3, rust));
   },
   // 一鼠双炮的副炮也消耗库存，临时切副武器不改变驻守备量。
@@ -144,6 +144,8 @@ export const Stock = {
   },
   usedDay() {
     const u=this.usedN; if(!(u.ammo+u.shell>0))return;
+    // 回收弹壳：几只装填手会这个就多收几份，最多两成
+    const back=Math.min(.2,this.sumFx('装填手','brass')); if(back)for(const k in u)this.add1(k,u[k]*back);
     const a=this.usedAvg||={ammo:0,shell:0};
     for(const k in u)a[k]=a[k]?a[k]*.6+u[k]*.4:u[k];
     this.usedN={ammo:0,shell:0};

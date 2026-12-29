@@ -1,7 +1,7 @@
 // 工坊：照图纸造武器、造弹药、维修。先排先做，点一张就插到前面。3 级起、每多一座，能多一件同时做，新造的重武器总给别的留一条线。挂在 Sim 上用
 import { POSTS, LOADS } from './outposts.js';
 import { DEVICES } from './defense.js'; import { NTH } from './retrofit.js';
-import { SUP } from './support.js'; import { rand, clamp, REST } from './base.js'; import { nameOf, costOf, workOf, clsOf, atOf, heavy } from './goods.js';
+import { SUP } from './support.js'; import { rand, clamp } from './base.js'; import { nameOf, costOf, workOf, clsOf, atOf, heavy } from './goods.js';
 export const QMAX = 6;
 // 弹药只造这两样（12-27 她定的：“直接简化为生产弹药和炮弹得了,各枪械得特殊子弹在研发解锁后可以直接使用”）：[零件, 几份]
 const BATCH = { ammo: [8, 400], shell: [12, 60] };
@@ -28,7 +28,9 @@ export const Shop = {
   },
   // 这一件还要多久：工匠平分到在做的几件上
   jobT(j) { return j.left / this.shopPw * Math.max(1, this.running().length); },
-  get shopPw() { const night = this.phase === 'night'; let v = 0; for (const [r, q, k] of this.crewAt('工坊')) v += this.unit(r, '工坊') * (night && (!REST || this.tired(r)) && this.has(r, 'night') ? 1.15 : 1) * k * (this.modOn('belt', q) ? 1.1 : 1) * (this.bLv(q) > 4 ? 1.25 : 1); return v * (1 + this.nearK('ammo', 'shop')) * (this.nearBeds('shop') ? .92 : 1); },
+  get shopPw() { const night = this.phase === 'night'; let v = 0; for (const [r, q, k] of this.crewAt('工坊')) v += this.unit(r, '工坊') * (night && this.has(r, 'night') ? 1.25 : 1) * k * (this.modOn('belt', q) ? 1.1 : 1) * (this.bLv(q) > 4 ? 1.25 : 1); return v * this.mealK * (1 + this.nearK('ammo', 'shop')) * (this.nearBeds('shop') ? .92 : 1); },
+  // 伙房给工坊、研究所加的速度：夜里的夜宵，守住一夜以后白天的庆功宴
+  get mealK() { return 1 + (this.phase === 'night' ? this.dishFx('snack') : this.won !== false ? this.dishFx('feast') : 0); },
   shopLv() { return this.seated('工坊').reduce((a, r) => Math.max(a, this.lvOf(r, '工匠')), 0); },
   get odds() { return this.oddsAt(this.jobs[0]); }, oddsAt(j) { const q = this.siteOf(j); return oddsOf(this.shopLv() * .33 + Math.max(0, this.bLv(q) - 1) * .25 + (this.modOn('tools', q) ? .5 : 0), this.topFx('工坊', 'fine')); },
   siteOf(j) { return j && this.bLv(j.site) ? j.site : this.shopFor(j?.k, j?.g); },
@@ -98,6 +100,7 @@ export const Shop = {
         it = this.itNew(j.g, q, q > 3 ?
           { by: r?.n || '', sp: ['barrel', 'scope', 'rust', 'light'][(rand() * 4) | 0] }
           : q > 2 && r && this.has(r, 'barrel') ? { sp: 'barrel' } : {});
+      if (this.topFx('工坊', 'scope') && ['rifle', 'snip'].includes(clsOf(j.g))) it.sc = 1;
       this.made[j.g] = (this.made[j.g] || 0) + 1; if (SUP[j.g]) this.supGet(j.g);
       this.emit('made', { id: j.g, q, u: it.u }); this.handOut(it);
       if (q === 4 && it.by) this.engrave(r, 'make', { name:nameOf(j.g) });

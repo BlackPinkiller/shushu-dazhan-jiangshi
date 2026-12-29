@@ -31,6 +31,7 @@ export const MyGun = {
       const z = clamp(y / SHY, .04, .96);
       if (!sky || !A0.dep) x = clamp(x - z * SHX, s.near, s.far) + z * SHX;
       a = Math.max(-1.52, Math.atan2(y - this.wallH - s.y - Z * SHY - 26, Math.max(1, x - 36))); } else a = this.myAim(x, y); }
+    if (this.meK?.sect && a !== null) this.sectZ = clamp(!hand && s.fb ? s.fb.z : !hand && s.fi >= 0 ? this.z[s.fi] : y / SHY, .04, .96);        // 重点防守跟着准星走
     // 点一下也要打出一发：枪口还没转到，记着，转到了再打
     if (hand) { if (s.on && !s.was) s.q = .4; s.was = s.on; if (s.q > 0) { s.q -= dt; go = 1; } } else s.q = 0;
     s.aimT = a ?? -.2; const d = s.aimT - s.aim; s.aim += hand ? clamp(d * .45, -dt * 14, dt * 14) : clamp(d * .3, -dt * 7, dt * 7); if (!go || a === null || Math.abs(d) > (hand ? .25 : .12)) { if (s.cd < 0) s.cd = 0; s.fire = 0; return; }

@@ -60,7 +60,7 @@ const foeAt = (L, wh, mul = 1, nz = 0, r = () => .5) => { const k = wh === 'in' 
 // 编队界面那几条、自动配枪用的：在这个地方顶得住几倍的丧尸。[野外, 屋里, 重型]，没有重型的是 null
 export const fitOf = (Q, P) => { const L = PLACE[P.pl], M = Q.map(m => ({ a: m.a, p: m.p, w: vigor(m, P) })), o = foeAt(L, 'road', 1), n = foeAt(L, 'in', 1, .5); return M.length ? [margin(M, { ...o, big: 0 }), margin(M, { ...n, big: 0 }), L.big > .3 ? margin(M, { ...n, d: L.si + 25, big: Math.max(1, L.big) }, 1) : null] : [0, 0, null]; };
 // 单程走几夜：推车回来重一点慢一点，卡车快；摸得有地图的抄近道
-export const legs = (L, cart, know, back, cut = 0) => { const s = CART[cart || 'none'].slow; return Math.max(1, Math.round(L.d * (1 + (s < 0 ? s : back ? s : 0)) - (know >= 3 && L.d > 2 ? 1 : 0) - (L.d > 1 ? cut : 0))); };
+export const legs = (L, cart, know, back, cut = 0) => { const s = CART[cart || 'none'].slow; return Math.max(1, Math.round(L.d * (1 + (s < 0 ? s : back ? s : 0)) - (know >= 3 && L.d > 2 ? 1 : 0) - (L.d > 1 ? Math.min(cut, L.d > 2 ? 2 : 1) : 0))); };
 // Q：小队 [{n, gun, lv（那样武器的专精）, sc（侦察专精）, job}]；P：{pl, stay 待几夜, kit, cart, spirit, bond, know, era 这时候外头有多凶（1 是跟得上）}
 export function trip(Q, P, track = false, recall = null) {
   const L = PLACE[P.pl], S = SPIRIT[P.spirit || 'plan'], C = CART[P.cart || 'none'], q = Q.map(m => ({ ...m, hurt: 0, k: 0 })), n = q.length, g = { items: [], got: {}, hv: [], hurt: 0, kill: 0, nights: 0, rs: 0, spots: 0, log: [], end: 'ok', who: 0 }; if (P.auto) g.auto = 1; let food = P.kit.food || 0, ammo = (P.kit.ammo || 0) * KIT.ammo.kg, med = P.kit.med || 0, cargo = 0, hunger = 0, boom = P.kit.boom || 0, flare = P.kit.flare || 0;
@@ -226,7 +226,8 @@ export const Scout = {
     if (this.modOn('beacon')) S.rear = 1 - (1 - (S.rear || 0)) * .6;
     if (this.modOn('survey')) S.map = Math.min(1, (S.map || 0) + .5);
     if (this.modOn('dried')) S.eat = 1 - (1 - (S.eat || 0)) * .85;
-    if (this.seated('据点').length) S.cut = Math.max(S.cut || 0, 1);
+    if (this.seated('据点').length) S.cut = (S.cut || 0) + 1;
+    if (L.some(r => ids.includes(r.id) && this.has(r, 'scov'))) { S.squad = 1 - (1 - S.squad) * .85; S.rear = 1 - (1 - (S.rear || 0)) * .75; }
     // 预订的是整趟联络权，不能从第二支队的界面猜到第一支队将来会遇险。
     const air=Object.keys(this.relays.cover||{}).find(id=>!this.sqs.some(q=>q.st==='out'&&q.departure?.airCover===id));
     if(air)S.airCover=air;

@@ -274,6 +274,7 @@ export class Sim {
   }
   // 上墙后先扑前排。扑到中后排炮手时，炮手离开炮位近身自卫。
   topGo(i, dt) {
+    const S = this.baitS; if (S?.r && this.tp[i] !== S.i + 2 && Math.abs(S.z - this.z[i]) < .5) { this.tp[i] = S.i + 2; this.lane[i] = clamp((S.z * LANES) | 0, 0, LANES - 1); }        // 死守的把旁边的都引过来
     let s = this.slots[this.tp[i] - 2]; if (!s) { let d = 1e9, k = 0; const any = this.slots.some(q => q.r && q.row === 'front'); for (const q of this.slots) { if (!q.r || any && q.row !== 'front' || q.row === 'tower') continue; const e = Math.hypot(q.x + 12 - this.x[i], (q.z - this.z[i]) * SHY) + (q.x > this.x[i] ? 40 : 0); if (e < d) { d = e; k = q.i; s = q; } } if (!s) return -this.sp[i] * .5; this.tp[i] = k + 2; this.lane[i] = clamp((s.z * LANES) | 0, 0, LANES - 1); }
     if (!s.r) { this.tp[i] = 1; return 0; } const dx = s.x + 15 - this.x[i]; if (Math.abs(dx) < 9) { const defend = this.defendSlot(s, i); this.wound(s, (this.type[i] === 6 ? 16 : 7) * dt, defend ? 0 : .35); this.hp[i] -= this.mhp[i] * dt / 7; if (this.hp[i] <= 0) this.kill(i, 'melee'); return 0; } return Math.sign(dx) * this.sp[i] * .8;
   }
@@ -290,7 +291,7 @@ export class Sim {
   }
   birdHurt(b, d, c = 'aa') {
     if (!(d > 0)) return; if (b.hz) return this.hurlHurt(b, d, c); if (b.st >= 8) return;
-    if (b.king && this.boss?.bird === b) d = this.bossTake(this.boss, b.hp, d); else if (b.mob && b.x > FAR) d *= .25;
+    if (b.king && this.boss?.bird === b) d = this.bossTake(this.boss, b.hp, d * (1 + (this.kingK || 0))); else if (b.mob && b.x > FAR) d *= .25;
     b.hp -= d; b.hit = 1; if (b.hp > 0) return;
     const big = b.king && this.boss?.bird === b;
     this.markKill(this.byMe ? this.me : this.shooter, big ? this.boss : null);
@@ -298,7 +299,7 @@ export class Sim {
     this.foeDie(b.king ? 'king' : b.gas ? 'float' : b.v ? 'vult' : 'crow');
     b.st = 8; b.vx *= .5; b.vy = 60; b.a = rr(-9, 9); this.add1('part', (b.v ? 9 : 2.5) * this.partK); this.kills++;
     if (this.wp) this.gunK[this.wp] = (this.gunK[this.wp] || 0) + 1;
-    if (c === 'aa' && this.crashK) this.bang(b.x, Math.max(10, b.y - 60), b.z, .3, 300, 'aa');
+    if ((c === 'aa' || c === 'aamg') && this.crashK) this.bang(b.x, Math.max(10, b.y - 60), b.z, .3, 300, 'aa');
     this.emit('bdie', { x: b.x, y: b.y, z: b.z, v: b.v });
   }
   // 场上有诱饵：近的往那儿挤，挤到跟前就围着打转
