@@ -1,12 +1,12 @@
 """打成一个能双击打开的 html：python tools/pack.py。不依赖任何外面的东西。
 图按字节原样塞进 <script type="text/plain">，网页声明成单字节编码（windows-1252，256 个字节一个对一个字），不用转 base64，省下三分之一。
-只有几个字节要躲开：0、换行、回车（网页会改掉它们）和 =，写成 = 加上这个字节加 64。代码和小文件先用 gzip 压。
+只有几个字节要躲开：0、回车（网页会改掉它们）和 =，写成 = 加上这个字节加 64。代码和小文件先用 gzip 压。
 index.html 里的 UNPACK 是对应的拆法；每塞一段就报一次读到哪了，加载画面跟着走。"""
 import base64, gzip, json, pathlib, re, sys
 R = pathlib.Path(__file__).resolve().parent.parent; sys.stdout.reconfigure(encoding='utf8'); sys.path.insert(0, str(R / 'tools'))
-ESC = {0: b'=@', 10: b'=J', 13: b'=M', 61: b'=}'}
+ESC = {0: b'=@', 13: b'=M', 61: b'=}'}
 def raw(b):
-    b = b.replace(b'=', ESC[61]); return re.sub(rb'<(?=[/!])', b'=|', b.replace(b'\0', ESC[0]).replace(b'\n', ESC[10]).replace(b'\r', ESC[13]))        # </ 和 <! 会让网页以为到头了
+    b = b.replace(b'=', ESC[61]); return re.sub(rb'<(?=[/!])', b'=|', b.replace(b'\0', ESC[0]).replace(b'\r', ESC[13]))        # </ 和 <! 会让网页以为到头了
 def unraw(s): return re.sub(rb'=(.)', lambda m: bytes([(m[1][0] - 64) & 255]), s, flags=re.S)
 uni = lambda s: ''.join(c if ord(c) < 128 else f'\\{ord(c):x} ' for c in s)                       # 样式里的中文
 ent = lambda s: ''.join(c if ord(c) < 128 else f'&#{ord(c)};' for c in s)                         # 网页里的中文
@@ -24,7 +24,7 @@ def main():
     a, b = (re.sub(r'(<script[^>]*>)(.*?)(</script>)|([^<]+)|(<[^>]*>)', lambda m: m[1] + re.sub(r'[^\x00-\x7f]', lambda c: f'\\u{ord(c[0]):04x}', m[2]) + m[3] if m[1] else ent(m[0]), s, flags=re.S) for s in (a, b))
     o, n, tot, last = [a.encode('ascii')], 0, sum(len(d) for _, d in parts), 0
     for u, d in parts:
-        e = raw(d); assert unraw(e) == d and not {0, 10, 13} & set(e); o.append(b'<script type="text/plain" data-u="%s">%s</script>' % (u.encode(), e)); n += len(d)
+        e = raw(d); assert unraw(e) == d and not {0, 13} & set(e); o.append(b'<script type="text/plain" data-u="%s">%s</script>' % (u.encode(), e)); n += len(d)
         if n - last > 1.5e6 or n == tot: o.append(b'<script>LD.read(%.3f)</script>' % (n / tot)); last = n
     o.append(b'<script>UNPACK()</script>' + b.encode('ascii')); f = R / '鼠鼠大战僵尸.html'; f.write_bytes(b''.join(o)); print(f.name, round(f.stat().st_size / 1e6, 2), 'MB，图', len(big), '张')
 if __name__ == '__main__': main()

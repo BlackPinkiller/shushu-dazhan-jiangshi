@@ -61,6 +61,7 @@
 - `node tools/loading-ui.mjs` 在 Edge 模拟断网、丢包、服务器暂时不可用和场景缺图。加 `--touch` 检查触屏设备的加载流程。
 - `node --test tools/support.mjs` 检查阵地、铁路、飞机、补给、守夜和旧存档。安装 Playwright 后可运行 `node tools/relays-ui.mjs` 检查打包版。[支援平衡记录](tools/support-balance.md) 列出了模拟条件和各型号的成本。
 - `node --test tools/ordnance.mjs` 检查城防武器消耗、射手行为、首领结算和探索跨级。[重武器平衡记录](tools/ordnance-balance.md) 包含按夜实测、工业突破、离线收支和复现命令。
+- `node tools/icons-ui.mjs http 1` 开真页面把三百多个界面、翻页、悬停走一遍，逐帧看有没有图慢出来，要五分钟上下。末尾的 1 换成 4 是电脑慢四倍，`http` 换成 `blob` 是双击版的读法。
 - `node --test tools/skills.mjs` 检查每个技能都有代码接着、效果和说明对得上、旧存档的技能换名。
 - `node --test tools/savecode.mjs` 检查存档导出、导入的那串字：来回一样、坏了会报错、老的整份 JSON 也认。
 - `node --test tools/deeds.mjs` 检查铭牌背面的经历和篝火边讲故事。
