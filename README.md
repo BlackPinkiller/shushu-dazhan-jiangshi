@@ -1,6 +1,6 @@
 # 鼠鼠大战僵尸
 
-打开[在线版](https://blackpinkiller.github.io/shushu-dazhan-jiangshi/)就能玩。也能[下载单文件版](https://blackpinkiller.github.io/shushu-dazhan-jiangshi/%E9%BC%A0%E9%BC%A0%E5%A4%A7%E6%88%98%E5%83%B5%E5%B0%B8.html)，双击就开，不用联网。进度自己存着，关掉再开接着守。
+打开[在线版](https://blackpinkiller.github.io/shushu-dazhan-jiangshi/)就能玩。进度自己存着，关掉再开接着守。想不联网玩，下载源码打一个单文件出来，双击就开，见最后一节。
 
 ## 手机怎么玩
 在 iPhone 的 Safari 或安卓的 Chrome 打开[在线版](https://blackpinkiller.github.io/shushu-dazhan-jiangshi/)。每个人可以独立玩，进度保存在当前设备的浏览器里。
@@ -55,7 +55,6 @@
 
 ## 改和打包
 - `python tools/serve.py`，开 `http://localhost:8985/?mute`。`&new` 不读也不写存档，`&play` 跳过标题。
-- `python tools/pack.py` 打成 `鼠鼠大战僵尸.html`。仓库里不放这个文件，下载源码以后先跑一遍它。
-- `python tools/publish.py` 推送：源码到 `main`，网页用的那份到 `pages`，每次盖掉上一份。
+- `python tools/pack.py` 打成 `鼠鼠大战僵尸.html`。仓库里不放这个文件。它也重记在线版的图片清单 `art/files.json`，所以推送前要跑。
 - 改了 `tools/wasm/phys.py` 要跑一遍它，重新生成 `src/phys.js`。
 - 鼠鼠、丧尸、枪由 `tools/paint/` 画，城墙、营地、村子由 `tools/scene/` 在 Blender 里搭。
