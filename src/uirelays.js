@@ -161,7 +161,7 @@ export function mapSignals(P,xy,reset,route,along){
     const j=S.postOrder(key),p=POSTS[key];
     if(j){
       $('.progress i',note).style.width=(100-100*j.left/j.w)+'%';
-      $('em',note).textContent=j!==S.jobs[0]?'工坊排队中':!S.shopPw?'工坊缺人':tim(j.left/S.shopPw);
+      $('em',note).textContent=!S.running().includes(j)?'工坊排队中':!S.shopPw?'工坊缺人':tim(S.jobT(j));
     }
     const b=$('.yard-price',note);
     if(b)b.innerHTML=costs(p.cost);

@@ -96,7 +96,7 @@ const useN = k => { if (k === 'food') {
   const v = S.eatN(), n = S.amountOf(k) / v;
   return row('成菜', +S.dishSum.toFixed(1)) + row('干粮', +S.res.food.toFixed(1)) + row('食材', +S.larSum.toFixed(1)) +
     (v > 0 ? row('预计制作', '+' + +S.cookPlan().n.toFixed(1)) + row('每日消耗', '−' + eatTx()) + row('现有熟食', n < 1 ? '不足 1 天' : `约 ${Math.floor(n + 1e-6)} 天`) : '');
-} if (k !== 'ammo' && k !== 'shell') return ''; const v = S.needAmmo()[k], n = v > 0 ? S.res[k] / v : 0; return v > 0 ? row('每夜消耗', '约 ' + num(Math.max(1, v))) + row('可用', n < 1 ? '不足 1 夜' : n > 99 ? '99 夜以上' : `约 ${Math.floor(n)} 夜`) : ''; };
+} if (k !== 'ammo' && k !== 'shell') return ''; const v = S.supplyNeed()[k], n = v > 0 ? S.res[k] / v : 0; return v > 0 ? row('每夜消耗', '约 ' + num(Math.max(1, v))) + row('可用', n < 1 ? '不足 1 夜' : n > 99 ? '99 夜以上' : `约 ${Math.floor(n)} 夜`) : ''; };
 export const lackOf = co => Object.entries(co).find(([k, v]) => S.amountOf(k) < v), costs = co => Object.entries(co).map(([k, v]) => `<span class="${S.amountOf(k) < v ? 'no' : ''}" data-t="res:${k}">${im(PIC[k])}<b class="n">${num(v)}</b></span>`).join(''), resBar = L => `<div class="res">${L.map(k => `<span data-t="res:${k}" data-s="b">${im(PIC[k])}<b class="n" data-r="${k}">${num(have(k))}</b></span>`).join('')}</div>`;
 export const lackTx = co => { const q = lackOf(co); return q && S.capLack(co) ? '仓库容量不足，需要升级仓库' : q ? `${GN[q[0]]}不足，还差 ${num(Math.ceil(q[1] - S.amountOf(q[0])))}` : ''; };
 export const tim = s => !isFinite(s) ? '—' : s >= 3600 ? `${Math.floor(s / 3600)} 小时${s % 3600 >= 60 ? ' ' + Math.floor(s % 3600 / 60) + ' 分' : ''}` : s >= 60 ? `${Math.floor(s / 60)} 分${s < 600 && Math.floor(s % 60) ? ' ' + Math.floor(s % 60) + ' 秒' : ''}` : Math.max(1, Math.ceil(s)) + ' 秒';

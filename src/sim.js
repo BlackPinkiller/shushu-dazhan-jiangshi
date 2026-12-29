@@ -195,7 +195,7 @@ export class Sim {
     this.prepareDay(); this.emit('day', { won, n: this.night });
   }
   // 过了一昼夜，后勤这边要结的账（离线也用）
-  cycEnd(won) { const was = this.siN; this.setNight(); this.wxDay(); this.scoutDay(); this.ratDay(won); this.siteDay(); if (this.siN > was) { this.subUp = this.siN; this.emit('sub', { i: this.siN }); } }
+  cycEnd(won) { if (won) this.usedDay(); this.usedN = { ammo: 0, shell: 0 }; const was = this.siN; this.setNight(); this.wxDay(); this.scoutDay(); this.ratDay(won); this.siteDay(); if (this.siN > was) { this.subUp = this.siN; this.emit('sub', { i: this.siN }); } }
   // 城墙耐久：重甲、撞墙的、巨尸、Boss 到了墙根往下砸，疾行者、巨汉也砸（elite.js 的 bashStep），砸穿了塌一个缺口（hold.js）；墙越高越结实，天亮修好
   batter(v) { if (this.lastT > 0) return; this.dent = Math.min(1, this.dent + v / (1 + .1 * this.wall) * (this.topFx('林地', 'wallhp') ? .83 : 1)); }
   lose() { if (this.phase === 'lost') return; if (this.intro) { this.over = this.dent = 0; return; } this.bossGone('lost'); this.phase = 'lost'; this.left = this.foesLeft; this.pt = 0; this.losses++; this.queue.length = 0; this.emit('lost', { left: this.left, down: this.downs?.length || 0 }); }

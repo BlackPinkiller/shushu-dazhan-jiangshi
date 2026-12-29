@@ -848,3 +848,5 @@ body[data-pg=night] .pz,body[data-pg=day] .pz,body[data-pg=camp] .pz{top:300px}.
 #st .sqa button{display:flex!important;align-items:center;gap:11px;font-size:16px!important;line-height:20px!important;white-space:nowrap;text-shadow:0 1px 4px #000;opacity:1;padding:2px 4px!important}
 .sqa button>span:last-child{display:grid;text-align:left}.sqa button>span:last-child{color:#ddd6c4}.sqa b{font-size:17px;color:var(--lamp);font-weight:700}.sqa .off b{color:#c9c4b5}
 .sqa .bar{filter:saturate(.35) brightness(.8)}
+/* 没在台上、跟着一起在做的：卡片底下一条进度 */
+.qt.run .pp::after{content:"";position:absolute;left:15px;right:15px;bottom:7px;height:4px;border-radius:2px;background:linear-gradient(90deg,#b8661c var(--p),#4a351f40 var(--p));box-shadow:0 1px 0 #fff5}

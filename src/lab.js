@@ -50,14 +50,14 @@ export const Lab = {
   // 一只研究员加多少，一样一样列出来
   labParts(r) { const a = [], l = this.lvOf(r, '研究'), g = this.lvOf(r, '工匠'), key = this.cur, f = this.fx(r); a.push(['研究 ' + l + ' 级', l * 22]); if (g) a.push(['工匠 ' + g + ' 级', g * 5]); if (key) { const [id] = split(key), j = jobOf(id), v = this.lvOf(r, j); if (v) a.push([j + ' ' + v + ' 级', v * 6]); if (f.match && r.job2 === j) a.push(['对口', 25]); } if (f.night && this.phase === 'night') a.push(['夜读', 15]); if (r.sci) a.push(['科学家', 150 * (this.topFx('研究所', 'chief') ? 2 : 1)]); const m = moraleOf(r).speed; if (m) a.push(['士气', Math.round(m * 100)]); if (this.tired(r)) a.push(['疲劳', -25]); return a; },
   labOne(r) { return Math.max(.2, 1 + this.labParts(r).reduce((a, q) => a + q[1], 0) / 100); },
-  get labSpd() { const L = this.seated('研究所'); let v = 0; for (const r of L) v += this.labOne(r); return v * (1 + this.topFx('研究所', 'team')) * (L.some(r => r.sci) ? 1.3 : 1) * (1 + .1 * Math.max(0, this.bLv('lab') - 1)); },
+  get labSpd() { const L = this.crewAt('研究所'); let v = 0; for (const [r, , k] of L) v += this.labOne(r) * k; return v * (1 + this.topFx('研究所', 'team')) * (L.some(q => q[0].sci) ? 1.3 : 1) * (1 + .1 * Math.max(0, this.bMax('lab') - 1)); },
   // 这一项的倍率：超前太多慢、没科学家的高级项目慢、资料不够慢
   labBoost(key) {
     if (!this.kin('lab').some(k => this.mods[k])) return 1;
-    const team = this.seated('研究所'), local = team.map((_,i) => this.workSite('lab',i));
+    const at = this.crewAt('研究所'), team = at.map(q => q[0]), local = at.map(q => q[1]);
     let base = 0, total = 0;
     team.forEach((r,i) => {
-      const site = local[i], a = this.labOne(r);
+      const site = local[i], a = this.labOne(r) * at[i][2];
       let p = a * (1 + (split(key)[1] ? .25 * this.modOn('chem', site) : .15 * this.modOn('draft', site)));
       if (this.modOn('desk', site) && local.filter(k => k === site).length >= 3) p *= 1.2;
       if (this.modOn('archive', site) && team.some((q,j) => q.sci && local[j] === site)) p *= 1.25;

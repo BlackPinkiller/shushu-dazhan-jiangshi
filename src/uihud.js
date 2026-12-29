@@ -113,7 +113,7 @@ const FLP = { wire: 'i_rope', mine: 'i_boom', trench: 'i_fuel' }, field = s => {
 const TGT = { camp: 'i_camp', rats: 'i_tags', shop: 'i_vise', lab: 'i_roll', map: 'i_comp', truck: 'g_vickers' };
 const ST6 = ['wood', 'food', 'part', 'ammo', 'shell', 'med', 'build', 'fuel', 'seed', 'book']; let more = 0;
 // 五扇门上的进度、提醒
-export const dockInfo = () => { const j = S.jobs[0], k = S.cur, u = S.ups[0], q = S.sqs.filter(q => q.st), L = S.rats, nl = L.filter(r => S.canLearn(r)).length + (S.canLearn(S.me) ? 1 : 0), idle = L.filter(r => r.at === '休息' && !r.hurt && !r.out && !r.bk).length; return { rats: [0, nl, `txt:鼠鼠|可学习技能：${nl}|空闲：${idle}|受伤：${L.filter(r => r.hurt).length}`], shop: j ? [(1 - j.left / j.w) * 100, 0, `txt:工坊|${PG.shop.jn(j)}：${Math.floor((1 - j.left / j.w) * 100)}%|剩余：${tim(j.left / S.shopPw)}`] : [0, S.bLv('shop') && !S.jobs.length ? '!' : 0, 'txt:工坊|制造队列为空'], lab: k ? [PG.lab.pct(k), 0, `txt:研究|${S.labName(k)}：${Math.floor(PG.lab.pct(k))}%|剩余：${tim(S.labT(k))}`] : [0, S.bLv('lab') ? '!' : 0, 'txt:研究|没有进行中的研究'], map: [0, S.sqs.some(q => q.res) ? '!' : 0, 'txt:探索' + S.sqs.slice(0, S.sqMax).map((q, i) => `|小队 ${i + 1}：${q.res ? '已返回' : q.st !== 'out' ? q.auto ? q.wait || '明早出发' : '待命' : S.sqRoute(q).returning ? '返程中' : '外出中'}`).join('')], camp: u ? [(1 - u.left / u.w) * 100, 0, `txt:营地|${PG.camp.nm(u.k)}：${Math.floor((1 - u.left / u.w) * 100)}%|剩余：${tim(S.upT(u))}`] : [0, 0, 'txt:营地'] }; };
+export const dockInfo = () => { const j = S.jobs[0], k = S.cur, u = S.ups[0], q = S.sqs.filter(q => q.st), L = S.rats, nl = L.filter(r => S.canLearn(r)).length + (S.canLearn(S.me) ? 1 : 0), idle = L.filter(r => r.at === '休息' && !r.hurt && !r.out && !r.bk).length; return { rats: [0, nl, `txt:鼠鼠|可学习技能：${nl}|空闲：${idle}|受伤：${L.filter(r => r.hurt).length}`], shop: j ? [(1 - j.left / j.w) * 100, 0, `txt:工坊|${PG.shop.jn(j)}：${Math.floor((1 - j.left / j.w) * 100)}%|剩余：${tim(S.jobT(j))}`] : [0, S.bLv('shop') && !S.jobs.length ? '!' : 0, 'txt:工坊|制造队列为空'], lab: k ? [PG.lab.pct(k), 0, `txt:研究|${S.labName(k)}：${Math.floor(PG.lab.pct(k))}%|剩余：${tim(S.labT(k))}`] : [0, S.bLv('lab') ? '!' : 0, 'txt:研究|没有进行中的研究'], map: [0, S.sqs.some(q => q.res) ? '!' : 0, 'txt:探索' + S.sqs.slice(0, S.sqMax).map((q, i) => `|小队 ${i + 1}：${q.res ? '已返回' : q.st !== 'out' ? q.auto ? q.wait || '明早出发' : '待命' : S.sqRoute(q).returning ? '返程中' : '外出中'}`).join('')], camp: u ? [(1 - u.left / u.w) * 100, 0, `txt:营地|${PG.camp.nm(u.k)}：${Math.floor((1 - u.left / u.w) * 100)}%|剩余：${tim(S.upT(u))}`] : [0, 0, 'txt:营地'] }; };
 // 一样目标到哪一步了：[写什么, 几成, 现在能不能去做]。材料够不够、正在盖都写在卡上（12-27 她说“收集到木材之后一开始不知道要干啥”）
 const trainee = () => {
   const team = [...S.rats,S.me].filter(r => !r.rt);
@@ -141,7 +141,7 @@ const gst = g => { if (g.ok) return ['已完成', 100, 0]; const k = g.bk; if (k
   if (g.supply) {
     const j = S.jobs.find(j=>j.k === 'ammo' && j.g === 'ammo');
     if (!S.shopPw) return ['缺少制造人员',0,1];
-    if (j) return [S.jobs[0] === j ? `制造中　${tim(j.left/S.shopPw)}` : '排队中',100*(1-j.left/j.w),0];
+    if (j) return [S.running().includes(j) ? `制造中　${tim(S.jobT(j))}` : '排队中',100*(1-j.left/j.w),0];
     const n = S.batch('ammo').part;
     return S.res.part >= n ? ['可制造',100,1] : [`零件 ${have('part')} / ${n}`,100*S.res.part/n,0];
   }

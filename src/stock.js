@@ -16,7 +16,7 @@ function shotCost(id) {
 // 自动挑枪时同样的每分钟杀伤打几折：墙上冲锋枪、霰弹枪够不着远处，实打起来只剩一半上下；小队多半在屋里，轻机枪、狙击枪、榴弹施展不开
 const WALLK = { smg: .55, shot: .5 }, TEAMK = { lmg: .5, snip: .6, gren: .5, rifle: .8 };
 export const Stock = {
-  stockInit() { this.res = Object.fromEntries(RKEY.map(k => [k, 0])); this.res.wood = 12; this.res.food = 36; this.inv = []; this.iuid = 0; this.done = new Set(['c96']); this.amk = {}; this.frag = {}; this.auto = { learn: 0, rot: 1, ammo: 1, fix: 1, plant: 1, cook: 1, dryReserve: 0, gear: 0 }; this.made = {}; this.madeN = 0; this.got = {}; },
+  stockInit() { this.usedN = { ammo: 0, shell: 0 }; this.usedAvg = null; this.res = Object.fromEntries(RKEY.map(k => [k, 0])); this.res.wood = 12; this.res.food = 36; this.inv = []; this.iuid = 0; this.done = new Set(['c96']); this.amk = {}; this.frag = {}; this.auto = { learn: 0, rot: 1, ammo: 1, fix: 1, plant: 1, cook: 1, dryReserve: 0, gear: 0 }; this.made = {}; this.madeN = 0; this.got = {}; },
   get depK() { return this.kin('depot').reduce((a, q) => a + DEP[this.bLv(q)] - 1, 1); }, capR(k) { return Math.round(CAP0[k] * this.storageK(k)); },
   storageK(k) { const capacity = this.depK + this.kin('depot').reduce((v, q) => v + (DEP[this.bLv(q)] - 1) * ((k === 'build' || k === 'fuel') && this.modOn('pack', q) ? .5 : k === 'food' && this.modOn('cold', q) ? .5 : (k === 'ammo' || k === 'shell') && this.modOn('stack', q) ? .5 : (k === 'wood' || k === 'part') && this.modOn('rack', q) ? .35 : 0), 0); return k === 'wood' && this.modCount('lumber') ? capacity * 1.25 : capacity; },
   amountOf(k) { return k === 'food' ? this.res.food + this.dishSum : this.res[k]; },
@@ -92,6 +92,7 @@ export const Stock = {
     if(!s.K.save || rand()>=s.K.save){
       this.res[k]=Math.max(0,this.res[k]-v);
       this.usedA=(this.usedA||0)+v;
+      this.usedN[k]+=v;
     }
     if(s.it)this.wearGun(s.it,s.K.fx,share);
     return true;
@@ -135,9 +136,21 @@ export const Stock = {
     for(const s of this.slots)if(s.du&&!s.tmp&&s.r)add(s.r,this.itm(s.du),s.K);
     return need;
   },
+  // 照枪估的是平常的打法，后期尸潮长、防空炮打个不停，真用掉的能到两三倍。拿最近几夜真用掉的顶上，最多信到估数的五倍
+  supplyNeed() {
+    const need=this.needAmmo();
+    for(const k in need)if(need[k]>0)need[k]=Math.max(need[k],Math.min(this.usedAvg?.[k]||0,need[k]*5));
+    return need;
+  },
+  usedDay() {
+    const u=this.usedN; if(!(u.ammo+u.shell>0))return;
+    const a=this.usedAvg||={ammo:0,shell:0};
+    for(const k in u)a[k]=a[k]?a[k]*.6+u[k]*.4:u[k];
+    this.usedN={ammo:0,shell:0};
+  },
   offlineAmmo() {
     // 离线只驻守。重武器压缩零散交火，留出下一夜的全额备弹，弹药不足按比例磨损。
-    const guns=[],need=this.needAmmo(guns),used={};
+    const guns=[],spare=this.supplyNeed(),need=(this.needAmmo(guns),spare),used={};
     for(const k of ['ammo','shell']){
       const patrol=guns.reduce((v,g)=>v+(g.k===k ? g.v*(BATTERY[g.it.g]?0.55:1) : 0),0);
       const n=Math.min(patrol,Math.max(0,this.res[k]-need[k]));

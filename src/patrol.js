@@ -31,7 +31,7 @@ export const Patrol = {
     if (this.stockOf(S.pl) < LEFT) return '等待物资恢复';
     const o = this.lastTrip(S), c = this.tripCost(o);
     if (this.amountOf('food') - (c.food || 0) < this.eatN() * DAYS) return '口粮低于留存';
-    if (this.res.ammo - (c.ammo || 0) < this.needAmmo().ammo) return '弹药低于留存';
+    if (this.res.ammo - (c.ammo || 0) < this.supplyNeed().ammo) return '弹药低于留存';
     return this.leaveWhy(o);
   },
   // 每天天亮看一遍。回来那天歇一夜再走

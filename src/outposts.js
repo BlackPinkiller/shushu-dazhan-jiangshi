@@ -110,7 +110,7 @@ export const Outposts = {
   },
   freightKg(pl) {
     if(!this.plans.haul || !FREIGHT.includes(pl))return 0;
-    const busy=this.jobs[0]?.k==='restore' && this.jobs[0].g==='railgun';
+    const busy=this.running().some(j=>j.k==='restore' && j.g==='railgun');
     return this.plans.fleet?(busy?60:110):(busy?0:60);
   },
   expeditionSkills(ids,pl){
@@ -127,7 +127,7 @@ export const Outposts = {
     if(k==='siege'&&!this.plans.hoist)return '需要重型起吊';
     if(k==='railgun'&&!this.relays.identified)return '尚未辨认';
     if(!this.bLv('radio')&&!this.oldMap)return '需要电台';
-    if(this.bLv(this.workshop)<p.lv)return '需要工坊 '+p.lv+' 级';
+    if(this.bMax('shop')<p.lv)return '需要工坊 '+p.lv+' 级';
     if(!this.seated('工坊').length)return '工坊缺人';
     return '';
   },
@@ -188,7 +188,7 @@ export const Outposts = {
       if (this.kitWhy(id) || a.stock>=a.target || !this.inv.some(it=>it.g===id) || this.jobs.some(j=>j.g===id && j.k==='kit')) continue;
       const {cost}=this.kitRecipe(id);
       // 不动守军的下一夜用量。允许自动补足装箱所需的基础弹药。
-      const need=this.needAmmo();
+      const need=this.supplyNeed();
       if (!this.can({part:cost.part,fuel:cost.fuel||0,build:cost.build||0})) continue;
       const missing=['ammo','shell'].find(g=>cost[g] && this.res[g]<cost[g]+Math.min(need[g]||0,this.capR(g)*.3));
       if (missing) {

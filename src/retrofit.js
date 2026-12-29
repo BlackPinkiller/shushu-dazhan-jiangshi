@@ -48,19 +48,37 @@ PLANS.radio.push(
   pair(2,['supplyNet','补给调度','支援装箱及保养零件 −20%'],['dualNet','双频联络','不同据点可同时呼叫'])
 );
 const lookup = Object.fromEntries(Object.entries(PLANS).flatMap(([k,L]) => L.flatMap((p,i) => p.options.map(a => [a.id, { k, i, n:a.n, lv:p.lv, expand:p.expand }]))));
+// 同一种造好几座，头一座全额，往后一座比一座打折（12-29 她定的：能造多座，“强度也按多座平衡, 只是别默认玩家会造多座”）。难度只照一座算
+export const NTH = [1, .7, .5, .35, .25, .2];
+const CREW = { 工坊: 'shop', 研究所: 'lab', 林地: 'saw', 训练场: 'board' };
 export const Retrofit = {
   modOn(id, k = lookup[id]?.k) {
     const p = lookup[id];
     return !!p && k?.split('_')[0] === p.k && this.mods?.[k]?.[p.i] === id && this.bLv(k) >= p.lv;
   },
   // 一项工作只使用一个场地，工位按该座的容量依次分配。
+  // 等级高的排前头，先坐满它
+  ranked(base) { const L = this.kin(base); return L.length < 2 ? L : L.sort((a, b) => this.bLv(b) - this.bLv(a)); },
+  nthOf(k) { return Math.max(0, this.ranked(k.split('_')[0]).indexOf(k)); },
+  // 第几座、算几成。床位和仓库照实加，不打折
+  nthTx(k, i = this.nthOf(k)) { return i > 0 && ['shop', 'lab', 'saw', 'board', 'ammo'].includes(k.split('_')[0]) ? `${Math.round(NTH[i] * 100)}%` : ''; },
+  seatsAt(base, k, i) {
+    const l = this.bLv(k), first = i ? 0 : 1;
+    if (base === 'shop') return 2 * l + 2 * this.modOn('belt', k);
+    if (base === 'lab') return 2 * l + first * Math.min(4, this.sciN || 0);
+    if (base === 'saw') return 3 + first * (l > 2 ? 3 : l > 1 ? 1 : 0);
+    return 2;
+  },
   workSite(base, index) {
-    const sites = this.kin(base);
-    for (const k of sites) {
-      index -= base === 'lab' ? 2 * this.bLv(k) : base === 'saw' ? 3 : 2;
-      if (index < 0) return k;
-    }
-    return sites.at(-1) || null;
+    const sites = this.ranked(base);
+    for (let i = 0; i < sites.length; i++) if ((index -= this.seatsAt(base, sites[i], i)) < 0) return sites[i];
+    return sites[sites.length - 1] || null;
+  },
+  // 这个岗位上谁在哪一座、那一座算几成。本事大的先去头一座
+  crewAt(role) {
+    const base = CREW[role], n = this.kin(base).length, L = this.seated(role); if (n < 2) { const k = this.kin(base)[0] || ''; return L.map(r => [r, k, 1]); }
+    const at = new Map(this.ranked(base).map((k, i) => [k, NTH[i]])), v = new Map(L.map(r => [r, role === '研究所' ? this.labOne(r) : this.unit(r, role)]));
+    return [...L].sort((a, b) => v.get(b) - v.get(a)).map((r, i) => { const k = this.workSite(base, i); return [r, k, at.get(k)]; });
   },
   modCount(id) { return this.kin(lookup[id].k).filter(k => this.modOn(id, k)).length; },
   modPrice(id) {
