@@ -13,7 +13,7 @@ def trim(im, t=8): a = np.asarray(im)[..., 3]; ys, xs = np.nonzero(a > t); retur
 def line(im): # 蓝图：描边加里头的明暗转折（跟 guns.py 一样）
     g = np.asarray(im).astype(np.float32) / 255; al = g[..., 3]; lu = nd.gaussian_filter((g[..., :3] @ [.3, .59, .11]) * al, .8); e = np.hypot(nd.sobel(lu, 0), nd.sobel(lu, 1)); q = nd.gaussian_filter(al, .7); ed = np.hypot(nd.sobel(q, 0), nd.sobel(q, 1)); A = np.clip(np.maximum(np.clip(e * 1.7 - .10, 0, .85), np.clip(ed * .62, 0, 1)) + al * .07, 0, 1); o = np.zeros((*A.shape, 4), np.uint8); o[..., :3] = (222, 238, 246); o[..., 3] = (A * 255).astype(np.uint8); return Image.fromarray(o)
 # 照搬的：底板、图标、饭菜、房子、手枪那几张
-SKIP = ('night', 'night0', 'day', 'draft', 'yard', 'yard0', 'plots', 'crew', 'crop', 'p_dd', 'p_ny', 'p_hj', 'pblue', 'pred', 'polive', 'pdark', 'pcream', 'shelf')  # cloth、paper 样式里当底纹用
+SKIP = ('bench', 'rack', 'mapt', 'draftb', 'night', 'night0', 'day', 'draft', 'yard', 'yard0', 'plots', 'crew', 'crop', 'p_dd', 'p_ny', 'p_hj', 'pblue', 'pred', 'polive', 'pdark', 'pcream', 'shelf')  # cloth、paper 样式里当底纹用
 for f in sorted(glob.glob(V + '/as/*.webp')):
     n = os.path.basename(f)[:-5]
     if n in SKIP or n[:2] in ('g_', 'b_', 'u_', 'k_') or n.startswith('big_') or n[0] in 'mh' and n[1:].isdigit(): continue
@@ -35,5 +35,6 @@ for q, n in KIND.items():
     if 'w' in z: w = z['w']; Image.fromarray(w[..., :3]).crop(b).resize(sz, L).save(f'{O}/k_{q}_w.webp', quality=84, method=6); Image.fromarray(w[..., 3]).crop(b).resize(sz, L).save(f'{O}/k_{q}_t.webp', quality=80, method=6)
     # 头像取哪一块：从最高那点（耳朵、帽子）往下找
     H = 2.6 * .8; m = np.asarray(im)[..., 3] > 90; top = int(np.nonzero(m.any(1))[0][0]); cx = np.nonzero(m[top:top + round(13 * H)])[1].mean() + 7 * H; S['k_' + q] += [round(cx - 31 * H, 1), round(top - 4 * H, 1), round(62 * H, 1)]
+import bgs; S.update(bgs.main())        # 铺满屏幕的四张另切
 json.dump({'S': S, 'food': [k[2:] for k in S if k.startswith('f_')]}, open('art/ui.json', 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
 fs = glob.glob(O + '/*.webp'); print(len(fs), '张', sum(map(os.path.getsize, fs)) // 1024, 'KB')

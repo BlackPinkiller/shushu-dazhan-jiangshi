@@ -59,7 +59,7 @@ function readUI(n, u, decode) {
 }
 function imageURL(n) {
   // 静态页在开机时就搭好了，不能因生成隐藏页的标签而解码所有大背景。
-  if (/^(bench|rack|draftb|mapt|sky|bigtag)$/.test(n) || !desktop && /^[bg]_/.test(n)) return AS[n];
+  if (/^((bench|rack|draftb|mapt)(_v)?|sky|bigtag)$/.test(n) || !desktop && /^[bg]_/.test(n)) return AS[n];
   return warm(n);
 }
 export function warm(n) {
@@ -121,7 +121,7 @@ export const fit = () => { const w = innerWidth, h = innerHeight, m = w < 1000 |
 export const pt = e => { const r = st.getBoundingClientRect(); return [(e.clientX - r.left) / K, (e.clientY - r.top) / K]; }, rc = e => { const a = e.getBoundingClientRect(), r = st.getBoundingClientRect(); return { x: (a.left - r.left) / K, y: (a.top - r.top) / K, w: a.width / K, h: a.height / K }; };
 // 场景里的一点落在舞台的哪儿
 export const scr = (x, y) => { const [a, b] = G.toScreen(x, y); return [a / K - OX, b / K - OY]; };
-export const bgx = n => `<div class="bgx">${['', 'u', 'd', 'l', 'r'].map(k => im(n, 'bg ' + k)).join('')}</div>`;
+export const bgx = (n, c = '') => `<div class="bgx ${c}">${im(n, 'w')}${im(n + '_v', 'u')}${im(n + '_v', 'd')}</div>`;        // 铺满屏幕的底：中间那张往两边多出 800，上下各接一条
 // ---- 材料 ----
 export const PIC = { meat: 'f_meat', spice: 'f_spice',
   wood: 'i_wood', food: 'i_food', part: 'i_part', ammo: 'i_ammo', shell: 'i_shell', med: 'i_med', seed: 'i_seeds',
@@ -307,7 +307,9 @@ const effectClass = value => value.startsWith('−') ? 'loss' : value === '0%' ?
 const HID = new Set(['休息', '工地']); 
 // 工坊每座各干各的，盖了好几座就一座一张岗位卡，写成“工坊@shop_2”
 export const seatsOn = () => Object.keys(SEAT).filter(k => !HID.has(k) && S.seatCap(k) > 0).flatMap(k => k === '工坊' && S.kin('shop').length > 1 ? S.kin('shop').map(q => k + '@' + q) : [k]), roleOf = k => k.split('@')[0], keyOf = (r, k = S.busyAt(r) || r.at) => k === '工坊' && S.kin('shop').length > 1 ? k + '@' + S.siteAt(r) : k;
-export const refresh = () => hooks.forEach(f => f());
+// 按着鼠标的时候先记着，松开、点完再刷：正按着就把按钮换掉，这一下点击会丢（12-30）
+let press = 0, late = 0; const freed = () => { press = 0; if (late) setTimeout(() => { if (late && !press) refresh(); }); };
+export const refresh = () => { if (press) { late = 1; return; } late = 0; hooks.forEach(f => f()); };
 // 点选和拖放共用同一张岗位卡。人多时也要让落点或被替换的鼠鼠留在可见的格子里。
 export const jobGroup = (i, camp, best = '') => {
   const jobs = seatsOn().filter(k => (SEAT[roleOf(k)][0] !== '墙上') === camp);
@@ -494,6 +496,7 @@ function prepareControl(e) {
 export const initKit = game => {
   G = game; S = game.sim; st = $('#st'); fit(); addEventListener('resize', fit); st.innerHTML = '<div id="pages"></div>'; hint = el('div', 'hint'); veil = el('div', 'veil'); pkr = el('div', 'pkr'); rail = el('nav', 'rail');
   rail.innerHTML = `<button class="back" data-t="txt:返回" data-s="r"><svg viewBox="0 0 34 34"><path d="M21 6 10 17l11 11" fill="none" stroke="#f0eadb" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` + DOCK.map(d => `<button data-p="${d[0]}" data-t="txt:${d[1]}" data-s="r">${im(d[2])}</button>`).join('');
+  addEventListener('pointerdown', e => { press = e.target.closest?.('.pg:not(.hud)') ? 1 : 0; }, true); ['pointerup', 'pointercancel', 'blur'].forEach(k => addEventListener(k, freed, true));
   addEventListener('pointerover', prepareControl, true);
   addEventListener('pointerdown', prepareControl, true);
   addEventListener('focusin', prepareControl, true);

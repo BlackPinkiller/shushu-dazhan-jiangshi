@@ -29,7 +29,7 @@ if do('ic'):
     for n, h in (('ups', 92), ('zz', 92), ('hurt', 92), ('lock', 92), ('swap', 100), ('tapec', 96), ('clip', 76), ('pin', 44)): im = box(raw(n)); save(rs(im, round(im.width * h / im.height), h), 'c_' + n, 86)
 if do('pt'):
     for n in ('pto', 'ptb', 'ptx'): im = raw(n); s = im.width; q = (np.arange(s) - s / 2 + .5) / (s / 2) * 32; X, Y = np.meshgrid(q, q); r = (np.abs(X) ** 3.6 + np.abs(Y) ** 3.6) ** (1 / 3.6); a = np.asarray(im).copy(); a[..., 3] = np.minimum(a[..., 3], np.clip((29.6 - r) * 5 + .5, 0, 1) * 255); save(rs(Image.fromarray(a), 176, 176), n, 86)
-if do('draft'): save(raw('draftb').convert('RGB'), 'draftb', 78); save(raw('bluep'), 'bluep', 80)
+if do('draft'): save(raw('draftb').convert('RGB').crop((800, 300, 2400, 1200)), 'draftb', 78); save(raw('bluep'), 'bluep', 80)
 if do('paper'):
     save(paper(620, 560, (226, 214, 182), torn=(0, 0, 3.4, 0), fold=(('y', .5),), stain=.07), 'pap', 80); save(paper(520, 300, (214, 196, 158), torn=(0, 0, 0, 0), stain=.09), 'kraft', 80); save(paper(560, 620, (233, 224, 198), fold=(('x', .5), ('y', .34), ('y', .67)), stain=.08), 'sheetp', 80)
     t = np.asarray(paper(300, 72, (222, 205, 156), torn=(0, 3.2, 0, 3.2), stain=.05, m=5)).astype(np.float32); y = np.arange(72); t[..., :3] *= (1 + .045 * np.sin(np.arange(300) * 2.1) * .5)[None, :, None]; save(Image.fromarray(np.clip(t, 0, 255).astype(np.uint8), 'RGBA'), 'tape', 82)

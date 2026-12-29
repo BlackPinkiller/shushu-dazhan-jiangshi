@@ -6,11 +6,11 @@ def raw(n): a = np.load(f'art/raw/{n}.npy').astype(np.float32); return Image.fro
 def fit(im, k): p = np.asarray(im).astype(np.float32); p[..., :3] *= p[..., 3:] / 255; q = Image.fromarray(np.clip(p, 0, 255).astype(np.uint8), 'RGBA').resize((max(1, round(im.width * k)), max(1, round(im.height * k))), L); r = np.asarray(q).astype(np.float32); r[..., :3] = np.clip(r[..., :3] / np.maximum(r[..., 3:] / 255, 1e-3), 0, 255); return Image.fromarray(r.astype(np.uint8), 'RGBA')
 def trim(im, o=(0, 0), t=6): a = np.asarray(im)[..., 3]; ys, xs = np.nonzero(a > t); b = (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1); return im.crop(b), (round(float(o[0] - b[0]), 1), round(float(o[1] - b[1]), 1))
 # 大图
-for n in ('bench', 'rack', 'draft', 'mapt'): save(raw('ui_' + n).convert('RGB'), n, 80)
+for n in ('bench', 'rack', 'draft', 'mapt'): save(raw('ui_' + n).convert('RGB').crop((800, 300, 2400, 1200)), n, 80)        # 样张只要中间；游戏里的在 bgs.py
 nt = Image.open('tools/.shots/ui_night.jpg').convert('RGB'); save(nt.resize((1600, 900), L), 'night', 80); dy = Image.open('tools/.shots/ui_day.jpg').convert('RGB'); save(dy.resize((1600, 900), L), 'day', 80)
-sky = nt.crop((1500, 0, 2400, 300)).resize((1600, 520), L).filter(ImageFilter.GaussianBlur(5)); save(sky, 'sky', 70); save(raw('ui_gate'), 'gate', 78); save(raw('ui_rack').convert('RGB').crop((0, 206, 1600, 246)), 'shelf', 80)
+sky = nt.crop((1500, 0, 2400, 300)).resize((1600, 520), L).filter(ImageFilter.GaussianBlur(5)); save(sky, 'sky', 70); save(raw('ui_gate'), 'gate', 78); save(raw('ui_rack').convert('RGB').crop((800, 506, 2400, 546)), 'shelf', 80)
 y = Image.open(V + '/yardbg.webp').convert('RGB'); y = y.resize((1600, round(y.height * 1600 / y.width)), L); save(y.crop((0, 90, 1600, 990)), 'yard', 82); print('yard', y.size)
-b = raw('ui_bench').convert('RGB').crop((330, 200, 1190, 620)); q = np.asarray(b).astype(np.float32); lo = np.asarray(b.filter(ImageFilter.GaussianBlur(70))).astype(np.float32); q = np.clip((q - lo) * .8 + np.array([92, 96, 64]), 0, 255).astype(np.uint8); save(Image.fromarray(np.concatenate([q, q[:, ::-1]], 1)), 'cloth', 78)
+b = raw('ui_bench').convert('RGB').crop((1130, 500, 1990, 920)); q = np.asarray(b).astype(np.float32); lo = np.asarray(b.filter(ImageFilter.GaussianBlur(70))).astype(np.float32); q = np.clip((q - lo) * .8 + np.array([92, 96, 64]), 0, 255).astype(np.uint8); save(Image.fromarray(np.concatenate([q, q[:, ::-1]], 1)), 'cloth', 78)
 p = Image.open('art/raw/fieldmap.png').convert('RGB').crop((1720, 200, 2560, 640)).filter(ImageFilter.GaussianBlur(14)); r = np.random.default_rng(3).normal(0, 3.2, (440, 840, 1)); save(Image.fromarray(np.clip(np.asarray(p) * 1.05 + r, 0, 255).astype(np.uint8)), 'paper', 78)
 # 小物件：都按同一个比例
 for n in 'wood food part ammo shell med tags vise roll comp hammer book drum flare boom abox tentr pick rope barrow skull fuel seeds brick camp wallg'.split(): im, _ = trim(fit(raw('ui_' + n), .62)); save(im, 'i_' + n, 84)
