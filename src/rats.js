@@ -227,6 +227,13 @@ export const Rats = {
     if (other != null) { if (!L.includes(other) || this.busyAt(other)) return false; other.ws = from; } else if (L.length >= this.siteCap(site)) return false;
     r.ws = site; this.sync(); return true;
   },
+  // 同一排里换个工位；那儿有人就两个对调。seat：在落位之前要做的
+  canReseat(r, i) { const s = this.slots[i], k = r.at; if (!s || r.out || r.hurt || this.busyAt(r) || !['前排', '机枪位', '防空位', '后排', '装填手'].includes(k)) return false; return !(k === '前排' && this.wall >= 4 && clsOf(this.gid(r)) === 'snip'); },
+  reseat(r, i, before) {
+    const k = r.at, at = r => this.slots.findIndex(s => k === '装填手' ? s.lds[0] === r : s.r === r), from = at(r), o = k === '装填手' ? this.slots[i]?.lds[0] : this.slots[i]?.r;
+    if (!this.canReseat(r, i) || from < 0 || from === i || o && !o.mil && (o.at !== k || this.busyAt(o))) return false;
+    before?.(); r.si = i; if (o && !o.mil) o.si = from; this.sync(); return true;
+  },
   free(r) { r.desk = undefined; r.ws = ''; r.bk = r.sb = ''; r.sub = 0; r.si = undefined; r.at = '休息'; this.stow(r, '休息'); },
   tired(r) { return !r.me && this.tiredOn && r.en < TIRED; }, get tiredOn() { return !!REST; },
   // ---- 把鼠鼠排到墙上的位置 ----

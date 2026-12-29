@@ -1,7 +1,7 @@
 import { Brutes, partsOf, bones } from './brute.js';
 import { resource, preload, ahead, urlOf, sweep } from './assets.js';
 import { CROP } from './site.js'; import { clamp, lerp, sstep, TAU, rnd } from './core.js';
-import { Road } from './road.js'; import { Debug } from './debug.js';
+import { closeUp } from './lift.js'; import { Road } from './road.js'; import { Debug } from './debug.js';
 import { WK } from './base.js'; import { Sim, FIRST, LANES, SHX, SHY, DT, wallHOf, MAX, RK, WD, GUN, SKILLS, WIREW, fmt } from './sim.js';
 import { GameRigs, flyPart, traceLine, queueRat, drawTop, ratQ } from './riggame.js';
 import { makeGL } from './gl.js';
@@ -361,8 +361,8 @@ function wheelScene() {
 }
 // 后颈对着鼠标，身子往下吊，跟着甩；落地压一下再站直
 function held(L, dt, ratAt, C, fogc) {
-  L.step(dt); if (L.over) return;
-  const r = L.r, f = rats.f[(r.core || 'x') + '.idle0'] || rats.f['x.idle0'], k = L.px ? L.k = L.px * cam.u / f.o[1] : L.k, q = L.st === 'drop' ? Math.sin(Math.PI * (L.land || 0)) * .14 : 0, up = f.o[1] * .78 * k, [x, y] = toWorld(L.x, L.y), c = Math.cos(L.a), s = Math.sin(L.a); L.len = up / cam.u; L.px = 0; L.wx = x + s * up * .5; L.wy = y - c * up * .5;
+  const r = L.r, f = rats.f[(r.core || 'x') + '.idle0'] || rats.f['x.idle0'], H = f.o[1] * .78 / cam.u; if (L.px) L.k = L.px * cam.u / f.o[1]; L.px = 0; L.len = H * L.k; L.step(dt); if (L.over) return;
+  const k = L.k, q = L.st === 'drop' ? Math.sin(Math.PI * (L.land || 0)) * .14 : 0, up = f.o[1] * .78 * k, [x, y] = toWorld(L.x, L.y), c = Math.cos(L.a), s = Math.sin(L.a); L.len = up / cam.u; L.wx = x + s * up * .5; L.wy = y - c * up * .5;
   // 拎在手里的不开火
   if (L.st === 'held') { const s = sim.slots.find(s => s.r === r); if (s) s.pin = Math.max(s.pin, .2); }
   ratAt({ ...f, 0: f[0], o: [f.o[0] * k * (1 + q), f.o[1] * k * (1 - q), f.o[2] * k * (1 + q), f.o[3] * k * (1 - q)] }, x + s * up, y - c * up, L.a, L.dir < 0, 1.16, 0, r.core ? -1 : r.coat); R.flush(f.t || rats.t, C, fogc);
@@ -441,6 +441,7 @@ function view(dt) {
   cam.x += cam.left - left; cam.right = sim.spawnX + 60;
   // 营地页的抽屉不挪动镜头，以免松手后落点跟着滑走。
   { const T = (game.staffView || cur) === 'camp' ? 1 : 0; game.cz = (game.cz || 0) + (T - (game.cz || 0)) * Math.min(1, dt * 7.5); if (Math.abs(T - game.cz) < .002) game.cz = T; if (game.cz > 0) { const a = 1600 / 900, q = W / H, vw1 = q > a ? CAMV.vw * q / a : CAMV.vw, vh1 = vw1 / q, l1 = Math.max(-2246, CAMV.left - (vw1 - CAMV.vw) / 2) + (PAGE.camp?.pan || 0) / PXU, b1 = Math.max(-156, CAMV.bottom - (vh1 - CAMV.vw / a) / 2), e = sstep(0, 1, game.cz); cam.vw = lerp(cam.vw, vw1, e); cam.vh = cam.vw * H / W; cam.u = cam.vw / W; cam.left = lerp(cam.left, l1, e) + cam.kx * 0; cam.bottom = lerp(cam.bottom, b1, e); cam.x = cam.left + cam.vw / 2; cam.y = cam.bottom + cam.vh / 2; } }
+  closeUp(cam, sim, game.lift, game.staffView === 'wall', dt);
   scene.yard = cam.left < EDGE + 20;
   // 塔顶那挺跟着准星转，按住就打
   { const s = sim.my, q = game.mouse; s.on = (game.trig || game.tap > 0) && !game.aim && (cur === 'night' || cur === 'day') && !menuOn() ? 1 : 0; if (game.tap > 0) game.tap--; if (q) [s.tx, s.ty] = toWorld(q[0], q[1]); }

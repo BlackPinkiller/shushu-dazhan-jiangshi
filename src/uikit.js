@@ -374,12 +374,13 @@ export const postJob = async (i, b, from, active, to, put) => {
   const prev = keyOf(r), g0 = S.gid(r), L = site ? S.siteStaff(k, site) : S.staff(k);
   // 动画期间人数可能变化，不能临时挤掉另一只鼠鼠。
   const other = o ? L.find(q => q.id === +o && !S.busyAt(q) && can1(q)) : null;
-  const si0 = r.si; if (put?.si != null) r.si = put.si; if (put) { G.yard.landed = { id: r.id, at: put.at }; const f = G.yard.life.L.find(f => f.id === r.id); if (f) { [f.x, f.y] = put.at; f.q = []; } }
+  const si0 = r.si; if (put?.si != null) r.si = put.si; if (put) { G.yard.landed = { id: r.id, at: put.at }; }
   if ((o ? !other : L.length >= (site ? S.siteCap(site) : S.seatCap(k))) || !S.post(r, k, other, site)) {
     r.si = si0; G.yard.landed = null;
     toast(r.out ? '外出中，返回后才能安排' : '无法安排');
     return;
   }
+  if (put) { const f = G.yard.life.L.find(f => f.id === r.id); if (f) { [f.x, f.y] = put.at; f.q = []; } }
   const g1 = S.gid(r);
   const grid = b.closest('.jobs,.post-tags');
   for (const q of new Set([prev, ...(other ? ['休息'] : [])])) {
@@ -392,7 +393,7 @@ export const postJob = async (i, b, from, active, to, put) => {
   $('.sl .me', b)?.animate([{ transform: 'scale(1.45)' }, { transform: 'scale(1)' }], { duration: 280 });
   refresh(); G.save?.(); snd.buy?.();
   toast(`${r.n} → ${site ? siteName(site) : k}${g1 !== g0 && g1 !== 'c96' ? '　已装备 ' + nameOf(g1) : ['机枪位', '防空位', '后排'].includes(k) && !heavy(g1) ? '　<span class="w">没有空闲的武器</span>' : ''}`);
-  await new Promise(resolve => setTimeout(resolve, 400));
+  await new Promise(resolve => setTimeout(resolve, put ? 160 : 400));
   return true;
 };
 export const pickJob = (i, cb) => {
