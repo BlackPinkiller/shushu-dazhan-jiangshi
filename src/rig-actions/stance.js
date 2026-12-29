@@ -89,8 +89,7 @@ export function support(p,g,w){
   const b=g.pivot,J=p.joints
   if(!b)return
   const P=link(J.pivot,p.gx(b[0],b[1]),p.gy(b[0],b[1]))
-  const low=g.posture==='prone',h=g.stand[0]*g.q,d=g.stand[1]*g.q
-  if(!low)p.flat('bags',p.center,0,0,1.24,0,0,'bags',1,1.24*p.bagScale)
+  const low=g.posture==='prone'||!!(p.lifted&&p.lifted.w),h=g.stand[0]*g.q,d=g.stand[1]*g.q
   // 提枪时支脚收向枪管，落地时逐渐张开。转身也带着收拢的架子。
   const angle=low?(p.e-Math.PI/2+.16)*(1-w):0
   const width=d*(.08+.92*w),height=low&&w<1?sqrt(h*h+d*d-width*width):h

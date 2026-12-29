@@ -14,7 +14,7 @@ class Pieces{
   put(name,x,y,u=0,v=0,a=this.p.e,k=this.p.foreshorten,h=1,front=false,id=name){
     const i=this.list.length,part=this.pool[i]??={}
     part.name=name;part.x=x;part.y=y;part.u=u;part.v=v;part.a=a
-    part.k=k;part.h=h;part.front=front;part.id=id;part.mesh=part.cut=part.tone=part.alpha=null;part.surface=false
+    part.k=k;part.h=h;part.front=front;part.id=id;part.mesh=part.cut=part.tone=part.alpha=null;part.surface=part.loose=false
     this.list.push(part)
     return part
   }
@@ -26,7 +26,7 @@ class Pieces{
     const p=this.p
     for(const b of this.list)if(b.front===front){
       const m=p.flat(b.name,b.x,b.y,b.a,p.q*b.k,b.u,b.v,b.id,b.tone??1,p.q*b.h)
-      m.weapon=true
+      m.weapon=true;m.loose=b.loose
       if(b.cut)m.cut(...b.cut)
       if(b.alpha!=null)m.alpha=b.alpha
       if(b.surface){m.receiver=true;p.barrel=m}
@@ -50,6 +50,7 @@ class Pieces{
     box(p,u+dx*free,v+dy*free,hx,hy,p.q*k,p.q*h,p.e+angle,bag,arc,-lift)
     const held=t>=touch&&t<=letGo
     const b=this.put(g.item,p.boxX,p.boxY,x,y,a,k,h,held)
+    b.loose=t>release&&t<seat
     if(bag>.79)b.cut=[b.x,b.y+mix(-26,8,ease(.79,1,bag)),.18,-1]
     if(bag>.84)b.alpha=ease(.986,.84,bag)
     this.take(b,start,touch,type)
@@ -85,6 +86,7 @@ class Pieces{
     if(p.toolK&&u>.04&&u<.74){
       const b=this.put(g.item,X,Y,...g.hold,p.toolA,1,1,true)
       const c=cos(p.toolA),s=sin(p.toolA),h=p.q*((large?8.7:6.6)*(1-push)-5.4*push)
+      b.loose=true
       if(push>0)b.cut=[X+h*c,Y+h*s,c,s]
       if(lift<.15)b.alpha=ease(.04,.13,u)
       if(push<.88)this.contact=b
@@ -153,6 +155,7 @@ function horizontal(b){
   const X=p.gx(x-10.8*slide,y-.6*slide)+p.q*(dx*k*cos(a)-dy*sin(a))
   const Y=p.gy(x-10.8*slide,y-.6*slide)+p.q*(dx*k*sin(a)+dy*cos(a))
   const mag=b.put(g.item,mix(X,p.waistX,bag)+5*sin(PI*bag),mix(Y,p.waistY,bag),x+dx,y+dy,mix(a,-.8,bag),k,1,t>=.139&&t<.742)
+  mag.loose=t>.149&&t<.711
   if(bag>.74)mag.cut=[mag.x,mag.y+mix(-30,7,ease(.74,1,bag)),.12,-1]
   if(bag>.9)mag.alpha=ease(.99,.9,bag)
   p.reach(.064,.119,-13.6,-5.4,'button',p.e-.58)

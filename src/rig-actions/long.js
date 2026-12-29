@@ -91,7 +91,7 @@ function exchange(rig,start,boltAt){
   if(t>=heldFrom&&t<=lock)rig.contact=[g.item,x+hx,y+hy]
   if(!g.boltTimes)rig.whole=t<(drop?unlock:latch+.009)||t>=home
   if((!drop||t>=stow)&&t>=latch+.009&&t<=lock+.01){
-    rig.magazine={x:X-ux,y:Y-uy,angle,sx,sy,bag}
+    rig.magazine={x:X-ux,y:Y-uy,angle,sx,sy,bag,loose:t>unlock&&t<lock}
   }
   if(g.brace){
     // 远手在重匣前下角托底。交替取匣时先回护木，再托起新匣。
@@ -224,17 +224,13 @@ function hardware(rig,reload,cycle){
   if(rig.hand==='ball'||rig.hand==='handle')drawHandle(rig)
   if(m){
     const box=rig.flat(g.item,m.x,m.y,m.angle,m.sx,x,y,g.item,1,m.sy)
-    if(g.brace){
-      // 远手的拇指在匣后，四指扣在匣前。近手的四指仍压在最外层。
-      const i=rig.meshes.indexOf(rig.pool.f_stock)
-      rig.meshes.copyWithin(i,i+1,rig.count)
-      rig.meshes[rig.count-1]=rig.pool.f_stock
-    }
+    box.loose=m.loose
     if(m.bag>.76)box.cut(rig.waistX,rig.waistY+blend(22,-11,ramp(.76,1,m.bag)),0,1)
   }
   if(!rig.ammo)return
   const {X,Y,a,up,into,rise,feed,seat}=rig.ammo,c=cos(a),s=sin(a)
   const edge=(part,limit)=>{
+    part.loose=!g.clips||into<1
     if(up<.3)part.cut(rig.waistX,rig.waistY+blend(-10,22,up/.3),0,1)
     if(limit)part.cut(rig.gx(x,y),rig.gy(x,y),-sin(rig.e),cos(rig.e))
   }

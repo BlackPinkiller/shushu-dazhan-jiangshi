@@ -129,3 +129,26 @@ export const tailBasisAt=tailX.flatMap(x=>{
   const a=3*clamp((-19-x)/76)
   return [cos(a),sin(a)]
 })
+
+// 保留转弯前那一步的脊柱投影。侧面和朝向画面时头的外接框不同，按同一条头顶轨迹接。
+export function strideHead(p,seg,base,lean,hr,lift,walkY,pistol,short){
+  const T=p.turning,R=p.r.layers,B=p.r.bind.hd
+  const layer=k=>R[p.side+'_'+k]||R[p.who+'_'+k]||R[k]
+  const side=layer('head'),portrait=T.portrait&&layer(T.portrait+'head')
+  const sn=sin(hr)
+  const height=(side.x-B[0]+(sn<0?side.w/p.r.q:0))*sn+(side.y-B[1])*cos(hr)
+  let y=walkY
+  for(let i=0;i<5;i++)y-=seg[i]*cos(base[i]*PI/180+lean+.0125*i)
+  y+=short?-6+.8*cos(2*PI*p.phase):-7.5*cos(base[4]*PI/180+lean+.30)+(pistol?1:4.5)-(.6+.36*p.alert)*lift
+  T.top=y+height+.85*T.dip
+  T.offset=portrait?portrait.y:height
+}
+export function moveCrown(p,hr){
+  const T=p.turning,B=p.r.bind.hd,R=p.r.layers
+  let delta=T.offset
+  if(!T.portrait){
+    const m=R[p.who+'_head']||R.head,s=sin(hr)
+    delta=(m.x-B[0]+(s<0?m.w/p.r.q:0))*s+(m.y-B[1])*cos(hr)
+  }
+  p.joints.hd[1]=T.top-delta
+}

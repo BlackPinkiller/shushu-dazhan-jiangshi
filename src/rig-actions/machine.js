@@ -64,12 +64,14 @@ function belt(b){
     const X=p.gx(x-free*1.8,v+free*8.2),Y=p.gy(x-free*1.8,v+free*8.2)
     const box=b.put(id+'Box',X+(p.waistX-X)*bag+5*Math.sin(Math.PI*bag),Y+(p.waistY-Y)*bag,x,v,
       p.e+(.36-p.e)*bag+.15*Math.sin(Math.PI*bag),1,1,t>=touch&&t<=seat)
+    box.loose=t>out&&t<seat
     if(bag>.7)box.cut=[box.x,box.y-20+91*(bag-.7),.12,-1]
     if(bag>.84)box.alpha=Math.max(0,(1-bag)/.16)
     // 卸箱时末端随挂耳下降，余下的旧链缩回箱口，不能在松手一刻整条消失。
     if(t>out&&t<loose){
       const [ex,ey]=r.end
       const tail=b.local(id+'Belt',ex-free*1.8,ey+free*8.2,ex,ey)
+      tail.loose=true
       tail.h=1-.96*free
       tail.alpha=1-free**3
     }
@@ -99,6 +101,7 @@ function belt(b){
       const a=(far?.4:-.36)*(1-f)-(r.box?.42*f:1.17*f*f*f)
       const link=b.put(id+'Link',x+v*(X+dx*p.gc-dy*p.gs-x),y+v*(Y+dx*p.gs+dy*p.gc-y),
         0,0,p.e+a+v*(da-a),1,1,true,id+'Link'+i)
+      link.loose=true
       if(i===0){
         if(far)link.tone=.78+.22*v
         b.take(link,from,take,'feed',-.22)

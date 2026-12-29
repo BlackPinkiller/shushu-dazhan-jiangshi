@@ -1,3 +1,4 @@
+export const NECK = 112;        // 骨架站着的时候后颈离脚多高（画笔单位），拎起来量的
 // 只读枪位。播放器、步相和还没画出来的枪口都留在画面这边。
 import { RK, SHX, SHY } from './base.js';
 import { heavy } from './goods.js';
@@ -143,7 +144,7 @@ export class GameRigs {
     return q;
   }
   sample(actor,o,x,y,scale,s,sim,far=false) {
-    if (!visible(this.cam,x,y,scale)) return null;
+    if (this.off || !visible(this.cam,x,y,scale)) return null;        // off：量帧时间的时候临时换回旧格子
     let q=this.actors.get(actor);
     if (!q) {
       q={player:createRigPlayer(this.data),last:-1,alpha:1,fog:0,red:0,hot:0,shadow:false};
@@ -227,6 +228,21 @@ export class GameRigs {
       return P;
     }
     return player.face(o,o.dir,dt,emit);
+  }
+  // 拎在手里的：后颈对着手，落下来的时候脚对着地。L 是 lift.js 那只，from 是他原来在工位上的样子
+  held(L,sim,from,x,y,foot,dt) {
+    let q=this.actors.get(L);
+    if (!q) {
+      const s=sim.slots.find(s=>s.r===L.r), g=s && !s.main && !heavy(s.g || '') && available(this.data,s.g) ? s.g : null;
+      q={player:createRigPlayer(this.data),g:g || this.empty,bare:!g,alpha:1,fog:0,red:0,hot:0,shadow:false,fromPose:this.actors.get(from)?.P};
+      this.actors.set(L,q);
+    }
+    const down=L.st==='drop' && L.land>0, k=L.k*RK, act=down ? 'drop' : L.t<seconds.pick && L.st==='held' ? 'pick' : 'held';
+    const P=q.P=q.player.step({who:L.r.core || 'x',id:L.id,seed:L.seed,dir:L.dir,gun:q.g,empty:q.bare,act,
+      t:down ? L.land : act==='pick' ? L.t/seconds.pick : 0,heldTime:L.t,swing:down ? 0 : -L.a,swingV:down ? 0 : -L.v,fromPose:q.fromPose},dt);
+    q.scale=L.k; q.coat=Math.max(0,L.r.core ? 0 : L.r.coat); q.light=1.16; q.z=0;
+    [q.x,q.y]=down ? foot : [x-P.grab[0]*k,y+P.grab[1]*k];
+    return q;
   }
   draw(batch,q) { batch.spr(q.P,q.x,q.y,q.scale*RK,q.coat,q.alpha,q); }
   debris(batch,p) {

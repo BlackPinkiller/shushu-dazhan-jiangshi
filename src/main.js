@@ -3,7 +3,7 @@ import { resource, preload, ahead, urlOf, sweep } from './assets.js';
 import { CROP } from './site.js'; import { clamp, lerp, sstep, TAU, rnd } from './core.js';
 import { closeUp } from './lift.js'; import { Road } from './road.js'; import { Debug } from './debug.js';
 import { WK } from './base.js'; import { Sim, FIRST, LANES, SHX, SHY, DT, wallHOf, MAX, RK, WD, GUN, SKILLS, WIREW, fmt } from './sim.js';
-import { GameRigs, flyPart, traceLine, queueRat, drawTop, ratQ } from './riggame.js';
+import { GameRigs, NECK, flyPart, traceLine, queueRat, drawTop, ratQ } from './riggame.js';
 import { makeGL } from './gl.js';
 import * as Art from './art.js';
 import { Mate, Hand, ME_, gear, LADDER, NEST, BOWL } from './crew.js';
@@ -18,7 +18,7 @@ import { nameOf, QN, heavy } from './goods.js'; import { SUB } from './stage.js'
 const Q = new URLSearchParams(location.search), $ = s => document.querySelector(s), rr = (a, b) => a + (b - a) * Math.random();
 const touch = matchMedia('(pointer:coarse)').matches; const canvas = $('#c'), sim = new Sim(), KEY = 'shuda-2';      // 12-26 大改以后另起一份存档，以前那份（shoudaotianliang-1）留着不读
 let brutes, brutePages, rigs;
-const rigMode = Q.get('rig') || 'old';        // 骨骼鼠：转身高度、枪上零件的先后改好了再默认打开。地址后面加 ?rig=on 看
+const rigMode = Q.get('rig') || 'on';        // 骨骼鼠。地址后面加 ?rig=old 看旧图，both 两套并排
 let yard, farm; let R, Z, X, G, FX, atlas, tZ, tX, tS0, tS1, rats, tU, tE, tB, tB2, tF, ZE, ZB, ZB2, KZ, bodies, rags, horde, scene, ST = {}, LG = null, ready = false;
 const cam = { x: 0, y: 0, vw: 1240, vh: 700, sh: 0, kx: 0, ky: 0, zx: 0, p: 0, bottom: -110, left: -350 };
 export const game = { sim, cam, speed: 1, paused: false, started: false, T: 0, aim: null, over: null, mouse: null, mt: -99, mates: [], hands: [], all: [], auto: {}, lamp: 'auto', trig: 0, tap: 0, lk: 1, lum: 0, fade: 0, inY: null, get canvas() { return canvas; } };
@@ -82,7 +82,7 @@ async function boot() {
     try {
       safe('骨骼', () => {
         R.loadRig(data.atlas, im, touch ? .5 : 1);
-        rigs = new GameRigs(data, rigMode, part);
+        rigs = game.rigs = new GameRigs(data, rigMode, part);
       });
     } finally { release(im); }
     mark('骨骼');
@@ -361,10 +361,11 @@ function wheelScene() {
 }
 // 后颈对着鼠标，身子往下吊，跟着甩；落地压一下再站直
 function held(L, dt, ratAt, C, fogc) {
-  const r = L.r, f = rats.f[(r.core || 'x') + '.idle0'] || rats.f['x.idle0'], H = f.o[1] * .78 / cam.u; if (L.px) L.k = L.px * cam.u / f.o[1]; L.px = 0; L.len = H * L.k; L.step(dt); if (L.over) return;
-  const k = L.k, q = L.st === 'drop' ? Math.sin(Math.PI * (L.land || 0)) * .14 : 0, up = f.o[1] * .78 * k, [x, y] = toWorld(L.x, L.y), c = Math.cos(L.a), s = Math.sin(L.a); L.len = up / cam.u; L.wx = x + s * up * .5; L.wy = y - c * up * .5;
+  const r = L.r, f = rats.f[(r.core || 'x') + '.idle0'] || rats.f['x.idle0'], up1 = rigs ? NECK * RK : f.o[1] * .78, H = up1 / cam.u; if (L.px) L.k = L.px * cam.u / f.o[1]; L.px = 0; L.len = H * L.k; L.step(dt); if (L.over) return;
+  const k = L.k, q = L.st === 'drop' ? Math.sin(Math.PI * (L.land || 0)) * .14 : 0, up = up1 * k, [x, y] = toWorld(L.x, L.y), c = Math.cos(L.a), s = Math.sin(L.a); L.len = up / cam.u; L.wx = x + s * up * .5; L.wy = y - c * up * .5;
   // 拎在手里的不开火
   if (L.st === 'held') { const s = sim.slots.find(s => s.r === r); if (s) s.pin = Math.max(s.pin, .2); }
+  if (rigs) { const s = sim.slots.find(s => s.r === r || s.lds.includes(r)), from = s ? s.r === r ? game.mates[s.i] : game.hands[s.i * 2 + s.lds.indexOf(r)] : yard.life.L.find(f => f.id === r.id); rigs.draw(R.rig, rigs.held(L, sim, from, x, y, toWorld(L.fx ?? 0, L.fy ?? 0), dt)); return R.flush(R.rig, C, fogc); }
   ratAt({ ...f, 0: f[0], o: [f.o[0] * k * (1 + q), f.o[1] * k * (1 - q), f.o[2] * k * (1 + q), f.o[3] * k * (1 - q)] }, x + s * up, y - c * up, L.a, L.dir < 0, 1.16, 0, r.core ? -1 : r.coat); R.flush(f.t || rats.t, C, fogc);
 }
 function frame(dt) { if (!ready) return; game.T += dt; const t0 = performance.now(); safe('战斗', () => advance(dt), () => { acc = 0; sim.ev.length = 0; }); safe('页面', () => PAGE[cur]?.tick?.(dt)); const t1 = performance.now(), full = !game.staffView && PAGE[cur] && !PAGE[cur].hud && performance.now() - game.pageT > 260; if (!full) safe('画面', () => { view(dt); render(dt); if (cur === 'day' || cur === 'night') Road.draw(dt, Title.on ? 0 : sim.n); }, k => { R.drop(); tidy(k); }); safe('界面', () => { Hud.frame(dt); Debug.frame(dt); }); game.last = performance.now() - t0; drawMs += (performance.now() - t1 - drawMs) * .05; game.ms = lerp(game.ms || 5, game.last, .05); }

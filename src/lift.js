@@ -1,7 +1,7 @@
 // 拎在手里的那只鼠：后颈吊在鼠标上，跟着甩；松手落到放下的地方。坐标是窗口里的像素（镜头会换地方，手不会），main.js 照着画。
 // 手指按着的时候整只抬到手指上头，不然全让手挡住了。能放的地方（snap）会把他吸过去一点，甩得快的时候不吸，免得一路磕磕绊绊
 import { SHX, SHY } from './base.js'; import { clamp, sstep } from './core.js';
-const SWING = 40, DRAG = 3.4, LAG = .0042, LAND = .24, FINGER = 26, HOVER = 9, GAP = 23;
+const SWING = 40, DRAG = 3.4, LAG = .0042, LAND = .28, FINGER = 26, HOVER = 9, GAP = 23;
 export class Lift {
   // k：画多大，1 是站在场景里那么大。px：从鼠鼠页拎起来的，那边画了多高，就从那么大缩过来。foot：从场景里拎起来的，原来脚在哪儿
   constructor(r, x, y, { px = 0, touch = false, foot = null } = {}) { Object.assign(this, { r, id: r.id, x, y, tx: x, ty: y, px, touch, foot, at: [x, y], ox: 0, oy: 0, vx: 0, sp: 0, a: 0, v: 0, k: 1, dir: 1, t: 0, st: 'held', snap: null, seed: (Math.random() * 1e6) | 0 }); }

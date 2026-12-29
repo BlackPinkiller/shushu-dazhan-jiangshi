@@ -201,7 +201,7 @@ function hardware(rig,reload,cycle){
   }
   if(g.reload==='bottom'){
     if(!reload||t<.155)rig.gunPart(g.item)
-    else if(t>=.312)uncover(rig,rig.flat(g.item,rig.magX,rig.magY,rig.magA,q*mix(1,rig.foreshorten,step(.505,.562,t)),px,py,g.item,1,q),.312)
+    else if(t>=.312){const m=rig.flat(g.item,rig.magX,rig.magY,rig.magA,q*mix(1,rig.foreshorten,step(.505,.562,t)),px,py,g.item,1,q);m.loose=t<.666;uncover(rig,m,.312)}
     return
   }
   if(g.reload==='belt'){
@@ -216,6 +216,7 @@ function hardware(rig,reload,cycle){
     else{
       const s=q*rig.toolScale
       const part=rig.flat(g.item,rig.magX,rig.magY,rig.magA,s*mix(rig.foreshorten,1,rig.atWaist),px,py,g.item,1,s)
+      part.loose=t>.138&&t<.677
       if(t>.322&&t<.457){
         const take=rig.oldTool?step(.38,.322,t):step(.397,.457,t)
         const angle=rig.magA+(g.reload==='pan'?0:-PI/2)
@@ -229,6 +230,7 @@ function hardware(rig,reload,cycle){
   if(g.reload==='tube'||g.reload==='revolver'||g.reload==='break'||g.reload==='single'){
     if(rig.toolK){
       const part=rig.flat(g.item,rig.toolX,rig.toolY,rig.toolA,q,g.hold?.[0]||0,g.hold?.[1]||0,'payload_'+g.item)
+      part.loose=true
       if(rig.lock>0){
         const c=cos(rig.toolA),s=sin(rig.toolA),h=(1-rig.lock)*8-8*rig.lock
         part.cut(rig.toolX+h*c,rig.toolY+h*s,c,s)
@@ -249,6 +251,7 @@ function hardware(rig,reload,cycle){
   if(block){
     if(t<.65){
       const m=rig.flat(g.item,x,y,rig.loadA,.82,0,-1)
+      m.loose=t<.52
       if(t>.49)m.cut(rig.gx(port,lip),rig.gy(port,lip),-sin(e),cos(e))
       else uncover(rig,m,start)
     }
@@ -259,12 +262,14 @@ function hardware(rig,reload,cycle){
   const u=step(.472,.514,t),seatX=rig.gx(port-2.9,lip),seatY=rig.gy(port-2.9,lip)
   if(t<(g.fire==='bolt'?.764:.733)){
     const rail=rig.flat(g.rail,mix(x+q*(-2.9*c-h*s),seatX,u),mix(y+q*(-2.9*s+h*c),seatY,u),rig.loadA,q)
+    rail.loose=t<.514
     uncover(rig,rail,start)
   }
   for(let i=0;i<n;i++){
     const l=(i+.5)*h/n
     if(l>h*(1-rig.pressed)+.8)break
     const m=rig.flat(g.round,x-s*l*q,y+c*l*q,rig.loadA,q*unit,0,0,g.round+'#'+i)
+    m.loose=t<.514
     if(t>=.51)m.cut(rig.gx(port,lip),rig.gy(port,lip),-sin(e),cos(e))
     else uncover(rig,m,start)
   }
@@ -280,6 +285,7 @@ function belt(rig,reload){
     // 前三节压向供弹口，后几节保持自然下垂，摆动逐段衰减。
     const tilt=a+settle*(.11+.08*sin(i*.64)-.94*step(3,0,i)-1.15*step(8,16,i)-.43*e)
     const m=rig.flat(rig.config.item,x,y,tilt,q,0,0,beltIDs[i])
+    m.loose=reload&&t<.573
     if(out-i<1)m.cut(x-3.6*q+7.2*q*(out-i),y,1,0)
     x-=1.82*q*sin(tilt);y+=1.82*q*cos(tilt)
   }

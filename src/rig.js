@@ -1,10 +1,12 @@
-import {tailTrig,tailBasisAt,ik,limb,bindTorso,reflect,riseY,turnState,tailX,tailY} from './rig-actions/bones.js'
+import {prepare,carryPitch,holdHead,holdArms,foot as looseFoot,scruff,hangingTail,swing} from './rig-actions/lift.js'
+import {drawGun,clearance} from './rig-actions/layers.js'
+import {strideHead,moveCrown,tailTrig,tailBasisAt,ik,limb,bindTorso,reflect,riseY,turnState,tailX,tailY} from './rig-actions/bones.js'
 // 画笔坐标，向右、向下为正。顶点依次为位置、纹理像素、光照转角的余弦和正弦、遮光。
 import {sin,cos,atan2,PI,abs,min,max,rad,clamp,mix,step,curves,key,len,link} from './rig-actions/math.js'
 import {standard} from './rig-actions/standard.js'
 import {long} from './rig-actions/long.js'
 import {parts} from './rig-actions/parts.js'
-import {posture,carry,support,world} from './rig-actions/stance.js'
+import {posture,carry,world} from './rig-actions/stance.js'
 const motions={standard,long,parts}
 const point=()=>[0,0]
 const base=[-7,6,17,22,21],lengths=[16.5,15.5,15.5,12.5,10]
@@ -19,7 +21,7 @@ export function gait(id=0,run=false,alert=0,out={}){
 }
 const raiseCurve=[0,0,.092,-.038,.79,1.035,.91,1,1,1]
 export function readiness(t){return key(t,raiseCurve)}
-export const seconds={rise:.36,prone:.36,idle:3.5,aim:5,fire:1.1,bolt:1.25,reload:3,walk:.9,run:.56,turn:.35,fall:.32,jam:1.2,hold:4,raise:1/3,lower:1/3}
+export const seconds={pick:.18,held:4,drop:.32,rise:.36,prone:.36,idle:3.5,aim:5,fire:1.1,bolt:1.25,reload:3,walk:.9,run:.56,turn:.35,fall:.32,jam:1.2,hold:4,raise:1/3,lower:1/3}
 export function fromSlot(s,r){
   const loading=s.rl>0,g=r?.guns[s.g],duration=60/s.G.rpm
   // 单发枪由冷却进度给整次装填计时。多发枪在两次击发间可能只更新 cd。
@@ -40,7 +42,7 @@ class Mesh{
       this.data[k+2]=l.w*i/nx;this.data[k+3]=l.h*j/ny;this.data[k+6]=1
     }
     this.plane=new Float32Array(4)
-    this.reverse=false;this.slot='';this.last=null;this.clean=false;this.views=null;this.rows=null;this.sections=null;this.receiver=false;this.weapon=false
+    this.reverse=false;this.slot='';this.last=null;this.clean=false;this.views=null;this.rows=null;this.sections=null;this.receiver=false;this.weapon=false;this.loose=false
   }
   get v(){return this.views??=Array.from({length:this.data.length/7},(_,i)=>this.data.subarray(7*i,7*i+7))}
   cut(x,y,nx,ny){
@@ -52,14 +54,14 @@ export function createRig(r){return new Rig(r)}
 class Rig{
   constructor(r){
     // 所有可选动作使用同样的工作区布局，换枪时不再为实例增删属性。
-    this.pieces=null;this.motion=null;this.receiver=this.barrel=this.magazine=this.ammo=this.bracing=this.contact=null
+    this.freeParts=[];this.lifted=this.dangling=false;this.pieces=null;this.motion=null;this.receiver=this.barrel=this.magazine=this.ammo=this.bracing=this.contact=null
     this.missing=this.hero=this.softArm=false;this.whole=true;this.turning=this.turnCache=null
     this.lowX=this.lowY=this.lowLean=this.lowHead=this.placeX=this.placeY=this.placeA=0
     this.prone=this.deck=this.restX=this.restY=this.center=this.splay=this.bagScale=this.feedUp=this.feedBack=this.boxX=this.boxY=0
     this.turnAngle=this.pull=this.pace=this.progress=this.hat=0;this.side=''
     this.ref=point();this.muzzle={};this.r=r;this.meshes=[];this.pools=Object.create(null);this.pool=this.pools.x=Object.create(null);this.count=0
     this.sp=Array.from({length:6},point);this.tail=Array.from({length:8},point)
-    this.joints={}
+    this.grab=point();this.joints={grab:this.grab};this.suspension=null
     for(const n of ['SN','SF','hip','hipF','hd','H','F','near','far','O','wrist','wristF','foot','footF','ankle','ankleF','el','elF','kn','knF','muzzle','nose','support','socket'])this.joints[n]=point()
     const J=this.joints
     this.bones=[this.sp,this.tail,[J.hipF,J.knF,J.ankleF],[J.SF,J.elF,J.wristF],[J.wristF,J.F],[J.hip,J.kn,J.ankle],[J.SN,J.el,J.wrist],[J.wrist,J.H],[J.hd,J.nose],[J.O,J.muzzle]]
@@ -91,7 +93,7 @@ class Rig{
       m=this.pool[id]=new Mesh(name,this.r.layers[name],this.r.q,nx,ny)
       m.slot=id
     }
-    m.reverse=false;m.clip=null;m.alpha=1;m.weapon=false;m.receiver=false
+    m.reverse=false;m.clip=null;m.alpha=1;m.weapon=m.loose=false;m.receiver=false
     this.meshes[this.count++]=m
     return m
   }
@@ -143,8 +145,10 @@ class Rig{
     this.pool=this.pools[pool]??=Object.create(null)
     this.turning=turn?turnState(t,o.motion,this.turnCache??={}):null
     const T=this.turning
-    const mounted=this.supported=!!(g.posture&&!walk&&!bare&&!turn&&!fall)
-    const weight=mounted?(act==='rise'?1-step(0,1,t):act==='prone'?step(0,1,t):1):0
+    this.dangling=false;this.grab[0]=this.grab[1]=0
+    const U=this.lifted=act==='held'||act==='pick'||act==='drop'?prepare(this,o):null
+    const mounted=this.supported=!!(g.posture&&!walk&&!bare&&!turn&&!fall&&(!U||U.w<1))
+    const weight=mounted?(act==='rise'?1-step(0,1,t):act==='prone'?step(0,1,t):U?1-U.w:1):0
     this.prone=low?weight:0
     const stats=this.gait=walk?gait(id,run,clamp(alert),this.walkStats):null
     const phase=this.phase=T?.moving?stats.stance*(.5+4/stats.span):walk?((o.phase??(transfer?.21+t/3/gait(id,run,.5).period:t))+stats.offset)%1:t
@@ -166,9 +170,10 @@ class Rig{
       (pistol?.07+.1*a:.12+.16*a)-.04*kick+(mounted?-.04+.036*steep:.015+.033*step(.18,.88,a))*work-.064*reach+.012*breath+.12*squeeze
     if(bare&&!walk){hx=-2;hy=-22;lean=0}
     if(this.hero&&bare&&walk&&!run){hx=-2;hy=-23.5+2.08*abs(cos(f));lean=.1+.02*sin(2*f)}
+    const walkY=hy,walkLean=lean
     if(T){
       hx=mix(hx,T.hip*T.sign,T.body)
-      hy+=T.hop
+      hy+=T.moving?.18*T.hop:T.hop
       lean=mix(lean,0,T.body)
     }
     if(fall){
@@ -177,6 +182,10 @@ class Rig{
     if(mounted){
       posture[g.posture](this,g,a,weight)
       hx=mix(hx,this.lowX,weight);hy=mix(hy,this.lowY,weight);lean=mix(lean,this.lowLean,weight)
+    }
+    if(U){
+      hx=mix(hx,-4,U.w);hy=mix(hy,-31+3*U.curl,U.w)+U.squat-U.stretch
+      lean=mix(lean,-.217+.032*U.wave+.06*U.curl,U.w)+.009*U.squat
     }
     this.hx=hx;this.hy=hy;this.breath=breath;this.lean=lean
     const sp=this.sp,R=this.axis
@@ -205,6 +214,7 @@ class Rig{
     this.e=mounted?mix(.14,this.placeA,weight):pitch-(pistol?.16:g.lob?.08:.032)*kick+.17*squeeze
     if(fall&&!mounted)this.e=mix(this.e,-.03,fall)
     if(T)this.e=mix(pitch,-PI/2,T.raise)
+    if(U)this.e=carryPitch(this,U,this.e)
     const c=cos(this.e),s=sin(this.e)
     this.gc=c*g.q;this.gs=s*g.q
     this.foreshorten=mounted||g.hinge?1:1-.057*work
@@ -237,7 +247,13 @@ class Rig{
     if(fall&&!mounted){x=mix(x,41,fall);y=mix(y,-22,fall);hr+=.42*fall}
     this.guard=this.partA=this.pump=this.toolK=this.atWaist=0;this.toolScale=1;this.oldTool=false
     this.ox=x;this.oy=y
-    if(!g.posture&&!bare&&!walk&&!fall)carry(this,g,a,(1-work)*(1-(T?.raise||0))*(1-Math.min(1,abs(kick))))
+    if(!g.posture&&!bare&&!walk&&!fall)carry(this,g,a,(U?1-U.w:1)*(1-work)*(1-(T?.raise||0))*(1-Math.min(1,abs(kick))))
+    if(U&&!bare){
+      const rx=g.grip[0]+(g.stock?4:0),ry=g.stock?.4:g.grip[1]
+      this.ox=mix(this.ox,hx+30-3*U.curl-this.gc*rx+this.gs*ry,U.w)
+      this.oy=mix(this.oy,hy-28-5*U.curl-this.gs*rx-this.gc*ry,U.w)
+    }
+    const opening=cycle||reload?clearance(this,g,t,cycle,reload)||0:0
     x=this.ox;y=this.oy;link(J.O,x,y)
     if(originOnly)return this
     const tip=g.muzzle,S=g.sight
@@ -272,16 +288,18 @@ class Rig{
       // 高照门和低照门的贴腮量不同。只修正垂直于瞄准轴的分量。
       const dx=J.sight[0]-hd[0]-9.94*cos(hr)-4.97*sin(hr)
       const dy=J.sight[1]-hd[1]-9.94*sin(hr)+4.97*cos(hr)
-      const h=c*dy-s*dx,d=(min(0,h-5)+max(0,h-15))*(1-work)
+      const h=c*dy-s*dx,d=(min(0,h-5)+max(0,h-15))*(1-work)*(1-opening)*(U?1-U.w:1)
       hd[0]-=s*d;hd[1]+=c*d
     }
     if(this.hero&&bare&&walk&&!run){hr=.122;hd[1]=sp[5][1]-6+.8*cos(2*f)}
     if(bare&&!walk){hr=.157;hd[0]=sp[5][0]+4.35;hd[1]=sp[5][1]-6.1-.5*breath}
     if(T){
+      if(T.moving)strideHead(this,seg,base,walkLean,hr,lift,walkY,pistol,this.hero&&bare&&!run)
       hd[0]=mix(hd[0],T.sign*(T.hip+T.gaze*7),T.head)
       hd[1]-=3*T.body
       hr=mix(hr,0,T.head)
     }
+    if(U)hr=holdHead(this,U,hr)
     this.hr=hr;this.c=cos(lean-.12);this.s=sin(lean-.12)
     this.nx=hd[0]-(hx+this.c*(B.hd[0]+8)-this.s*(B.hd[1]+21))
     this.ny=hd[1]-(hy+this.s*(B.hd[0]+8)+this.c*(B.hd[1]+21))
@@ -336,9 +354,11 @@ class Rig{
       hd[0]+=.18*this.tx;hd[1]+=.2*this.ty
     }
     if(fall)this.waistX+=12*fall
-    motion.adjust?.(this,walk)
-    this.spineTail(f,walk,run,squeeze)
-    if(mounted||low&&g.pivot&&!bare)support(this,g,weight)
+    if(!U||!U.w)motion.adjust?.(this,walk)
+    if(U)holdArms(this,U)
+    if(T?.moving)moveCrown(this,this.hr)
+    if(U&&U.tail)hangingTail(this);else this.spineTail(f,walk,run,squeeze)
+    if(mounted&&!low&&(!U||U.w===0))this.flat('bags',this.center,0,0,1.24,0,0,'bags',1,1.24*this.bagScale)
     motion.behind?.(this,o)
     const view=T?.trunk
     if(!view)this.leg(true,walk,run)
@@ -362,36 +382,29 @@ class Rig{
     const inFront=this.prone>.65||T&&!bare&&T.raise>.19&&t<.59
     if(inFront)this.head(f,walk,run)
     if(view)this.farArm()
-    if(!bare){
-      this.flat('p_stock',J.F[0],J.F[1],this.farA,.97,0,0,'p_stock',.78)
-      if(!this.depth)this.paw('p_')
-      this.receiver=this.gunPart(motion.receiver(this));this.receiver.receiver=true
-      motion.fixedParts(this,reload,cycle)
-      this.flat('f_stock',J.F[0],J.F[1],this.farA,.97,0,0,'f_stock',.84)
-    }
-    // 脸颊在木托近侧。前臂的根部已经用躯干毛色合成，绝不通过减透明度融肩。
-    if(!bare&&!this.depth)motion.hardware(this,reload,cycle)
+    drawGun(this,mounted,weight,reload,cycle)
     if(who==='y'&&!view)this.flat('shoulder',J.SN[0]-1.4,J.SN[1],this.lean)
     this.arm(false)
     const nearArm=this.meshes[--this.count]
     this.meshes[this.count++]=nearArm.sections[0]
     if(!inFront)this.head(f,walk,run)
-    if(this.depth||bare)this.paw('p_')
+    if(this.freeParts.length||bare)this.paw('p_')
     const da=atan2(J.wrist[1]-J.el[1],J.wrist[0]-J.el[0])-this.ha
     this.flat('cuff',J.wrist[0],J.wrist[1],this.ha+.52*atan2(sin(da),cos(da)),1,-5.2,0)
     this.meshes[this.count++]=nearArm.sections[1]
-    if(!bare&&this.depth)motion.hardware(this,reload,cycle)
+    for(let i=0;i<this.freeParts.length;i++)this.meshes[this.count++]=this.freeParts[i]
     this.paw('f_')
     if(who==='y'&&!view)this.body('coat')
     motion.front?.(this,o)
     this.meshes.length=this.count
+    if(U)swing(this)
     if(this.yaw!==1)this.flip()
     world(this,o)
     return this
   }
   // 脊柱各节共享整体倾角，颈根另加头部位移。先在行上求权重，再横向铺毛。
   body(name){
-    const skin=name==='body',m=this.mesh(name,skin?5:2,skin?10:6),d=m.data,hd=this.joints.hd
+    const skin=name==='body',pin=skin&&this.lifted,m=pin?this.mesh(name,16,18,'scruff'):this.mesh(name,skin?5:2,skin?10:6),d=m.data,hd=this.joints.hd
     // 站定拉栓时手臂在动，躯干经常保持原姿。只有所有变形和阴影参数相同才复用。
     const last=m.last??=new Float64Array(12)
     if(m.clean&&last[0]===this.hx&&last[1]===this.hy&&last[2]===this.c&&last[3]===this.s&&
@@ -417,6 +430,7 @@ class Rig{
         }
       }
     }
+    if(pin)scruff(this,m)
   }
   turnBody(name){
     const T=this.turning,m=this.mesh(name,5,10),d=m.data
@@ -439,9 +453,8 @@ class Rig{
     const J=this.joints,h=J.hd,B=this.r.bind.hd,a=this.hr,c=cos(a),s=sin(a)
     const x=h[0],y=h[1],flap=-.24*this.rec+.08*sin(2*f)+.12*this.work-(run?.46:walk?.16:0)
     const T=this.turning
-    if(T?.portrait){
-      const q=T.portrait==='q_',side=T.headSign*T.sign,off=q?4:0
-      const layer=T.portrait
+    if(T?.portrait||this.lifted?.peek){
+      const layer=T?.portrait||'q_',q=layer==='q_',side=T?T.headSign*T.sign:1,off=q?4:0
       const start=this.count
       const ear=(j,far)=>this.flat('ear',x+j*(q?14:15)-off*.22,y-(far?12:9),j===1?.83:-.08,far?.84:.96,B[0]-5.832,B[1]-9.288,'viewEar'+j)
       if(q)ear(1,true)
@@ -482,6 +495,10 @@ class Rig{
       const near=close?1:8,back=close?11:12
       x=(first?mix(back,near,u):-mix(near,back,u))*T.sign
       y=(first?-3.4*(1-u):-3.4*u)-(T.moving?14:9)*bell
+      if(T.moving){
+        // 第一脚落稳后再抬另一脚，正在支撑的脚始终位于地面。
+        y=-(first?3.4*step(.26,.05,T.t):3.4*step(.73,.95,T.t))-14*bell
+      }
       a=.38*bell
       if(T.moving&&far){
         const {span,stance}=this.gait,phase=this.phase+.5
@@ -504,6 +521,7 @@ class Rig{
       const u=far?step(0,.56,this.prone):step(.39,.97,this.prone)
       x=mix(x,far?-34:-44,u);y-=6*sin(PI*u)**2
     }
+    if(this.lifted){const u=this.lifted;looseFoot(this,far,x,y,a);x=u.x;y=u.y;a=u.a}
     link(far?J.footF:J.foot,x,y)
     const T=this.turning
     const turnFoot=T?(far===(T.sign>0)?step(.1,.32,T.t)*step(.49,.32,T.t):step(.52,.73,T.t)*step(.92,.73,T.t)):0
@@ -524,7 +542,7 @@ class Rig{
   }
   farArm(){
     this.arm(true)
-    if(this.bare){
+    if(this.bare||this.dangling){
       if(this.turning?.trunk){
         const skin=this.meshes[this.count-1].data
         for(let i=6;i<skin.length;i+=7)skin[i]=1.3
@@ -624,6 +642,7 @@ class Rig{
     for(const p of this.sp)p[0]*=this.yaw
     for(const p of this.tail)p[0]*=this.yaw
     for(const k in this.joints)this.joints[k][0]*=this.yaw
+    if(this.config.pivot)for(const pt of this.supportFeet)pt[0]*=this.yaw
   }
   // 以下路径的每个落点都在枪、腰或物件的坐标中，停顿期间仍跟着该物件移动。
   target(x,y,type,a=this.e){

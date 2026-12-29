@@ -16,10 +16,12 @@ function capture(P){
 // 只在打断那一帧保留网格。以同一条皮的顶点接姿势，不叠画第二只鼠。
 // 换握法时掌指的纹理尺寸不同，按腕点带过去，不能在两张手形之间插值纹理坐标。
 function settle(P,snap,u){
+  if(P.lifted)rebind(P,snap)
   const h=P.joints.H,f=P.joints.F
   for(const m of P.meshes){
+    if(P.turning?.moving&&m.slot.startsWith("foot"))continue
     m.clean=false
-    const near=/^[pf]_/.test(m.name),far=m.name==='p_stock'||m.name==='f_stock'
+    const near=/^[pf]_/.test(m.name),far=m.name==='p_stock'||m.name==='f_stock'||m.slot==='farPalm'||m.slot==='farFingers'
     const a=snap.meshes.get(m.slot)??snap.meshes.get(m.slot.replace('looseupper','upper').replace('loosefore','fore').replace('looseF','armF')),d=m.data
     if(near){
       const from=far?snap.joints.F:snap.joints.H,to=far?f:h
@@ -41,7 +43,29 @@ function settle(P,snap,u){
       }
     }
   }
-  for(const k in P.joints)for(let i=0;i<2;i++)P.joints[k][i]=lerp(snap.joints[k][i],P.joints[k][i],u)
+  for(const k in P.joints)if(!(P.turning?.moving&&k.startsWith("foot")))for(let i=0;i<2;i++)P.joints[k][i]=lerp(snap.joints[k]?.[i]??P.joints[k][i],P.joints[k][i],u)
+  if(P.lifted){
+    const d=P.meshes.find(m=>m.slot==='scruff').data
+    P.grab[0]=d[P.grabVertex];P.grab[1]=d[P.grabVertex+1]
+  }
+}
+// 旧姿势的躯干和尾巴网格分辨率不同，按纹理位置取同一处的起始坐标。
+function rebind(P,snap){
+  for(const m of P.meshes){
+    if(snap.meshes.has(m.slot))continue
+    const skin=m.slot==='scruff'
+    if(!skin&&m.slot!=='hangingTail')continue
+    const src=snap.meshes.get(skin?'body':'tail')
+    if(!src)continue
+    const n=skin?5:20,h=skin?10:1,stride=(n+1)*7,d=m.data.slice()
+    if(src.length!==stride*(h+1))continue
+    for(let k=0;k<d.length;k+=7){
+      const x=n*d[k+2]/src[7*n+2],y=h*d[k+3]/src[h*stride+3]
+      const i=Math.min(n-1,Math.floor(x)),j=Math.min(h-1,Math.floor(y)),a=j*stride+i*7
+      for(const c of [0,1,4,5,6])d[k+c]=lerp(lerp(src[a+c],src[a+7+c],x-i),lerp(src[a+stride+c],src[a+stride+7+c],x-i),y-j)
+    }
+    snap.meshes.set(m.slot,d)
+  }
 }
 // 换枪或换层时两个端点不能直接插值。从接姿后的实际枪管反算枪口和朝向。
 function settledMuzzle(P,o){
@@ -73,12 +97,12 @@ const discard=()=>{}
 export function createRigPlayer(r){
   const rig=createRig(r)
   let last=null,time=0,snap=null,pace=0,turn=0,from=1,heading=1,missing=null
-  let down=0
+  let down=0,liftTime=0
   let gaitAct='',phaseBias=0
   const player={
     rig,
     get time(){return time},
-    reset(clock=0){down=0;time=clock;last=null;snap=null;missing=null;turn=0;from=heading=1;gaitAct='';phaseBias=0},
+    reset(clock=0){down=liftTime=0;time=clock;last=null;snap=null;missing=null;turn=0;from=heading=1;gaitAct='';phaseBias=0},
     slot(s,dt,emit=discard,extra={}){
       const o=fromSlot(s,r)
       o.dir=s.dir||1
@@ -115,7 +139,17 @@ export function createRigPlayer(r){
     step(o,dt,emit=discard){
       const now=time+Math.max(0,dt)
       // 站定和行进间独立积累趴下量，反向指令沿当前弧线原路收回。
-      if(r.guns[o.gun]?.posture==='prone'){
+      const lift=o.act==='pick'||o.act==='held'||o.act==='drop'
+      if(lift){
+        if(o.act==='pick'&&last?.act!=='pick'){
+          liftTime=0
+          if(last||o.fromPose)snap={...capture(o.fromPose||rig),duration:.094}
+        }
+        if(o.act==='held')liftTime=o.heldTime??o.time??(liftTime+dt)
+        if(o.act==='drop'&&last)o={swing:last.swing,swingV:last.swingV,seed:last.seed,...o}
+        o={...o,heldTime:o.heldTime??o.time??liftTime}
+        down=o.act==='drop'&&r.guns[o.gun]?.posture==='prone'?1:0
+      }else if(r.guns[o.gun]?.posture==='prone'){
         const moving=['walk','run','turn','raise','lower'].includes(o.act)||o.empty
         if(o.act==='rise'||o.act==='prone')down=o.act==='rise'?1-o.t:o.t
         else if(!last||last.gun!==o.gun)down=moving?0:1
@@ -157,7 +191,7 @@ export function createRigPlayer(r){
       if(missing)for(const m of P.meshes)if(m.name===P.config.item)m.alpha=0
       if(p>prev&&(!cut||o.act==='reload')&&!o.resume)P.emitAfter(prev,e=>emit({...e,time:time+(now-time)*(e.at-prev)/(p-prev)}))
       if(snap){
-        snap.age+=dt
+        snap.age=o.act==='pick'?p*seconds.pick:snap.age+dt
         const u=smooth(snap.age/(snap.duration||.148))
         if(u===1)snap=null
         else {settle(P,snap,u);settledMuzzle(P,o)}
