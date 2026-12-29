@@ -86,7 +86,6 @@ export const BossAct = {
     const p = this.bossAt3(i, b), hp = b.hp, H = HEAVY[BKEY[b.k]]; if (b.rush > 0 && (b.rush -= dt) <= 0) b.rush = 0;
     if (!b.in && (b.bird ? p.x < 420 : p.x < Math.min(1000, this.viewR - 90) || p.x < b.hold + 70)) { b.in = 1; this.bossRoar(i, b, 1); }
     if (b.ph < 2 && hp <= gateOf(b.k)[b.ph] * b.mhp + 1) { b.ph++; b.hearth = null; b.bigT = Math.min(b.bigT, 5); this.bossRoar(i, b); }
-    if (!b.bird) { const s = 44 * this.gk(); if (b.fx === undefined) b.fx = p.x; if (Math.abs(p.x - b.fx) > s) { b.fx = p.x; if (!b.hide) this.emit('bstep', { x: p.x, z: p.z }); } }
     if (HOLD[BKEY[b.k]]) { b.hold = HOLD[BKEY[b.k]][b.ph]; if (p.x < 125 && !this.bossBusy(b) && (b.claw = (b.claw ?? 1.5) - dt) <= 0) { const lord = BKEY[b.k] === 'lord'; b.claw = rr(2.8, 3.8); b.hitT = .75; this.bossSlam(p.z, lord ? 5 : 3, lord ? 20 : 14, lord ? 34 : 26, lord ? .1 : .07); } }
     if (b.hitT > 0) b.hitT -= dt; if (b.roar > 0) { b.roar -= dt; return true; } if (b.sta > 0) { b.sta -= dt; return true; }
     const c = b.ch; if (c) {

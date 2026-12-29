@@ -50,7 +50,7 @@ export const Mobs = {
   },
   mobStep(i, b, dt) { this.soft = b.tr; this.mobAct(i, b, dt); this.soft = 0; },
   mobAct(i, b, dt) {
-    this.fl[i] = this.tum[i] = 0; b.t += dt; const x = this.x[i], z = this.z[i], k = BOSS[b.k].k, s = 44 * this.gk(); if (b.fx === undefined) b.fx = x; if (Math.abs(x - b.fx) > s) { b.fx = x; if (!b.hide) this.emit('bstep', { x, z }); }
+    this.fl[i] = this.tum[i] = 0; b.t += dt; const x = this.x[i], z = this.z[i], k = BOSS[b.k].k;
     if (b.hold && k !== 'digm' && b.t > 24) b.hold = Math.max(92, b.hold - 7 * dt);
     if (k === 'iron') { // 甲打碎了露出里头的；隔着半条路冲一次墙
       if (!this.vr[i] && this.hp[i] < this.mhp[i] * .8) { this.vr[i] = 1; this.emit('gbreak', { x, y: this.y[i], z, mob: 1 }); }

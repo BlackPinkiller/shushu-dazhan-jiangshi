@@ -110,12 +110,12 @@ export const Fire = {
         }
         if (fx.line==='field' && d<90 && this.bossOf(i)?.ch) h*=2;
       }
-      this.hurt(i, h, c, 0, 0, W || N ? (Z<Z2?'core':'frag') : '');
+      this.hurt(i, h, c, 0, 0, W || N ? (Z<Z2?'core':'frag') : '', dx, y);
     }
     return this.kills - k0;
   },
   push(i, dx, dy, v, d) { const on = Math.max(1, Math.hypot(dx, dy + 24)), k = Math.min(1, this.im[i]); this.vx[i] += dx / on * v * k; this.vy[i] += (dy + 24) / on * v * k; this.fl[i] = Math.max(this.fl[i], .3 + v / 1100); this.tum[i] = Math.max(this.tum[i], GU + rr(.5, 1.5)); },
-  hurt(i, d, c, ix = 0, iy = 0, blast = '') {
+  hurt(i, d, c, ix = 0, iy = 0, blast = '', incoming = ix, height) {
     if (this.kd[i] && !this.raw && !this.st[i]) d = this.kdHurt(i, d, c, BLAST.has(c)); if (this.st[i]) { this.vx[i] += ix * .5; this.vy[i] += iy * .5; return false; } if (this.lit(i)) d *= 1.25; if (this.eyeT > 0 && this.id[i] === this.eyeId) d *= 1.1; const ty = this.type[i];
     if (this.rally > 0 && c !== 'glare') d *= 1.3; if (this.good > 1) d *= this.good; if (ty > 3 && !this.raw) { if (ty === 4) { if ((GUNS.has(c) || c === 'aa' && d < 600) && !this.ap) { d *= .07; if (rand() < .35) this.emit('ping', { x: this.x[i], y: this.y[i] + 8, z: this.z[i] }); } else if (BLAST.has(c)) d *= .6; } else if (ty < 9) { if (BLAST.has(c)) d *= .5; if (ty === 6 && c !== 'fire' && c !== 'gren') d *= .45; } else if (ty > 9) { const pl = this.clad(i); if (c==='aa'||c==='ig'||c==='mortar') {
         // 大口径近炸、外围破片、穿甲直击分开结算。防空平射还要过 bossTake 的穿深判定。
@@ -132,6 +132,8 @@ export const Fire = {
       if (b.ch && (c==='ig' || c==='mortar')) this.bossShock(b,d*1.5);
       if (b.ch && c==='smg' && GUN[this.wp]?.cl==='shot' && this.x[i]<290) this.bossShock(b,d*5);
     }
+    if (ty>9 && this.bruteHit) this.bruteHit(this.id[i], Math.min(d,1e6)/this.mhp[i], c, incoming,
+      this.raw ? 'head' : height===undefined ? (ix ? 'arm' : 'body') : height>this.tall(i)*.76 ? 'head' : height<this.tall(i)*.32 ? 'leg' : height>this.tall(i)*.57 ? 'arm' : 'body');
     this.hp[i] -= Math.min(d, 1e6); this.hit[i] = 1; this.vx[i] += ix * this.im[i]; this.vy[i] += iy * this.im[i];
     if (ty !== 3 && ty < 9) this.sever(i, d, c); if (this.exK && ty > 3 && ty < 9 && this.hp[i] < this.mhp[i] * .2 && c === 'hmg') this.hp[i] = -1; if (this.hp[i] > 0) { if (d > 30 && this.im[i] > .5 && ty !== 6 && rand() < .5) this.tum[i] = Math.max(this.tum[i], GU + rr(.2, .7)); return false; }
     this.kill(i, c); return true;
@@ -537,7 +539,7 @@ export const Fire = {
       }
     }
     if (s.K.slow) { this.slT[j] = 1.4; this.slK[j] = this.slT[j] > 0 && this.slK[j] ? Math.min(this.slK[j], s.K.slow) : s.K.slow; } if (s.i < 0 && this.type[j] > 3 && this.meK?.mark) { this.trT = 4; this.trId = this.id[j]; } if (A.inc && rand() < A.inc) this.ignite(j, 18, .004, s.i + 1); const q = d * rr(.35, 1.65) * (A.dep > 4000 ? 1.4 : 1); if (this.apA) this.ap = 1; if (rand() < (s.cold > 0 || s.i < 0 && this.aceT > 0 ? 1 : this.hsOf(s, j)) && this.headshot(j, G.cl === 'snip' && this.type[j] >= 2 ? q * (1 + s.K.sniper * .45 + (s.K.fx?.weakShot || 0)) : q, G.line, ux * p + 20 * s.dir, 20)) { if(G.cl==='snip' && this.boss?.id===this.id[j]) this.boss.observedUntil=this.t+5;
-      s.hd = (s.hd || 0) + 1; if (s.cold > 0) s.cold--; if (s.K.fx?.hot3 && (s.h3 = (s.h3 || 0) + 1) > 2) { s.h3 = 0; s.nrT = this.t + 10; } } else if (s.h3 = 0, s.K.leg && this.type[j] > 3) { this.slT[j] = 3; this.slK[j] = s.K.leg; this.hurt(j, q, G.line, 0, 0); } else this.hurt(j, q, G.line, ux * p + 20 * s.dir, 20); }; hit(i);
+      s.hd = (s.hd || 0) + 1; if (s.cold > 0) s.cold--; if (s.K.fx?.hot3 && (s.h3 = (s.h3 || 0) + 1) > 2) { s.h3 = 0; s.nrT = this.t + 10; } } else if (s.h3 = 0, s.K.leg && this.type[j] > 3) { this.slT[j] = 3; this.slK[j] = s.K.leg; this.hurt(j, q, G.line, 0, 0, '', ux, 0); } else this.hurt(j, q, G.line, ux * p + 20 * s.dir, 20, '', ux, Y + oy - this.z[j] * SHY - this.y[j]); }; hit(i);
     let c = 1; if (left > 0) { let m = 0; const { ord, cs } = this, a = this.gridN > 0 ? cs[l * NC + 1] : 0, e = this.gridN > 0 ? (l + 1 < LANES ? cs[(l + 1) * NC + 1] : this.gridN) : this.n; for (let b = a; b < e; b++) { const j = this.gridN > 0 ? ord[b] : b; if (j >= this.n || this.st[j] || j === i || this.lane[j] !== l) continue; const ax = this.x[j] - x0, ay = this.y[j] - y0, t = ax * ux + ay * uy; if (t < 0 || t > (A.dep > 7000 ? 340 : 220) || Math.abs(ax * uy - ay * ux) > this.r[j] * .8) continue; BI[m] = j; BD[m++] = t; }
       while (left-- > 0 && m > 0) { let q = 0; for (let k = 1; k < m; k++) if (BD[k] < BD[q]) q = k; const j = BI[q]; BI[q] = BI[--m]; BD[q] = BD[m]; d *= s.K.fx?.through ? .98 : .85; hit(j); c++; ex = this.x[j]; ey = this.y[j]; } }
     this.ap = 0; s.kills += this.kills - k0; fx(X + ex - x0, Y + ey - y0 + oy, h, X, Y + oy, A.pen > (this.r0[i] > 14 ? 4 : 1) ? 1 + 2 * (c < A.pen) : 0, this.z[i]);        // 身子厚的，能穿五只以上的弹才穿得透

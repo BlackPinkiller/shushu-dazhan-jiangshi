@@ -1,3 +1,4 @@
+import { Brutes, partsOf, bones } from './brute.js';
 import { resource, preload, ahead, urlOf, sweep } from './assets.js';
 import { CROP } from './site.js'; import { clamp, lerp, sstep, TAU, rnd } from './core.js';
 import { Road } from './road.js'; import { Debug } from './debug.js';
@@ -15,6 +16,7 @@ import { Hud, initHud, aim } from './uihud.js'; import { initRats } from './uira
 import { nameOf, QN, heavy } from './goods.js'; import { SUB } from './stage.js'; import { FOES } from './foe.js'; import { seasonOf } from './weather.js';
 const Q = new URLSearchParams(location.search), $ = s => document.querySelector(s), rr = (a, b) => a + (b - a) * Math.random();
 const touch = matchMedia('(pointer:coarse)').matches; const canvas = $('#c'), sim = new Sim(), KEY = 'shuda-2';      // 12-26 大改以后另起一份存档，以前那份（shoudaotianliang-1）留着不读
+let brutes, brutePages;
 let yard, farm; let R, Z, X, G, FX, atlas, tZ, tX, tS0, tS1, rats, tU, tE, tB, tB2, tF, ZE, ZB, ZB2, KZ, bodies, rags, horde, scene, ST = {}, LG = null, ready = false;
 const cam = { x: 0, y: 0, vw: 1240, vh: 700, sh: 0, kx: 0, ky: 0, zx: 0, p: 0, bottom: -110, left: -350 };
 export const game = { sim, cam, speed: 1, paused: false, started: false, T: 0, aim: null, over: null, mouse: null, mt: -99, mates: [], hands: [], all: [], auto: {}, lamp: 'auto', trig: 0, tap: 0, lk: 1, lum: 0, fade: 0, inY: null, get canvas() { return canvas; } };
@@ -41,14 +43,14 @@ async function boot() {
     }
     return preload(one(img(u, raw)));
   };
-  const names = ['boss', 'zomb', 'elite', 'support', 'rats', 'units', 'flame', 'blast', 'foe2', 'boss2'];
+  const names = ['boss', 'zomb', 'elite', 'support', 'rats', 'units', 'flame', 'blast', 'foe2', 'boss2', 'brute'];
   const metadata = Promise.all([...names.map(n => one(json('art/' + n + '.json'))), one(json(D + 'scene.json'))]);
-  const [boss, zomb, elite, sup, rat, unit, flame, blast, foe, boss2] =
+  const [boss, zomb, elite, sup, rat, unit, flame, blast, foe, boss2, cuts] =
     names.map(n => read('art/' + n + '.webp'));
   const logs = read(D + 'logs.webp'), rw = read('art/rats_w.webp', true), uw = read('art/units_w.webp', true);
   const sc = SN.map(n => read(D + n + '.webp', /_n$/.test(n)));
   if (!PK) ahead(['art/sheets.json', D + 'yard_g.json', ...['farm.webp', 'farm.json', 'farm_m.webp', ...['med', 'life', 'site'].flatMap(n => [n + '.webp', n + '_e.webp', n + '_m.webp', n + '.json']), ...['camp', 'u_me'].flatMap(n => [n + '.webp', n + '_w.webp', n + '.json'])].map(n => 'art/' + n)]);
-  const [bj, zj, ej, pj, rj, uj, fj, xj, kj, b2j, sj] = await metadata;
+  const [bj, zj, ej, pj, rj, uj, fj, xj, kj, b2j, cutJ, sj] = await metadata;
   const zi = await zomb(); mark('读图'); await LD.step(.3, '准备丧尸');
   atlas = new Art.Atlas(4096, 8192, touch ? .5 : 1);
   Z = Art.bakeZombies(atlas, zi, zj); release(zi);
@@ -63,6 +65,11 @@ async function boot() {
   const ei = await elite(); ZE = Art.bakeElite(ei, ej); release(ei); tE = upload(ZE.c);
   ZB = Art.bakeBoss(await boss(), bj); tB = upload(ZB.c);
   ZB2 = Art.bakeBoss(await boss2(), b2j); tB2 = upload(ZB2.c);
+  const cut = await cuts(), cw = cut.width, ch = cut.height;
+  const parts = partsOf(ZB, ZB2, ZE.big, cutJ, b => [b.x/cw,b.y/ch,(b.x+b.pw)/cw,(b.y+b.ph)/ch]);
+  brutePages = [tE,tB,tB2,upload(cut)];
+  brutes = new Brutes(parts, (t,e) => sim.emit(t,e));
+  sim.bruteHit = (id,d,c,dir,zone) => brutes.hit(id,d,c,dir,zone,sim.wp);
   mark('高级'); await LD.step(.5, '准备场景');
   for (let i = 0; i < SN.length; i++) { ST[SN[i]] = upload(await sc[i](), /_n$/.test(SN[i])); if (/_n?s$|_ps$/.test(SN[i])) R.shade(ST[SN[i]]); if (i % 2) await LD.step(.55 + .1 * i / SN.length); } for (const n of SN) if (/_m$/.test(n)) { const a = n.slice(0, -2); R.mask(ST[a], ST[n], a === 'land', a === 'wall_top' ? .62 : a === 'wall_face' ? .8 : 1); } mark('场景'); scene = game.scene = new Scene(R, VILLAGE, sj, ST); bodies = new Bodies(zj, ej, kj); rags = new Rags(bodies); horde = new Horde(R, Z, ZE, KZ, X, bodies, rags, sim); tS0 = skyTexture(false); tS1 = skyTexture(true); await LD.step(.67, '准备鼠鼠');
   rats = { t: upload(await rat()), f: {} }; tU = upload(await unit()); R.coat(rats.t, upload(await rw(), true), rj.h / rj.hw); R.coat(tU, upload(await uw(), true), uj.h / uj.hw); cutS(rj, rats.t); cutS(uj, tU); await LD.step(.72); sheets = await json('art/sheets.json'); const g0 = got; { const [fi, fj] = await Promise.all([img('art/farm.webp'), json('art/farm.json'), pack('camp')]); farm = { t: upload(fi), f: {} }; R.mask(farm.t, upload(await img('art/farm_m.webp'))); for (const n of ['med', 'life', 'site']) { LD.set(.74 + .02 * ++got - .02 * g0); const [mi, me, mj] = await Promise.all([img(`art/${n}.webp`), img(`art/${n}_e.webp`), json(`art/${n}.json`)]), D = farm[n] = { a: solidOf(mi), t: upload(mi), e: upload(me), f: {} }; R.mask(D.t, upload(await img(`art/${n}_m.webp`))); for (const k in mj.f) { const [x, y, w, h, ox, oy] = mj.f[k], q = [x / mj.w, y / mj.h, (x + w) / mj.w, (y + h) / mj.h]; q.o = [ox / mj.q, oy / mj.q, w / mj.q, h / mj.q]; q.t = D.t; D.f[k] = q; } } for (const k in fj.f) { const [x, y, w, h, ox, oy] = fj.f[k], q = [x / fj.w, y / fj.h, (x + w) / fj.w, (y + h) / fj.h], u = RK / fj.q; q.o = [ox * u, oy * u, w * u, h * u]; farm.f[k] = q; } } FX = makeShots({ part, flash, cam, sim, snd, chutes, decal: (x, z, w, life) => decal(X.scorch[(Math.random() * 3) | 0], x, z, w, .9, life) }); mark('鼠'); await LD.step(.8, '准备营地');
@@ -207,7 +214,7 @@ function onEvents() {
     else if (e.t === 'bosscharge') { snd.growl(1.2); chG = 0; }
     else if (e.t === 'bosshit') { snd.howl(1); cam.sh = Math.max(cam.sh, 11); }
     else if (e.t === 'bossbreak') { const k = sim.gk(), [x, y] = sxy(e.x - 10, e.y + (e.i === undefined ? 0 : 110 * k), e.z); snd.thud(700); snd.howl(); cam.sh = Math.max(cam.sh, 7); flash(x, y, 190, [1, .86, .6], 2.2, .16); part({ k: 'wv', x, y, life: .35, r: 170, w: 5 }); for (let i = 0; i < 14; i++) part({ k: 'ch', x: x + rr(-24, 24), y: y + rr(-20, 30), vx: rr(-190, 190), vy: rr(40, 260), g: 720, life: rr(.5, 1), s: rr(4, 9), r: rr(0, 6), vr: rr(-16, 16), fy: y - 110 * k }); plume(x, y, 16, 130); }
-    else if (e.t === 'bstep') { const [x, y] = sxy(e.x, 2, e.z), u = clamp(1.15 - Math.abs(e.x - (cam.left + cam.vw * .45)) / 1300, .15, 1); snd.thud(320 * u); cam.sh = Math.max(cam.sh, 2.8 * u); for (let i = 0; i < 7; i++) part({ k: 'sm', x: x + rr(-30, 24), y: y + rr(-3, 6), vx: rr(-46, 46), vy: rr(6, 30), life: rr(.5, 1), s: rr(11, 22), gr: 26, a: .34, f: i & 3, dirt: 1 }); }
+    else if (e.t === 'bstep') { const [x, y] = sxy(e.x, (e.y||0)+2, e.z), u = clamp(1.15 - Math.abs(e.x - (cam.left + cam.vw * .45)) / 1300, .15, 1); snd.thud((e.fall ? 800 : 320) * u); cam.sh = Math.max(cam.sh, (e.fall ? 11 : 2.8) * u); for (let i = 0; i < (e.fall ? 25 : 7); i++) part({ k: 'sm', x: x + rr(-30, 24), y: y + rr(-3, 6), vx: rr(-46, 46), vy: rr(6, 30), life: rr(.5, 1), s: rr(11, 22), gr: 26, a: .34, f: i & 3, dirt: 1 }); }
     else if (e.t === 'bossdown') { const r = e.rat && sim.visitor(e.rat); Hud.say(`击败${e.name}`, [rewardText(e.got), r && `${r.n} 在篝火旁等候`].filter(Boolean).join('<br>'), 6, 'sun_'); snd.done(); save(); }
     else if (e.t === 'moonwin') { Hud.say('守住血月', rewardText(e.got), 6, 'sun_'); snd.done(); }
     else if (e.t === 'bossgone') Hud.say(`${e.name}撤退`, `剩余生命 ${Math.ceil(e.u * 100)}%，恢复后再次来袭`, 5, 'red');
@@ -216,7 +223,7 @@ function onEvents() {
     else if (e.t === 'pop') { const [x, y] = sxy(e.x, e.y, e.z); snd.gas(x); for (let i = 0; i < 22; i++) { const a = rr(0, 6.28), v = rr(40, 240); part({ k: 'bl', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 40, g: 700, life: rr(.4, .9), s: rr(1.6, 4) }); } for (let i = 0; i < 9; i++) part({ k: 'sm', x: x + rr(-20, 20), y: y + rr(-16, 16), vx: rr(-40, 40), vy: rr(-34, 20), life: rr(1.1, 2.4), s: rr(18, 34), gr: 30, a: .34, f: i & 3, gas: 1 }); }
     else if (e.t === 'birth') { const [x, y] = sxy(e.x, e.y, e.z); snd.spit(); for (let i = 0; i < 12; i++) { const a = rr(1.6, 3.6), v = rr(60, 240); part({ k: 'bl', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 60, g: 700, life: rr(.4, .9), s: rr(1.6, 4) }); } for (let i = 0; i < 4; i++) part({ k: 'sm', x: x + rr(-14, 10), y: y + rr(-20, 14), vx: rr(-50, -6), vy: rr(-6, 26), life: rr(.5, 1), s: rr(14, 24), gr: 26, a: .32, f: i, gore: 1 }); }
     else if (e.t === 'screech') { snd.caw(3); snd.howl(1); }
-    else if (e.t === 'gfall' || e.t === 'gdie') { const [x, y] = sxy(e.x, e.y, e.z), n = e.t === 'gdie' ? 46 : 14, k = sim.gk(); snd.thud(700); snd.boom(2); cam.sh = Math.max(cam.sh, 9); for (let i = 0; i < 18; i++) part({ k: 'sm', x: x + rr(-90, 60), y: y + rr(-20, 20), vx: rr(-70, 70), vy: rr(6, 50), life: rr(.8, 1.7), s: rr(24, 44), gr: 40, a: .4, f: i & 3, dirt: 1 }); for (let i = 0; i < n; i++) gore({ x: e.x + rr(-50, 40), y: e.y + rr(0, e.t === 'gdie' ? 150 * k : 60 * k), z: clamp(e.z + rr(-.06, .06), .02, .98), i: 1e9, id: i, v: (Math.random() * 8) | 0, ty: 0, f: 26 + (i & 3), ro: rr(0, 6), had: 0, m: 0, all: 1, p: 200, vx: rr(-60, 60), vy: rr(0, 60), r0: 8, burn: 0 }); }
+    else if (e.t === 'gfall' || e.t === 'gdie') { const [x, y] = sxy(e.x, e.y, e.z), n = e.t === 'gdie' ? 46 : 14, k = sim.gk(); if (e.t === 'gfall') { snd.thud(700); snd.boom(2); cam.sh = Math.max(cam.sh, 9); } for (let i = 0; i < (e.t === 'gfall' ? 18 : 0); i++) part({ k: 'sm', x: x + rr(-90, 60), y: y + rr(-20, 20), vx: rr(-70, 70), vy: rr(6, 50), life: rr(.8, 1.7), s: rr(24, 44), gr: 40, a: .4, f: i & 3, dirt: 1 }); for (let i = 0; i < n; i++) gore({ x: e.x + rr(-50, 40), y: e.y + rr(0, e.t === 'gdie' ? 150 * k : 60 * k), z: clamp(e.z + rr(-.06, .06), .02, .98), i: 1e9, id: i, v: (Math.random() * 8) | 0, ty: 0, f: 26 + (i & 3), ro: rr(0, 6), had: 0, m: 0, all: 1, p: 200, vx: rr(-60, 60), vy: rr(0, 60), r0: 8, burn: 0 }); }
     else if (e.t === 'head') burstHead(e);
     else if (e.t === 'strafe') { const [x0, y0] = sxy(e.x0, e.y0, e.z0), [x, y] = sxy(e.x, e.y, e.z); part({ k: 'tr', x: x0, y: y0, x1: x, y1: y, life: .07, s: e.mg ? 1.6 : 3 }); if (e.mg) FX.impact(x, y, 0, 0, 2600, '12.7×99'); }
     else if (e.t === 'leave') { const squad = sim.sqs[e.i]; scene.march(squad, sim, true, yard.assemble(squad.ids,game.all)); if (!e.auto) snd.gate(); refresh(); save(); } else if (e.t === 'recall') { save(); } else if (e.t === 'home') { scene.march(sim.sqs[e.i], sim, false); if (e.auto) toast(`小队 ${e.i + 1} 返回　${rewardText(e.got) || '没有获得物资'}`); else { snd.whistle(); Hud.say(`小队 ${e.i + 1} 返回`, '', 3, 'sun_'); } refresh(); save(); } else if (e.t === 'sqstop') { toast(`小队 ${e.i + 1} 自动探索已停止：${e.why}`); refresh(); }
@@ -309,7 +316,7 @@ let paceN = 0, paceT = 0; function pace(dt) { if (sim.phase !== 'night' || game.
 let stepK = 4e-4, drawMs = 4;        // 每多一只，算一步多花几毫秒；画一帧大概几毫秒
 export function advance(dt) { if (!game.started) { Title.step(dt); for (const m of game.all) if (onW(m)) m.update(dt, sim); Sky.step(dt, sim, R, 0); } else if (!game.paused) { const d = dt * (Q.has('dev') || game.dbg ? game.speed : 1) * (sim.rain > 0 ? .5 : 1); acc += d; let n = 0; const t0 = performance.now(), room = clamp(15 - drawMs, 5, 12);
     // 三倍速、几万只的时候一帧要算好几步：算不完就让游戏慢一点，不拖住画面（不然越欠越多，越来越卡）
-    if (Title.on) { Title.step(dt); acc = 0; farK *= Math.exp(-dt * 5); } while (acc >= DT) { const a = performance.now(), last = acc < DT * 2 || n >= 13 || !game.full && a - t0 + stepK * (sim.n + 2500) > room; sim.step(last); rags.sync(sim, scOf); rags.step(sim); acc -= DT; n++; if (sim.ev.length > 40) onEvents(); if (last) { acc %= DT; break; } stepK += ((performance.now() - a) / (sim.n + 2500) - stepK) * .1; } safe('效果', onEvents, () => { sim.ev.length = 0; }); autoSkill(); safe('鼠鼠', () => { for (const m of game.all) if (onW(m)) m.update(d, sim); }); if (sim.phase === 'day' && !game.called && sim.dayLen - sim.pt < 4.2) { game.called = true; for (const m of game.all) if (on(m)) m.back(sim); } if (sim.phase !== 'day') game.called = false; if (sim.phase === 'day' && sim.seated('伙房').length && !game.ate && sim.pt > .8 && sim.dayLen - sim.pt > 12) { game.ate = 1; yard.serve(game.mates); } if (yard.cooks.length && (yard.nt ? sim.phase !== 'night' : sim.phase !== 'day' || sim.dayLen - sim.pt < 3.5) && !yard.off) { yard.off = 1; yard.clear(); } scene.sqGo(d, sim); yard.step(d, game.mates, scene.yard, game.all, scene.sq); yard.smoke(d, part, cam.left < EDGE); Sky.step(d, sim, R, 1); if ((wantT -= dt) <= 0) { wantT = .4; wantAll(); } safe('特效', () => fx(d), tidy); } }
+    if (Title.on) { Title.step(dt); acc = 0; farK *= Math.exp(-dt * 5); } while (acc >= DT) { const a = performance.now(), last = acc < DT * 2 || n >= 13 || !game.full && a - t0 + stepK * (sim.n + 2500) > room; sim.step(last); brutes.step(sim); rags.sync(sim, scOf); rags.step(sim); acc -= DT; n++; if (sim.ev.length > 40) onEvents(); if (last) { acc %= DT; break; } stepK += ((performance.now() - a) / (sim.n + 2500) - stepK) * .1; } safe('效果', onEvents, () => { sim.ev.length = 0; }); autoSkill(); safe('鼠鼠', () => { for (const m of game.all) if (onW(m)) m.update(d, sim); }); if (sim.phase === 'day' && !game.called && sim.dayLen - sim.pt < 4.2) { game.called = true; for (const m of game.all) if (on(m)) m.back(sim); } if (sim.phase !== 'day') game.called = false; if (sim.phase === 'day' && sim.seated('伙房').length && !game.ate && sim.pt > .8 && sim.dayLen - sim.pt > 12) { game.ate = 1; yard.serve(game.mates); } if (yard.cooks.length && (yard.nt ? sim.phase !== 'night' : sim.phase !== 'day' || sim.dayLen - sim.pt < 3.5) && !yard.off) { yard.off = 1; yard.clear(); } scene.sqGo(d, sim); yard.step(d, game.mates, scene.yard, game.all, scene.sq); yard.smoke(d, part, cam.left < EDGE); Sky.step(d, sim, R, 1); if ((wantT -= dt) <= 0) { wantT = .4; wantAll(); } safe('特效', () => fx(d), tidy); } }
 // 临时的火花、烟、光、信号弹：画它们一直出错就全清掉
 function tidy(k) { if (k < 3) return; ps.length = lights.length = decals.length = flares.length = chutes.length = 0; dep.z = null; }
 game.campWheel = d => PAGE.camp.wheel(d);
@@ -440,37 +447,24 @@ function render(dt) {
   const crowd = (x, y, h) => { const m = binP[clamp(y / 50 | 0, 0, 19) * 48 + clamp((x + 40) / 60 | 0, 0, 47)], keep = m < 3 ? 1 : 1.9 / m; return clamp((keep - ((h * .61803 + T * .05) % 1)) / (keep * .25)); };
   const back = i => { if (burn[i] <= 0 || hs[i] > 30 || type[i] > 8) return; const X0 = ax[i] + z[i] * SHX, Y0 = ay[i] - r0[i] + z[i] * SHY, h = id[i], w = crowd(X0, Y0 + 18, h); if (w <= 0) return; const s = scOf(i) * (.84 + .3 * (h % 7) / 7) * (.4 + .6 * w), sk = clamp(-avx[i] / 600, -.2, .2); if (dead[i]) fire('b', T * 10 + h * 5.1, X0, Y0 - 3, 36 * s, 16 * s, w, h & 1); else fire('c', T * 11 + h * 7.3, X0 - 1, Y0 + 3, 20 * s, 45 * s, w, h & 1, sk); };        // 身子约 9 宽，火苗占格子六成：跟身子一样宽，从头顶上冒出来一截
   const lick = () => { for (; fk < flames.length; fk += 6) { const h = flames[fk + 3], sx = flames[fk], sy = flames[fk + 1], w = crowd(sx, sy, h); if (w <= 0 || binP[clamp(sy / 50 | 0, 0, 19) * 48 + clamp((sx + 40) / 60 | 0, 0, 47)] > 4) continue; const s = flames[fk + 2] * (.45 + .55 * w), sk = clamp(flames[fk + 4], -.2, .2); const dn = flames[fk + 5]; fire('c', T * 12 + h * 3.7, sx + (h * 13 % 7 - 3) * (dn ? 2 : 1) * s, sy - (dn ? 4 : 8) * s, 8 * s, 14 * s, w, h & 1, sk); if (h % 3 === 0) fire('c', T * 11 + h * 9.1, sx + (h * 29 % 7 - 3) * (dn ? 2 : 1) * s, sy + (dn ? -3 : 3) * s, 7 * s, 11 * s, w, h & 2, sk); } };
-  const b2of = i => type[i] > 9 && vr[i] > 99 ? BOSS[vr[i] - 100].k : '', texOf = i => kd[i] > 4 ? tF : type[i] > 9 && vr[i] > 99 ? tB2 : type[i] > 10 && !(type[i] === 12 && vr[i]) ? tB : tE;        // 后来的五个 Boss 是哪一个；这只在哪张图上
+  const texOf = i => kd[i] > 4 ? tF : type[i] > 9 && vr[i] > 99 ? tB2 : type[i] > 10 && !(type[i] === 12 && vr[i]) ? tB : tE;        // 后来的五个 Boss 是哪一个；这只在哪张图上
   const one = i => { const hot = burn[i] > 0; if (hot) back(i);
     if (type[i] > 3 || kd[i] > 4) { R.flush(tZ, C, fogc); if (type[i] > 8) big1(i); else horde.man(i); R.flush(texOf(i), C, fogc); if (!dead[i] && sim.hp[i] < sim.mhp[i] * .995 && !(sim.boss && sim.boss.id === id[i])) bars.push(i); if (hot) lick(); return; } horde.man(i); if (hot) lick();
   }, bars = [];
   const tossed = []; let BS = null;        // BS：不是空的就在算影子
   // 尸球和巨尸
   const lit1 = i => { const q = dim(x[i] + z[i] * SHX, y[i] + z[i] * SHY + 14); return (1 + nl * (.12 + .3 * q)) * 1.02 + Math.max(0, hit[i]) * .12; };
-  // 走起来腿才摆开；停下来慢慢收住
-  const moving = i => { const v = Math.abs(avx[i]) > 5 ? 1 : 0, m = sim.gait || (sim.gait = {}); const g = m[id[i]] ?? v; return m[id[i]] = g + (v - g) * (BS ? 0 : Math.min(1, dt * 3)); };
-  // 十块骨头的大个子：X1、Y1 脚底下，k 多大。q：sw 走不走（0～1）、F 走到第几步、up 抬手、ho 砸下去、dn 趴着、cr 趴着爬、b1 整个歪多少、hold 手上拿着的东西
-  const bones = (S, B, X1, Y1, k, q) => { const { L, al, fog, up = 0, ho = 0, dn = 0, cr = 0, b1 = 0, hd1 = 0 } = q, F = q.F, sF = Math.sin(F) * q.sw, cF = Math.cos(F) * q.sw;
-    const put = (n, X0, Y0, a, d = 1) => { const b = B[n], c = Math.cos(a), q = Math.sin(a), cx = b.c[0] * k, cy = b.c[1] * k, jx = b.j[0] * k, jy = b.j[1] * k; return { j: [X0 + c * jx - q * jy, Y0 + q * jx + c * jy], dr: () => S(b.r, X0 + c * cx - q * cy, Y0 + q * cx + c * cy, b.w * k, b.h * k, a, L * d, L * d, L * d, al, fog) }; };
-    // 腿先算一遍，哪只脚低就踩在地上
-    const d0 = .46 + .46 * sF, d1 = -.46 - .46 * sF, k0 = d0 + .6 * Math.max(0, cF), k1 = d1 + .6 * Math.max(0, -cF), leg = (h, s0, a, b, o) => { const t = put(h, B[h].p[0] * k + o[0], B[h].p[1] * k + o[1], a); return [t, put(s0, t.j[0], t.j[1], b)]; };
-    let o = [0, 0], Ln = leg('th0', 'sh0', d0, k0, o), Lf = leg('th1', 'sh1', d1, k1, o); const low = Math.min(Ln[1].j[1], Lf[1].j[1]) - 7 * k, by = lerp(-low, -(84 - 24) * k, dn); o = [X1, Y1 + by]; Ln = leg('th0', 'sh0', lerp(d0, 1.55, dn), lerp(k0, 1.7, dn), o); Lf = leg('th1', 'sh1', lerp(d1, .75, dn), lerp(k1, 1, dn), o);
-    const b = lerp(.05 * Math.sin(F * 2) - .1 * up + .24 * ho + b1, 1.18 + .06 * cr, dn), P = B.body.p, bx = P[0] * k + o[0], bY = P[1] * k + o[1], at = n => { const p = B[n].p, a = (p[0] - P[0]) * k, q = (p[1] - P[1]) * k, c = Math.cos(b), s = Math.sin(b); return [bx + c * a - s * q, bY + s * a + c * q]; }, body = put('body', bx, bY, b);
-    const arm = (a, f, u0, f0) => { const [p, q] = at(a), t = put(a, p, q, u0); return [t, put(f, t.j[0], t.j[1], f0)]; }, An = arm('ua0', 'fa0', b * .5 + .1 * cF - 1.3 * up - .72 * ho + dn * (.1 + .3 * cr), b * .3 + .14 * cF - 1.6 * up - .5 * ho + dn * (-.15 + .4 * cr)), Af = arm('ua1', 'fa1', b * .5 - .1 * cF - 1.1 * up - .6 * ho + dn * (.1 - .3 * cr), b * .3 - .14 * cF - 1.3 * up - .4 * ho + dn * (-.15 - .4 * cr)), [hx, hy] = at('head'), hd = put('head', hx, hy, b * .45 + .05 * Math.sin(T * 1.3) - .2 * up + hd1);
-    for (const w of [Af[0], Af[1], Lf[1], Lf[0], Ln[1], Ln[0], body, hd, q.held, An[0], An[1]]) if (w === undefined) continue; else if (w === q.held) w(Af[1].j, An[1].j); else if (!(dn > .6 && (w === Ln[1] || w === Lf[1]))) w.dr(); return Af[1].j; };
-  const big1 = i => { const S = BS || R.spr;
-    const L = lit1(i), ox = z[i] * SHX, oy = z[i] * SHY, fog = .04 + .16 * z[i], ty = type[i], bu = ty === 11, v2 = b2of(i), bo = v2 && !dead[i] ? sim.bossOf(i) || sim.mobOf(i) : null, B = v2 ? ZB2[v2] : bu ? ZB.butch : ty === 13 ? ZB.brood : ty === 12 && !vr[i] ? ZB.iron : ZE.big; if (type[i] === 9) { if (dead[i]) return; const b = B.ball, k = r0[i] * 2.7 / b.w; S(b.r, ax[i] + ox, ay[i] + oy + 5, b.w * k, b.h * k, -rot[i], L, L, L, 1, fog); return; }
-    // 巨尸：十块骨头，走到哪腿就迈到哪，不打滑
-    const bs = dead[i] ? null : sim.bossOf(i), bc = bs?.ch, k = sim.gk() * sim.scOf(i) * (bu ? .84 : 1) * (bc && ty === 13 && v2 !== 'tower' ? 1 + .035 * Math.min(1, bc.t) * Math.sin(T * 15) : 1), es = ty === 13 ? 0 : sim.es[i], et = sim.et[i], dn = dead[i] && v2 !== 'tower' ? 1 : es >= 4 ? sstep(0, .9, et) : 0, dd = dead[i] ? ct[i] / life[i] : 0, al = clamp((1 - dd) * 2.6), X1 = ax[i] + ox, Y1 = ay[i] - r0[i] + oy, ts = bu && !v2 && x[i] > 130, cr = Math.sin(T * 1.7 + i), c2 = bo ? Math.max(0, bo.cd2 ?? 9) : 9;
-    if (v2 === 'digm' && bo && bo.hide) { const m = B.mound, h = m.h * k, q = c2 < 1.2 ? 1 + .1 * Math.sin(T * 38) : 1 + .03 * Math.sin(T * 17); S(m.r, X1 + rr(-.8, .8), Y1 + h * .42 * q, m.w * k, h * q, 0, L, L, L, 1, fog); return; }        // 掘地母体钻在底下
-    if (v2 === 'tower') { // 尸塔：四截摞着晃，扔的时候往前一甩；倒的时候从上往下塌
-      let X0 = X1, Y0 = Y1, a = 0; const P = 4.2 - Math.min(1.6, sim.lv * .1), w = bo && x[i] < 460 ? .1 * sstep(.9, .2, c2) - .16 * sstep(P - .5, P - .1, c2) : 0, wq = !bs ? 0 : bc ? .16 * sstep(0, 1, bc.t) + .012 * Math.sin(T * 34) : bs.hitT > 0 ? -.2 * Math.sin(Math.PI * bs.hitT / .75) : bs.roar > 0 ? .05 * Math.sin(T * 26) : bs.sta > 0 ? .1 * Math.sin(T * 6) : 0; for (let n = 0; n < 4; n++) { const b = B['s' + n], f = dead[i] ? clamp(dd * 5 - (3 - n) * .25) : 0; a += (.012 + .006 * n) * Math.sin(T * 1.1 + i + n * .7) - (w + wq) * (.35 + .3 * n) + f * (n % 2 ? -.5 : .42); const c = Math.cos(a), q = Math.sin(a), cx = b.c[0] * k, cy = b.c[1] * k, g = 1 - .82 * f; S(b.r, X0 + c * cx - q * cy, Y0 + q * cx + c * cy * g, b.w * k, b.h * k, a, L, L, L, al, fog); X0 += (c * b.j[0] - q * b.j[1]) * k + f * (n - 1) * 26 * k; Y0 += (q * b.j[0] + c * b.j[1]) * k * g; } return; }
-    // 后来的几个：举着车等扔、挥旗、仰头哭
-    let u = es === 1 && !dead[i] ? 1 - et / (bu ? 1.5 : 1.9) : 0, hd1 = 0, b1 = 0, held; if (bo) { u = 0; if (v2 === 'hurl') { u = c2 > 4.9 ? .42 + (5.5 - c2) / .6 * .58 : c2 < 1.6 && x[i] < 960 ? (1.6 - c2) / 1.6 * .4 : 0; if (u && u < .42) held = (p, q) => { const b = B.car; S(b.r, (p[0] + q[0]) / 2 - 8 * k, (p[1] + q[1]) / 2 + 12 * k, b.w * k * .8, b.h * k * .8, .12 + .05 * cr, L, L, L, 1, fog); }; } else if (v2 === 'lord') { const P = 11 - 2 * (bo.s3 || 1); u = c2 > P - 1.6 ? (P - c2) / 1.6 : 0; } else if (v2 === 'wail') { u = c2 > 7 && c2 < 9 ? .36 * sstep(0, .5, 9 - c2) * sstep(2, 1.4, 9 - c2) : 0; hd1 = u ? -.35 : .06; b1 = u ? -.16 : 0; } }
-    // Boss 的几个大动作：仰头吼；蓄力时双手举着、浑身发抖；砸下去；被打断了弯着腰晃
-    if (bs && es < 4) { if (bs.roar > 0) { const q = sstep(0, .4, bs.roar); u = .3 * q; hd1 = -.42 * q + .03 * Math.sin(T * 40); b1 = -.2 * q; } else if (bs.sta > 0) { const q = sstep(0, .6, bs.sta); u = 0; hd1 = .4 * q + .07 * Math.sin(T * 5); b1 = .3 * q + .05 * Math.sin(T * 3.3); } else if (bc) { const q = sstep(0, .9, bc.t); u = .4 * q; hd1 = -.16 * q; b1 = -.13 * q + .012 * Math.sin(T * 44) * bc.t / bc.T; } else if (bs.hitT > 0) { u = .42 + (.75 - bs.hitT) / .75 * .58; b1 = .16 * Math.sin(Math.PI * bs.hitT / .75); } }
-    const up = u ? sstep(0, .32, u) * (1 - sstep(.42, .52, u)) : 0, ho = u ? sstep(.42, .52, u) * (1 - sstep(.8, 1, u)) : 0, h1 = bones(S, B, X1, Y1, k, { L, al, fog, F: x[i] / (33 * k), sw: moving(i), up, ho, dn, cr, b1, hd1, held });
-    if (ts && u && u < .48 && !BS) tossed.push(Z.n[id[i] & 7][Art.ANIM.tumble[0] + ((T * 5 | 0) & 3)], h1[0] - 16 * k, h1[1] + 6 * k, u * 3);
+  const flushBrute = page => R.flush(brutePages[page], C, fogc);
+  const big1 = i => {
+    const draw = BS || S, L = lit1(i);
+    if (type[i] === 9) {
+      if (dead[i]) return;
+      const b = ZE.big.ball, k = r0[i] * 2.7 / b.w;
+      draw(b.r, ax[i] + z[i]*SHX, ay[i] + z[i]*SHY + 5, b.w*k, b.h*k, -rot[i], L,L,L,1,.04+.16*z[i]);
+      return;
+    }
+    const p = brutes.draw(id[i], draw, L, flushBrute);
+    if (!BS && p?.toss) tossed.push(Z.n[id[i]&7][Art.ANIM.tumble[0]+((p.t*5|0)&3)], p.x+z[i]*SHX+(p.handX-16)*p.scale, p.y+z[i]*SHY+(p.handY+6)*p.scale, p.up);
   };
   horde.frame(T, nl, dim, cam.left, cam.left + cam.vw, flames, bin); horde.al = Title.al; horde.run = Title.out > 0;
   // 贴着原点摆一张画好的图：k 亮度，h 烧红
@@ -520,7 +514,7 @@ function render(dt) {
   R.flush(tZ, C, fogc); denP.set(den); den.fill(0); R.cast(C, [...shA, 0], shL, () => { if (omen.on > 0 && omen.king) { const u = 1 - omen.on / omen.L, q = ZB.king[1 + ((T * 1.6 | 0) & 1)], k = 5.2; S(q.r, lerp(cam.right + 260, cam.left - 300, u), 96 + 40 * Math.sin(u * 3), q.w * k, q.h * k * .42, .04, 1, 1, 1, .85); R.flush(tB, C, fogc); }
     // 城墙自己的影子落在墙脚前面：贴着墙根最浓，墙越高拖得越长
     { const l = Math.min(170, .66 * H), y0 = -170, y1 = 214; S(X.wallsh, l / 2 + (y0 + y1) / 2 * SHX / SHY, (y0 + y1) / 2, l, y1 - y0, 0, 1, 1, 1, lerp(.8, .4, nl), 0, false, SHX / SHY); }
-    for (const i of sim.el) if (type[i] > 8 && !dead[i]) { const w = type[i] === 9 ? 92 : (type[i] === 11 ? 130 : 170) * sim.gk() * sim.scOf(i); const px = x[i] + z[i] * SHX, py = z[i] * SHY, l = litAt(px, py); S(X.soft, px, py - (type[i] === 9 ? 1 : 13 * sim.gk()), w * (1 - .3 * l), w * (.3 - .14 * l), 0, 1, 1, 1, 1 - .5 * l); }
+    for (const i of sim.el) if (type[i] === 9 && !dead[i]) { const w = 92; const px = x[i] + z[i] * SHX, py = z[i] * SHY, l = litAt(px, py); S(X.soft, px, py - 1, w * (1 - .3 * l), w * (.3 - .14 * l), 0, 1, 1, 1, 1 - .5 * l); }
     const el = [];
     for (let q = 0; q < nz; q++) { const i = ordz[q], ty = type[i]; if (x[i] < -20 || ty > 8 || y[i] - r[i] > 90) continue; const sX = ax[i] + z[i] * SHX; if (sX < horde.l || sX > horde.r) continue; const g = rg[i] - 1, fade = dead[i] ? 1 - ct[i] / life[i] : 1, ox = z[i] * SHX, oy = z[i] * SHY, s = r0[i] / 8;
       // 摔着的、飞着的：离地越高影子越淡、越往右
@@ -537,7 +531,22 @@ function render(dt) {
     for (const r of refs) { const c = r.c; const l = litAt(r.x, r.y); if (l < .95) S(X.soft, r.x + c, r.y, 48 * c, 14 * c, 0, 1, 1, 1, r.a * (1 - l)); if (l > .05) { S(X.soft, r.x + 1 * c, r.y, 26 * c, 7 * c, 0, 1, 1, 1, .7 * r.a * l); const m = r.y > 192 ? .5 : 1; S(X.soft, r.x + 17 * c * m, r.y + 6.4 * c * m, 54 * c * m, 15 * c * (.4 + .6 * m), .38, 1, 1, 1, r.a * l); } } R.flush(tZ, C, fogc);        // 逃来的鼠：影子是软的、不比身子大，有光时一条斜的，没光时脚下一团（12-26 她说照身形投的那版“太硬了, 而且好像比他们大”）
     for (const kz of [0, 1]) { for (let j = 0; j < el.length; j += 2) { const i = el[j]; if (kd[i] > 4 !== !!kz) continue; const c = scOf(i), F = (kz ? KZ.k[kd[i]] : ZE.e[type[i] - 4]).f[sim.fr[i]], X0 = ax[i] + z[i] * SHX, oy = z[i] * SHY; if (F) shade(S, [F, X0, ay[i] - r0[i] + oy + 18 * c, Art.ZS * c, Art.ZS * c, sim.dro[i]], X0, oy, el[j + 1]); } R.flush(kz ? tF : tE, C, fogc); }
     // 巨尸、尸球、Boss：跟画的时候一样摆一遍骨头，投到地上
-    for (const i of sim.el) if (type[i] > 8 && x[i] > -20) { const oy = z[i] * SHY - (type[i] === 9 ? 0 : 15 * sim.gk()), a = dead[i] ? clamp(1 - ct[i] / life[i]) : 1, l = litAt(x[i] + z[i] * SHX, oy); if (l < .05) continue; BS = (...q) => shade(S, q, 0, oy, a * l); big1(i); BS = null; R.flush(texOf(i), C, fogc); }
+    for (const i of sim.el) if (type[i] === 9 && x[i] > -20) {
+      const oy = z[i]*SHY, l = litAt(x[i]+z[i]*SHX, oy);
+      if (l<.05) continue;
+      BS = (...q) => shade(S,q,0,oy,l); big1(i); BS = null; R.flush(tE,C,fogc);
+    }
+    const bone = new Array(13);
+    let groundY, light;
+    const shadow = (r,x,y,w,h,a,red,green,blue,alpha,fog,flip,skew) => {
+      bone[0]=r; bone[1]=x; bone[2]=y; bone[3]=w; bone[4]=h; bone[5]=a;
+      bone[11]=flip; bone[12]=skew;
+      shade(S,bone,0,groundY,light*alpha);
+    };
+    for (const p of brutes.poses.values()) {
+      groundY=p.z*SHY; light=litAt(p.x+p.z*SHX,groundY);
+      if (light>=.05) brutes.draw(p.id,shadow,1,flushBrute);
+    }
   });
   if (X.sup.wreck) { const r = X.sup[sim.truck || sim.truckT > 0 && sim.truckT < 5 ? 'wreck' : 'wreckg'], k = .82 + .2 * nl; S(r, WK.x + WK.z * SHX, WK.z * SHY + r.h / 2 - 2, r.w, r.h, 0, k, k, k, 1, .05, true); R.flush(tZ, C, fogc); }        // 路边那辆抛锚的卡车
   for (const t of new Set(refs.map(r => r.q[0].t))) { for (const r of refs) if (r.q[0].t === t) S(...r.q); R.flush(t, C, fogc); }
@@ -590,7 +599,7 @@ for (let k = 0; k < tossed.length; k += 4) S(tossed[k], tossed[k + 1], tossed[k 
   for (const h of sim.hurl) { const X0 = h.x + h.z * SHX, Y0 = h.y + h.z * SHY; S(Z.n[h.v][Art.ANIM.tumble[0] + ((h.t * 9 | 0) & 3)], X0, Y0, Art.ZS * 1.1, Art.ZS * 1.1, h.t * 7, 1.1, 1.05, 1.05); }
   // 喷过来的酸液
   for (const A of sim.acid) for (let k = 0; k < 5; k++) { const u = clamp((A.t - k * .025) / A.T), X0 = lerp(A.x0 + A.z0 * SHX, A.x1 + A.z1 * SHX, u), Y0 = lerp(A.y0 + A.z0 * SHY, A.y1 + A.z1 * SHY, u) + 4 * 70 * u * (1 - u), s = 9 - k * 1.3; S(X.dot, X0, Y0, s, s, 0, .62, .8, .16, .95 - k * .12); }
-  const fly = []; if (sim.rocks?.length) { R.flush(tZ, C, fogc); for (const r of sim.rocks) { const u = r.t / r.T, b = ZB2.hurl.car, k = sim.gk() * .8, X0 = lerp(r.x0 + r.z0 * SHX, r.x1 + r.z1 * SHX, u), Y0 = lerp(r.y0 + r.z0 * SHY, r.y1 + r.z1 * SHY, u) + 4 * 120 * u * (1 - u); S(b.r, X0, Y0, b.w * k, b.h * k, r.t * 3.1, 1, 1, 1, 1, .1 * (1 - u)); } R.flush(tB2, C, fogc); }        // 投石巨尸扔的车
+  const fly = []; if (sim.rocks?.length) { R.flush(tZ, C, fogc); brutes.rocks(sim.rocks,S,sim.gk()); R.flush(tB2, C, fogc); }
   for (const s of sim.shells) if (s.t >= 0) { const u = s.t / s.T, bx = lerp(s.x0, s.x1, u), by = sim.shellY(s, u), bz = lerp(s.z0, s.z1, u), u2 = u + .02, a = Math.atan2(sim.shellY(s, u2) - by + (s.z1 - s.z0) * .02 * SHY, (s.x1 - s.x0) * .02 + (s.z1 - s.z0) * .02 * SHX), [g, w, h] = shellArt(X, s), sx = bx + bz * SHX, sy = by + bz * SHY;
     if (isStick(s)) { const r = -s.t * 13; if (s.fx.W > .5) for (const d of [-3, 3]) S(g, sx - Math.sin(r) * d, sy + Math.cos(r) * d, w, h, r); S(g, sx, sy, w, h, r); } else { S(g, sx, sy, w, h, a, 1.2, 1.2, 1.2); if (s.rocket) fly.push(sx, sy, a, s.rocket === 2 ? 1 : .55); } }
   for (const c of chutes) if (c.t > .4) { const [x, y] = chuteAt(c), k = Math.min(1, (c.t - .4) * 2.4), v = .82; S(X.chute, x, y + 14 * k, 27 * k, 29 * k, .09 * Math.sin(c.t * 1.1 + c.p), v, v, v * .94, 1 - sstep(c.T + 1.6, c.T + GONE, c.t)); }
@@ -598,7 +607,7 @@ for (let k = 0; k < tossed.length; k += 4) S(tossed[k], tossed[k + 1], tossed[k 
   for (const b of sim.birds) if (b.v && b.st < 8 && b.load >= 0) S(Z.n[b.load][Art.ANIM.tumble[0] + ((b.t * 3 | 0) & 3)], b.x + b.z * SHX - 2 * b.dir, b.y + b.z * SHY - 27, Art.ZS * 1.05, Art.ZS * 1.05, .3 * Math.sin(b.t * 2.4), .95, .95, 1);
   for (const b of sim.birds) if (b.gas) { const q = KZ.float[(b.t * .8 | 0) & 1], t = q.t, dn = b.st === 8, a = dn ? b.a * b.t * .4 : .1 * Math.sin(b.t * .9 + b.a), k = 1.12 * (1 + .03 * Math.sin(b.t * 2.1)), w = t[6] * 44 * k, h = t[7] * 56 * k, L = 1.05 + Math.max(0, b.hit) * .5; S(t, b.x + b.z * SHX, b.y + b.z * SHY, w, h, a, L, L, L); }
   R.flush(tZ, C, fogc); for (const b of sim.birds) if (!b.gas && (b.st !== 3 || b.king)) bird(b); R.flush(rats.t, C, fogc);
-  for (const b of kings) { const dn = b.st === 8, fast = b.st === 2, q = ZB.king[dn ? 4 : fast ? 1 : ((b.t * 1.0 % 1 < .7 ? b.t % 1 / .7 * 6 : 2) | 0) % 6], k = RK * 4.3 * (b.sc || 1), t = dn ? b.a * b.t * .3 : clamp(b.vy / 520, -.7, .5) * b.dir, fl = b.dir > 0, w = q.w * k, h = q.h * k, cx = (w / 2 - q.o[0] * k) * (fl ? -1 : 1), cy = q.o[1] * k - h / 2, c = Math.cos(t), s = Math.sin(t), X0 = b.x + b.z * SHX, Y0 = b.y + b.z * SHY, L = 1.3 + nl * .35 + Math.max(0, b.hit) * .4; S(q.r, X0 + c * cx - s * cy, Y0 + s * cx + c * cy, w, h, t, L, L, L, 1, .02, fl); } if (kings.length) R.flush(tB, C, fogc);
+  for (const b of kings) brutes.draw(b, S, 1.3+nl*.35+Math.max(0,b.hit)*.4, flushBrute);
   R.flush(tZ, C, fogc); S([0, 0, 1, 1], ...scene.box('fore')); R.flush(ST.fore, C, fogc); if (cam.bottom < -128) { const [x, y, w, h] = scene.box('fore'); S([1, 0, 0, 1], x - 260, y - 74, w, h, 0, .62, .62, .62); S([0, 0, 1, 1], x + 190, y - 150, w, h, 0, .34, .34, .34); R.flush(ST.fore, C, fogc); }
   dots(p0);
   // ===== 自己发光的 =====

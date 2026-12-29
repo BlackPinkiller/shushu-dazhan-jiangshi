@@ -292,6 +292,7 @@ export class Sim {
   birdHurt(b, d, c = 'aa') {
     if (!(d > 0)) return; if (b.hz) return this.hurlHurt(b, d, c); if (b.st >= 8) return;
     if (b.king && this.boss?.bird === b) d = this.bossTake(this.boss, b.hp, d * (1 + (this.kingK || 0))); else if (b.mob && b.x > FAR) d *= .25;
+    if (b.king && this.bruteHit) this.bruteHit(b,d/(b.mhp || this.boss?.mhp || b.hp),c,b.x<0 ? -1 : 1,'arm');
     b.hp -= d; b.hit = 1; if (b.hp > 0) return;
     const big = b.king && this.boss?.bird === b;
     this.markKill(this.byMe ? this.me : this.shooter, big ? this.boss : null);
