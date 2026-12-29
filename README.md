@@ -1,6 +1,6 @@
 # 鼠鼠大战僵尸
 
-双击 `鼠鼠大战僵尸.html` 就能玩，一个文件，不用联网。进度自己存着，关掉再开接着守。
+打开[在线版](https://blackpinkiller.github.io/shushu-dazhan-jiangshi/)就能玩。也能[下载单文件版](https://blackpinkiller.github.io/shushu-dazhan-jiangshi/%E9%BC%A0%E9%BC%A0%E5%A4%A7%E6%88%98%E5%83%B5%E5%B0%B8.html)，双击就开，不用联网。进度自己存着，关掉再开接着守。
 
 ## 手机怎么玩
 在 iPhone 的 Safari 或安卓的 Chrome 打开[在线版](https://blackpinkiller.github.io/shushu-dazhan-jiangshi/)。每个人可以独立玩，进度保存在当前设备的浏览器里。
@@ -55,21 +55,7 @@
 
 ## 改和打包
 - `python tools/serve.py`，开 `http://localhost:8985/?mute`。`&new` 不读也不写存档，`&play` 跳过标题。
-- `python tools/pack.py` 重新打成 `鼠鼠大战僵尸.html`。
-- `node tools/campaign.mjs 12 35 normal 4` 用 4 个工作线程试跑 12 局，每局 35 分钟，输出任务时间、逐夜战况和每 5 分钟的库存。可将 `normal` 换成 `slow` 降低操作频率，或换成 `unattended` 再停用塔顶射击。
-- `node --test tools/camp.mjs` 检查营地选址、升级、读档、养伤和对话。打包后可用 `node tools/camp-ui.mjs` 在 Edge 实测暂停、点选、拖放和跨区搬迁，需要 Playwright。
-- `node tools/loading-ui.mjs` 在 Edge 模拟断网、丢包、服务器暂时不可用和场景缺图。加 `--touch` 检查触屏设备的加载流程。
-- `node --test tools/support.mjs` 检查阵地、铁路、飞机、补给、守夜和旧存档。安装 Playwright 后可运行 `node tools/relays-ui.mjs` 检查打包版。[支援平衡记录](tools/support-balance.md) 列出了模拟条件和各型号的成本。
-- `node --test tools/ordnance.mjs` 检查城防武器消耗、射手行为、首领结算和探索跨级。[重武器平衡记录](tools/ordnance-balance.md) 包含按夜实测、工业突破、离线收支和复现命令。
-- `node tools/icons-ui.mjs http 1` 开真页面把三百多个界面、翻页、悬停走一遍，逐帧看有没有图慢出来，要五分钟上下。末尾的 1 换成 4 是电脑慢四倍，`http` 换成 `blob` 是双击版的读法。
-- `node --test tools/skills.mjs` 检查每个技能都有代码接着、效果和说明对得上、旧存档的技能换名。
-- `node --test tools/savecode.mjs` 检查存档导出、导入的那串字：来回一样、坏了会报错、老的整份 JSON 也认。
-- `node --test tools/deeds.mjs` 检查铭牌背面的经历和篝火边讲故事。
-- `node --test tools/moon.mjs` 检查血月、回来的 Boss 和尸群碰撞的上限。
-- `node --test tools/patrol.mjs` 检查自动探索，和重武器、后排炮打高个子。
-- `node --test tools/net.mjs` 检查在线版的加载：断了接着下、下完的不重下、断网停着等。`node tools/badnet.mjs 8990 400 600` 开一个每秒 400KB、每 600KB 断一次的服务器，自己打开看。
-- `node --test tools/retrofit.mjs` 检查各项改造在生产、研究、储存、用餐、招募、出行和精力结算中的效果。
-- `node tools/frontier-balance.mjs --ranges` 检查射界并复测射手、探索和访客。这里的引导快进假设每夜守住，完整夜战见 `campaign.mjs`。
+- `python tools/pack.py` 打成 `鼠鼠大战僵尸.html`。仓库里不放这个文件，下载源码以后先跑一遍它。
+- `python tools/publish.py` 推送：源码到 `main`，网页用的那份到 `pages`，每次盖掉上一份。
 - 改了 `tools/wasm/phys.py` 要跑一遍它，重新生成 `src/phys.js`。
-- 城墙、营地、村子是 Blender 里搭的，重渲看 `docs/设计.md` 里“画法”。
-- 设计、案例来源、数值在哪、没做的：`docs/设计.md`。
+- 鼠鼠、丧尸、枪由 `tools/paint/` 画，城墙、营地、村子由 `tools/scene/` 在 Blender 里搭。

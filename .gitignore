@@ -8,3 +8,31 @@ tools/plan/s/
 tools/plan/guns/
 tools/plan/mice/
 rig-out/
+# GitHub 上只放源码（12-30 她定的）。下面这些只留在本机：
+# 打包出来的单文件，一份 40 MB，网页那份看 tools/publish.py
+/鼠鼠大战僵尸.html
+# 设计稿、设计文档
+/设计/
+/docs/
+/src/arms/说明.md
+# 测试、量数值、看样子的脚本和记录。rig-data.mjs 是出图要用的，留
+/tools/*.mjs
+!/tools/rig-data.mjs
+/tools/*.js
+/tools/*.html
+/tools/*.md
+/tools/rig-sheet.py
+/tools/boss-look/
+# 演示网页。里头几个 .py 是给游戏界面出图的，留
+/tools/plan/*
+!/tools/plan/addgun.py
+!/tools/plan/assets.py
+!/tools/plan/bgs.py
+!/tools/plan/boss.py
+!/tools/plan/gameart.py
+!/tools/plan/guns.py
+!/tools/plan/hires.py
+!/tools/plan/kit_assets.py
+!/tools/plan/more.py
+!/tools/plan/as.json
+!/tools/plan/yardbg.webp
