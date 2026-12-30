@@ -59,7 +59,7 @@ void main(){ vec2 uv=gl_FragCoord.xy/px; vec4 nn=texture(nm,uv); if(nn.a<.02) di
   if(fig){ g*=smoothstep(.3,.95,nn.a); vec2 h=s*cam.zw*.5; float a=.5*out1(uv+h*.6)+.32*out1(uv+h*1.5)+.18*out1(uv+h*2.7); rim=a*smoothstep(-.35,.55,e)*(1.-.55*out1(uv-h*3.4))+.5*pow(max(e,0.),3.); } else rim=.5*smoothstep(.2,.85,e);
   float f=d*d/(r*r), near=q*q/(1.+f*9.)*g; o=vec4(k*(q*q/(1.+f*16.)*g*lam*(fig?.62:.5)+near*rim*.95),near*rim*max(k.r,k.b)*(fig?1.:.4)); }`;
 const COMP = `#version 300 es
-precision highp float; precision highp sampler2D; in vec2 uv0; uniform sampler2D sc, li, em, bl, s0, s1, nm, ld; uniform vec4 cam, sky; uniform vec3 aN, aD; uniform float sunX, skyK, time, danger, fade; uniform vec2 px; uniform vec4 wv[6]; uniform int wn; uniform vec4 cl, bo, mn; uniform vec2 rd; uniform float fl, nt, bu; uniform sampler2D fx; uniform int fn; out vec4 o;
+precision highp float; precision highp sampler2D; in vec2 uv0; uniform sampler2D sc, li, em, bl, s0, s1, nm, ld; uniform vec4 cam, sky; uniform vec3 aN, aD; uniform float sunX, skyK, time, danger, fade; uniform vec2 px; uniform vec4 wv[6]; uniform int wn; uniform vec4 cl, bo, mn; uniform vec2 rd; uniform float fl, nt, bu, lum; uniform sampler2D fx; uniform int fn; out vec4 o;
 float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 ${NOISE}
 // 天气：cl [阴云盖住几成, 雨多大, 雪多大, 风]，fl 闪电多亮，bo [闪电打在哪儿的横坐标, 落到多高, 多亮, 样子]，nt 夜里几成
@@ -105,7 +105,7 @@ void main(){
   c=c/(1.+max(max(c.r,c.g),c.b)*.18)*1.14;
   float g=dot(c,vec3(.3,.59,.11)); c=mix(vec3(g),c,1.08);
   vec2 v=uv0-.5; float vg=1.-dot(v,v)*.62; c*=vg; c=mix(c,c*vec3(1.18,.62,.52),danger*(.18+smoothstep(.2,.7,length(v))*.75));
-  c+=(h(uv0*px+fract(time)*61.)-.5)*.022; o=vec4(c*fade,1.);
+  if(lum!=1.) c=pow(max(c,0.),vec3(1./lum)); c+=(h(uv0*px+fract(time)*61.)-.5)*.022; o=vec4(c*fade,1.);
 }`;
 export function makeGL(canvas) {
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: true }); if (!gl) throw new Error('这个浏览器不支持 WebGL2');
@@ -172,7 +172,7 @@ export function makeGL(canvas) {
     if (o.lt.length) { gl.bindFramebuffer(gl.FRAMEBUFFER, F.fx.f); gl.viewport(0, 0, F.w, F.h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.useProgram(Q.p); gl.bindTexture(gl.TEXTURE_2D, F.sc.t2); gl.uniform1i(Q.u.nm, 0); gl.uniform4f(Q.u.cam, ...o.cam); gl.uniform2f(Q.u.px, F.w, F.h); gl.uniform1f(Q.u.H, o.H);
       for (const l of o.lt) { gl.uniform4f(Q.u.box, (l.x - o.cam[0]) * o.cam[2], (l.y - o.cam[1]) * o.cam[3], l.r * 1.075 * o.cam[2], l.r * 1.3 * o.cam[3]); gl.uniform3f(Q.u.p, ...l.p); gl.uniform1f(Q.u.r, l.r); gl.uniform3f(Q.u.k, ...l.k); const m = l.oc.length >> 2; gl.uniform1i(Q.u.on, m); if (m) gl.uniform4fv(Q.u['oc[0]'], l.oc); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } gl.disable(gl.BLEND); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, F.w, F.h); gl.useProgram(C.p); [['sc', F.sc.t], ['li', F.li.t], ['em', F.em.t], ['bl', F.b2.t], ['s0', o.s0], ['s1', o.s1], ['nm', F.sc.t2], ['ld', F.li.t2], ['fx', F.fx.t]].forEach(([k, t], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(C.u[k], i); });
-    gl.uniform4f(C.u.cam, ...o.cam); gl.uniform4f(C.u.sky, ...o.sky); gl.uniform3f(C.u.aN, ...o.aN); gl.uniform3f(C.u.aD, ...o.aD); gl.uniform4f(C.u.cl, ...o.cl); gl.uniform4f(C.u.bo, ...o.bo); gl.uniform4f(C.u.mn, ...o.mn); gl.uniform2f(C.u.rd, ...o.rd); for (const k of ['sunX', 'skyK', 'time', 'danger', 'fade', 'fl', 'nt', 'bu']) gl.uniform1f(C.u[k], o[k]); gl.uniform2f(C.u.px, F.w, F.h); gl.uniform1i(C.u.wn, o.wv.length >> 2); if (o.wv.length) gl.uniform4fv(C.u['wv[0]'], o.wv); gl.uniform1i(C.u.fn, o.lt.length); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.uniform4f(C.u.cam, ...o.cam); gl.uniform4f(C.u.sky, ...o.sky); gl.uniform3f(C.u.aN, ...o.aN); gl.uniform3f(C.u.aD, ...o.aD); gl.uniform4f(C.u.cl, ...o.cl); gl.uniform4f(C.u.bo, ...o.bo); gl.uniform4f(C.u.mn, ...o.mn); gl.uniform2f(C.u.rd, ...o.rd); for (const k of ['sunX', 'skyK', 'time', 'danger', 'fade', 'fl', 'nt', 'bu', 'lum']) gl.uniform1f(C.u[k], o[k]); gl.uniform2f(C.u.px, F.w, F.h); gl.uniform1i(C.u.wn, o.wv.length >> 2); if (o.wv.length) gl.uniform4fv(C.u['wv[0]'], o.wv); gl.uniform1i(C.u.fn, o.lt.length); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
   return R;
 }

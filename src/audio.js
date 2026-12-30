@@ -1,21 +1,23 @@
 // 放声音：波形在 sfx.js 一段段算好（每样几个样子，随机挑），这里管多响、偏左偏右、回响。钟、号、界面这些小声音直接用振荡器
-import * as F from './sfx.js';
-let ac = null, out, wet = [], VL = 0, VW = 1600, noiseB, loops = {}, muted = false, salvo = 0, salvoT = -1; const R = Math.random, rr = (a, b) => a + (b - a) * R();
+import * as F from './sfx.js'; import { SET, onPref } from './prefs.js';
+// 三条线：战斗、环境、界面，各有各的音量，再一起过主音量。out、wet 是眼下这一声走的那条
+let ac = null, top, out, wet = [], line = {}, VL = 0, VW = 1600, noiseB, loops = {}, muted = false, held = false, away = false, peek = 0, salvo = 0, salvoT = -1; const R = Math.random, rr = (a, b) => a + (b - a) * R();
 export const snd = {
-  get on() { return !!ac; }, get muted() { return muted; },
+  get on() { return !!ac; }, 
   start() { if (ac) { ac.resume().catch(() => {}); return; }
     const Context = window.AudioContext || window.webkitAudioContext;
     if (!Context) return;
     try { ac = new Context(); } catch { return; }
-    const c = ac.createDynamicsCompressor(); c.threshold.value = -16; c.ratio.value = 5; c.attack.value = .005; c.release.value = .18; out = ac.createGain(); out.gain.value = muted ? 0 : .8; out.connect(c);
-    const top = ac.createWaveShaper(), cv = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const x = i / 512 - 1, a = Math.abs(x); cv[i] = Math.sign(x) * (a < .7 ? a : .7 + .28 * Math.tanh((a - .7) / .28)); } top.curve = cv; c.connect(top); top.connect(ac.destination);        // 顶上软着压，不破音
-    const far = ac.createConvolver(); far.normalize = false; far.connect(out); wet = [.1, .2, .36, .62].map(v => { const g = ac.createGain(); g.gain.value = v; g.connect(far); return g; });        // 野外的回响，大家共用一个
+    const c = ac.createDynamicsCompressor(); c.threshold.value = -16; c.ratio.value = 5; c.attack.value = .005; c.release.value = .18; top = ac.createGain(); top.gain.value = loud(); top.connect(c);
+    const soft = ac.createWaveShaper(), cv = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const x = i / 512 - 1, a = Math.abs(x); cv[i] = Math.sign(x) * (a < .7 ? a : .7 + .28 * Math.tanh((a - .7) / .28)); } soft.curve = cv; c.connect(soft); soft.connect(ac.destination);        // 顶上软着压，不破音
+    const far = ac.createConvolver(); far.normalize = false; far.connect(top);
+    for (const k of ['war', 'env', 'ui']) { const o = ac.createGain(), s = ac.createGain(); o.gain.value = s.gain.value = SET[k] ** 2; o.connect(top); s.connect(far); line[k] = { o, s, wet: [.1, .2, .36, .62].map(v => { const g = ac.createGain(); g.gain.value = v; g.connect(s); return g; }) }; } out = line.war.o; wet = line.war.wet;        // 野外的回响，大家共用一个
     noiseB = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate); const d = noiseB.getChannelData(0); let b = 0; for (let i = 0; i < d.length; i++) { const w = R() * 2 - 1; b = b * .97 + w * .03; d[i] = w * .5 + b * 4; }
     const moan = loops.moan = ac.createGain(); moan.gain.value = 0; moan.connect(out);
     // 费时间的排着队，另一个线程一样样算好送回来；开不了线程就在这边一次一小口
     const sr = ac.sampleRate, J = [], Y = [], buf = (d, r = sr) => { const B = ac.createBuffer(1, d.length, r); B.getChannelData(0).set(d); return B; }, lay = (k, r = sr) => d => { (bank[k] ||= []).push(buf(d, r)); };
     // 循环放的：一段首尾接得上的，两条错开、快慢差一点，听不出在重复
-    const loop = (k, job, r, two) => { const g = k === 'moan' ? moan : loops[k] = ac.createGain(); if (g !== moan) { g.gain.value = 0; g.connect(out); } J.push([job, d => { const B = buf(d, r); for (const [v, p] of two) { const s = ac.createBufferSource(); s.buffer = B; s.loop = true; s.playbackRate.value = v; s.connect(p ? side(p, g) : g); s.start(0, R() * B.duration); } }]); };
+    const loop = (k, job, r, two) => { const g = k === 'moan' ? moan : loops[k] = ac.createGain(); if (g !== moan) { g.gain.value = 0; g.connect(line[/rain|pour|gale/.test(k) ? 'env' : 'war'].o); } J.push([job, d => { const B = buf(d, r); for (const [v, p] of two) { const s = ac.createBufferSource(); s.buffer = B; s.loop = true; s.playbackRate.value = v; s.connect(p ? side(p, g) : g); s.start(0, R() * B.duration); } }]); };
     for (const k of [0, 1]) J.push([['yard', sr, k], d => { Y.push(d); if (k) { const B = ac.createBuffer(2, Y[0].length, sr); Y.forEach((d, i) => B.getChannelData(i).set(d)); far.buffer = B; } }]);
     loop('moan', ['herd'], 24000, [[.94, -.4], [1.06, .4]]); loop('rain', ['downpour', 0], 24000, [[.94, -.6], [1.05, .6]]); loop('pour', ['downpour', 1], 24000, [[.95, -.5], [1.06, .5]]); loop('gale', ['gust'], 24000, [[.96, -.5], [1.05, .5]]); loop('fire', ['blaze', sr, 0], sr, [[.94, 0], [1.05, 0]]); loop('jet', ['blaze', sr, 1], sr, [[.94, 0], [1.05, 0]]);
     for (let v = 0; v < 2; v++) { for (const W of BLAST) J.push([['blast', sr, W], lay('b' + W)]); J.push([['flesh', sr], lay('fl')], [['flesh', sr, 1], lay('hd')], [['dirt', sr], lay('dt')]); } for (let i = 0; i < 8; i++) J.push([['groan', 24000], lay('gr', 24000)]);
@@ -24,8 +26,10 @@ export const snd = {
     try { w = new Worker(URL.createObjectURL(new Blob([`const M = import(${JSON.stringify(F.HERE)}); M.catch(() => postMessage(0)); onmessage = async e => { const [k, ...a] = e.data, d = (await M).JOB[k](...a); postMessage(d, [d.buffer]); };`], { type: 'text/javascript' }))); w.onmessage = e => { if (!w) return; if (!e.data) { w.terminate(); w = null; return slow(); } const f = cur[1]; cur = null; f(e.data); go(); }; w.onerror = () => { w?.terminate(); w = null; slow(); }; go(); } catch { w = null; slow(); }
     const r = loops.rum = ac.createGain(); r.gain.value = 0; const rb = ac.createBiquadFilter(); rb.type = 'lowpass'; rb.frequency.value = 85; src(true).connect(rb); rb.connect(r); r.connect(out); },
   view(l, w) { VL = l; VW = w; },        // 镜头看着哪一段，声音照这个分左右；画面外的远、小
-  mute(v) { muted = v; if (ac) out.gain.setTargetAtTime(v ? 0 : .8, ac.currentTime, .05); },
-  hold(v) { if (ac) out.gain.setTargetAtTime(v || muted ? 0 : .8, ac.currentTime, .08); },
+  mute(v) { muted = v; tune(); },
+  hold(v) { held = v; tune(); },        // 暂停、切到后台
+  // 调音量的时候放一声听听；暂停着也放一小会儿
+  taste(k) { if (!ac) return; clearTimeout(peek); peek = setTimeout(() => { peek = 0; tune(); }, 1500); tune(); if (k === 'env') this.bird(); else if (k === 'ui') this.done(); else this.boom(.17); },
   level(k, v) { if (ac) loops[k].gain.setTargetAtTime(v, ac.currentTime, .25); },
   // 打得快的枪听不出一发一发，是连着撕开的一条：照这支枪自己的声音、自己的射速排好一圈循环放
   rip(k, v, hz, G) { if (!ac) return; const S = rips[k] ||= {}, id = v ? G.id : ''; if (v && !S[id]) { const g = ac.createGain(), s = ac.createBufferSource(), d = F.burst(ac.sampleRate, prop(G), hz), B = ac.createBuffer(1, d.length, ac.sampleRate); B.getChannelData(0).set(d); g.gain.value = 0; s.buffer = B; s.loop = true; s.connect(g); g.connect(out); g.connect(wet[1]); s.start(); S[id] = g; } for (const q in S) S[q].gain.setTargetAtTime(q === id ? v * VOL.rip : 0, ac.currentTime, q === id ? .012 : .03); },
@@ -87,6 +91,12 @@ gunfar(K) { if (ac && !K.rocket && !K.drop && ok(.05, 'gf')) put(bake('b8', 2, r
   bird() { if (!ac) return; let t = ac.currentTime; const f = rr(2100, 3400); for (let i = 0, n = 2 + R() * 4 | 0; i < n; i++) { tone('sine', f * rr(.92, 1.1), f * rr(1, 1.35), t, .08, .025, .01); t += rr(.09, .17); } },
   lost() { if (!ac) return; const t = ac.currentTime; [[174.6, 0], [155.6, .5], [130.8, 1.1]].forEach(([f, d]) => { tone('triangle', f, f * .99, t + d, 1.8, .16, .05); tone('triangle', f * 1.19, f * 1.18, t + d, 1.6, .08, .05); }); },
 };
+// 这几样不算战斗：天上地下的归环境，买东西、到点了这些归界面
+for (const [k, L] of [['env', ['bird', 'thunder', 'gate', 'whistle']], ['ui', ['buy', 'no', 'done', 'radioIn', 'dawn', 'lost']]]) for (const n of L) { const f = snd[n]; snd[n] = function (...a) { if (!ac) return; const o = out, w = wet; out = line[k].o; wet = line[k].wet; try { return f.apply(this, a); } finally { out = o; wet = w; } }; }
+// 耳朵听的响是按倍数算的，滑杆拉到一半就取平方
+function loud() { return muted || !SET.snd || (held || away) && !peek ? 0 : .8 * SET.all ** 2; }
+function tune() { if (!ac) return; const t = ac.currentTime; top.gain.setTargetAtTime(loud(), t, .05); for (const k in line) for (const g of [line[k].o, line[k].s]) g.gain.setTargetAtTime(SET[k] ** 2, t, .03); }
+onPref(tune); if (globalThis.document) for (const [e, v] of [['blur', true], ['focus', false]]) addEventListener(e, () => { away = v && !!SET.away; tune(); });
 const VOL = { gun: .092, boom: .46, rip: .42 }, BLAST = [.012, .05, .17, 1, 3, 8, 30], bank = {}, rips = {}, busy = [];
 // 火药多少的立方根：口径平方乘壳长，7.92×57 算 1
 const prop = G => { const m = /([\d.]+)×(\d+)/.exec(G.cal || ''); return m ? Math.cbrt(m[1] * m[1] * m[2] / 3575) : /^12 号/.test(G.cal) ? 1.35 : /^23 毫米/.test(G.cal) ? 1.7 : { hmg: 1.3, crew: 2.6, aa1: 4, gun: 5 }[G.kind] || 1; };

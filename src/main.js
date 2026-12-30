@@ -11,7 +11,7 @@ import { Twin } from './twin.js'; import { makeShots, shellArt, isStick, wants, 
 import { BOSS, bossAt } from './boss.js'; import { Bodies, NP } from './body.js'; import { Rags } from './rag.js'; import { Horde, scSz } from './horde.js';
 import { Title } from './title.js'; import { Scene } from './scene.js'; import { Top, layout, compose, top as topLv } from './walltop.js'; import { Sky } from './sky.js'; import { WX } from './weather.js'; import { Yard } from './yard.js'; import { EDGE, CAMV, PXU } from './lot.js';
 import { VILLAGE } from './map.js';
-import { snd } from './audio.js'; import { safe, note } from './guard.js';
+import { snd } from './audio.js'; import { SET } from './prefs.js'; import { safe, note } from './guard.js';
 import { AS, loadKit, initKit, fit, go, cur, menu, menuOn, toast, refresh, PG as PAGE, DOCK, back, DG, POP, tim, rewardText, dockOn, wallOf, bdOn } from './uikit.js';
 import { Hud, initHud, aim, pressedRat } from './uihud.js'; import { initRats } from './uirats.js'; import { initShop } from './uishop.js'; import { initLab } from './uilab.js'; import { initMap } from './uimap.js'; import { initCamp } from './uicamp.js'; import { initMenu } from './uimenu.js';
 import { nameOf, QN, heavy } from './goods.js'; import { SUB } from './stage.js'; import { FOES } from './foe.js'; import { seasonOf } from './weather.js';
@@ -325,9 +325,11 @@ function bridgeFx() { // 桥炸了
 }
 // ---------- 每帧 ----------
 let last = 0, acc = 0;
-function loop(t) { requestAnimationFrame(loop); const dt = Math.min(.1, (t - last) / 1000 || 0); last = t; if (game.hold || hid) return; frame(dt); pace(dt); }
+// 限了帧数就隔着画；屏幕刷新差几毫秒不算早
+let due = 0;
+function loop(t) { requestAnimationFrame(loop); if (SET.fps) { if (t < due - 3) return; due = Math.max(due + 1000 / SET.fps, t); } const dt = Math.min(.1, (t - last) / 1000 || 0); last = t; if (game.hold || hid) return; frame(dt); pace(dt); }
 // 人特别多的时候看着帧数：一秒一看，连着跟不上 40 帧就少放一点进来（最少还是 8200 只），宽裕了再慢慢加回去
-let paceN = 0, paceT = 0; function pace(dt) { if (sim.phase !== 'night' || game.paused || document.hidden || dt > .09) { paceN = paceT = 0; return; } paceN++; if ((paceT += dt) < 1) return; const f = paceN / paceT; paceN = paceT = 0; if (sim.n > 8000 && f < 45) sim.setCap(Math.max(0, sim.capK - .1)); else if (f > 54 && sim.capK < 1) sim.setCap(Math.min(1, sim.capK + .03)); }
+let paceN = 0, paceT = 0; function pace(dt) { if (sim.phase !== 'night' || game.paused || document.hidden || dt > .09) { paceN = paceT = 0; return; } paceN++; if ((paceT += dt) < 1) return; const f = paceN / paceT * 60 / Math.min(60, SET.fps || 60); paceN = paceT = 0; if (sim.n > 8000 && f < 45) sim.setCap(Math.max(0, sim.capK - .1)); else if (f > 54 && sim.capK < 1) sim.setCap(Math.min(1, sim.capK + .03)); }
 let stepK = 4e-4, drawMs = 4;        // 每多一只，算一步多花几毫秒；画一帧大概几毫秒
 export function advance(dt) {
   const d = dt * (Q.has('dev') || game.dbg ? game.speed : 1) * (sim.rain > 0 ? .5 : 1);
@@ -411,7 +413,7 @@ function view(dt) {
   const W = innerWidth, H = innerHeight, p = clamp((sim.wallH - 112) / (27 * 12)), ez = p; cam.p += (ez - cam.p) * Math.min(1, dt * 2.4); const ph = game.ph, vw0 = lerp(1370, 2040, cam.p), need = (wallHOf(0) + 27 * 12 * cam.p + SHY + 150) , dock = ph === 2 ? 290 : ph ? 100 : 92;
   // 手机上不求一屏看全：竖屏按宽度，横屏最多缩到 1.7，高出来的上下拖着看。电脑上窗口再宽，塔顶也得看得见；最多拉到丧尸冒头的地方
   const fit = (need + 40) / (1 - dock / H) * W / H; let vw = ph === 2 ? clamp(fit, W * 1.55, 1000) : ph ? Math.min(Math.max(fit, 900), W * 1.7) : Math.min(Math.max(vw0, sim.spawnX + lerp(460, 550, cam.p) - 40), Math.max(vw0, fit, vw0 * .5625 * W / H)); const push = danger * .055 * (sim.phase === 'night' ? 1 : .4); vw *= 1 - push; const vh = vw * H / W, u = vw / W; cam.u = u;
-  cam.vw = vw; cam.vh = vh; const left = -lerp(330, 420, cam.p) - (ph === 2 ? 60 : 130), low = ph === 2 ? -Math.min(152 * u + 12, 270) : -Math.min(136 * u + 10, 146); Road.maxY = ph ? Math.max(0, need + 40 - (vh * (1 - (ph === 2 ? 130 : 40) / H) + low)) : 0; const bottom = low + Road.y; cam.sh *= Math.exp(-dt * 5.5); cam.kx = rr(-1, 1) * cam.sh * u; cam.ky = rr(-1, 1) * cam.sh * u;
+  cam.vw = vw; cam.vh = vh; const left = -lerp(330, 420, cam.p) - (ph === 2 ? 60 : 130), low = ph === 2 ? -Math.min(152 * u + 12, 270) : -Math.min(136 * u + 10, 146); Road.maxY = ph ? Math.max(0, need + 40 - (vh * (1 - (ph === 2 ? 130 : 40) / H) + low)) : 0; const bottom = low + Road.y; cam.sh *= Math.exp(-dt * 5.5); cam.kx = rr(-1, 1) * cam.sh * SET.shake * u; cam.ky = rr(-1, 1) * cam.sh * SET.shake * u;
   cam.x = left + vw / 2 + push * 0 + cam.kx; cam.y = bottom + vh / 2 + cam.ky; cam.bottom = bottom;
   // 路长是一屏的一倍半：丧尸从路尽头来，镜头往右挪着看。城外的底图画到 2500 为止
   // 城墙的默认构图就是道路和小地图的左边界。只有标题巡镜需要额外的左侧空间。
@@ -815,7 +817,7 @@ for (let k = 0; k < tossed.length; k += 4) S(tossed[k], tossed[k + 1], tossed[k 
   for (const q of flares) A(q.x, q.y + 10, 200, [1, .16, .1], (.6 + .5 * nl) * (q.k || 0));
   R.flush(tZ, C, fogc);
   game.fade += (((ph === 'lost' && sim.pt > 5.2) ? 0 : 1) - game.fade) * Math.min(1, dt * (ph === 'lost' ? 5 : 2.4));
-  const hz = Art.HOR, skA = 2048 / 900, skH = Math.max(640, cam.bottom + cam.vh - hz + 50, (cam.vw + 120) / skA), skW = skH * skA; const wv = ps.filter(p => p.k === 'wv').map(p => { const u = p.t / p.life; return [p.x, p.y, p.r * (.05 + .95 * Math.pow(u, .6)), p.w * (1 - u) ** 1.3]; }).sort((a, b) => b[3] - a[3]).slice(0, 6).flat(); R.finish({ wv, lt, H, ...Sky.out(nl), ...Sky.moon(game.started ? ph === 'night' ? clamp(sim.pt / sim.plan.T) : ph === 'day' ? 0 : 1 : 0, nl, cam.left - cam.kx * .7, cam.vw, hz, cam.bottom + cam.vh, game.started ? 0 : 1), cam: C, sky: [cam.left - 60 - cam.kx - (skW - cam.vw - 120) * .62, skW, hz - 14, skH], s0: tS0, s1: tS1, aN, aD, sunX, skyK, time: T % 100, danger: danger * (.8 + .2 * Math.sin(T * 6)), fade: game.started ? game.fade : Math.max(game.fade * .999, .01) }); game.sprites = R.n;
+  const hz = Art.HOR, skA = 2048 / 900, skH = Math.max(640, cam.bottom + cam.vh - hz + 50, (cam.vw + 120) / skA), skW = skH * skA; const wv = ps.filter(p => p.k === 'wv').map(p => { const u = p.t / p.life; return [p.x, p.y, p.r * (.05 + .95 * Math.pow(u, .6)), p.w * (1 - u) ** 1.3]; }).sort((a, b) => b[3] - a[3]).slice(0, 6).flat(); R.finish({ wv, lt, H, ...Sky.out(nl), ...Sky.moon(game.started ? ph === 'night' ? clamp(sim.pt / sim.plan.T) : ph === 'day' ? 0 : 1 : 0, nl, cam.left - cam.kx * .7, cam.vw, hz, cam.bottom + cam.vh, game.started ? 0 : 1), cam: C, sky: [cam.left - 60 - cam.kx - (skW - cam.vw - 120) * .62, skW, hz - 14, skH], s0: tS0, s1: tS1, aN, aD, sunX, skyK, time: T % 100, danger: danger * (.8 + .2 * Math.sin(T * 6)), lum: SET.lum, fade: game.started ? game.fade : Math.max(game.fade * .999, .01) }); game.sprites = R.n;
 }
 // 枪口、爆炸的光换成真的位置 [x, 纵深, 高]，再挑几只离得近的身子挡光：墙上是鼠和重武器，地上是丧尸（只在亮的那一刻挑一次）。最多 28 处，多了的看不出来
 const LT = [];
@@ -847,7 +849,7 @@ function drawLog(S, L) { if (L.drum) { const f = (((L.rot / TAU) % 1 + 1) % 1 * 
   S(LG.f[L.v][f],x,y,w,h,L.yaw,c,c*.96,c*.92,a,.05);
 }
 addEventListener('pointermove', e => { if (e.pointerType === 'touch' && !game.aim && !game.trig) return; game.mouse = [e.clientX, e.clientY]; document.body.dataset.over = e.target === canvas ? 1 : 0; });
-addEventListener('keydown', e => { if (!game.started || /INPUT|TEXTAREA/.test(e.target.tagName)) return; if (e.key === 'Escape') { if (DG) return DG.quit(); if (menuOn()) return menu(0); if (PAGE[cur].key?.(e)) return; const o = POP.find(q => q[0].classList.contains('on')); if (o) return o[1](e); if (game.aim) return aim(null); return cur === 'day' || cur === 'night' ? menu(1) : cur === 'camp' ? go(wallOf()) : back(); } if (DG || menuOn() || e.ctrlKey || e.metaKey) return; const i = '12345'.indexOf(e.key); if (cur !== 'night' && i >= 0) { if (dockOn(DOCK[i][0])) go(DOCK[i][0]); return; } if (cur === 'night' || cur === 'day' || cur === 'camp') Hud.key(e); });
+addEventListener('keydown', e => { if (!game.started || /INPUT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'range') return; if (e.key === 'Escape') { if (DG) return DG.quit(); if (menuOn()) return menu(0); if (PAGE[cur].key?.(e)) return; const o = POP.find(q => q[0].classList.contains('on')); if (o) return o[1](e); if (game.aim) return aim(null); return cur === 'day' || cur === 'night' ? menu(1) : cur === 'camp' ? go(wallOf()) : back(); } if (DG || menuOn() || e.ctrlKey || e.metaKey) return; const i = '12345'.indexOf(e.key); if (cur !== 'night' && i >= 0) { if (dockOn(DOCK[i][0])) go(DOCK[i][0]); return; } if (cur === 'night' || cur === 'day' || cur === 'camp') Hud.key(e); });
 window.__sd = { omen, lights, get yard() { return yard; }, get R() { return R; }, get scene() { return scene; }, get bodies() { return bodies; }, get rags() { return rags; }, get horde() { return horde; }, game, sim, snd, PAGE, go_: go, adv(sec, spd = 1) { game.hold = game.full = true; const s0 = game.speed; game.speed = spd; for (let t = 0; t < sec; t += 1 / 60) { game.T += 1 / 60; advance(1 / 60); if (((t * 60) | 0) % 6 === 0) view(1 / 10); } game.speed = s0; game.full = false; if (sim.phase !== 'lost') game.fade = 1; view(1 / 60); render(1 / 60); Hud.frame(1 / 60); return { phase: sim.phase, pt: +sim.pt.toFixed(1), n: sim.n, alive: sim.alive, pile: +sim.pile.toFixed(2), part: Math.round(sim.res.part), night: sim.night }; }, go() { game.hold = false; }, one(dt) { game.hold = true; frame(dt); }, ms() { return [game.ms, game.sprites, sim.n]; }, bench(k = 60) { game.hold = true; let a = 0, b = 0; for (let i = 0; i < k; i++) { const t0 = performance.now(); advance(1 / 60); const t1 = performance.now(); view(1 / 60); render(1 / 60); R.gl.finish(); b += performance.now() - t1; a += t1 - t0; } return { sim: a / k, draw: b / k, n: sim.n, spr: game.sprites }; } };
 if (Q.has('mute')) snd.mute(true);
 boot().catch(e => { LD.err('加载失败：' + e.message); console.error(e); });

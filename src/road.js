@@ -1,5 +1,5 @@
 // 左右滚动：鼠标右键或中键拖、手指划、滚轮、A/D、方向键；右上角一条小地图，点哪儿看哪儿
-import { clamp } from './core.js';
+import { clamp } from './core.js'; import { SET } from './prefs.js';
 let G, S, bar, g, soft = 0, tgt = 0, h0 = 0, held = 0, drag = null, acc = 0;
 const W = 296, H = 26, el = document.createElement.bind(document), BIN = 74, hist = new Float32Array(BIN);
 const WHEEL = 1.2;
@@ -35,8 +35,8 @@ export const Road = {
       if (dir === coast) return; // 吃掉换场后同一次滚动的惯性
       coast = 0;
       const camp = scene === 'camp';
-      if (camp && G.campWheel?.(d)) { sum = 0; return; }
-      if (!camp) tgt = clamp(tgt + d * G.cam.u * WHEEL, 0, this.max);
+      if (camp && G.campWheel?.(d * SET.pan)) { sum = 0; return; }
+      if (!camp) tgt = clamp(tgt + d * SET.pan * G.cam.u * WHEEL, 0, this.max);
       if (camp ? d < 0 : d > 0 || tgt > this.home + 1) { sum = 0; return; }
       sum += Math.abs(d) >= 30 ? 100 : Math.abs(d);
       if (sum < 240) return;
@@ -65,8 +65,8 @@ export const Road = {
   back(t) { drag = null; held = 0; soft = t; tgt = h0 = this.home; },        // 标题页点了开始：慢一点挪回平时那儿
   step(dt, busy) {
     soft -= dt;
-    if (held && busy && !drag) G.campHeld?.(held*dt*1150);
-    if (held && !busy) tgt = clamp(tgt + held * dt * 1150, 0, this.max);
+    if (held && busy && !drag) G.campHeld?.(held*dt*1150*SET.pan);
+    if (held && !busy) tgt = clamp(tgt + held * dt * 1150 * SET.pan, 0, this.max);
     if (tgt === h0 && h0 !== this.home) {
       if (Math.abs(this.x - h0) < 1) this.x = this.home;
       tgt = this.home;
