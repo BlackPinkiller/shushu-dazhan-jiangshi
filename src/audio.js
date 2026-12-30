@@ -1,7 +1,7 @@
 // 放声音：波形在 sfx.js 一段段算好（每样几个样子，随机挑），这里管多响、偏左偏右、回响
 import * as F from './sfx.js'; import { SET, onPref } from './prefs.js';
 // 三条线：战斗、环境、界面，各有各的音量，再一起过主音量。out、wet 是眼下这一声走的那条
-let ac = null, top, world, out, wet = [], line = {}, VL = 0, VW = 1600, noiseB, loops = {}, muted = false, held = false, away = false, pausedAt = 0, pausedTime = 0, salvo = 0, salvoT = -1; const R = Math.random, rr = (a, b) => a + (b - a) * R();
+let ac = null, top, world, bed, front, out, wet = [], line = {}, VL = 0, VW = 1600, noiseB, loops = {}, muted = false, held = false, away = false, pausedAt = 0, pausedTime = 0, salvo = 0, salvoT = -1; const R = Math.random, rr = (a, b) => a + (b - a) * R();
 // 样本名、出口峰值、样子数、采样率和合成参数
 export const clips = {};
 const waiting = new Map(), previous = {}, tapped = {}, active = new Set();
@@ -10,20 +10,21 @@ const key = (k, a) => [k, ...a].join(':');
 function add(k, db, n = 1, sr = 24000, ...args) {
   clips[key(k, args)] = { db, n, sr, job: [k, sr, ...args] };
 }
-add('click', -24, 5); add('buy', -18, 4); add('no', -20, 4);
+// 出口峰值照听起来多响来定（12-30 她：“音量要保持平衡, 不能游戏里声音一个小一个大”）：点按一类 -43 上下，翻页、购买 -38，提示 -30，钟和入夜 -25，战斗里大炮、航弹最响（LUFS，400 毫秒里最响的一段）
+add('click', -20, 5); add('buy', -18, 4); add('no', -17, 4);
 for (const on of [true, false]) add('lever', -21, 4, 24000, on);
-for (const k of ['rats', 'shop', 'lab', 'map', 'camp', 'book']) add('page', -22, 3, 24000, k);
-add('shut', -23, 4); add('lift', -25, 4); add('drop', -22, 4); add('plant', -22, 4);
+for (const [k, db] of [['rats', -22], ['shop', -17], ['lab', -23.5], ['map', -22], ['camp', -25], ['book', -22]]) add('page', db, 3, 24000, k);
+add('shut', -18, 4); add('lift', -25, 4); add('drop', -18, 4); add('plant', -21, 4);
 add('build', -19, 3); add('done', -19, 3);
-for (const [k, db] of [['built', -17], ['goal', -18], ['join', -18]]) add('done', db, 3, 24000, k);
+for (const [k, db] of [['built', -11.5], ['goal', -18], ['join', -18]]) add('done', db, 3, 24000, k);
 const short = new Set(Object.keys(clips));
 for (const moon of [false, true]) add('dusk', -14, 1, 24000, moon);
 add('dawn', -18, 2, 24000); add('lost', -15, 1, 24000); add('done', -14, 1, 24000, 'win');
-add('bird', -32, 5); add('gate', -18, 2); add('whistle', -29, 2);
-for (const [k, db] of [['horde', -12], ['muster', -13], ['empty', -12], ['ring', -14], ['boss', -13]]) add('bell', db, 1, 24000, k);
-add('horn', -18, 2); add('heart', -15, 3, 16000); add('radio', -29, 1, 16000);
+add('bird', -32, 5); add('gate', -14, 2); add('whistle', -30, 2);
+for (const [k, db] of [['horde', -13], ['muster', -14.5], ['empty', -15.5], ['ring', -14.5], ['boss', -12.5]]) add('bell', db, 1, 24000, k);
+add('horn', -18, 2); add('heart', -15, 3, 16000); add('radio', -21.5, 1, 16000);
 add('engine', -20, 1, 16000); add('water', -21);
-for (const id of ['il2', 'ju87', 'ac47', 'a10']) add('plane', -17, 1, id === 'a10' ? 24000 : 16000, id, id === 'ac47');
+for (const id of ['il2', 'ju87', 'ac47', 'a10']) add('plane', id === 'a10' ? -19 : -17, 1, id === 'a10' ? 24000 : 16000, id, id === 'ac47');
 add('siren', -20, 2, 24000); add('glare', -17, 1, 24000);
 add('whoosh', -17, 3);
 export const snd = {
@@ -36,14 +37,18 @@ export const snd = {
     const c = ac.createDynamicsCompressor(); c.threshold.value = -16; c.ratio.value = 5; c.attack.value = .005; c.release.value = .18; top = ac.createGain(); top.gain.value = loud(); top.connect(c);
     const soft = ac.createWaveShaper(), cv = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const x = i / 512 - 1, a = Math.abs(x); cv[i] = Math.sign(x) * (a < .7 ? a : .7 + .28 * Math.tanh((a - .7) / .28)); } soft.curve = cv; c.connect(soft); soft.connect(ac.destination);        // 顶上软着压，不破音
     // 世界和界面分开收回响，共用同一份脉冲。暂停时连战场的余音一起压住
-    world = ac.createGain(); world.gain.value = held ? 0 : 1; world.connect(top);
+    world = ac.createGain(); world.gain.value = held ? 0 : 1;
+    // 战场和天气另过一道：打得再凶也只比平时响一点，出大事的时候再让开几分贝（bed）。钟和军号走 front，不跟着压
+    const q = ac.createDynamicsCompressor(), trim = ac.createGain(); bed = ac.createGain(); front = ac.createGain(); front.gain.value = world.gain.value;
+    q.threshold.value = -34; q.ratio.value = 4; q.attack.value = .01; q.release.value = .3; trim.gain.value = TRIM;        // 压缩器自己会补一截音量，trim 把它扣回来，小声音原来多响还多响
+    world.connect(q); q.connect(trim); trim.connect(bed); bed.connect(top); front.connect(top);
     const echo = to => { const g = ac.createConvolver(); g.normalize = false; g.connect(to); return g; };
     const far = echo(world), uiFar = echo(top);
     for (const k of ['war', 'env', 'ui']) {
-      const o = ac.createGain(), s = ac.createGain(), preview = ac.createGain();
-      o.gain.value = s.gain.value = preview.gain.value = SET[k] ** 2;
+      const o = ac.createGain(), s = ac.createGain(), preview = ac.createGain(), f = ac.createGain();
+      o.gain.value = s.gain.value = preview.gain.value = f.gain.value = SET[k] ** 2; f.connect(front);
       o.connect(k === 'ui' ? top : world); s.connect(k === 'ui' ? uiFar : far); preview.connect(top);
-      line[k] = { o, s, preview, wet: [.1, .2, .36, .62].map(v => {
+      line[k] = { o, s, f, preview, wet: [.1, .2, .36, .62].map(v => {
         const g = ac.createGain(); g.gain.value = v; g.connect(s); return g;
       }) };
     }
@@ -80,7 +85,7 @@ export const snd = {
     if (held) pausedAt = performance.now();
     else pausedTime += performance.now() - pausedAt;
     if (!ac) return;
-    world.gain.setTargetAtTime(held ? 0 : 1, ac.currentTime, .012);
+    for (const g of [world, front]) g.gain.setTargetAtTime(held ? 0 : 1, ac.currentTime, .012);
     for (const a of active) if (a.T && !a.cutting) {
       if (held) pauseVoice(a);
       else startVoice(a);
@@ -132,7 +137,7 @@ export const snd = {
   // 爆炸照装药：小的脆、短，大的沉、长，后面拖着土块落地
   boom(W = 1, x) { if (!ok(W < .1 ? .05 : .035, 'b')) return; const q = Math.log(W); let c = BLAST[0]; for (const b of BLAST) if (Math.abs(Math.log(b) - q) < Math.abs(Math.log(c) - q)) c = b; put(bake('b' + c, 2, r => F.blast(r, c)), Math.min(1, VOL.boom * W ** .2), { x, wet: W > 2 ? 3 : 2, rate: Math.min(1.25, Math.max(.8, (c / W) ** .22)) * rr(.93, 1.07) }); },
   pop(x) { if (ok(.055, 'pp')) put(bake('b' + BLAST[0], 2, r => F.blast(r, BLAST[0])), VOL.boom * .16, { x, wet: 1, rate: rr(.95, 1.25) }); },
-  flak(x) { if (ok(.07, 'fl')) put(bake('b' + BLAST[1], 2, r => F.blast(r, BLAST[1])), VOL.boom * .26, { x, wet: 2, rate: rr(.9, 1.1), lp: 2600 }); },
+  flak(x) { if (ok(.07, 'fl')) put(bake('b' + BLAST[1], 2, r => F.blast(r, BLAST[1])), VOL.boom * .4, { x, wet: 2, rate: rr(.9, 1.1), lp: 2600 }); },
   rocket(x) { if (!ac) return; put(bake('rk', 2, r => F.jet(r)), .17, { x, wet: 2, rate: rr(.93, 1.07) }); },
   // 步兵炮：近处开炮，又脆又沉的一声
   cannon(k = 1, x) { if (!ok(.05, 'cn')) return; put(bake('cn' + Math.round(k * 4), 3, r => F.shot(r, 3.2 + 1.6 * k, true)), .15 + .05 * k, { x, wet: 2, rate: rr(.94, 1.05) }); put(bake('b0.17', 2, r => F.blast(r, .17)), .1 * k, { x, wet: 2, rate: rr(.9, 1.05) }); },
@@ -141,7 +146,7 @@ export const snd = {
   whistle() { play('whistle'); },
   whoosh() { if (ok(.2, 'wh')) play('whoosh'); },
   done(kind) { play('done', kind ? [kind] : []); },
-  toss(m, x) { if (!ac) return; if (!m) nb(ac.currentTime, .16, 900, .05, 'bandpass', .06); else if (ok(.05, 'to')) put(bake('lob', 4, r => F.tube(r, rr(180, 230), .8)), .055, { x, wet: 1, rate: rr(.95, 1.06) }); },
+  toss(m, x) { if (!ac) return; if (!m) nb(ac.currentTime, .16, 900, .05, 'bandpass', .06); else if (ok(.05, 'to')) put(bake('lob', 4, r => F.tube(r, rr(180, 230), .8)), .1, { x, wet: 1, rate: rr(.95, 1.06) }); },
   caw(n = 1) { if (!ok(.35, 'cw')) return; let a = 0; for (let i = 0; i < n + (R() * 2 | 0); i++) { put(bake('cw', 5, r => F.caw(r), 24000), rr(.02, .034), { at: a, wet: 2, rate: rr(.92, 1.08) }); a += rr(.24, .4); } },
   // 几门炮常常同一瞬间打第一发：错开一点、后面的轻一点，不然叠成很大的一声
   launch(k = 1, x) { if (!ac) return; const t = ac.currentTime; salvo = t - salvoT < .3 ? salvo + 1 : 0; salvoT = t; if (salvo < 5) put(bake('tb' + k, 4, r => F.tube(r, 118 / k)), .135 * .8 ** salvo, { x, at: salvo * rr(.05, .1), wet: 1, rate: rr(.9, 1.1) }); },
@@ -174,13 +179,13 @@ gunfar(K) { if (ac && !K.rocket && !K.drop && ok(.05, 'gf')) put(bake('b8', 2, r
   fizz() { if (!ok(.12, 'fz')) return; const t = ac.currentTime; nb(t, .9, 5200, .06, 'highpass', .01, 3000); nb(t, .12, 700, .12, 'lowpass', .002); },
   head(x) { if (ok(.05, 'hd')) put(bake('hd', 4, r => F.flesh(r, 1)), .13, { x, rate: rr(.88, 1.14) }); },
   ping(x) { if (ok(.09, 'pg')) put(bake('cl', 4, r => F.clang(r, 0)), .09, { x, wet: 1, rate: rr(.85, 1.2) }); },
-  thud(p = 300, x) { if (ok(.06, 't')) put(bake('tp', 3, F.thump), .36 * Math.min(1, p / 500), { x, wet: 1, rate: rr(.9, 1.1) }); },
+  thud(p = 300, x) { if (ok(.06, 't')) put(bake('tp', 3, F.thump), .27 * Math.min(1, p / 500), { x, wet: 1, rate: rr(.9, 1.1) }); },
   glare() { play('glare'); },
   // 打雷：k 多近。近的先是噼啪一声撕开，远的只剩后头滚过去的闷响
   thunder(k = .6) { if (!ac) return; const v = Math.min(1.2, k); if (k > 1) { put(bake('zap', 2, r => F.clack(r, [[.001, 5200, 1], [.02, 3900, .9], [.045, 4600, .8], [.09, 2900, .9]])), .5, { wet: 3 }); put(bake('b3', 2, r => F.blast(r, 3)), .34, { wet: 3, rate: rr(.9, 1.05) }); } put(bake('thd', 3, r => rumble(r)), .5 * v, { wet: 2, rate: rr(.85, 1.1), lp: k > 1 ? 0 : 420 + 500 * k }); },
   bell(kind = 'horde') { play('bell', [kind], { rate: rr(.987, 1.013) }); },
   heart() { play('heart'); },
-  growl(k = 1) { if (ok(.4, 'gw')) put(bake('gr', 8, r => F.groan(r), 24000), .3 * k, { wet: 2, lp: 900, rate: rr(.4, .5) }); },        // Boss 蓄力：压得很低的一声
+  growl(k = 1) { if (ok(.4, 'gw')) put(bake('gr', 8, r => F.groan(r), 24000), .115 * k, { wet: 2, lp: 900, rate: rr(.4, .5) }); },        // Boss 蓄力：压得很低的一声
   groan(k = 1) { if (ok(.5, 'gr')) put(bake('gr', 8, r => F.groan(r), 24000), rr(.026, .05) * k, { x: VL + VW * rr(.35, 1.15), wet: 1, rate: rr(.86, 1.16) }); },
   buy() { play('buy'); },
   no() { play('no'); },
@@ -303,7 +308,7 @@ function play(name, args = [], { wet: w, rate = 1, gain = 1, at = 0, T, loop, pa
   // 首次点按后上下文可能仍在恢复。大事件照常排队，短促的反馈不能攒到恢复时一起放
   const transient = !T && !important.has(name);
   if (!clip || transient && asleep()) return;
-  const dry = preview ? line[preview].preview : out, send = wet[w], mark = sounded;
+  const dry = preview ? line[preview].preview : name === 'bell' || name === 'horn' ? line.war.f : out, send = wet[w], mark = sounded;
   ready(k, name, small || !!preview, T, elapsed => {
     if (transient && asleep()) return;
     const t = ac.currentTime, b = bank[k];
@@ -326,6 +331,9 @@ function play(name, args = [], { wet: w, rate = 1, gain = 1, at = 0, T, loop, pa
       v: 10 ** (clip.db / 20) * gain / .89, end: Infinity };
     if (T || limit < Infinity) active.add(a);
     if (!T || !held) startVoice(a);
+    if (!preview && (important.has(name) || /goal|win|join/.test(args[0]))) {
+      bed.gain.cancelScheduledValues(t); bed.gain.setTargetAtTime(.5, t, .06); bed.gain.setTargetAtTime(1, t + Math.min(2.2, duration * .5), .5);
+    }
     mark?.();
     if (preview === 'ui' && loud() && SET.ui) snd.uiT = performance.now();
   });
@@ -380,13 +388,13 @@ function tune() {
   if (!ac) return;
   const t = ac.currentTime, volume = loud();
   top.gain.setTargetAtTime(volume, t, volume ? .05 : .006);
-  for (const k in line) for (const g of [line[k].o, line[k].s, line[k].preview])
+  for (const k in line) for (const g of [line[k].o, line[k].s, line[k].f, line[k].preview])
     g.gain.setTargetAtTime(SET[k] ** 2, t, .03);
 }
 onPref(tune);
 if (globalThis.document) for (const [e, v] of [['blur', true], ['focus', false]])
   addEventListener(e, () => { away = v; tune(); });
-const VOL = { gun: .092, boom: .46, rip: .42 }, BLAST = [.012, .05, .17, 1, 3, 8, 30], bank = {}, rips = {}, busy = [];
+const TRIM = .5, VOL = { gun: .092, boom: .46, rip: .42 }, BLAST = [.012, .05, .17, 1, 3, 8, 30], bank = {}, rips = {}, busy = [];
 // 火药多少的立方根：口径平方乘壳长，7.92×57 算 1
 const prop = G => { const m = /([\d.]+)×(\d+)/.exec(G.cal || ''); return m ? Math.cbrt(m[1] * m[1] * m[2] / 3575) : /^12 号/.test(G.cal) ? 1.35 : /^23 毫米/.test(G.cal) ? 1.7 : { hmg: 1.3, crew: 2.6, aa1: 4, gun: 5 }[G.kind] || 1; };
 // 同一样声音存 n 个样子，用到了才算，随机挑
