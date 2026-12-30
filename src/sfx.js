@@ -724,34 +724,215 @@ function* planeSteps(sr, id, orbit) {
   }
   return finish(d, sr, jet ? 75 : 126, jet ? 4700 : 3600, orbit ? .12 : .29);
 }
-// 斯图卡的风笛是个真东西：起落架上两个小风车，八片叶子把风切成一股一股，从一个木头腔里喊出来。
-// 每片叶子切得不一样匀，转一圈就有一回轻重；俯冲越快转得越急，腔体的音不跟着变；离得近了才亮，冲过去音就往下掉，后面拖着旷野的回声
-export function siren(sr) { return whole(sirenSteps(sr)); }
-function* sirenSteps(sr) {
-  const T = 4.2, D = duo(sr, T), n = D[0].length, peak = 1.32;
-  for (const [side, k0] of [[-.4, 1], [.45, 1.017]]) {
-    const cutf = Array.from({ length: 8 }, () => rr(.87, 1.1)), part = blank(sr, T), body = [[330, 1.6, .4], [690, 1.8, .75], [1240, 2, 1], [2050, 2.4, .8]].map(([f, q, g]) => ({ f: f * rr(.97, 1.03), q, g, a: 0, b: 0 }));
-    let p = R() * 8, z = 0, y = 0, gust = 0, l1 = 0, l2 = 0;
-    for (let i = 0; i < n; i++) {
-      if (!(i & 2047)) yield;
-      const t = i / sr, up = cl(t / peak), dn = Math.max(0, t - peak);
-      z += (N() - z) * 26 / sr; gust += (N() - gust) * 60 / sr;
-      // 转速有惯性，一开始慢慢起来；拉起以后先被多普勒压下去，再自己慢下来
-      const f = (196 + 424 * up ** 1.75) * (1 - .27 * cl(dn / .34) * (2 - cl(dn / .34)) * .62) * Math.exp(-dn * .34) * (1 + 1.1 * z) * k0;
-      p += f / sr; const j = Math.floor(p), u = p - j, g0 = cutf[j & 7], puff = Math.max(0, Math.sin(PI * u) - .42) ** 1.3 * 1.7 * g0;
-      y += (puff - y) * pole(18, sr); const x = puff - y; let o = .42 * x;        // 腔体把几处托响
-      for (const r of body) { const w = 2 * Math.sin(PI * r.f / sr), h = x - r.a - r.b / r.q; r.b += w * h; r.a += w * r.b; o += r.b * r.g / r.q * 1.6; }
-      const near = Math.exp(-(((t - peak) / (t < peak ? .85 : .6)) ** 2)), k = pole(1300 + 4300 * near, sr); l1 += (o - l1) * k; l2 += (l1 - l2) * k;
-      part[i] = l2 * (.2 + .8 * near) * cl(t / .35) * Math.exp(-1.1 * dn) * (1 + 1.6 * gust) * (1 - .07 * Math.sin(TAU * p / 8));
-    }
-    place(D, level(part, 1), sr, 0, side); yield;
+// 斯图卡的啸叫：起落架上两个小风车，叶片把风切成一股一股，从木头腔里喊出来。总长 6.42 秒，第 4 秒掠过头顶（support.js 照这个提前叫）。
+// 12-30 换过三回：她嫌“太电子音了”，是因为音一秒多冲上去就滑下来、又几乎只剩底音。真的是慢慢爬、平着叫、掠过才往下掉，最响的是第三到第五层（1200～2200 赫兹）
+const sirenSteps = (() => {
+  const pi = Math.PI, clamp = x => Math.min(1, Math.max(0, x));
+  const ease = x => (x = clamp(x), x*x*(3 - 2*x));
+  function random(seed) {
+    return () => {
+      seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+      return (seed >>> 0) / 2147483648 - 1;
+    };
   }
-  // 发动机的低吼垫在底下，听着是一架飞机冲下来，不是一个音在滑
-  const low = blank(sr, T); for (let t = .01, j = 0; t < T - .2; j++) { const dn = Math.max(0, t - peak), h = (104 + 34 * cl(t / peak)) * (1 - .2 * cl(dn / .34)), v = [1, .7, .88, .6][j & 3] * rr(.8, 1.1) * cl(t / .5) * (.35 + .65 * Math.exp(-(((t - peak - .1) / .8) ** 2))) * Math.exp(-.7 * dn); for (const [f, tau, g] of [[142, .012, 1], [236, .009, .8], [388, .006, .5]]) mode(low, sr, t, f, tau, v * g); if (!(j & 31)) yield; t += rr(.97, 1.03) / h; }
-  place(D, level(low, .55), sr, 0, 0);
-  yield* hall(D, sr, 2.2, .24, 2400);
-  return yield* press(D, sr, 110, 6200, .3);
-}
+  // 风车转速（每秒过几片叶子），还没算多普勒
+  const rpm = [[0,294,34],[1,329,35],[2,365,39],[2.67,393,42],
+    [2.84,400,4],[3.25,402.4,10],[3.55,407.3,26],[3.8,422,105],
+    [3.9,435.5,159],[4,452,150],[4.1,464,42],
+    [4.28,439,-229],[4.5,393,-82],[4.76,367,-90],[5.3,332,-36],[6.7,294,-20]];
+  function shaft(t) {
+    let k = 1;
+    while (rpm[k][0] < t) k++;
+    const a = rpm[k-1], b = rpm[k], h = b[0]-a[0], u = (t-a[0])/h;
+    return a[1] + ease(u)*(b[1]-a[1]) + h*u*(1-u)*((1-u)*a[2]-u*b[2]);
+  }
+  function doppler(t) {
+    const x = t - 4;
+    return 1 / (1 + .12*x/Math.sqrt(.0841+x*x));
+  }
+  // 慢慢变的阵风：几个随机数之间平滑过渡
+  function wind(rand, step, seconds) {
+    const v = Array.from({length: Math.ceil(seconds/step)+3}, rand);
+    return t => {
+      const u = Math.max(0,t/step), j = u|0;
+      return v[j]+(v[j+1]-v[j])*ease(u-j);
+    };
+  }
+  // 一下排气的压力波
+  function front(d, x, radius, force) {
+    const end = Math.min(d.length, x+radius);
+    for (let i=Math.max(0,Math.ceil(x-radius)); i<end; i++) {
+      const u=(i-x)/radius, y=1-u*u;
+      d[i] += force*y*y;
+    }
+  }
+  // 一只风笛。叶片扫过出气口，一股一股放气；每股带着上一股剩下的涡，撞进一长一短两根岔管再弹回来，影响下一股。每片叶子不一样匀，两只的转速各飘各的
+  function* rotor(sr,n,rate,R,leg) {
+    const d=new Float32Array(n), drift=wind(R,.151,n/sr);
+    const neck=new Float64Array(leg?13:14), branch=new Float64Array(leg?23:21);
+    const pockets=new Float64Array(22), vanes=Array.from({length:8},()=>1+.066*R());
+    let a=0,b=0, i=0, wake=0, p=0, q=0, flow=0, last=0;
+    for(let edge=0,j=0; i<n; j++) {
+      if (!(j&3)) yield;
+      const t=edge/sr;
+      const gust=drift(t), pass=ease(1-Math.abs(t-4)/.55);
+      const period=sr*(1+.00075*R())/(rate(t)*(1+(leg ? .0046+.0032*gust : .00125*gust)));
+      wake=.54*wake+.46*R();
+      const pinch=.205+.0014*R()+.002*wake+.0006*(Math.random()-.5);
+      const load=vanes[j&7]*(1+.028*R()+.034*wake+.024*(Math.random()-.5));
+      const width=sr*.000115*(1+.012*R()+.025*wake+.33*ease((t-4.13)/1.63));
+      pockets[0]=pockets[20]; pockets[1]=pockets[21];
+      if(pass>0) for(let k=2;k<=21;k++)
+        pockets[k]=.21*pockets[k]+.79*(R()+.076*(Math.random()-.5));
+      const tear=(.7+.26*load)*.105*pass;
+      for(;i<edge+period&&i<n;i++) {
+        const u=(i-edge)/period, z=(u-pinch)*period/width;
+        const open=Math.max(0,1-z*z*(z<0?.68:1.58));
+        const pos=u*20,k=pos|0, y=pos-k;
+        const roll=.5*((1-y)**2*pockets[k]+(1+2*y-2*y*y)*pockets[k+1]+y*y*pockets[k+2]);
+        const valve=open*open*load;
+        const drive=valve+tear*roll*(1-.46*open);
+        p+=.76*(neck[a]-p); q+=.64*(branch[b]-q);
+        const head=drive-.28*p+.17*q;
+        flow+=.90*(head/(1+.25*Math.abs(head))-flow);
+        const mouth=flow+.12*(flow-last)+.08*q;
+        neck[a]=-.79*mouth+.16*q; branch[b]=.65*mouth+.22*p;
+        d[i]=mouth; last=flow;
+        if(++a===neck.length) a=0;
+        if(++b===branch.length) b=0;
+      }
+      edge+=period;
+    }
+    return d;
+  }
+  // 木头腔的几处共鸣，位置不跟着音高动
+  function* section(d, sr, f, q, gain) {
+    const w=2*pi*f/sr, c=Math.cos(w), s=Math.sin(w)/(2*q);
+    const A=typeof gain==='number' ? 10**(gain/40) : 1, a=1/(1+s/A);
+    const p=gain==='low' ? (1-c)/2 : gain==='high' ? (1+c)/2 : 1+s*A;
+    const r=gain==='low' ? 2*p : gain==='high' ? -2*p : -2*c;
+    const z=typeof gain==='number' ? 1-s*A : p;
+    const b0=p*a, b1=r*a, b2=z*a, a1=2*c*a, a2=(s/A-1)*a;
+    let u=0,v=0;
+    for (let i=0; i<d.length; i++) {
+      if (!(i&2047)) yield;
+      const x=d[i], y=b0*x+u;
+      u=b1*x+a1*y+v; v=b2*x+a2*y; d[i]=y;
+    }
+  }
+  function* wood(d,sr) {
+    const modes = [
+      [350,.541,'high'],[350,1.307,'high'],[876,1.7,1.4],
+      [1530,1.76,5.7],[1980,2.65,2.3],[3340,1.5,-.65],
+      [4200,.5176,'low'],[4200,.7071,'low'],[4200,1.9319,'low']
+    ];
+    for(const [f,q,g] of modes) yield* section(d,sr,f,q,g);
+  }
+  // 发动机：排气和螺旋桨，每一下力道不一样
+  function* engine(sr,n,R) {
+    const d=new Float32Array(n), throttle=wind(R,.126,n/sr);
+    for (let bank=0; bank<2; bank++) {
+      for (let t=.002,j=0;t<n/sr;j++) {
+        if (!(j&7)) yield;
+        const rpm=.81+.28*ease(t/4.1)-.29*ease((t-4.05)/1.25)+.024*throttle(t);
+        const rate=(bank?174:84)*rpm*doppler(t);
+        const power=(1+.26*R()+.11*(Math.random()-.5))*(j%3===0?1.13:.96);
+        const w=sr*(bank ? .00218 : .00476)*(1+.11*R())/rpm;
+        front(d,t*sr,w,power*(bank?1.74:1.26));
+        front(d,t*sr+w*.94,w*.89,-.62*power);
+        t+=(1+.053*R())/rate;
+      }
+    }
+    yield* section(d,sr,62,.73,'high');
+    yield* section(d,sr,228,.61,'low');
+    yield* section(d,sr,239,.69,'low');
+    return d;
+  }
+  // 反射波取样，两点之间插一下
+  function tap(d,j) {
+    if (j<0) return 0;
+    const i=j|0;
+    return d[i]+(d[i+1]-d[i])*(j-i);
+  }
+  // 直达声加地面、机翼两路反射，路程差跟着飞机位置变，扫出一道道缺口
+  function* field(a,b,m,sr,n,spread) {
+    const mid=new Float32Array(n), side=new Float32Array(n);
+    const ear=3.4+2.7*(Math.random()-.5), scatter=11+9*(Math.random()-.5);
+    for (let i=0;i<n;i++) {
+      if (!(i&511)) yield;
+      const t=i/sr, x=(t-4)*41.16, h=11.94;
+      const dist=Math.sqrt(x*x+h*h), u=x/dist;
+      const earth=(Math.sqrt(x*x+(h+3.14)**2)-dist)*sr/343;
+      const wing=(1.81+1.32*u+.77*h/dist)*sr/343;
+      const direct=a[i]+.369*b[i];
+      const floor=tap(a,i-earth)+.4*tap(b,i-earth-3.7);
+      const body=tap(a,i-wing)+.28*tap(b,i-wing-5.3);
+      mid[i]=direct+.20*floor-.174*body+.088*m[i];
+      side[i]=spread*(.26*tap(b,i-ear)+.27*floor-.28*body+.17*tap(a,i-1.43*earth-scatter));
+    }
+    return [mid,side];
+  }
+  // 反射声别把方向拉偏
+  function* bearing(mid,side,sr) {
+    const w=1-Math.exp(-1/(.021*sr));
+    const cross=new Float32Array(mid.length), energy=new Float32Array(mid.length);
+    let xy=0, xx=0;
+    for(let i=0;i<mid.length;i++) {
+      if (!(i&1023)) yield;
+      xy+=w*(mid[i]*side[i]-xy); xx+=w*(mid[i]*mid[i]-xx);
+      cross[i]=xy; energy[i]=xx;
+    }
+    for(let i=mid.length-1;i>=0;i--) {
+      if (!(i&1023)) yield;
+      xy+=w*(cross[i]-xy); xx+=w*(energy[i]-xx);
+      side[i]-=mid[i]*xy/(.0001+xx);
+    }
+  }
+  // 由远到近再飞远的响度，第 4 秒最近
+  function* project(mid,side,sr,n) {
+    const out=new Float32Array(2*n), power=new Float32Array(n);
+    const k=1-Math.exp(-1/(sr*.0041));
+    let p=0, peak=0;
+    for (let i=0;i<n;i++) {
+      if (!(i&1023)) yield;
+      p+=k*(mid[i]*mid[i]-p); power[i]=p;
+    }
+    for (let i=n-1;i>=0;i--) {
+      if (!(i&1023)) yield;
+      p+=k*(power[i]-p); power[i]=p;
+    }
+    for (let i=0;i<n;i++) {
+      if (!(i&511)) yield;
+      const t=i/sr, x=t-4, u=x/Math.sqrt(.0841+x*x);
+      const approach=1/(1+.53*Math.max(0,3.21-t)**2);
+      const close=.865+.098*ease((t-2.87)/1.16)+.17*Math.exp(-x*x/.0022);
+      const recede=1/(1+3.9*Math.max(0,x)**1.54);
+      const air=approach*close*recede*ease(i/(.009*sr))*ease((n-1-i)/(.87*sr));
+      const g=air/Math.sqrt(.00016+power[i]);
+      const y=g*mid[i], w=g*side[i]+.205*u*y;
+      out[i]=y-w; out[i+n]=y+w;
+      peak=Math.max(peak,Math.abs(out[i]),Math.abs(out[i+n]));
+    }
+    for (let i=0;i<out.length;i++) {
+      if (!(i&2047)) yield;
+      out[i]/=peak;
+    }
+    return out;
+  }
+  function* sirenSteps(sr) {
+    const n=Math.round(sr*6.42), R=random(9781);
+    const gust=wind(R,.147,n/sr), v=wind(R,.084,n/sr);
+    const rate=t=>shaft(t)*doppler(t)*(1+(.002+.0055*ease((t-2.64)/.22))*gust(t)+.0015*v(t));
+    const a=yield* rotor(sr,n,rate,R,0), b=yield* rotor(sr,n,rate,R,1);
+    yield* wood(a,sr); yield* wood(b,sr);
+    const m=yield* engine(sr,n,R);
+    const [mid,side]=yield* field(a,b,m,sr,n,.93+.068*(2*Math.random()-1));
+    yield* bearing(mid,side,sr);
+    return yield* project(mid,side,sr,n);
+  }
+  return sirenSteps;
+})();
+export function siren(sr) { return whole(sirenSteps(sr)); }
 // 水。水声其实是成千上万个小气泡：越小的越尖越短、越大的越低越长，每个响的时候音往上翘一点。底下垫一层很轻的水流
 export const waterLoop = .45;
 export function water(sr) { return whole(waterSteps(sr)); }

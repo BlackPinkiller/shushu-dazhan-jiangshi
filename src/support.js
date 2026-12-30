@@ -217,10 +217,12 @@ export const Support = {
     if (this.hoseT > 0) this.hoseStep(dt); for (let k = this.doz.length - 1; k >= 0; k--) this.dozStep(this.doz[k], dt) || this.doz.splice(k, 1);
   },
   fly(p, dt) {
+    // 啸叫从远处就开始，四秒后掠过头顶，正好是俯冲到底那一下：提前 2.7 秒叫起来，来不及的从半截放
+    if (p.dive && !p.cry) { const r = 2.7 - Math.max(0, p.wait || 0) - (p.tx - 190 - p.x) / p.K.v; if (r >= 0) { p.cry = 1; this.emit('siren', { i: p.i, at: r }); } }
     if (p.wait > 0) { p.wait -= dt; return true; } if (p.wait !== undefined) { p.wait = undefined; if (!p.i) this.emit('plane', { id: p.id, orbit: p.K.fly === 'orbit' ? 1 : 0, T: p.T + (p.T0 || 0) }); }
     const K = p.K, top = (x, z) => this.topAt(clamp((z * LANES) | 0, 0, LANES - 1), x); p.t += dt; const far = this.viewR + 500;
     if (p.dive) { // 斯图卡：高空飞到跟前，一头扎下来，啸叫着扔下一大四小，再拉起来
-      if (p.st === 0) { p.x += K.v * dt; if (p.x >= p.tx - 190) { p.st = 1; p.t = 0; p.x0 = p.x; p.y0 = p.y; this.emit('siren', { i: p.i }); } return true; }
+      if (p.st === 0) { p.x += K.v * dt; if (p.x >= p.tx - 190) { p.st = 1; p.t = 0; p.x0 = p.x; p.y0 = p.y; } return true; }
       const T = 1.3, y1 = this.wallH + 150; if (p.st === 1) { const u = Math.min(1, p.t / T), e = u * u * (1.5 - .5 * u); p.a = -1.15 * Math.min(1, u * 3.2); p.x = p.x0 + 130 * e; p.y = p.y0 + (y1 - p.y0) * e; if (u >= 1) { p.st = 2; p.t = 0; const B = [[K.bomb, 0], ...[-54, -20, 24, 60].map(d => [K.sb, d])]; B.forEach(([b, d], i) => { const x1 = Math.max(56, p.tx + (d + rr(-9, 9)) * K.tight); this.shells.push({ x0: p.x + 6, y0: p.y - 10, z0: p.z, x1, z1: clamp(p.z + (i ? (i & 1 ? .09 : -.09) + rr(-.03, .03) : 0), .05, .95), t: -i * .05, T: .32, arc: 0, fx: b, wp: K.id, mark: p.mark, c: 'air', s: -1, big: b.big, k: 1, bomb: 1 }); }); } return true; }
       const u = Math.min(1, p.t / .9); p.a = -1.15 + 1.75 * u * (2 - u) - .35 * Math.max(0, p.t - 1); p.a = Math.max(p.a, .12); const s = K.v * (1.5 - .4 * u); p.x += Math.cos(p.a) * s * dt; p.y += Math.sin(p.a) * s * dt; return p.x < far && p.y < this.wallH + 900;
     }

@@ -25,7 +25,7 @@ for (const [k, db] of [['horde', -13], ['muster', -14.5], ['empty', -15.5], ['ri
 add('horn', -18, 2); add('heart', -15, 3, 16000); add('radio', -21.5, 1, 16000);
 add('engine', -20, 1, 16000); add('water', -21);
 for (const id of ['il2', 'ju87', 'ac47', 'a10']) add('plane', id === 'a10' ? -19 : -17, 1, id === 'a10' ? 24000 : 16000, id, id === 'ac47');
-add('siren', -20, 2, 24000); add('glare', -17, 1, 24000);
+add('siren', -17.5, 2, 24000); add('glare', -17, 1, 24000);
 add('whoosh', -17, 3);
 export const snd = {
   uiT: -Infinity,
@@ -141,7 +141,7 @@ export const snd = {
   rocket(x) { if (!ac) return; put(bake('rk', 2, r => F.jet(r)), .17, { x, wet: 2, rate: rr(.93, 1.07) }); },
   // 步兵炮：近处开炮，又脆又沉的一声
   cannon(k = 1, x) { if (!ok(.05, 'cn')) return; put(bake('cn' + Math.round(k * 4), 3, r => F.shot(r, 3.2 + 1.6 * k, true)), .15 + .05 * k, { x, wet: 2, rate: rr(.94, 1.05) }); put(bake('b0.17', 2, r => F.blast(r, .17)), .1 * k, { x, wet: 2, rate: rr(.9, 1.05) }); },
-  siren(i = 0) { if (ac) play('siren', [], { gain: 1 / (1 + i * .4), at: rr(0, .05) }); },
+  siren(i = 0, from = 0) { play('siren', [], { gain: 1 / (1 + i * .4), from }); },        // from：从第几秒放起
   gate() { play('gate'); },
   whistle() { play('whistle'); },
   whoosh() { if (ok(.2, 'wh')) play('whoosh'); },
@@ -302,7 +302,7 @@ function ready(k, name, small, T, start) {
   waiting.set(k, { name, short: small, start, T, when: worldTime(), until: performance.now() + grace });
 }
 // 只走当前线路，干声不接回响。按出口校准，补偿主音量 .8 和压缩器的小信号增益
-function play(name, args = [], { wet: w, rate = 1, gain = 1, at = 0, T, loop, pan, preview } = {}) {
+function play(name, args = [], { wet: w, rate = 1, gain = 1, at = 0, T, loop, pan, preview, from = 0 } = {}) {
   if (!ac || timed.has(name) && !(Number.isFinite(T) && T > 0)) return;
   const k = key(name, args), clip = clips[k], small = short.has(k);
   // 首次点按后上下文可能仍在恢复。大事件照常排队，短促的反馈不能攒到恢复时一起放
@@ -319,7 +319,7 @@ function play(name, args = [], { wet: w, rate = 1, gain = 1, at = 0, T, loop, pa
     let i = R() * b.length | 0;
     if (b.length > 1 && i === previous[k]) i = (i + 1 + (R() * (b.length - 1) | 0)) % b.length;
     const buffer = b[i], duration = T || buffer.duration / rate;
-    const limit = preview ? Infinity : name === 'bird' ? 3 : duration > 1 ? 2 : Infinity;
+    const limit = preview ? Infinity : name === 'bird' || name === 'siren' ? 3 : duration > 1 ? 2 : Infinity;
     let count = 0;
     for (const a of active) {
       if (a.end <= t) active.delete(a);
@@ -327,7 +327,7 @@ function play(name, args = [], { wet: w, rate = 1, gain = 1, at = 0, T, loop, pa
     }
     if (count >= limit) return;
     previous[k] = i;
-    const a = { name, buffer, dry, send, rate, loop, pan, at, T, duration, elapsed,
+    const a = { name, buffer, dry, send, rate, loop, pan, at, T, duration, elapsed: elapsed + from, from,
       v: 10 ** (clip.db / 20) * gain / .89, end: Infinity };
     if (T || limit < Infinity) active.add(a);
     if (!T || !held) startVoice(a);
@@ -345,6 +345,7 @@ function startVoice(a) {
   a.start = t; a.end = t + duration - elapsed;
   s.buffer = buffer; s.playbackRate.value = a.rate;
   g.gain.value = v; s.connect(g);
+  if (a.from) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .06); }
   if (a.pan && ac.createStereoPanner) {
     const p = ac.createStereoPanner();
     p.pan.setValueAtTime(-.91 + 1.82 * elapsed / duration, t);
