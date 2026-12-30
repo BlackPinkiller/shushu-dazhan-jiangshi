@@ -44,5 +44,5 @@ export const RL = [
 export const lineOf = id => RL.findIndex(l => l.G.includes(id));
 // 研究不出来、只能靠图纸的：重武器几条线、稀有的那几把、支援。没拿到的界面写“需要图纸”，别写“未解锁”（12-27 她说误导）
 export const needBp = id => id in SUP || !!GUN[id]?.bp || !!RL[lineOf(id)]?.out, lockTx = id => needBp(id) ? '需要图纸' : '未解锁';
-// 只有小队翻得到图纸的：跟着时间，差不多到点才翻得到
-export const RARE = Object.values(GUN).filter(g => g.bp).map(g => g.id), SUPS = Object.values(SUP).map(q => q.id).sort((a, b) => atOf(a) - atOf(b));
+// 稀有的十三把，不在八条线上，只有小队翻得到：跟着时间，差不多到点才翻得到。研究页单开一栏（12-30）
+export const RARE = by(g => g.bp), SUPS = Object.values(SUP).map(q => q.id).sort((a, b) => atOf(a) - atOf(b));

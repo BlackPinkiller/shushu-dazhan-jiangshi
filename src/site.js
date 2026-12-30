@@ -126,10 +126,11 @@ export const Site = {
   // 拆掉，腾出空地：材料退一半。除了菜地都能拆（12-27 她要的，原来只有多造的那几座能拆）。鼠窝拆了住不下、工坊里还排着活就先不让拆
   razeWhy(k) { const D = BLD[k], b = baseOf(k), only = !KIN[b].some(q => q !== k && this.bLv(q)); if (!D || D.fix || !this.bLv(k)) return '无法拆除'; if (this.upOf(k)) return '建造中'; if (only && KIN[b].some(q => this.upOf(q))) return '另一座建造中'; if (b === 'shop' && this.jobs.some(j => (j.site || 'shop') === k)) return '制造队列未清空'; if (b === 'radio' && this.sqs.some(s => s.st !== 'home' || s.res)) return '小队尚未结算';
     if (b === 'beds' && this.rats.length > this.beds - BEDN[this.bLv(k)] - (this.modOn('bunk', k) ? 3 : 0)) return '床位不足'; return ''; },
-  raze(k) { if (this.razeWhy(k)) return null; const g = {}; for (const r of this.rats) if (r.ws === k) r.ws = ''; for (let l = 0; l < this.bLv(k); l++) for (const q in BLD[k].c[l]) g[q] = (g[q] || 0) + BLD[k].c[l][q] * .5; for (const q in g) this.add1(q, g[q] = Math.round(g[q])); delete this.lotXY[this.at_[k]]; delete this.b[k]; delete this.at_[k]; delete this.mods[k];
+  raze(k) { if (this.razeWhy(k)) return null; this.dutyDrop(k); const g = {}; for (const r of this.rats) if (r.ws === k) r.ws = ''; for (let l = 0; l < this.bLv(k); l++) for (const q in BLD[k].c[l]) g[q] = (g[q] || 0) + BLD[k].c[l][q] * .5; for (const q in g) this.add1(q, g[q] = Math.round(g[q])); delete this.lotXY[this.at_[k]]; delete this.b[k]; delete this.at_[k]; delete this.mods[k];
     const sib = BLD[k].of ? '' : KIN[k].find(q => this.bLv(q)); if (sib) {
       if (this.mods[sib]) { this.mods[k] = this.mods[sib]; delete this.mods[sib]; }
       for (const j of this.jobs) if (j.site === sib) j.site = k;
+      for (const d in this.duty) this.duty[d] = this.duty[d].map(q => q === sib ? k : q);
       for (const r of this.rats) if (r.ws === sib) r.ws = k;
       this.b[k] = this.b[sib]; if (this.at_[sib] !== undefined) this.at_[k] = this.at_[sib]; delete this.b[sib]; delete this.at_[sib]; const u = this.upOf(sib); if (u) u.k = k; }        // 拆的是头一座：别的那座顶上来，好多地方只认头一座
     for (const s of ['工坊', '研究所', '林地', '训练场', '医务室', '伙房', '据点']) { const L = this.seated(s).sort((a, b) => !!a.ws - !!b.ws || this.lvOf(a, SEAT[s][1]) - this.lvOf(b, SEAT[s][1])); for (let n = L.length - this.seatCap(s), i = 0; i < n; i++) this.free(L[i]); } this.sync(); return g; },

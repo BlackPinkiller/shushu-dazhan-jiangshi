@@ -6,7 +6,7 @@ import { flightCall } from './fieldlog.js';
 import { safe } from './guard.js';
 import { FINDS, departSite, fieldTeam, fieldOffer, fieldStop, rescue, witness, settleFind } from './encounters.js';
 import { BATTERY } from './ordnance.js';
-import { rand, rr, clamp } from './base.js'; import { GUN as GG } from './arms.js'; import { SUP } from './support.js'; import { TIER, HOURS } from './stage.js'; import { atOf, clsOf, heavy, shellGun, nameOf, costOf, QWEAR, jobOf } from './goods.js'; import { armOf, battle, margin } from './squad.js';
+import { rand, rr, clamp } from './base.js'; import { GUN as GG } from './arms.js'; import { SUP } from './support.js'; import { TIER, HOURS } from './stage.js'; import { atOf, clsOf, heavy, shellGun, nameOf, costOf, QWEAR, jobOf, RARE } from './goods.js'; import { armOf, battle, margin } from './squad.js';
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)), pickW = o => { let t = 0; for (const k in o) t += o[k]; let r = rand() * t; for (const k in o) if ((r -= o[k]) <= 0) return k; return Object.keys(o)[0]; };
 // d 单程几夜，risk 险度（只管遇上的机会、东西值多少、地图上几个骷髅；打起来多难看 FOE），by 探索过哪个地点以后露出来（地图上挨着的前一个；12-27 她问“已经去过它前面的了, 怎么没解锁”，原来是按钟点露的），w 翻出来各样东西的份量，hv 翻到装备的机会，of 是哪类装备，lock 有锁
 export const PLACE = {
@@ -374,6 +374,8 @@ export const Scout = {
     if(n>0)got[k]=(got[k]||0)+n;
   },
   ltPick() { const c = this.hourN * 1.12 + .6, A = Object.values(GG).filter(g => !heavy(g.id) && g.id !== 'c96' && !g.bp), N = A.filter(g => atOf(g.id) <= c).sort((a, b) => atOf(b.id) - atOf(a.id)).slice(0, 4), L = [...N.map(g => [1, g]), ...A.filter(g => atOf(g.id) > c).map(g => [.5 * Math.exp((c - atOf(g.id)) / (.4 + .1 * this.hourN)), g])]; let r = rand() * L.reduce((a, q) => a + q[0], 0); for (const q of L) if ((r -= q[0]) <= 0) return q[1].id; return 'gew98'; },
+  // 稀有的轻武器（RARE 里不用架的那八把）：不占重武器的份，多翻出来的那件落了空，或者翻到一把普通轻武器的时候才轮到。没到钟点几率低（早太多的碰不上，免得跳级），到了正常，拖得越久越高，拿齐图纸为止
+  rarePick() { const L = RARE.filter(id => !heavy(id) && !this.know(id)).map(id => [clamp(.14 * Math.exp((this.hourN - atOf(id)) / 7) - .012, 0, .3), id]), W = L.reduce((a, q) => a + q[0], 0), u = rand(); if (u > Math.min(W, .5)) return ''; let r = u / Math.min(W, .5) * W; for (const q of L) if ((r -= q[0]) <= 0) return q[1]; return ''; },
   // 回来了：材料进库、武器进库、谁伤了、谁走散了、带没带人回来
   home(S) {
     if (S.st !== 'out' || !S.G) return;
@@ -394,7 +396,7 @@ export const Scout = {
     const big = G.end === 'lost' ? [] : bigOf(G, L, this.hourN, sk.loot || 0)
       .map(([q, n]) => [q, deposit(q, n)]).filter(([, n]) => n > 0);
     if (!G.auto) this.bigN = big.length ? 0 : (this.bigN ?? 6) + 1; for (const q of KEEP) if (S.kit[q]) for (const c in KITC[q]) this.add1(c, KITC[q][c] * S.kit[q]); if (G.end !== 'break' && G.end !== 'lost') { this.add1('ammo', G.left.ammo * 24); this.add1('med', G.left.med); }
-    const hv = []; for (const it of [...G.hv, ...G.hv.filter(q => q.of !== 'light' && rand() < .4).map(q => ({ ...q, x: 1, up: 0, t: rand() < .5 ? 'whole' : 'bp' }))]) { const light = it.of === 'light', id = light ? this.ltPick() : this.hvPick(it), t = it.t; if (!id) continue; if (t === 'bp') { if (!this.know(id)) this.unlock(id); else { this.add1('book', 2); } } else { const u = this.itNew(id, light ? (rand() < .25 ? 2 : 1) : 1, { hp: t === 'whole' ? 30 + rand() * 40 | 0 : 0 }); if (SUP[id]) this.salvageSupport(id); else this.fieldSupply(id,got); if (!light) this.fragAdd(id, VAL[t]); hv.push([t, id, u.u]); continue; } hv.push([t, id, 0]); }
+    const hv = []; for (const it of [...G.hv, ...G.hv.filter(q => q.of !== 'light' && rand() < .4).map(q => ({ ...q, x: 1, up: 0, t: rand() < .5 ? 'whole' : 'bp' }))]) { const light = it.of === 'light', id = light ? this.rarePick() || this.ltPick() : this.hvPick(it) || (it.x ? this.rarePick() : ''), t = it.t; if (!id) continue; if (t === 'bp') { if (!this.know(id)) this.unlock(id); else { this.add1('book', 2); } } else { const u = this.itNew(id, light ? (rand() < .25 ? 2 : 1) : 1, { hp: t === 'whole' ? 30 + rand() * 40 | 0 : 0 }); if (SUP[id]) this.salvageSupport(id); else this.fieldSupply(id,got); if (!light || GG[id]?.bp) this.fragAdd(id, VAL[t]); hv.push([t, id, u.u]); continue; } hv.push([t, id, 0]); }
     // 头一回搜成哨站必有一门迫击炮；去线索地点搜成的，把差的那截补上
     const ok1 = G.end === 'ok' && !G.auto; if (S.pl === 'post' && ok1 && !this.known1.post) { this.known1.post = 1; if (!this.know('stokes')) { this.unlock('stokes'); const u = this.itNew('stokes', 1, { hp: 55 }); this.fieldSupply('stokes',got); hv.push(['whole', 'stokes', u.u]); } }
     // 回营时再查，避免同一趟随机找到后重复发放。

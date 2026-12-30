@@ -9,17 +9,31 @@ const BATCH = { ammo: [8, 400], shell: [12, 60] };
 const YIELD = [1, 1, 1, 1.4, 2.3, 3];
 // 占一条线要占很久的
 const big = j => j.k === 'gun' && heavy(j.g) || j.k === 'restore';
+// 分工（12-30 她要的）：两座起，哪座接自动维修、自动补弹、储备（城防器械、支援补给），哪座专心造东西。duty 里没记的就是每座都接
+const DUTY = { fix: 'fix', ammo: 'ammo', device: 'stock', kit: 'stock' }; export const DUTIES = ['fix', 'ammo', 'stock'];
 // 工匠的本事决定品质：五档各几成
 export const oddsOf = (l, fine = 0) => { const w = [0, 1, 2, 3, 4].map((q, i) => Math.exp(-((q - l) ** 2) / 1.5) * [1, 1, 1, .85, .5][i] * (i > 1 ? 1 + fine * 3 : 1)), s = w.reduce((a, b) => a + b); return w.map(v => v / s); };
 export const Shop = {
-  // 没说给哪座做的（自动补的、别的页面下的单）：造得了、有工匠的先，再看等级、改造，差不多就给排得少的
+  // 没说给哪座做的（自动补的、别的页面下的单）：造得了、有工匠的先，再看分工，再看等级、改造，差不多就给排得少的
   shopFor(k, g) {
     const L = this.kin('shop'); if (L.length < 2) return L[0] || 'shop';
     const mod = { gun: [['press', 10], ['tools', 8], [g && heavy(g) ? 'crane' : 'rifling', 12]], fix: [['bench', 25], ['service', 15]], ammo: [['reload', 20]], kit: [['reload', 20]] }[k] || [];
-    const v = q => (k === 'gun' && g && this.makeWhy(g, q) ? 0 : 5000) + (this.crewIn('工坊', q).length ? 1000 : 0) + (k === 'gun' ? 100 : 12) * this.bLv(q) + mod.reduce((a, [id, n]) => a + n * this.modOn(id, q), 0) - 3 * this.jobsAt(q).length;
+    const d = DUTY[k], T = d && this.dutyOf(d), role = q => d ? +T.includes(q) : -DUTIES.filter(x => this.takes(q, x)).length;
+    const v = q => (k === 'gun' && g && this.makeWhy(g, q) ? 0 : 5e4) + (this.crewIn('工坊', q).length ? 1e4 : 0) + 1e3 * role(q) + (k === 'gun' ? 100 : 12) * this.bLv(q) + mod.reduce((a, [id, n]) => a + n * this.modOn(id, q), 0) - 3 * this.jobsAt(q).length;
     return L.reduce((a, q) => v(q) > v(a) ? q : a);
   },
-  shopInit() { this.jobs = []; this.jid = 0; },
+  shopInit() { this.jobs = []; this.jid = 0; this.duty = {}; },
+  // 这样活归哪几座。拆得一座不剩的，还是每座都接
+  dutyOf(d) { const a = this.kin('shop'), L = a.length > 1 && this.duty[d]; if (!L) return a; const f = L.filter(k => a.includes(k)); return f.length || !L.length ? f : a; },
+  takes(k, d) { return this.auto[d] !== 0 && this.dutyOf(d).includes(k); },
+  get divided() { return this.kin('shop').length > 1 && DUTIES.some(d => this.duty[d]); },
+  // 维修、补弹一座都不接，就等于关了自动规则里的那一条；从那边再打开，又是每座都接。关掉的时候，自动排上、还没动工的单子跟着挪走
+  dutySet(k, d, on) {
+    const a = this.kin('shop'), L = a.filter(q => q === k ? on : this.takes(q, d)); if (d in this.auto) this.auto[d] = +(L.length > 0);
+    if (L.length === a.length || !L.length && d in this.auto) delete this.duty[d]; else this.duty[d] = L;
+    if (!on) for (const j of this.jobsAt(k)) if (DUTY[j.k] === d && (j.au || j.restock) && j.left >= j.w) { const to = this.shopFor(j.k); if (to !== k && this.takes(to, d) && this.jobsAt(to).length < QMAX) j.site = to; }
+  },
+  dutyDrop(k) { for (const d in this.duty) if (this.duty[d].includes(k) && !(this.duty[d] = this.duty[d].filter(q => q !== k)).length) delete this.duty[d]; },
   // 某一座排着的活，现在在做的。头一件总在做，别的等着；台上是重武器、3 级起，后头第一件小的（弹药、维修、轻武器）跟着一起做，工匠平分
   jobsAt(k) { return this.jobs.filter(j => this.siteOf(j) === k); },
   runningAt(k) { const J = this.jobsAt(k), a = J[0], b = a && this.bLv(k) > 2 && big(a) && J.find(j => !big(j)); return b ? [a, b] : a ? [a] : []; },
@@ -116,10 +130,11 @@ export const Shop = {
   handOut(it) { if (!this.auto.gear || SUP[it.g]) return; const L = this.rats.filter(r => !r.hurt && !r.out && !r.lock && this.onWall(r) && r.at !== '装填手' && this.seatFits(r.at, it.g)); let b = null, bs = .2; for (const r of L) { const n = this.itm(r.gun), v = this.worthIt(r, it) / Math.max(.4, n && this.seatFits(r.at, n.g) ? this.worthIt(r, n) : .5) - 1; if (v > bs) { bs = v; b = r; } } if (b) { const n = this.itm(b.gun); if (n && heavy(it.g) && !heavy(n.g)) b.side = b.gun; b.gun = it.u; b.am = 0; this.sync(); } },
   // 自动补弹、自动保养：够几夜用的
   shopAuto() {
-    if (!this.bLv('shop') || !this.seated('工坊').length) return; const N = this.supplyNeed(), on = this.running(), busy = k => this.jobsAt(this.shopFor(k)).length;
+    if (!this.bLv('shop') || !this.seated('工坊').length) return; const N = this.supplyNeed(), on = this.running(), busy = k => this.jobsAt(this.shopFor(k)).length, am = this.shopFor('ammo'), mine = q => q === am || this.takes(q, 'ammo');
     // 离线驻守备两夜，在线备五夜。库存见底时优先补弹。
-    if (this.auto.ammo) for (const k of ['ammo', 'shell']) { const v = N[k]; if (!(v > 0) || this.res[k] >= Math.min(v * (this.quiet ? 2 : 5), this.capR(k) * .8)) continue; const j = this.jobs.find(j => j.k === 'ammo' && j.g === k && this.pwAt(this.siteOf(j)) > 0), low = this.res[k] < v * 1.5; if (!j) this.order('ammo', { g: k, auto: +low }, low); else if (low && !on.includes(j)) { this.jobs.splice(this.jobs.indexOf(j), 1); this.jobIn(j); } }
-    if (this.auto.fix && busy('fix') < 4) { const it = this.inv.filter(q => !q.fx && (q.hp < 52 && q.hp > 0 && this.holder(q.u) || SUP[q.g] && q.hp < 30 && this.linked(q.g) && this.loadFor(q.g).target>0 && this.phase==='day')).sort((a, b) => a.hp - b.hp)[0]; if (it) this.order('fix', { u: it.u }, it.hp < 25); }
+    if (this.auto.ammo) for (const k of ['ammo', 'shell']) { const v = N[k]; if (!(v > 0) || this.res[k] >= Math.min(v * (this.quiet ? 2 : 5), this.capR(k) * .8)) continue; const j = this.jobs.find(j => j.k === 'ammo' && j.g === k && mine(this.siteOf(j)) && this.pwAt(this.siteOf(j)) > 0), low = this.res[k] < v * 1.5; if (!j) this.order('ammo', { g: k, auto: +low, au: 1 }, low); else if (low && !on.includes(j)) { this.jobs.splice(this.jobs.indexOf(j), 1); this.jobIn(j); } }
+    if (this.auto.fix && busy('fix') < 4) { const it = this.inv.filter(q => !q.fx && (q.hp < 52 && q.hp > 0 && this.holder(q.u) || SUP[q.g] && q.hp < 30 && this.linked(q.g) && this.loadFor(q.g).target>0 && this.phase==='day')).sort((a, b) => a.hp - b.hp)[0]; if (it) this.order('fix', { u: it.u, au: 1 }, it.hp < 25); }
+    if (!this.dutyOf('stock').length) return;
     if (busy('device') < QMAX-1) this.restockDevice();
     if (busy('kit') < QMAX-1) this.restockSupport();
   },
