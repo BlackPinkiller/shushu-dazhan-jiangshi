@@ -29,7 +29,7 @@ const PMAX = 2600, ps = [], W1 = [1, 1, 1], RED = [.76, .2, .165], PALE = [.6, .
 // h 是光离面多高：枪口贴着面扫（shots.js 自己给），爆炸的火团升起来，平地也照得亮
 const flash = (x, y, r, c, k, life, h, tip, dx, dy, z = dep.z) => lights.push({ x, y, r: h ? r : r * 1.15, c, k: h ? k : k * 1.5, life, t: 0, h: h || clamp(r * .32, 16, 170), tip, dx, dy, z });        // z 在哪一排，空着是半空里的
 const decals = []; const decal = (r, x, z, w, a, life) => { if (z < -.02 || z > 1.05 || x < 14) return; if (decals.length > 170) decals.shift(); decals.push({ r, x, z, w, a, life, t: 0, fl: Math.random() < .5 }); };
-const chutes = [], flares = []; let chG = 0, brT0 = 0, bellT = 9, danger = 0, autoT = 0, farK = 0, farHold = 0, heartT = 0, groanT = 0, birdT = 0, ashT = 0;
+const chutes = [], flares = []; let chG = 0, brT0 = 0, bellT = 9, danger = 0, autoT = 0, farK = 0, farHold = 0, heartT = 0, groanT = 0, birdT = 0, cawT = 0, ashT = 0;
 const sxy = (x, y, z) => { dep.z = z; return [x + z * SHX, y + z * SHY]; };
 
 async function boot() {
@@ -203,9 +203,9 @@ function onEvents() { const ld = yard.landedNow();
     else if (e.t === 'done') { snd.done(); toast(e.k ? `${nameOf(e.id)} 研究完成：${GUN[e.id].ammo[e.k].name}` : `研究完成：${sim.labName(e.id)}`); refresh(); save(); }
     else if (e.t === 'flak') FX.burst(e.x, e.y, e.R);
     else if (e.t === 'birds') { snd.caw(3);  }
-    else if (e.t === 'caw') snd.caw(1);
+    else if (e.t === 'caw') { if (game.T > cawT) { cawT = game.T + rr(9, 20); snd.caw(1); } }
     else if (e.t === 'peck') { const [x, y] = sxy(e.x, e.y, e.z); plume(x, y, 1, 30); }
-    else if (e.t === 'bdie') { const [x, y] = sxy(e.x, e.y, e.z); plume(x, y, e.v ? 12 : 5, 90); part({ k: 'sp', x, y, vx: rr(-20, 40), vy: rr(0, 40), g: 240, life: .35, s: e.v ? 34 : 18, f: (Math.random() * 3) | 0 }); snd.caw(e.v ? 2 : 1); }
+    else if (e.t === 'bdie') { const [x, y] = sxy(e.x, e.y, e.z); plume(x, y, e.v ? 12 : 5, 90); part({ k: 'sp', x, y, vx: rr(-20, 40), vy: rr(0, 40), g: 240, life: .35, s: e.v ? 34 : 18, f: (Math.random() * 3) | 0 }); if (game.T > cawT - 8) { cawT = game.T + rr(12, 18); snd.caw(1); } }
     else if (e.t === 'splat') { const [x, y] = sxy(e.x, e.y, e.z); plume(x, y + 6, e.v ? 6 : 2, 50); if (!e.y) decal(X.pool2, e.x, e.z, e.v ? 46 : 24, .7, 20); if (e.v) snd.thud(260); }
     else if (e.t === 'gib') gore(e);
     else if (e.t === 'drop') snd.groan();
@@ -405,7 +405,8 @@ function fx(dt) {
   { let a = 0, b = 0, fa = 20, fb = 30, ga, gb; for (const s of sim.slots) if (s.on && s.rl <= 0 && s.rec > .25 && s.G?.rpm > 1100) { if (s.type === 'aa') { b++; fb = s.G.rpm / 60; gb = s.G; } else { a++; fa = s.G.rpm / 60; ga = s.G; } } snd.rip('rip', a ? .10 + .05 * Math.min(3, a) : 0, fa, ga); snd.rip('ripA', b ? .16 + .05 * Math.min(3, b) : 0, fb, gb); }
   if (pl > .72 && sim.phase === 'night') { heartT -= dt; if (heartT <= 0) { snd.heart(); heartT = lerp(1.15, .55, clamp((pl - .72) / .28)); } }
   groanT -= dt; if (groanT <= 0 && sim.alive > 3 && sim.phase === 'night') { snd.groan(); groanT = rr(.5, 2.6); } if (groanT <= 0 && sim.phase === 'day') { if (sim.alive) snd.groan(.45); groanT = rr(3, 7); }
-  birdT -= dt; if (birdT <= 0) { birdT = rr(.8, 3); if (sim.phase === 'day' && sim.dayLen - sim.pt > 5) snd.bird(); }
+  // 鸟叫隔十几二十秒一声，偶尔有一只接茬；下雨下雪不叫（12-30 她：“太多太频繁了”）
+  birdT -= dt; if (birdT <= 0) { birdT = Math.random() < .25 ? rr(1.4, 3) : rr(14, 34); if (sim.phase === 'day' && sim.dayLen - sim.pt > 5 && /sun|blood/.test(sim.wxId)) snd.bird(); }
   // 地平线上黑压压那片
   const Pn = sim.plan, want = sim.phase === 'night' ? clamp((sim.pt - (Pn.tH - 12)) / 13) : 0; const lf = sim.queue.reduce((a, q) => a + (q.small ? 0 : q.n), 0); farHold = sim.phase === 'night' && sim.pt > Pn.tH ? clamp(lf / Pn.H * 1.4) : 1; farK += ((sim.phase === 'night' ? Math.min(want, farHold) : 0) - farK) * Math.min(1, dt * (sim.phase === 'night' ? 1.6 : .9));
   if (sim.alive > 250 && sim.phase === 'night') cam.sh = Math.max(cam.sh, Math.min(1.1, sim.alive / 2200));
