@@ -3,7 +3,7 @@
 import { Retrofit } from './retrofit.js';
 import { SITE, CLEAR, landEdge } from './lot.js';
 import { clearingPoint, resolveLot, planFor, aimAt, optionsFor, needsCompactSite, upgradeSpot, settleCamp, occupies } from './placement.js';
-import { rand, rr, clamp, REST } from './base.js'; import { seasonOf, sdayOf, SPR, AUT, WIN } from './weather.js'; import { heavy } from './goods.js'; import { SEAT, moraleOf } from './rats.js'; import { nightLen } from './stage.js';
+import { rand, rr, clamp, REST } from './base.js'; import { seasonOf, sdayOf, SLEN, SPR, AUT, WIN } from './weather.js'; import { heavy } from './goods.js'; import { SEAT, moraleOf } from './rats.js'; import { nightLen } from './stage.js';
 const B = (n, pre, L, im, d, c, t, o = {}) => ({ n, pre, L, im, d, c, t, S: 'L', ...o });
 // 没有哪样按第几夜锁（12-27 她定：“应该根据已有资源来解锁”，“可以把资源需求上调, 让他卡在某些天数之后才能轻松解锁, 提前解锁需要付出的资源对于当时状态会稍微多, 再提前就资源不可能够”）。
 // pre 先要有哪座建筑（@trip 是先探索过一次），只管头一级的次序；c 每级的价钱就是节奏，照 tools/eco.mjs 量出来的收入定；t 一只没练过的盖多少秒
@@ -239,13 +239,15 @@ export const Site = {
   plant(i, c) { const p = this.plots[i]; if (!p || !this.plotOn(i) || c && (!this.seeds.includes(c) || !this.fitOf(c))) return false; p.w = c; if (p.c === c) return false; p.c = c; p.g = 0; if (c) this.sow(p); return true; },
   // 播种：库里有种子就用一份，这一茬多收一些
   sow(p) { if (p.sd) return; if (this.res.seed >= 1) { this.res.seed--; p.sd = 1; } },
+  // 自动选种：值不值照 meals.js 的 cropBook 打分。换季前熟不了、下一季又不长的不种，不然到时候全枯在地里
   pickCrop(p) {
-    const demand = this.cropDemand(-1), rot = p?.pv && this.topFx('菜地', 'rot') ? 1 : 0;
-    let b = '', bs = -1e9;
+    const score = this.cropBook(), rot = p?.pv && this.topFx('菜地', 'rot') || 0, speed = this.growSpd(), left = SLEN - sdayOf(this.night) + (this.phase === 'day' ? .7 : .2);
+    let b = '', bs = -1;
     for (const c of this.seeds) {
-      const f = this.fitOf(c), bonus = demand(c);
-      if (!f || bonus < 0) continue;
-      const v = f * 3 + bonus - (this.larder[c] || 0) / this.larCap * 8 - 2 * this.plots.filter(p => p.c === c).length + rot * (p?.pv !== c) + rand();
+      if (!this.fitOf(c)) continue;
+      const nights = CROP[c].t / speed, then = this.night + (nights > left ? Math.ceil(nights) : 0);
+      if (!this.fitOf(c, then)) continue;
+      const v = score(c, this.yieldOf(c, then) * (p?.pv !== c ? 1 + rot : 1), nights) * (1 + rand() * .12);
       if (v > bs) { bs = v; b = c; }
     }
     return b;
@@ -256,7 +258,8 @@ export const Site = {
       * (1 + this.topFx('菜地', 'grow') + (this.auto.plant ? .15 * this.topFx('菜地', 'auto') : 0))
       * (this.season === SPR ? 1.25 : 1) * (this.wet > 0 ? this.topFx('菜地', 'rain') ? 1.3 : 1.1 : 1);
   },
-  yieldOf(c) { return (this.modOn('soil') && this.seated('菜地').length ? 1.2 : 1) * (this.modOn('compost') && this.fitOf(c) > 1 ? 1.2 : 1) * CROP[c].y * (this.fitOf(c) > 1 ? 1.4 : 1) * (this.season === AUT ? 1.2 : 1) * (1 + .05 * this.seated('菜地').reduce((a, r) => Math.max(a, this.lvOf(r, '种植')), 0)) * (1 + this.topFx('菜地', 'yld') + this.topFx('菜地', 'mix') + this.topFx('菜地', 'extra')); },
+  // n：哪一夜收，不写就是现在
+  yieldOf(c, n) { const fit = this.fitOf(c, n), aut = (n === undefined ? this.season : seasonOf(n)) === AUT; return (this.modOn('soil') && this.seated('菜地').length ? 1.2 : 1) * (this.modOn('compost') && fit > 1 ? 1.2 : 1) * CROP[c].y * (fit > 1 ? 1.4 : 1) * (aut ? 1.2 : 1) * (1 + .05 * this.seated('菜地').reduce((a, r) => Math.max(a, this.lvOf(r, '种植')), 0)) * (1 + this.topFx('菜地', 'yld') + this.topFx('菜地', 'mix') + this.topFx('菜地', 'extra')); },
   setPlantAuto(on) {
     this.auto.plant = +!!on;
     if (!on) for (const p of this.plots) if (p.c) p.w = p.c;

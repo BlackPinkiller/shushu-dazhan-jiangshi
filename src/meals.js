@@ -1,7 +1,7 @@
 // 食材、成菜和干粮分开存。数量保留小数，贪吃、熏肉房和厨艺都可能让一份跨过两餐。
 import { CROP, ingN, mixOf } from './site.js';
 import { clamp } from './base.js';
-import { MORALE, moraleScore, moraleGap, moraleNeed } from './rats.js';
+import { MOR_CAP, moraleScore, moraleGap, moraleNeed } from './rats.js';
 
 export const GRADES = ['干粮', '家常', '精制', '大餐'];
 export const dietGrade = v => Number.isInteger(v) && v >= 0 && v < GRADES.length ? v : -1;
@@ -99,33 +99,49 @@ export const Meals = {
     return Math.abs(n - Math.round(n)) < 1e-12 ? Math.round(n) : n;
   },
   get menuSize() { return this.dishFx('two') ? 2 : 1; },
-  // 自动选种时优先补足能满足当前需求的那档，仍然考虑季节和现有库存。
-  cropDemand(blocked = 0) {
-    const demand = GRADES.map(() => 0), portion = this.portion;
-    const camp = Object.values(this.campMorale()).reduce((a, b) => a + b, 0);
+  // 自动选种的账。返回一个打分的函数：种 c，收 y 份，几夜能熟，值多少。
+  // 一夜能出几份 × 每份顶几格士气（顶过头的不算）× 配料配得齐几成。库存快见底就看份数，存得多就看好坏。
+  cropBook() {
+    const portion = this.portion, K = this.cookK, camp = sum(this.campMorale());
+    const must = GRADES.map(() => 0), want = [];
+    let D = 0;
     for (const r of this.rats) if (!r.out) {
-      const grade = this.diet[this.onWall(r) ? 'wall' : 'camp'];
-      const goal = TASTE.findIndex(v => v + camp >= moraleNeed(r));
-      const target = grade < 0 ? (goal < 0 ? 3 : goal) : grade;
-      if (grade >= 0 || target > 0) demand[target] += this.needOf(r) * portion;
+      const grade = this.diet[this.onWall(r) ? 'wall' : 'camp'], n = this.needOf(r) * portion;
+      D += n;
+      if (grade >= 0) must[grade] += n;
+      else want.push([clamp(moraleNeed(r) + 2 - camp, TASTE[1], MOR_CAP), n]);
     }
-    for (const [c, n] of Object.entries(this.dishes)) demand[GRADE[c]] -= n;
-    const dry = this.auto.cook ? demand[0] + this.dryReserve > this.res.food + EPS : [this.dishW, this.dishW2].slice(0, this.menuSize).includes('dry');
-    // 配料不能种。先扣掉现有和在田的主料能用掉的份额，缺口改种家常菜。
-    const left = { ...this.larder };
-    if (this.hens) left.egg = Infinity;
-    for (const c of Object.keys(CROP)) {
-      if (GRADE[c] < 2) continue;
-      const planted = this.plots.filter(p => p.c === c).length;
-      if (planted) left[c] = (left[c] || 0) + planted * this.yieldOf(c);
-      const n = this.dishCan(c, 1, left);
-      for (const [q, cost] of Object.entries(mixOf(c))) take(left, q, n * cost);
+    D = D || 1;
+    // 仓库里的加上地里正长的，从好到差配成菜，配料用掉就扣掉，剩下的才轮得到新种的
+    const left = { ...this.larder }, held = {}, grow = {};
+    if (this.hens) left.egg = (left.egg || 0) + this.hens * 6;
+    for (const p of this.plots) if (p.c) { const y = this.yieldOf(p.c); grow[p.c] = (grow[p.c] || 0) + y; left[p.c] = (left[p.c] || 0) + y; }
+    for (const c of Object.keys(CROP).sort((a, b) => dishPoints(b) - dishPoints(a))) {
+      const n = this.dishCan(c, K, left);
+      for (const [q, cost] of Object.entries(mixOf(c))) take(left, q, n / K * cost);
+      held[c] = n + (this.dishes[c] || 0);
     }
-    const ready = c => Object.keys(mixOf(c)).every(q => q === c || left[q] > EPS);
-    for (const g of [2, 3]) {
-      if (demand[g] > EPS && !this.seeds.some(c => GRADE[c] === g && this.fitOf(c) && ready(c))) demand[1] += demand[g];
-    }
-    return c => !ready(c) ? blocked : dry && STAPLES.includes(c) || demand[GRADE[c]] > EPS ? 3 : 0;
+    const cover = (sum(held) + this.res.food) / D, power = clamp(1.25 - cover * .1, .35, 1);
+    const stock = must.map((_, g) => g ? Object.keys(held).reduce((a, c) => a + (GRADE[c] === g ? held[c] : 0), 0) : this.res.food);
+    const dry = Math.max(0, this.dryReserve - this.res.food) / D + (!this.auto.cook && [this.dishW, this.dishW2].slice(0, this.menuSize).includes('dry') ? 1 : 0);
+    return (c, y, nights) => {
+      const mix = mixOf(c), points = dishPoints(c), n = y / mix[c] * K;
+      let worth = want.reduce((a, [t, v]) => a + v * Math.min(points, t), 0) / D;
+      // 点名要这一档的，只认这一档，存够八夜就不急
+      must.forEach((v, g) => { if (v && (g ? GRADE[c] === g : STAPLES.includes(c))) worth += MOR_CAP * v / D * (1.1 - Math.min(1, stock[g] / v / 8)); });
+      if (dry && STAPLES.includes(c)) worth += MOR_CAP * Math.min(1, dry / 2);
+      let ready = 1, thrift = 1;
+      for (const [q, w] of Object.entries(mix)) if (q !== c) {
+        const have = left[q] || 0;
+        ready = Math.min(ready, have / (w * n / K));
+        // 配料撑不过八夜的时候，挑省配料的那样
+        if (q !== 'egg') thrift = Math.min(thrift, .8 * (.2 / w) ** (1 - Math.min(1, have / (D * w * 8))));
+      }
+      // 存粮够吃八夜以上，就先囤三夜好菜的主料，配料一带回来当天能下锅
+      const early = cover > 8 && GRADE[c] >= 2 ? .75 * clamp(1 - ((this.larder[c] || 0) + (grow[c] || 0)) / (D * 3 * mix[c] / K)) : 0;
+      const room = clamp((this.larCap - (this.larder[c] || 0) - (grow[c] || 0)) / y, .02, 1);
+      return worth * (n / nights) ** power * Math.max(ready * thrift, early) * room * (1 - .35 * Math.min(1, held[c] / D / 4));
+    };
   },
   // 预览和结算共用同一份计划。手动只做指定菜，自动优先补指定档次的缺口，再按品质和可做份数选。
   cookPlan() {
@@ -194,6 +210,10 @@ export const Meals = {
       const common = Object.entries(this.dishes).reduce((a, [c, v]) => a + (GRADE[c] === 1 ? v : 0), 0);
       fine = need - Math.min(dryMeal, this.res.food) - n - this.dishSum + Math.max(0, common - homeMeal);
       choices.sort((a, b) => dishPoints(b) - dishPoints(a));
+      this.cookFine(choices.filter(c => GRADE[c] >= 2), raw, K, fine, (c, v) => make(c, Math.min(v, fine)));
+      // 家常和干粮凑不满这一餐的，才拿更多好菜填肚子
+      const home = choices.reduce((a, c) => a + (GRADE[c] === 1 ? this.dishCan(c, K, raw) : 0), 0);
+      fine = Math.max(0, need - n - this.dishSum - Math.max(0, this.res.food - reserve) - home);
       const missing = reserve + dryMeal - this.res.food - (made.dry || 0);
       if (reserve && missing > EPS) {
         // 先给未指定干粮的鼠鼠备齐成菜，再用剩余主粮补到餐后目标。
@@ -214,6 +234,24 @@ export const Meals = {
     }
     for (const c of choices) if (c !== 'dry' || !this.auto.cook) make(c, cap - n);
     return { M, U, made, n };
+  },
+  // 今晚做几份好菜：搭着家常吃，先保证人人够格。想要振奋、高昂得有富余：手上的料每夜只多拿四分之一出来，够全员连吃四夜才会顿顿都是好菜。
+  // 顶到高昂也用搭着吃的话，一点点调料就能全营高昂，跑不跑食材都一样了
+  cookFine(list, raw, K, most, make) {
+    if (!list.length || most <= EPS) return;
+    const camp = sum(this.campMorale()), base = TASTE[1];
+    let goal = 0, seats = 0;
+    for (const r of this.rats) if (!r.out && this.diet[this.onWall(r) ? 'wall' : 'camp'] < 0) {
+      const n = this.needOf(r) * this.portion;
+      seats += n; goal += n * Math.max(0, clamp(moraleNeed(r) - camp, 0, MOR_CAP) - .49 - base);        // 士气四舍五入，差半格就算到了；多做一丁点，免得最后一只差个零头
+    }
+    if (!seats) return;
+    for (const [c, v] of Object.entries(this.dishes)) if (GRADE[c] >= 2) goal -= v * (dishPoints(c) - base);
+    const add = (c, v) => { const got = v > EPS ? make(c, v) : 0; goal -= got * (dishPoints(c) - base); };
+    for (const c of list) add(c, this.dishCan(c, K, raw) / 4);
+    // 配料紧的时候先用省配料的那样
+    const cost = c => Object.entries(mixOf(c)).reduce((a, [q, w]) => a + (q === c || q === 'egg' ? 0 : w * 30 * (1 - Math.min(1, (raw[q] || 0) / (seats * w * 8)))), 0);
+    for (const c of list.map(c => [dishPoints(c) - cost(c), c]).sort((a, b) => b[0] - a[0]).map(q => q[1])) add(c, goal / (dishPoints(c) - base));
   },
   // 手动档先留菜，再按需求从高到低分。需求相同的，上一餐缺口大的优先。
   serve(plan, aidLimit = 0) {
@@ -236,19 +274,12 @@ export const Meals = {
     pool.dry -= saved.dry;
     const ingredients = Object.keys(raw).filter(c => c !== 'spice' && c !== 'meat').sort((a, b) => raw[b] - raw[a]);
     if (raw.meat) ingredients.push('meat');
+    this.share(diners.filter(d => d.grade < 0 && d.left > EPS), pool, order, campPoints);
     let aid = 0;
     for (const d of diners) {
       if (d.left <= EPS) continue;
-      if (d.grade >= 0) {
-        // 手动缺货先降档，仍然不够才动用更好的菜。
-        for (const c of order) if (GRADE[c] < d.grade) give(d, c, pool);
-      } else {
-        // 能拿到最高加成的菜有多种时，先吃够用的那种，给后续用餐留出好菜。
-        const target = moraleNeed(d.r) + MORALE[MORALE.length - 1].min - campPoints;
-        for (let i = order.length - 1; i >= 0 && d.left > EPS; i--) {
-          if (dishPoints(order[i]) >= target) give(d, order[i], pool);
-        }
-      }
+      // 手动缺货先降档，仍然不够才动用更好的菜。
+      if (d.grade >= 0) for (const c of order) if (GRADE[c] < d.grade) give(d, c, pool);
       for (const c of order) give(d, c, pool);
       if (d.left > EPS) give(d, 'dry', saved);
       if (d.left > EPS) for (const c of ingredients) give(d, c, raw, 2);
@@ -271,6 +302,45 @@ export const Meals = {
     }
     const { dry, ...dishes } = pool;
     return { diners, dry: dry + saved.dry, dishes, raw, aid };
+  },
+  // 自动分餐：家常打底，再拿好菜换掉一部分，换到够格为止。先让人人不低落，再到够格，再到振奋、高昂；每一轮需求高的先来。
+  // 总数不够吃的时候不讲究，照老办法从高到低先填饱。
+  share(diners, pool, order, camp) {
+    const list = order.filter(c => pool[c] > EPS), need = diners.reduce((a, d) => a + d.left, 0);
+    if (!diners.length || list.reduce((a, c) => a + pool[c], 0) < need - EPS) return;
+    const put = (d, c, v) => { if (v > 0) d.items[c] = (d.items[c] || 0) + v; else if ((d.items[c] += v) <= EPS) delete d.items[c]; };
+    // 家常先打底。好菜够全员吃的时候，只有家常就能顶满士气的新手照吃家常；攒到够吃四夜以上，大家都换好的
+    const good = list.reduce((a, c) => a + (GRADE[c] >= 2 ? pool[c] : 0), 0);
+    if (good < need * 4 - EPS) {
+      const home = [...list.filter(c => GRADE[c] === 1), ...list.filter(c => c === 'dry')];
+      for (const d of diners) if (good < need - EPS || moraleNeed(d.r) + 2 - camp <= TASTE[1])
+        for (const c of home) { const v = take(pool, c, d.left); if (v) { d.left -= v; put(d, c, v); } }
+    }
+    const raise = (d, goal) => {
+      const want = (goal - .499) * d.need, log = [];
+      let now = Object.entries(d.items).reduce((a, [c, v]) => a + v * dishPoints(c), 0);
+      while (now < want - EPS) {
+        // 换掉最差的那样，还空着的先填
+        let low = '', amount = d.left, at = 0;
+        if (amount <= EPS) { at = Infinity; for (const [c, v] of Object.entries(d.items)) if (dishPoints(c) < at) { at = dishPoints(c); low = c; amount = v; } }
+        let pick = '', x = 0, best = Infinity;
+        for (const c of list) if (c !== 'dry' && pool[c] > EPS && dishPoints(c) > at) {
+          const v = (want - now) / (dishPoints(c) - at), share = v / pool[c];
+          if (v <= amount + EPS && share <= 1 && share < best) { best = share; pick = c; x = v; }        // 换得够的里头，挑最不心疼的
+        }
+        if (!pick) { pick = list.find(c => c !== 'dry' && pool[c] > EPS && dishPoints(c) > at); if (!pick) break; x = Math.min(amount, pool[pick]); }
+        x = Math.min(x, amount, pool[pick]);
+        pool[pick] -= x; put(d, pick, x); log.push([low, pick, x]);
+        if (low) { put(d, low, -x); pool[low] = (pool[low] || 0) + x; } else d.left -= x;
+        now += x * (dishPoints(pick) - at);
+      }
+      if (now >= want - EPS) return;
+      for (const [low, c, x] of log.reverse()) { put(d, c, -x); pool[c] += x; if (low) { pool[low] -= x; put(d, low, x); } else d.left += x; }
+    };
+    for (const gap of [-2, 0, 1, 2]) for (const d of diners) raise(d, Math.min(MOR_CAP, moraleNeed(d.r) + gap) - camp);
+    // 还空着的先拿好菜填，从差的往上，再是家常，最后干粮
+    const rest = [...list.filter(c => GRADE[c] >= 2).reverse(), ...list.filter(c => GRADE[c] === 1), 'dry'];
+    for (const d of diners) for (const c of rest) { const v = take(pool, c, d.left); if (v) { d.left -= v; put(d, c, v); } }
   },
   // 菜品的额外士气按实际份额算，混餐只在最后取整一次。厨艺强化其他菜品效果。
   mealOf(items, need, camp, boost) {

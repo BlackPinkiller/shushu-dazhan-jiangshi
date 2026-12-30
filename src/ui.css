@@ -273,6 +273,7 @@ width:var(--W);height:var(--H);position:fixed;left:0;top:0;transform-origin:0 0;
 .kitchen .supplies,.kitchen .supplies span{display:flex;align-items:center;gap:4px;white-space:nowrap}
 .kitchen .supplies{margin-left:auto;gap:9px;font-size:16px}
 .kitchen .supplies img{width:34px;height:30px;object-fit:contain}
+.kitchen .supplies .few{color:#ff9d7c}
 .bd .kitchen.compact h3 small{font-size:14px;margin-left:6px}
 .dish-row .ds{min-width:0}
 .ds button>img{width:100%}
@@ -925,3 +926,5 @@ body.paused:has(#p-night.on .boss.on) .toast.on{top:calc(50% - 58px)}
 .sqa .bar{filter:saturate(.35) brightness(.8)}
 /* 没在台上、跟着一起在做的：卡片底下一条进度 */
 .qt.run .pp::after{content:"";position:absolute;left:15px;right:15px;bottom:7px;height:4px;border-radius:2px;background:linear-gradient(90deg,#b8661c var(--p),#4a351f40 var(--p));box-shadow:0 1px 0 #fff5}
+/* 选鼠鼠的小窗分“休息”“在岗”两组 */
+#st .pkr h6{display:flex;align-items:baseline;gap:9px;margin:4px 2px 9px;font-size:17px;font-weight:600;color:#e3d9c4}#st .pkr h6 .n{color:var(--dim);font-size:15px}#st .pkr h6~h6{margin-top:20px}

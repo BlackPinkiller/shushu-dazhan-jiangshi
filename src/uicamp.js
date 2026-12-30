@@ -117,7 +117,7 @@ export const initCamp = () => {
     if (k === 'cook') { /* 镜头停稳了再开，不然卡片落不到伙房边上 */ const w = (q, n) => { const x = box(...KIT).x; if (Math.abs(x - q) < 1 || n > 60) kitchen(); else setTimeout(() => cur === 'camp' && w(x, n + 1), 60); }; return w(1e9, 0); } if (S.upOf(k)) return site(k); if (S.bLv(k) || BLD[k].fix) return info(k); P.shelf(true); const b = $(`.its [data-k="${k}"]`, P.e); if (b) { list.scrollLeft = clamp(list.scrollLeft, b.offsetLeft + b.offsetWidth - list.clientWidth, b.offsetLeft); arrows(); b.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(1.7)' }, { filter: 'brightness(1)' }], { duration: 700, delay: 250, iterations: 2 }); } };
   const mode = key => {
     const auto = !!S.auto[key], farm = key === 'plant', name = farm ? '种植' : '做菜';
-    const tips = farm ? '自动按季节、库存和伙食需求选种|手动在收获后续种指定作物' : '自动优先补足分餐所需的菜|手动可指定 ' + S.menuSize + ' 道菜，缺料时等待';
+    const tips = farm ? '自动按季节、库存和伙食需求选种|手动在收获后续种指定作物' : '自动按士气需求做菜，料多时多做好菜|手动可指定 ' + S.menuSize + ' 道菜，缺料时等待';
     return `<button class="food-mode${auto ? '' : ' off'}" data-mode="${+!auto}" aria-pressed="${auto}" data-t="txt:${name}方式|${tips}" data-s="l">
       <span class="sw_">${im('sw1', 'a')}${im('sw0', 'z')}</span><b>${auto ? '自动' : '手动'}${name}</b></button>`;
   };
@@ -154,7 +154,7 @@ export const initCamp = () => {
     const label = dietLabel[group];
     return `<div class="diet-row" data-group="${group}">
       <b>${label}<small><span class="n"></span> 只</small></b>
-      ${['自动', ...GRADES].map((name, i) => `<button data-grade="${i - 1}" data-t="txt:${label}伙食|${i ? '优先供应' + name + '|基础士气：' + TASTE[i - 1] + ' 格|缺货时用其他食物补足' : '自动分餐|需求高的先分好菜，同等需求先补上餐缺口'}">${pen}${name}</button>`).join('')}
+      ${['自动', ...GRADES].map((name, i) => `<button data-grade="${i - 1}" data-t="txt:${label}伙食|${i ? '优先供应' + name + '|基础士气：' + TASTE[i - 1] + ' 格|缺货时用其他食物补足' : '自动分餐|家常搭配好菜，先保证全员士气达标'}">${pen}${name}</button>`).join('')}
       <span class="dinner"></span></div>`;
   };
   const showDiet = (row, diners) => {
@@ -170,7 +170,7 @@ export const initCamp = () => {
     for (const d of L) for (const [c, v] of Object.entries(d.items)) served[c] = (served[c] || 0) + v;
     const dishes = Object.keys(served);
     const foods = dishes.map(c => dishName(c) + ' ×' + qty(served[c]));
-    const rule = grade < 0 ? '需求高的先分，同等需求看上餐缺口' : '优先分配' + GRADES[grade] + '，缺货时用其他食物补足';
+    const rule = grade < 0 ? '家常搭配好菜，先保证全员士气达标' : '优先分配' + GRADES[grade] + '，缺货时用其他食物补足';
     const dinner = $('.dinner', row);
     dinner.classList.toggle('short', !!(short || low.length));
     dinner.dataset.t = `txt:${next()}${label}伙食|${rule}|${foods.join('|') || '暂无供餐'}|${forecast.join('|') || (L.length ? '士气全部达标' : '无人用餐')}`;
@@ -243,8 +243,9 @@ export const initCamp = () => {
         ${g === 1 ? `<div class="ds dry-shelf">${card('dry')}</div>` : ''}</div>`;
     }).join('');
     const supplies = ['meat', 'spice'].map(c => {
-      const tip = `${ingN(c)}|库存：${qty(has(c))} / ${num(S.larCap)}|探索小镇、农场、超市可获得`;
-      return `<span class="n" data-t="txt:${tip}">${im(PIC[c])}${qty(has(c))}</span>`;
+      const few = has(c) < S.eatN() * .3, dish = Object.keys(CROP).filter(k => mixOf(k)[c]).map(dishName).join('、');
+      const tip = `${ingN(c)}|库存：${qty(has(c))} / ${num(S.larCap)}|${few ? '<span class=no>库存不足</span>|' : ''}用于${dish}|探索小镇、农场、超市可获得`;
+      return `<span class="n${few ? ' few' : ''}" data-t="txt:${tip}">${im(PIC[c])}${qty(has(c))}</span>`;
     }).join('');
     const bd = put(compact ? 614 : 736, `<div class="kitchen${compact ? ' compact' : ''}"><h3>伙房<small>食物
       <span class="n">${qty(S.amountOf('food'))} / ${num(S.capR('food'))}</span>　每天吃 <span class="n">${eatTx()}</span> 份</small>

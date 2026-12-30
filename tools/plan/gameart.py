@@ -28,7 +28,8 @@ for n in IDS:
     if big: k = min(1, 560 / big.height); save(big if k == 1 else fit(big, k), 'big_' + n, 80)
 print('没图的', no)
 # 鼠鼠的底图：a 底、w 三份毛色、t 深浅，网页里照毛色上色
-KIND = dict(rifle='x.gew98i0', smg='x.mp18i0', shot='x.w1897i0', lmg='x.lewisi0', gren='x.sq1g0', snip='x.gew98si0', fire='x.grofa3', pistol='x.pist0', idle='x.idle0', nurse='x.nurw0', doc='x.docw0', cook='x.cookw0', farm='x.farmw0', wood='x.lch1', tool='x.lca0', read='x.lrd0', teach='x.ltc0', ham='x.lhm0', nap='x.nap0', dd='dd.idle0', ny='ny.idle0')
+# 拿着枪的不用出图，界面现拍骨骼那只（src/uikit.js 的 still）
+KIND = dict(idle='x.idle0', nurse='x.nurw0', doc='x.docw0', cook='x.cookw0', farm='x.farmw0', wood='x.lch1', tool='x.lca0', read='x.lrd0', teach='x.ltc0', ham='x.lhm0', nap='x.nap0', dd='dd.idle0', ny='ny.idle0')
 for q, n in KIND.items():
     z = np.load(f'{V}/mice/{n}.npz'); a = Image.fromarray(z['a']); al = np.asarray(a)[..., 3]; ys, xs = np.nonzero(al > 6); b = (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1); ox, oy = z['o']; sz = (round((b[2] - b[0]) * .8), round((b[3] - b[1]) * .8))
     im = fit(Image.fromarray((np.clip(hires.color(z, 0), 0, 1) * 255).astype(np.uint8)).crop(b) if 'w' not in z else a.crop(b), .8); save(im, 'k_' + q, 84, ((ox - b[0]) * .8, (oy - b[1]) * .8))

@@ -192,8 +192,8 @@ void main(){
 }`
 
 // 随场景队列提交。整帧只传一次，斜影和挡灯重放同一区间。
-export function gameRigDraw(gl,prog,ops,atlas,texture){
-  const {p,u}=prog(gameVS,gameFS), R=new GameBatch(atlas.boxes)
+export function gameRigDraw(gl,prog,ops,atlas,texture,capacity){
+  const {p,u}=prog(gameVS,gameFS), R=new GameBatch(atlas.boxes,capacity)
   const vao=gl.createVertexArray(),vbo=gl.createBuffer(),ibo=gl.createBuffer()
   gl.bindVertexArray(vao)
   gl.bindBuffer(gl.ARRAY_BUFFER,vbo);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ibo)

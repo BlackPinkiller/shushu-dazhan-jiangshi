@@ -18,7 +18,7 @@ export const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document)
 export const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[(Math.random() * a.length) | 0], clamp = (v, a, b) => Math.max(a, Math.min(b, v)), CN = '零一二三四五六七八九十';
 export let S = null, G = null, K = 1, VW = 1600, VH = 900, st = null;
 // ---- 图：名字 → 地址。打包以后图是塞在页里的，先换成 blob 地址，免得一遍遍往页面里写几十 KB 的长串 ----
-export const SZ = {}; const URLS = {}, PX = {}, SKIN = {}, HEADS = {};
+export const SZ = {}; const URLS = {}, PX = {}, SKIN = new Map(), HEADS = new Map();
 export const AS = new Proxy({}, { get: (_, n) => URLS[n] || '' }), im = (n, c = '', s = '') => `<img class="${c}" src="${imageURL(n)}" alt="" draggable="false" decoding="sync" style="${s}">`;
 // 升级用与原金属加号同色的上箭头，空位和装备添加仍用加号。
 URLS.c_learn = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
@@ -94,7 +94,7 @@ export async function loadKit(url, json, preload = true) {
         await img.decode?.();
         sources.set(n, img);
         decoded.set(img, performance.now());
-      } else if (!/^(big|k)_/.test(n)) readUI(n, URLS[n], /^[fz]_/.test(n) || preload && /^y_/.test(n));
+      } else if (!/^(big|k)_/.test(n)) readUI(n, URLS[n], /^[fz]_/.test(n));
     } catch (error) {
       if (!panel) throw error;
       // 个别非必需图标失败时，保留原地址供浏览器再次请求。
@@ -114,8 +114,22 @@ export async function loadKit(url, json, preload = true) {
 }
 // 底图加上这只的毛色（跟 gl.js 里的算法一样），每样姿势每种毛色只算一次
 const paint = (t, coat) => { const { a, w, t: T } = PX[t], c = el('canvas'); c.width = a.width; c.height = a.height; const x = c.getContext('2d'), A = new ImageData(new Uint8ClampedArray(a.data), a.width, a.height), o = A.data, Q = COATS[coat % COATS.length]; for (let p = 0; p < o.length; p += 4) { const al = o[p + 3] / 255; if (!al) continue; const u = T[p] / 255, hi = Math.max(0, 2 * u - 1), lo = Math.max(0, 1 - 2 * u); for (let k = 0; k < 3; k++) { const q = Q[0][k] + (Q[3][k] - Q[0][k]) * hi + (Q[4][k] - Q[0][k]) * lo; o[p + k] = Math.min((o[p + k] / 255 * al + 1.6 * (w[p] * q + w[p + 1] * Q[1][k] + w[p + 2] * Q[2][k]) / 255) * 1.16, al) / al * 255; } } x.putImageData(A, 0, 0); return c; };
-export const skin = (t, coat) => t === 'dd' || t === 'ny' ? AS['k_' + t] : SKIN[t + coat] ||= paint(t, coat).toDataURL('image/webp', .92);
-const headOf = (t, coat) => { const k = t + coat; if (HEADS[k]) return HEADS[k]; const [, , , , hx, hy, hs] = SZ['k_' + t], c = el('canvas'); c.width = c.height = 104; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; if (PX[t]) g.drawImage(paint(t, coat), hx, hy, hs, hs, 0, 0, 104, 104); else { const q = sources.get('k_' + t); if (!q?.complete || !q.naturalWidth) return AS['k_' + t]; g.drawImage(q, hx, hy, hs, hs, 0, 0, 104, 104); } return HEADS[k] = c.toDataURL('image/webp', .9); };
+// 现算出来的图直接包成位图：压成 webp 一张要十几到五十毫秒，一页几十张就卡住了。up：像素是从下往上排的
+const bitmap = (w, h, px, up) => {
+  const b = new Uint8Array(122 + px.length), v = new DataView(b.buffer), put = (at, ...a) => a.forEach((n, i) => v.setInt32(at + i * 4, n, true));
+  b[0] = 66; b[1] = 77; put(2, b.length); put(10, 122, 108, w, up ? h : -h); v.setUint16(26, 1, true); v.setUint16(28, 32, true);
+  put(30, 3, px.length, 2835, 2835, 0, 0, 255, 65280, 16711680, -16777216, 0x73524742); b.set(px, 122);
+  return URL.createObjectURL(new Blob([b], { type: 'image/bmp' }));
+};
+const flat = c => bitmap(c.width, c.height, c.getContext('2d').getImageData(0, 0, c.width, c.height).data);
+// 最近用过的留着。挤掉的晚一会儿再收，刚放上页面的那张可能还没读完
+const keep = (m, k, q, n) => {
+  m.delete(k); m.set(k, q);
+  if (m.size > n) { const [old, v] = m.entries().next().value; m.delete(old); sources.delete(old); for (const u of [v, v.u, v.head]) if (u?.startsWith?.('blob:')) setTimeout(() => URL.revokeObjectURL(u), 2e4); }
+  return q;
+};
+const skin = (t, coat) => { const k = 'body:' + t + coat, u = keep(SKIN, k, SKIN.get(k) || flat(paint(t, coat)), desktop ? 72 : 30); return readUI(k, u, desktop); };
+const headOf = (t, coat) => { const k = 'head:' + t + coat; let u = HEADS.get(k); if (!u) { const [, , , , hx, hy, hs] = SZ['k_' + t], c = el('canvas'); c.width = c.height = 104; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; if (PX[t]) g.drawImage(paint(t, coat), hx, hy, hs, hs, 0, 0, 104, 104); else { const q = sources.get('k_' + t); if (!q?.complete || !q.naturalWidth) return AS['k_' + t]; g.drawImage(q, hx, hy, hs, hs, 0, 0, 104, 104); } u = flat(c); } return readUI(k, keep(HEADS, k, u, 240), true); };
 // ---- 底板就是整个窗口：最窄 1600、最矮 900 单位，按窗口整个缩放，宽出来、高出来的都算进 VW、VH ----
 // 每一页照 VW、VH（样式里是 --W、--H）自己排，不写死坐标；要按大小重算的页自己带一个 fit()
 export const fit = () => {
@@ -163,31 +177,39 @@ export const lackOf = co => Object.entries(co).find(([k, v]) => S.amountOf(k) < 
 export const lackTx = co => { const q = lackOf(co); return q && S.capLack(co) ? '仓库容量不足，需要升级仓库' : q ? `${GN[q[0]]}不足，还差 ${num(Math.ceil(q[1] - S.amountOf(q[0])))}` : ''; };
 export const tim = s => !isFinite(s) ? '—' : s >= 3600 ? `${Math.floor(s / 3600)} 小时${s % 3600 >= 60 ? ' ' + Math.floor(s % 3600 / 60) + ' 分' : ''}` : s >= 60 ? `${Math.floor(s / 60)} 分${s < 600 && Math.floor(s % 60) ? ' ' + Math.floor(s % 60) + ' 秒' : ''}` : Math.max(1, Math.ceil(s)) + ' 秒';
 // ---- 鼠鼠：各页都用名册上的 id（-1 是塔顶那只） ----
-export const ME = -1, R = i => S.ratOf(+i) || S.visitor(+i), NM = i => R(i)?.n || '', gidOf = i => S.gid(R(i)), sidOf = i => S.sid(R(i)), lvOf = (i, k) => S.lvOf(R(i), k), area = r => r.me ? '墙上' : r.hurt ? '养伤' : r.out ? '小队' : SEAT[r.at][0], where = r => r.me ? '塔顶' : r.hurt ? '养伤' : r.out ? '外出' : r.rt ? '重学技能' : r.at === '休息' && r.bk ? '换班休息' : r.at === '工坊' && S.kin('shop').length > 1 ? siteName(S.siteAt(r)) : r.at;
+export const ME = -1, R = i => S.ratOf(+i) || S.visitor(+i), NM = i => R(i)?.n || '', gidOf = i => S.gid(R(i)), sidOf = i => S.sid(R(i)), lvOf = (i, k) => S.lvOf(R(i), k), area = r => r.me ? '墙上' : r.hurt ? '养伤' : r.out ? '小队' : r.at === '休息' ? '休息' : SEAT[r.at][0], where = r => r.me ? '塔顶' : r.hurt ? '养伤' : r.out ? '外出' : r.rt ? '重学技能' : r.at === '休息' && r.bk ? '换班休息' : r.at === '工坊' && S.kin('shop').length > 1 ? siteName(S.siteAt(r)) : r.at;
 export const heavyAt = r => heavy(S.gid(r)), can1 = r => r && !r.hurt && !r.out && !r.rt, NEED = id => [CL[clsOf(id)].job, needLv(id)], sideJob = r => heavy(S.gid(r));
-const HP = { rifle: 'rifle', smg: 'smg', shot: 'shot', lmg: 'lmg', gren: 'gren', snip: 'snip', fire: 'fire', pistol: 'pistol' }, AP = { 工坊: 'tool', 工地: 'ham', 林地: 'wood', 研究所: 'read', 训练场: 'teach', 菜地: 'farm', 伙房: 'cook' };
-export const poseOf = r => { if (r.core) return r.core; if (r.hurt) return 'nap'; if (AP[r.at]) return AP[r.at]; if (r.at === '医务室') return r.lv > 4 ? 'doc' : 'nurse'; if (r.at === '休息' && !r.gun) return 'idle'; return HP[clsOf(S.gid(r))] || 'idle'; };
+const AP = { 工坊: 'tool', 工地: 'ham', 林地: 'wood', 研究所: 'read', 训练场: 'teach', 菜地: 'farm', 伙房: 'cook' };
+export const poseOf = r => { if (r.core) return r.core; if (r.hurt) return 'nap'; if (AP[r.at]) return AP[r.at]; if (r.at === '医务室') return r.lv > 4 ? 'doc' : 'nurse'; return 'idle'; };        // 手里有枪的不走这儿，见 still
 export const picOf = g => 'g_' + (g && g !== 'c96' ? g : 'c96'), slotOf = (i, g) => sideJob(R(i)) && !heavy(g) ? 1 : 0;
-// 换色结果也是新地址。只保留最近的头像和立绘，旧颜色仍由原缓存管理。
-const portraits = new Set();
-function portrait(r, head) {
-  const t = poseOf(r), k = (head ? 'head:' : 'body:') + t + r.coat;
-  if (!head && (t === 'dd' || t === 'ny')) return warm('k_' + t);
-  const u = head ? headOf(t, r.coat) : skin(t, r.coat);
-  portraits.delete(k);
-  portraits.add(k);
-  if (portraits.size > (desktop ? 48 : 16)) {
-    const oldest = portraits.keys().next().value;
-    portraits.delete(oldest);
-    sources.delete(oldest);
+const portrait = r => { const t = poseOf(r); return t === 'dd' || t === 'ny' ? warm('k_' + t) : skin(t, r.coat); };
+// 手里拿着轻武器的（干活、养伤、空手歇着的不算）：直接拍骨骼那只，枪、头盔、毛色跟墙上的一模一样，不另存图
+const held = r => { if (!r || r.hurt || !r.me && (AP[r.at] || r.at === '医务室' || r.at === '休息' && !r.gun)) return ''; const g = S.gid(r); return heavy(g) ? '' : g; };
+const STILL = new Map(), UNIT = 2.6;        // 一画笔单位在界面上是 2.6
+function still(r) {
+  const gun = held(r); if (!gun || !G.still) return null;
+  const who = r.me ? 'y' : r.core || 'x', coat = r.core ? 0 : Math.max(0, r.coat || 0), key = `still:${who}${coat}:${gun}`;
+  let q = STILL.get(key);
+  if (!q) {
+    const d = clamp(UNIT * 1.1 * K * (devicePixelRatio || 1), 2, 3.4), p = G.still({ who, coat, gun }, d); if (!p) return null;
+    const { w, h, px } = p; let top = -1, sx = 0, sn = 0;        // 顺便找最高那点（耳朵、帽子），头像从那儿往下裁
+    for (let y = 0; y < h; y++) for (let x = 0, i = (h - 1 - y) * w * 4; x < w; x++, i += 4) {
+      const A = px[i + 3]; if (!A) continue;
+      if (A < 255) { const m = 255 / A; px[i] = Math.min(255, px[i] * m); px[i + 1] = Math.min(255, px[i + 1] * m); px[i + 2] = Math.min(255, px[i + 2] * m); }
+      if (A > 90) { if (top < 0) top = y; if (y < top + 13 * d) { sx += x; sn++; } }
+    }
+    const n = Math.round(62 * d), hx = Math.round(sx / sn - 24 * d), hy = Math.round(top - 4 * d), cut = new ImageData(n, n), c = el('canvas'), f = el('canvas'), g = f.getContext('2d');
+    for (let y = Math.max(0, -hy); y < n && hy + y < h; y++) { const x0 = Math.max(0, -hx), x1 = Math.min(n, w - hx), at = (h - 1 - hy - y) * w + hx; cut.data.set(px.subarray((at + x0) * 4, (at + x1) * 4), (y * n + x0) * 4); }
+    c.width = c.height = n; f.width = f.height = 104; c.getContext('2d').putImageData(cut, 0, 0); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, 104, 104);
+    q = { u: bitmap(w, h, px, 1), head: flat(f), w: w / d * UNIT, h: h / d * UNIT, ox: p.ox / d * UNIT, oy: p.oy / d * UNIT };
   }
-  return readUI(k, u, head || desktop);
+  keep(STILL, key, q, desktop ? 72 : 30); readUI(key, q.u, desktop); return q;
 }
-export const face = (i, c = '', attrs = '') => { const r = R(i); return `<span class="fc ${c}" ${attrs}><img src="${!r ? '' : r.me ? warm('hy') : portrait(r, true)}" decoding="sync" alt="" draggable="false"></span>`; };
+export const face = (i, c = '', attrs = '') => { const r = R(i); return `<span class="fc ${c}" ${attrs}><img src="${!r ? '' : r.me ? warm('hy') : still(r)?.head || headOf(poseOf(r), r.coat)}" decoding="sync" alt="" draggable="false"></span>`; };
 // 整只：k 多大，脚踩在 (x, y)；bottom 从下往上量
-export const bodyOf = (i, k, x, y, c = '', bottom) => { const r = R(i); let q, u, z = k; if (r.me) { const g = clsOf(S.gid(r)); q = 'y_' + (SZ['y_' + g] ? g : g === 'snip' ? 'rifle' : 'hmg'); u = warm(q); } else { const t = poseOf(r); q = 'k_' + t; u = portrait(r, false); z = k / .8; } const [w, h, ox, oy] = SZ[q]; return `<img class="${c}" src="${u}" alt="" draggable="false" decoding="sync" style="width:${w * z}px;left:${x - ox * z}px;${bottom ? `bottom:${y - (h - oy) * z}px` : `top:${y - oy * z}px`}">`; }, tallOf = r => { const q = r.me ? SZ.y_hmg : SZ['k_' + poseOf(r)]; return q[3] / (r.me ? 1 : .8); };
-// 旁边单画一件家伙的：拿重武器的、点点和奶油
-export const byGun = r => heavy(S.gid(r)) || r.core && r.gun;
+export const bodyOf = (i, k, x, y, c = '', bottom) => { const r = R(i), p = still(r); let u, z = k, q; if (p) { u = p.u; q = [p.w, p.h, p.ox, p.oy]; } else { q = SZ['k_' + poseOf(r)]; u = portrait(r); z = k / .8; } const [w, h, ox, oy] = q; return `<img class="${c}" src="${u}" alt="" draggable="false" decoding="sync" style="width:${w * z}px;left:${x - ox * z}px;${bottom ? `bottom:${y - (h - oy) * z}px` : `top:${y - oy * z}px`}">`; }, tallOf = r => still(r)?.h ?? SZ['k_' + poseOf(r)][3] / .8;
+// 旁边单画一件家伙的：拿重武器的，还有在干活、枪没在手上的点点和奶油
+export const byGun = r => heavy(S.gid(r)) || r.core && r.gun && !held(r);
 // 体力只管挨打和守夜，后勤用不上，不在墙上就不列（生命值上限都是 100，不随体力涨）
 export const attOf = r => { const [a, b, c] = S.att(r), w = WAR.has(r.job) || !r.job, L = w ? [['精准', a, 4, '命中率、爆头率'], ['换弹', b, 4, '换弹、换目标的速度']] : [[({ 侦察: '眼力', 工匠: '手艺', 研究: '学识', 医疗: '医术', 烹饪: '厨艺', 种植: '农艺', 伐木: '力气' })[r.job] || '手艺', a, 4, r.job === '工匠' ? '出高品质武器的概率' : '工作效果'], ['速度', b, 4, '工作速度']]; if (w || S.onWall(r)) L.push(['体力', c, 3, S.tiredOn && !r.me ? '受到的伤害减少、守夜精力消耗减少' : '受到的伤害减少']); return L; };
 // 状态：会用掉、会回满的，用百分比的条；跟上面的属性（只有数字，升级才涨）分开放
@@ -429,17 +451,19 @@ export const pickRat = (title, key, cb, no = [], fn, me, off) => {
   const L = [...(me && WAR.has(key) ? [S.me] : []), ...S.rats].filter(r => can1(r) && !no.includes(r.id))
     .sort((a, b) => S.lvOf(b, key) - S.lvOf(a, key) || (b.at === '休息') - (a.at === '休息') || wr(a) - wr(b));
   if (!L.length && !off) return toast('没有空闲的鼠鼠');
-  const nk = Math.max(6, L.filter(r => lvOf(r.id, key)).length);
-  const entry = (r, k) => {
+  // 歇着的排在最前面单独一组，在岗的随后（12-30 她要的：“休息的鼠单独列出来”）
+  const free = L.filter(r => r.at === '休息' && !r.me), busy = L.filter(r => !free.includes(r));
+  const nk = Math.max(6, busy.filter(r => lvOf(r.id, key)).length);
+  const entry = (r, k, own) => {
     const i = r.id, lv = lvOf(i, key), value = fn ? fn(i) : '', change = effectClass(value);
-    const more = k === nk ? `</div><button class="lnk rest">其他鼠鼠　${L.length - nk}</button><div class="g more">` : '';
+    const more = own && k === nk ? `</div><button class="lnk rest">其他鼠鼠　${busy.length - nk}</button><div class="g more">` : '';
     return more + `<button data-i="${i}" data-t="rat:${i}">${face(i)}<b>${r.n}</b>
       <small>${lv ? `${key} <span class="n">${lv}</span> 级` : '未训练'}</small>
       ${fn ? `<u class="n ${change}">${value}</u>` : ''}<em>${where(r)}</em>
-      ${!k && lv && !change ? '<q>推荐</q>' : ''}</button>`;
+      ${r === L[0] && lv && !change ? '<q>推荐</q>' : ''}</button>`;
   };
   pkr.className = 'pkr rts';
-  pkr.innerHTML = `<header><b>${title}</b><small>${key}</small>${off ? '<button class="lnk off-job">撤岗休息</button>' : ''}</header><div class="g">${L.map(entry).join('')}</div>`;
+  pkr.innerHTML = `<header><b>${title}</b><small>${key}</small>${off ? '<button class="lnk off-job">撤岗休息</button>' : ''}</header>${free.length ? `<h6>休息<span class="n">${free.length}</span></h6><div class="g">${free.map(r => entry(r)).join('')}</div>${busy.length ? `<h6>在岗<span class="n">${busy.length}</span></h6>` : ''}` : ''}<div class="g">${busy.map((r, k) => entry(r, k, 1)).join('')}</div>`;
   pk(1);
   pkr.onclick = e => {
     const b = e.target.closest('button');

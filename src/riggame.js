@@ -333,6 +333,23 @@ export class GameRigs {
     }
     return q;
   }
+  // 界面上的立绘：放下枪站着。每画笔单位拍成 k 像素，框照这一只的大小裁，ox、oy 是脚在框里的位置（从左上量）
+  still(R,{who,coat,gun},k) {
+    if (!available(this.data,gun)) return null;
+    const {dt,cam}=this, o={act:'walk',mode:'relax',gun,empty:false,who,id:2,dir:1,seed:2};
+    if (portable(this.data.guns[gun])) o.family=this.data.guns[gun].group;
+    this.dt=0; this.cam={left:-1e5,bottom:-1e5,vw:2e5,vh:2e5};
+    const q=this.sample({wk:.25},o,0,0,k/RK,null,null);        // 走到四分之一步，两只脚都踩着地
+    this.dt=dt; this.cam=cam;
+    if (!q) return null;
+    let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+    for (const m of q.P.meshes) for (let i=0;i<m.data.length;i+=7) {
+      x0=Math.min(x0,m.data[i]); x1=Math.max(x1,m.data[i]); y0=Math.min(y0,m.data[i+1]); y1=Math.max(y1,m.data[i+1]);
+    }
+    const ox=Math.ceil(-x0*k)+2, oy=Math.ceil(-y0*k)+2, w=ox+Math.ceil(x1*k)+2, h=oy+Math.ceil(y1*k)+2;
+    q.coat=coat; q.light=1.16;
+    return {w,h,ox,oy,px:R.snap(w,h,[w/2-ox,oy-h/2,2/w,2/h],b=>this.draw(b,q))};
+  }
   sample(actor,o,x,y,scale,s,sim,far=false) {
     if (!visible(this.cam,x,y+(o.up||0),scale)) return null;
     let q=this.actors.get(actor);

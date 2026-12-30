@@ -81,6 +81,7 @@ async function boot() {
   rigs=game.rigs=await loadActors(R,touch ? .5 : 1,part,
     fresh=>!fresh?rigData():PK?json('art/rig.json'):resource('art/rig.json','json',true),
     async fresh=>!fresh?rigImage():img('art/rig.webp',true,PK?null:await resource('art/rig.webp','blob',true)),release);
+  game.still=(...a)=>rigs.still(R,...a);        // 界面上的立绘
   mark('骨骼');
   gearArt={t:upload(await equipment()),f:{}}; cutS(gearJ,gearArt.t); await LD.step(.72);
   let farmCount=0; { const [fi, fj] = await Promise.all([img('art/farm.webp'), json('art/farm.json')]); farm = { t: upload(fi), f: {} }; R.mask(farm.t, upload(await img('art/farm_m.webp'))); for (const n of ['med', 'life', 'site']) { LD.set(.74 + .02 * ++farmCount); const [mi, me, mj] = await Promise.all([img(`art/${n}.webp`), img(`art/${n}_e.webp`), json(`art/${n}.json`)]), D = farm[n] = { a: solidOf(mi), t: upload(mi), e: upload(me), f: {} }; R.mask(D.t, upload(await img(`art/${n}_m.webp`))); for (const k in mj.f) { const [x, y, w, h, ox, oy] = mj.f[k], q = [x / mj.w, y / mj.h, (x + w) / mj.w, (y + h) / mj.h]; q.o = [ox / mj.q, oy / mj.q, w / mj.q, h / mj.q]; q.t = D.t; D.f[k] = q; } } for (const k in fj.f) { const [x, y, w, h, ox, oy] = fj.f[k], q = [x / fj.w, y / fj.h, (x + w) / fj.w, (y + h) / fj.h], u = RK / fj.q; q.o = [ox * u, oy * u, w * u, h * u]; farm.f[k] = q; } } FX = makeShots({ part, flash, cam, sim, snd, chutes, decal: (x, z, w, life) => decal(X.scorch[(Math.random() * 3) | 0], x, z, w, .9, life) }); mark('鼠'); await LD.step(.8, '准备营地');

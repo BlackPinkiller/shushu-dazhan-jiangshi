@@ -140,7 +140,7 @@ export function makeGL(canvas) {
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR){gl.deleteTexture(t);throw Error('骨骼贴图上传失败');}
-    R.rig = gameRigDraw(gl, prog, ops, atlas, t);
+    R.rig = gameRigDraw(gl, prog, ops, atlas, t); R.sit = () => gameRigDraw(gl, prog, shot, atlas, t, 1);
   };
   R.spr = (r, x, y, w, h, rot = 0, cr = 1, cg = 1, cb = 1, a = 1, fog = 0, flip = false, skew = 0, dir = 0) => { if (n >= CAP) return; const o = n++ * STR; data[o] = x; data[o + 1] = y; data[o + 2] = w; data[o + 3] = h; data[o + 4] = flip ? r[2] : r[0]; data[o + 5] = r[1]; data[o + 6] = flip ? r[0] : r[2]; data[o + 7] = r[3]; data[o + 8] = cr; data[o + 9] = cg; data[o + 10] = cb; data[o + 11] = a; data[o + 12] = rot; data[o + 13] = fog; data[o + 14] = skew; data[o + 15] = dir; };
   // 一串拼好的片子（horde.js 的 parts 算的）：整串挪到 x、y，转 ro（c、s 是它的余弦正弦），放大 k 倍，乘上颜色
@@ -159,6 +159,12 @@ export function makeGL(canvas) {
     for (const [a, b, dx, dy] of [[F.sh, F.sh2, .6, 0], [F.sh2, F.sh, 0, .6]]) { gl.bindFramebuffer(gl.FRAMEBUFFER, b.f); gl.bindTexture(gl.TEXTURE_2D, a.t); gl.uniform2f(B.u.d, dx / b.w, dy / b.h); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
     aim('sc', false); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.bindVertexArray(qv);        // 只压暗已经画上的东西，天上不落影子
     gl.useProgram(H.p); gl.bindTexture(gl.TEXTURE_2D, F.sh.t); gl.uniform1i(H.u.t, 0); gl.uniform4f(H.u.cam, ...cam); gl.uniform4fv(H.u['lt[0]'], lt); gl.uniform3f(H.u.k, ...k); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }); };
+  // 单独拍一只骨骼鼠：不进场景，直接给一张预乘透明度的像素（从下往上）。自己有一套批次，画面画到一半也能拍
+  let sit = null; const shot = []; R.snap = (w, h, cam, fill) => {
+    sit ||= R.sit(); sit.frame(cam, [0, 0, 0], 0, 0); fill(sit); sit.flush(); sit.upload();
+    const f = fbo(w, h), px = new Uint8Array(w * h * 4); aim(f, true); for (const q of shot) q(); shot.length = 0; gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(f.f); gl.deleteTexture(f.t); return px;
+  };
   R.finish = (o) => { ops.push(() => end(o)); run(); }; const end = o => {
     gl.disable(gl.BLEND); gl.bindVertexArray(qv); gl.useProgram(B.p); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(B.u.t, 0);
     const pass = (src, dst, dx, dy) => { gl.bindFramebuffer(gl.FRAMEBUFFER, dst.f); gl.viewport(0, 0, dst.w, dst.h); gl.bindTexture(gl.TEXTURE_2D, src.t); gl.uniform2f(B.u.d, dx / dst.w, dy / dst.h); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };

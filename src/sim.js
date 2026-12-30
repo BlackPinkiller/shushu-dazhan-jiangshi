@@ -217,6 +217,8 @@ export class Sim {
   // 人多的时候隔几只抽一只数，够准，也不会每三分之一秒卡一下。
   // 灯是有分量的，拿弹簧带着转，不会一跳一跳（原来每帧随机抽 26 只算平均，人少的时候乱晃，她说“有时候会鬼畜”）
   get midL() { return 60 + this.spawnX * .5; }
+  // 镜头不往右挪的时候，画面右边那条线往里一点。路长是一屏的一倍半
+  get homeR() { return this.spawnX / 1.5 - 60; }
   lightStep(dt) {
     for (const L of this.lights) { if (L.hot > 0) this.glareStep(dt, L);
       if (!(L.hot > 0) && (L.tt -= dt) <= 0) { L.tt = .33; this.pickL(L); }
@@ -341,7 +343,9 @@ export class Sim {
       else if (!dead && top === CLB) { if (fl[i] > 0 || x[i] > 60) tp[i] = 0; else { this.climbStep(i, dt); vx[i] = (px[i] - x[i]) / dt; vy[i] = (py[i] - y[i]) / dt; km[i] = 1; cell[i] = lane[i] * NC + (NY - 1) * NX + 1 + (id[i] % 180); continue; } }
       else if (!dead && fl[i] <= 0 && tum[i] <= 0) { const m9 = mads[i] > 0 ? 1.7 : 1; slow[i] = sl; const tv = top ? this.topGo(i, dt) : ty > 3 ? this.eliteV(i) : LU ? this.lureV(i, m9) : -sp[i] * sl * m9 * (far ? far(x[i]) : 1), want = (tv * (WXS && !top ? this.wxV(i) : 1) - vX) * 9, lim = GRAV * (con[i] ? .86 : .5) * drv[i] * (Math.abs(lane[i] - this.surgeL) < 2 ? 1 + .45 * this.surge : 1) * (ty === 2 ? 1.15 : 1) * mad * m9 * (sl < 1 ? .5 : 1) * (FAR < 0 && x[i] > FX ? 1 - FAR * Math.min(1, (x[i] - FX) / 160) : 1) * K0; A = want < -lim ? -lim : want > lim * .6 ? lim * .6 : want; }
       else if ((dead || fl[i] <= 0) && y[i] < r[i] + 3) A = -vX * (dead ? 24 : 12);
+      if (ty === 6 && !this.isKin(i)) this.es[i] = 0;        // 从墙上掉下来就不算在爬了，不然地面挡不住，一直往地底下掉
       slow[i] = 1; if (ty === 6 && this.isKin(i)) { this.kinStep(i, dt); vx[i] = (px[i] - x[i]) / dt; vy[i] = (py[i] - y[i]) / dt; km[i] |= 1; cell[i] = lane[i] * NC + (NY - 1) * NX + 1 + (id[i] % 180); continue; }
+      if (!dead && ty > 3 && ty < 9 && vX > 0) vX = Math.min(vX, Math.max(0, this.homeR - x[i]) * 3);        // 高级丧尸命硬，一炮掀不死，也掀不出画面：越靠边飞得越近，照样腾空打滚
       vX += A * dt; vY -= G2; const mv = fl[i] > 0 ? 1100 : 330, s2 = vX * vX + vY * vY; if (s2 > mv * mv) { const q = mv / Math.sqrt(s2); vX *= q; vY *= q; }
       vx[i] = vX; vy[i] = vY; px[i] = x[i] + vX * dt; py[i] = y[i] + vY * dt;
     }
