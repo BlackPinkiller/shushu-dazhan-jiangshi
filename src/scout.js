@@ -362,6 +362,7 @@ export const Scout = {
       for(const [weight,id] of F)if((r-=weight)<=0)return this.claimFind(id);
     }
     if(eligible)return this.claimFind(next);
+    const light=this.rarePick(); if(light)return light;        // 只剩重复的可拿，先看有没有稀有的轻武器
     const known=[...HV,...TID].filter(id=>this.know(id)&&this.findLead(id)<=FREE_LEAD).sort((a,b)=>atOf(b)-atOf(a));
     return known[Math.floor(rand()*Math.min(4,known.length))] || 'stokes';
   },
@@ -374,8 +375,8 @@ export const Scout = {
     if(n>0)got[k]=(got[k]||0)+n;
   },
   ltPick() { const c = this.hourN * 1.12 + .6, A = Object.values(GG).filter(g => !heavy(g.id) && g.id !== 'c96' && !g.bp), N = A.filter(g => atOf(g.id) <= c).sort((a, b) => atOf(b.id) - atOf(a.id)).slice(0, 4), L = [...N.map(g => [1, g]), ...A.filter(g => atOf(g.id) > c).map(g => [.5 * Math.exp((c - atOf(g.id)) / (.4 + .1 * this.hourN)), g])]; let r = rand() * L.reduce((a, q) => a + q[0], 0); for (const q of L) if ((r -= q[0]) <= 0) return q[1].id; return 'gew98'; },
-  // 稀有的轻武器（RARE 里不用架的那八把）：不占重武器的份，多翻出来的那件落了空，或者翻到一把普通轻武器的时候才轮到。没到钟点几率低（早太多的碰不上，免得跳级），到了正常，拖得越久越高，拿齐图纸为止
-  rarePick() { const L = RARE.filter(id => !heavy(id) && !this.know(id)).map(id => [clamp(.14 * Math.exp((this.hourN - atOf(id)) / 7) - .012, 0, .3), id]), W = L.reduce((a, q) => a + q[0], 0), u = rand(); if (u > Math.min(W, .5)) return ''; let r = u / Math.min(W, .5) * W; for (const q of L) if ((r -= q[0]) <= 0) return q[1]; return ''; },
+  // 稀有的轻武器（RARE 里不用架的那八把）：不占重武器的份，多翻出来的那件落了空、重武器只剩重复的，或者翻到一把普通轻武器的时候才轮到。没到钟点几率低（早太多的碰不上，免得跳级），到了正常，拖得越久越高，拿齐图纸为止
+  rarePick() { const L = RARE.filter(id => !heavy(id) && !this.know(id)).map(id => [clamp(.2 * Math.exp((this.hourN - atOf(id)) / 7) - .02, 0, .5), id]), W = L.reduce((a, q) => a + q[0], 0), u = rand(); if (u > Math.min(W, .7)) return ''; let r = u / Math.min(W, .7) * W; for (const q of L) if ((r -= q[0]) <= 0) return q[1]; return ''; },
   // 回来了：材料进库、武器进库、谁伤了、谁走散了、带没带人回来
   home(S) {
     if (S.st !== 'out' || !S.G) return;
