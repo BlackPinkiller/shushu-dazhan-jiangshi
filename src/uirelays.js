@@ -121,6 +121,8 @@ export function mapSignals(P,xy,reset,route,along){
   mp.append(marks,trails);P.e.append(note);
   let key='',current='',pinned='',reveal;
   const close=()=>{key='';note.classList.remove('on');reveal?.cancel();reveal=null};
+  // 镜头推到列车炮那一段，点一下就结束，不然点开的卡片会跟地图错开
+  P.e.addEventListener('pointerdown',()=>{reveal?.cancel();reveal=null},true);
   const loc=k=>{
     const p=POSTS[k],[x,y]=xy(p.pl);
     if(k==='railgun')return [[908,722],[677,737],[1396,718],[921,716]][S.railPosition()];

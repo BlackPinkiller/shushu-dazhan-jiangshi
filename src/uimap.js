@@ -295,10 +295,12 @@ export const initMap = () => {
   };
   const leave = () => { const o = { i: si, ids: [...ids], pl, stay: pack.stay, spirit: pack.spirit, cart: pack.cart, kit: Object.fromEntries(Object.entries(pack.kit).filter(q => q[1] > 0)) }, w = S.leave(o); if (w) return toast(w); snd.gate?.(); toast(`小队出发，目的地：${S.nameP(pl)}`); tray.classList.remove('on'); pack = null; pl = ''; $('.mp', P.e).style.transform = ''; tabs(); refresh(); watch(); };
   const kind = { escape:'突围', contact:'遭遇', screen:'接应', trace:'发现', relief:'掩护', radio:'联络', path:'应变', recall: '召回', arrive: '抵达', sneak: '潜行', road: '遭遇', search: '搜寻', push: '强攻', raid: '夜袭', rest: '休整', hungry: '断粮', turn: '折返', leave: '返程', rout: '撤退', store: '入库', home: '回营', find: '发现' };
-  let shown = 0, jk = '';
+  let shown = 0, jk = '', read = [];
   const jour = (ln, k, h, slow) => {
     const box = $('.tx', jr);
-    if (jk !== k) { jk = k; box.replaceChildren(); shown = 0; }
+    // 同一趟接着往下写。只有前面的内容变了才重排，正在往回看的留在原处
+    const stay = jk === k && box.scrollHeight - box.clientHeight - box.scrollTop >= 24 ? box.scrollTop : -1;
+    if (jk !== k || read.some((t, i) => ln[i]?.[0] !== t)) { jk = k; box.replaceChildren(); shown = 0; }
     $('h3', jr).innerHTML = h;
     clearTimeout(P.tm); jr.classList.add('on');
     const put = () => {
@@ -320,6 +322,7 @@ export const initMap = () => {
     const append = end => {
       const follow = box.scrollHeight - box.clientHeight - box.scrollTop < 24;
       while (shown < end) put();
+      read = ln.slice(0, shown).map(q => q[0]);
       if (!follow) return;
       box.style.paddingBottom = '';
       const top = box.scrollHeight - box.clientHeight;
@@ -329,7 +332,7 @@ export const initMap = () => {
       }
       box.scrollTop = box.scrollHeight;
     };
-    if (!slow || shown) { append(ln.length); return Promise.resolve(); }
+    if (!slow || shown) { append(ln.length); if (stay >= 0) box.scrollTop = stay; return Promise.resolve(); }
     return new Promise(ok => {
       const nx = () => {
         if (jk !== k || !jr.classList.contains('on') || shown >= ln.length) return ok();
@@ -349,7 +352,7 @@ export const initMap = () => {
   const watch = () => { const q = q_(); if (q.st !== 'out') return; note.classList.remove('on'); tray.classList.remove('on'); endb.classList.remove('on'); pack = null; const { now: n, returning, left } = S.sqRoute(q), ln = journalLines(S.sqLog(q), q.G.team.map(m => m.n), q.pl, q.c0 + si * 977 + 3); if (!ln.length) ln.push(['小队正在路上。', '']);
     recall.hidden = returning;
     const info = returning ? `返程中，还需 ${left} 夜` : `已出发 ${n || '不到 1'} 夜`;
-    jour(ln, `o${si}:${q.c0}:${n}:${returning}`, `${nq(q)}<small>${info}</small>`); $('.skip', jr).textContent = '收起'; $('.skip', jr).onclick = rst; rings(); toks(); };
+    jour(ln, `o${si}:${q.c0}`, `${nq(q)}<small>${info}</small>`); $('.skip', jr).textContent = '收起'; $('.skip', jr).onclick = rst; rings(); toks(); };
   const END = { recall: '已召回', lost: '队员失踪', break: '撤退', early: '提前返回', ok: '探索完成' };
   const report = () => { const G = q_().res; if (!G) return; recall.hidden = true; note.classList.remove('on'); tray.classList.remove('on'); const ln = journalLines(G.log, G.team.map(t => t[1]), G.pl, (G.c0 || 0) + si * 977 + 3); const returned = foodList(G.returned);
     for(const line of G.reports||[])ln.push([line,'gd','find']);

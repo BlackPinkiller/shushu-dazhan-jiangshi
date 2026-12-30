@@ -139,7 +139,7 @@ export const initCamp = () => {
       <button class="b2 all_" ${p.c ? '' : 'hidden'}>${p.c ? '全部种' + CROP[p.c].n : '全部种植'}</button></div>${hand_('菜地')}`);
     const x = $('.up_', bd); if (x) x.onclick = () => info('farm'); $$('.sd button', bd).forEach(b => b.onclick = () => { const c = b.dataset.c; if (b.classList.contains('lk')) return shakeE(b); S.setPlantAuto(false); if (S.plant(i, c)) { snd.buy?.(); G.yard.dust(...at(...q), 6, 30, .6); } crops(i); hintOff(); }); plantMode(bd, () => crops(i)); $('.all_', bd).onclick = () => { if (!p.c) return toast('选择作物'); S.setPlantAuto(false); let m = 0; for (let j = 0; j < 14; j++) if (S.plant(j, p.c)) { m++; G.yard.dust(...at(...PLOTS[j]), 3, 30, .6); } crops(i); toast(m ? `${m} 块地已改种${CROP[p.c].n}` : '已全部种植'); }; hands(bd, '菜地', () => crops(i)); };
   const next = () => S.phase === 'night' ? '明晚' : '今晚';
-  const qty = n => n < .05 && n > 0 ? '<0.1' : String(+n.toFixed(1));
+  const qty = n => n < .05 && n > 0 ? '<0.1' : n >= 100 ? num(Math.round(n)) : String(+n.toFixed(1));
   const cooked = (plan = S.cookPlan()) => {
     if (!S.cookN) return '<span class="no">缺少烹饪人员</span>';
     if (!S.auto.cook && !S.dishW) return '请点选菜品';
