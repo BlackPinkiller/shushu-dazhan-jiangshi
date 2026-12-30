@@ -20,7 +20,7 @@ for (const [k, db] of [['built', -11.5], ['goal', -18], ['join', -18]]) add('don
 const short = new Set(Object.keys(clips));
 for (const moon of [false, true]) add('dusk', -14, 1, 24000, moon);
 add('dawn', -18, 2, 24000); add('lost', -15, 1, 24000); add('done', -14, 1, 24000, 'win');
-add('bird', -32, 5); add('gate', -14, 2); add('whistle', -30, 2);
+add('bird', -39, 5); add('gate', -14, 2); add('whistle', -30, 2);
 for (const [k, db] of [['horde', -13], ['muster', -14.5], ['empty', -15.5], ['ring', -14.5], ['boss', -12.5]]) add('bell', db, 1, 24000, k);
 add('horn', -18, 2); add('heart', -15, 3, 16000); add('radio', -21.5, 1, 16000);
 add('engine', -20, 1, 16000); add('water', -21);
@@ -94,7 +94,7 @@ export const snd = {
   // 试听只把选中的一个样本送到独立出口。总音量滑杆本身不再乘一次战斗音量
   taste(k) {
     if (!ac || asleep()) return;
-    if (k === 'env') play('bird', [], { preview: k });
+    if (k === 'env') play('bird', [], { preview: k, gain: 2.2 });
     else if (k === 'ui') play('buy', [], { preview: k });
     else ready('b0.17', 'taste', true, undefined, () => {
       if (asleep()) return;
@@ -147,7 +147,7 @@ export const snd = {
   whoosh() { if (ok(.2, 'wh')) play('whoosh'); },
   done(kind) { play('done', kind ? [kind] : []); },
   toss(m, x) { if (!ac) return; if (!m) nb(ac.currentTime, .16, 900, .05, 'bandpass', .06); else if (ok(.05, 'to')) put(bake('lob', 4, r => F.tube(r, rr(180, 230), .8)), .1, { x, wet: 1, rate: rr(.95, 1.06) }); },
-  caw(n = 1) { if (!ok(.35, 'cw')) return; let a = 0; for (let i = 0; i < n + (R() * 2 | 0); i++) { put(bake('cw', 5, r => F.caw(r), 24000), rr(.02, .034), { at: a, wet: 2, rate: rr(.92, 1.08) }); a += rr(.24, .4); } },
+  caw(n = 1) { if (!ok(.35, 'cw')) return; let a = 0; for (let i = 0; i < n + (R() * 2 | 0); i++) { put(bake('cw', 5, r => F.caw(r), 24000), rr(.008, .015), { at: a, wet: 3, rate: rr(.92, 1.08) }); a += rr(.24, .4); } },
   // 几门炮常常同一瞬间打第一发：错开一点、后面的轻一点，不然叠成很大的一声
   launch(k = 1, x) { if (!ac) return; const t = ac.currentTime; salvo = t - salvoT < .3 ? salvo + 1 : 0; salvoT = t; if (salvo < 5) put(bake('tb' + k, 4, r => F.tube(r, 118 / k)), .135 * .8 ** salvo, { x, at: salvo * rr(.05, .1), wet: 1, rate: rr(.9, 1.1) }); },
   // 大炮打过来：远处先闷闷一响，再是空气被撕开的一阵；航弹带哨音；喀秋莎一发接一发地尖叫着冲出去
@@ -199,7 +199,7 @@ gunfar(K) { if (ac && !K.rocket && !K.drop && ok(.05, 'gf')) put(bake('b8', 2, r
   drop() { play('drop'); },
   dusk(moon) { play('dusk', [!!moon]); },
   dawn() { play('dawn'); },
-  bird() { if (ac) play('bird', [], { gain: rr(.93, 1.14) }); },
+  bird() { if (ac) play('bird', [], { gain: rr(.55, 1.1), wet: 3 }); },        // 远处的：轻，多带点旷野的回音，白天安静，一响就突兀（12-30 她：“小点声吧”）
   lost() { play('lost'); },
 };
 // 这几样不算战斗。把记时回调也随线路传下去，没放出声（包括连点被挡住）不算
