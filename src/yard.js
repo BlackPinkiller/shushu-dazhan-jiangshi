@@ -92,6 +92,8 @@ export class Yard {
   dust(x, y, n, w = 60, big = 1) { if (this.part) for (let i = 0; i < n; i++) this.part({ k: 'sm', x: x + rr(-w, w), y: y + rr(-5, 8), vx: rr(-16, 16), vy: rr(6, 24), life: rr(.6, 1.3), s: rr(6, 14) * big, gr: 14 * big, a: .34, f: (R() * 4) | 0, dirt: 1 }); }
   // 灶上、篝火冒的烟
   smoke(dt, part, vis) { this.part = part; const S = this.sim; if (!vis || (this.sm -= dt) > 0) return; this.sm = .22; const l = this.stoveLv, [x, y] = at(...STOVEAT); if (l >= 0 && (S.phase !== 'night' || l > 2)) { const [a, b] = SMOKE[l]; part({ k: 'sm', x: x + a, y: y + b * RK * 1.6, vx: rr(-6, 2), vy: rr(14, 26), life: rr(1.8, 3.2), s: rr(5, 9), gr: 9, a: .26, f: (R() * 4) | 0 }); } for (const h of this.hearths) if (R() < .5) part({ k: 'sm', x: h[0] + rr(-3, 3), y: h[1] + 20, vx: rr(-6, 3), vy: rr(14, 24), life: rr(1.6, 2.8), s: rr(3, 6), gr: 8, a: .2, f: (R() * 4) | 0 }); const p = S.bLv('smoke') && this.pos('smoke'); if (p && R() < .7) part({ k: 'sm', x: p[0] + 14, y: p[1] + 92, vx: rr(-6, 3), vy: rr(10, 20), life: rr(2, 3.4), s: rr(5, 8), gr: 9, a: .26, f: (R() * 4) | 0 }); }
+  // 刚拎着放下的是谁、落在哪儿：只认这一次调岗
+  landedNow() { const q = this.landed; return q && Math.abs(this.sim.t - q.t) < 2 ? q : null; }
   // 灶台有几级：人越多灶越大。没有伙房的时候是个小土灶
   get stoveLv() { const S = this.sim; return !S.bLv('beds') ? -1 : S.seated('伙房').length ? clamp(S.bMax('beds') - 1, 1, 3) : 0; }
   // 底图是整片草地；开到哪块就把哪块田画上去：木框落在草上的影子 → 田 → 田里的光影。推车跟着头一块，稻草人站在第八、第十块之间
@@ -120,7 +122,7 @@ export class Yard {
     for (const b in S.at_) { const [x, y] = this.pos(b), u = S.upOf(b), lv = S.bLv(b), D = BLD[b], z = ZK(b), hot = o.hot === b ? 1.2 : 1; if (!u && !lv) continue; const n = D.im[(u ? u.lv : lv) - 1].slice(2); { const f = this.pic(farm, n, z); if (f) cov.push([f, x, y]); }
       if (!u || u.mod) { const f = this.pic(farm, n, z); if (!f) continue; const e = [y, () => { spr(f, x, y, hot); lit.push([f, x, y]); const q = baseOf(b); if (q === 'depot' || q === 'saw') this.extra(farm, q, lv, x, y, spr); }]; if (D.flat) e[0] = 1e4 + y; else e[0] += 10; L.push(e); if (D.roof) for (const [m, dy] of ROOF) L.push([y + dy, () => { const f = this.pic(farm, m, z); spr(f, x, y, hot); lit.push([f, x, y]); }]); continue; }
       L.push([y + 10, () => this.raise(farm, u, D, n, lv, x, y, z, spr, to, S2, who, hot, people)]); }
-    for (const q of people) if (!q.on) L.push([q.y, () => who(q)]);
+    for (const q of people) if (!q.on) L.push([q.y, () => who(q)]); o.marks?.(L);
     if (S.phase !== 'night') for (const h of this.hens) { const [x, y] = at(h.u, h.v), n = h.st === 1 ? (h.k * 7 & 1) : h.st === 2 ? ((h.k * 3) % 1 < .5 ? 3 : 2) : 2; L.push([y, () => put(`hen${h.c}${n}`, x, y, 1, h.dir < 0)]); }
     L.sort((a, b) => b[0] - a[0]); for (const l of L) l[1]();
     // 路灯亮不亮：刚立起来的闪两下才亮；让前头的房子挡住灯泡的不画光晕，地上的光也收着点

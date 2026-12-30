@@ -4,7 +4,7 @@ import { DEVICES, spreadLane } from './defense.js';
 import { siteName, $, $$, el, S, G, K, VW, VH, AS, im, R, NM, face, page, PG, go, cur, menu, menuOn, pop, toast, hintOff, hintAt, hudTick, rc, pt, scr, clamp, num, tim, row, pmTx, wxPic, DOCK, dockOn, costs, lackOf, lackTx, PIC, have, ME, picOf, heavyAt, pickSide, swap, crewBox, put, bdAt, bdOff, TIPS, shakeE, bodyOf, moraleOverview, st, back, wallOf, homeOf, can1, GN, SW } from './uikit.js';
 import { Talk } from './uitalk.js'; import { dragRat } from './jobdrag.js';
 import { XPH } from './rats.js'; import { SLV } from './jobs.js';
-import { WK } from './base.js'; import { BLD } from './site.js'; import { GUN } from './arms.js'; import { SKILLS, SKW } from './support.js'; import { BELL } from './bell.js'; import { gateOf } from './bossact.js'; import { GRACE } from './hold.js'; import { nameOf, heavy, heatOf } from './goods.js'; import { WX, SEASON } from './weather.js'; import { FOES, TYK } from './foe.js'; import { KDK } from './foe2.js'; import { FIELD, areaRound } from './fire.js'; import { SHX, SHY, fmt } from './base.js'; import { snd } from './audio.js'; import { Road } from './road.js'; import { amSvg, amShort } from './uiam.js'; import { bossAt } from './boss.js';
+import { WK } from './base.js'; import { BLD } from './site.js'; import { GUN } from './arms.js'; import { SKILLS, SKW } from './support.js'; import { BELL } from './bell.js'; import { gateOf } from './bossact.js'; import { GRACE } from './hold.js'; import { nameOf, heavy, heatOf } from './goods.js'; import { WX, SEASON } from './weather.js'; import { FOES, TYK } from './foe.js'; import { KDK } from './foe2.js'; import { FIELD, areaRound } from './fire.js'; import { SHX, SHY, fmt } from './base.js'; import { snd } from './audio.js'; import { cue, own } from './uisound.js'; import { Road } from './road.js'; import { amSvg, amShort } from './uiam.js'; import { bossAt } from './boss.js';
 export const FPIC = new Proxy({}, { get: (o, k) => /^pack/.test(k) ? 'pack' : k });
 const BK = ['butch', 'giant', 'iron', 'brood', 'king', 'tower', 'digm', 'hurl', 'wail', 'lord'];
 /* ---------- 天色表：太阳、月亮从左走到右，旁边是明天的天气 ---------- */
@@ -47,7 +47,7 @@ const wallc = () => {
   if (u) return crewBox(put, { title: '城墙', sub: `升级到 ${u.lv} 级`, u, done: bdOff });
   const cap = v => { const o = S.wall; S.wall = v; const r = ['前排', '机枪位', '后排', '防空位'].map(k => S.seatCap(k)); S.wall = o; return r; }, A = cap(l), B = n ? cap(l + 1) : A;
   const b = put(440, `<h3>城墙<small>${l ? l + ' 级' : '未升级'}</small></h3>${line('墙高', H(l) + ' 米', n ? H(l + 1) + ' 米' : undefined)}${['前排', '机枪位', '后排', '防空位'].map((k, i) => A[i] || B[i] ? line(k, A[i], n ? B[i] : undefined) : '').join('')}${n ? Object.keys(SKW).filter(k => SKW[k] === l + 1).map(k => row('解锁技能', SKILLS[k].name)).join('') : ''}${n ? `<footer><div class="cost">${costs(n.c)}</div><button class="btn" ${w ? 'disabled' : ''}>${w || '升级'}</button></footer>` : ''}`);
-  const q = $('.btn', b); if (q) q.onclick = () => crewBox(put, { title: '城墙', sub: `升级到 ${n.lv} 级`, co: n.c, sec: n.t, lv: n.lv, go: L => { const w = S.build('wall', 0, L); toast(w || '城墙开始升级'); bdOff(); } });
+  const q = $('.btn', b); if (q) q.onclick = () => crewBox(put, { title: '城墙', sub: `升级到 ${n.lv} 级`, co: n.c, sec: n.t, lv: n.lv, go: L => { const w = S.build('wall', 0, L); if (!w) snd.build(); toast(w || '城墙开始升级'); bdOff(); } });
 };
 /* ---------- 点墙上的一只：武器、弹药、温度、装填手 ---------- */
 const placeTower = () => {
@@ -55,11 +55,11 @@ const placeTower = () => {
   twr.style.left = clamp(Math.min(VW / 2 - 260, x - 80), 14, VW - twr.offsetWidth - 14) + 'px';
   twr.style.top = clamp(y - 60, 70, VH - twr.offsetHeight - 14) + 'px';
 };
-const popShut = () => { rat.classList.remove('on'); ratI = null; };
+const popShut = e => { if (rat.classList.contains('on') && !e?.target?.closest?.('button')) cue('shut'); rat.classList.remove('on'); ratI = null; };
 export const popr = i => {
   const r = R(i), s = r && S.slots.find(q => q.r === r && !q.du); if (!r || !s) return popShut(); const g = S.gid(r), H = heatOf(g), ld = (s.main?.G || s.G)?.ld || 0; ratI = i; hintOff();
   rat.innerHTML = `<header>${face(i)}<b>${r.n}</b><button class="lnk" data-go="1">详情</button></header><div class="gun" data-t="${r.gun ? 'it:' + r.gun : 'gun:' + g}" data-s="r">${im(picOf(g))}</div><div class="am">${S.ammoOf(g).map(a => `<button data-k="${a.k}" class="${a.k === (r.am || 0) ? 'on' : ''} ${a.ok ? '' : 'lk'}" data-t="txt:${a.q.name}|${a.q.desc || a.q.d || ''}${areaRound(GUN[g], a.q) ? '|不攻击已上墙的丧尸' : ''}${pmTx(g, a.k)}${a.ok ? '' : '|未解锁：需要研究'}" data-s="b">${a.ok ? '' : im('c_lock')}${amShort(a.q.name)}</button>`).join('')}</div>${H ? `<div class="hb" data-t="txt:温度|${s.row === 'front' ? '过热时使用随身武器' : '过热时停火冷却，遭丧尸近袭时拔枪自卫'}|连续射击：${H[0]} 秒|冷却：${H[1]} 秒" data-s="r"><span>温度</span><i></i><b></b></div>` : ''}${heavy(g) ? `<div class="two"><button class="sdw" data-t="gun:${S.sid(r)}" data-s="b">${im(picOf(S.sid(r)))}<small>随身武器</small></button>${ld ? s.ldr ? `<span data-t="rat:${s.ldr.id}" data-s="b">${face(s.ldr.id)}<small>装填手</small></span>` : `<span data-t="txt:无装填手|装填 −50%" data-s="b"><i class="e">!</i><small>装填手</small></span>` : ''}</div>` : ''}<footer><button class="b2">更换武器</button></footer>`;
-  rat.classList.add('on'); heatBar();
+  if (!rat.classList.contains('on')) cue('click'); rat.classList.add('on'); heatBar();
 };
 const placeRat = s => {
   const [x, y] = headAt(s), w = rat.offsetWidth, h = rat.offsetHeight; rat.style.left = clamp(x + 70 + w > VW - 10 ? x - 70 - w : x + 70, 10, VW - 10 - w) + 'px'; rat.style.top = clamp(y - 60, 150, VH - 20 - h) + 'px';
@@ -71,15 +71,12 @@ const heatBar = () => { const s = ratI !== null && S.slots.find(q => q.r && q.r.
 const matOf = s => G.mates[s.i], headAt = (s, up = 52) => { const m = matOf(s), a = m && m.act !== 'gone'; return a ? scr(m.x + m.z * SHX, S.wallH + m.h + (m.dy || 0) + m.z * SHY + up) : scr(s.x + s.z * SHX, S.wallH + s.y + s.z * SHY + up); }, meAt = (up = 52) => scr(S.my.x + S.my.z * SHX, S.wallH + S.my.y + S.my.z * SHY + up);
 let bellQ = 0; const bellAt = () => scr(-214 + 1.0 * SHX, S.wallH + 1.0 * SHY + 34), BSVG = '<svg viewBox="0 0 48 48"><defs><linearGradient id="blg"><stop offset="0" stop-color="#8a6326"/><stop offset=".36" stop-color="#f3d488"/><stop offset="1" stop-color="#5c3c14"/></linearGradient></defs><path d="M20 9h8v5h-8z" fill="#5c3c14"/><path d="M18 12c-3 11-3 15-8 23h28c-5-8-5-12-8-23z" fill="url(#blg)" stroke="#3d280f" stroke-width="1.600"/><path d="M9 34h30v3.400H9z" fill="#7a5520" stroke="#3d280f" stroke-width="1.400"/><circle cx="24" cy="40" r="3.400" fill="#5c3c14"/></svg>';
 const wallAt = () => scr(4 + .42 * SHX, S.wallH * .5 + .42 * SHY);
+// 装填手的身子在哪。干活的时候跟着当帧躯干（跨步、交接已经算在里头）；白天自己走开、打盹、洗脸，姿势不归炮管，按脚下算
+const handOf = id => G.hands.find(m => m.actorId === id && m.act !== 'gone' && !(m.dy < 0) && S.slots[m.i].lds[m.j]?.id === id);
+const handAt = m => { const q = G.rigs?.bodyAt(m); return q ? [q.cx, q.cy] : [m.x + m.z * SHX + 4, S.wallH + m.h + m.z * SHY + 17]; };
 // 鼠标底下是哪只：先塔顶，再墙上
 const near = (px, py, rad = 19) => { const u = G.cam.u, at = (x, y, kx) => { const [a, b] = G.toScreen(x, y); return Math.hypot((px - a) * kx, py - b) * u; }; if (at(S.my.x + S.my.z * SHX - 4, S.wallH + S.my.y + S.my.z * SHY + 18, .7) < rad * 1.5) return ME; let b = -9, d = rad; for (const s of S.slots) { if (!s.r || !s.g || s.r.mil) continue; const m = matOf(s); if (!m || m.act === 'gone') continue; const q=G.rigs?.bodyAt(m), e = at(q?.cx ?? m.x + m.z * SHX + 4, q?.cy ?? S.wallH + m.h + (m.dy || 0) + m.z * SHY + 17, s.row === 'mid' ? .6 : .8); if (e < d) { d = e; b = s.r.id; } }
-  // 装填手的跨步和交接已经算进当帧躯干，不能再拿炮手的脚下做命中点。
-  for(const m of G.hands){
-    const q=G.rigs?.bodyAt(m);
-    if(!q||m.act==='gone'||m.dy<0||m.actorId!==S.slots[m.i].lds[m.j]?.id)continue;
-    const e=at(q.cx,q.cy,.8);
-    if(e<d){d=e;b=m.actorId;}
-  }
+  for (const m of G.hands) { if (!m.actorId || handOf(m.actorId) !== m) continue; const e = at(...handAt(m), .8); if (e < d) { d = e; b = m.actorId; } }
   return b;
 };
 const canFire = (x, y) => G.started && !G.paused && (!S.myAuto || S.intro) && S.phase === 'night' && S.myCan(...G.toWorld(x, y)), hud = () => (cur === 'night' || cur === 'day') && !menuOn();
@@ -240,17 +237,17 @@ Hud.frame = dt => {
   // 移上去：谁，或者准星
   const q = G.mouse, on = q && !G.aim && !G.trig && !touch && document.body.dataset.over === '1' && ratI === null ? near(...q) : -9; if (on !== hov) { hov = on; if (on > -9) hintAt(() => {
       const s = on === ME ? null : S.slots.find(q=>q.r?.id===on);
-      const q=!s && on!==ME && G.rigs?.bodyAt(G.hands.find(m=>m.actorId===on));
+      const q=!s && on!==ME && handOf(on);
       if (on!==hov || on!==ME && !s && !q) return;
-      const [x,y] = on===ME ? meAt(20) : q?scr(q.cx,q.cy):headAt(s,20);
+      const [x,y] = on===ME ? meAt(20) : q?scr(...handAt(q)):headAt(s,20);
       return {r:{x:x-34,y:y-30,w:68,h:60},h:TIPS.rat(on),side:'r'};
     });
-    else hintOff(); } const sel = ratI ?? (hov > -9 ? hov : twr.classList.contains('on') ? ME : null); if (sel !== null) { const s = S.slots.find(q => q.r && q.r.id === sel); if (sel === ME || s) { const [x, y] = sel === ME ? meAt(64) : headAt(s, 64); hang('mk', 'mk3', '', x, y); } }
+    else hintOff(); } const sel = ratI ?? (hov > -9 ? hov : twr.classList.contains('on') ? ME : null); if (sel !== null) { const s = S.slots.find(q => q.r && q.r.id === sel); const h = !s && sel !== ME && handOf(sel); if (sel === ME || s || h) { const [x, y] = sel === ME ? meAt(64) : h ? (([a, b]) => scr(a, b + 47))(handAt(h)) : headAt(s, 64); hang('mk', 'mk3', '', x, y); } }
   G.canvas.style.cursor = hov > -9 ? 'pointer' : G.aim || q && canFire(...q) ? cross(q) ? 'none' : 'crosshair' : cross(null) || '';
 };
 const acts = (r, at, dx) => { const a = S.actOf(r); if (!a) return; const [x, y] = at(), k = 'a' + r.id, e = hang(k, 'skm on', `${im(a.ic || 'i_boom')}<b class="n"></b>`, x + dx, y, e => { e.dataset.t = `sk:${r.job},${a.n},3`; e.onclick = () => { hintOff(); if (!S.useAct(r)) shakeE(e); }; }); cls(e, 'cd', a.left > 0); txt($('b', e), a.left > 0 ? String(Math.ceil(a.left)) : ''); };
 /* ---------- 鼠标、手指点在场景上 ---------- */
-const tap = id => { if (id === ME) { hintOff(); return tower(); } if(G.hands.some(m=>m.actorId===id&&G.rigs?.bodyAt(m))){hintOff();go('rats');PG.rats.show(id);return;} popr(id); }, useAt = (x, y) => { const [a, b] = G.toWorld(x, y); if(G.aim==='siege' && S.sup.siege==='gustav' && !S.railCanHit(a,b))return toast('超出列车炮射界'); if (S.use(G.aim, a, b)) aim(null); else snd.no?.(); };
+const tap = id => { if (id === ME) { hintOff(); return tower(); } if(handOf(id)){hintOff();go('rats');PG.rats.show(id);return;} popr(id); }, useAt = (x, y) => { const [a, b] = G.toWorld(x, y); if(G.aim==='siege' && S.sup.siege==='gustav' && !S.railCanHit(a,b))return toast('超出列车炮射界'); if (S.use(G.aim, a, b)) aim(null); else snd.no?.(); };
 // 按住一只鼠拖动就拎起来，没动就松手才算点
 let gr = null;
 export const pressedRat = () => gr?.i;
@@ -283,12 +280,12 @@ export const initHud = () => {
   sayE = el('div'); sayE.id = 'say'; st.append(sayE);
   new ResizeObserver(() => st.style.setProperty('--say-h', sayE.offsetHeight + 'px')).observe(sayE);
   twr = el('div', 'twr'); rat = el('div', 'rat'); $('.nchip').before(twr, rat); pop(twr, () => twr.classList.remove('on')); pop(rat, popShut);
-  for (const P of [N, D]) { P.out = () => { twr.classList.remove('on'); popShut(); bdOff(); aim(null); hov = -9; }; P.e.addEventListener('click', onTop(P)); P.e.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.classList.contains('sgn')) return; if (b.closest('.tog')) { TOG[b.dataset.g][3](); snd.click?.(); togUp(P);  } else if (b.dataset.v) {
+  for (const P of [N, D]) { P.out = () => { twr.classList.remove('on'); popShut(); bdOff(); aim(null); hov = -9; }; P.e.addEventListener('click', onTop(P)); P.e.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.classList.contains('sgn')) return; if (b.closest('.tog')) { TOG[b.dataset.g][3](); togUp(P);  } else if (b.dataset.v) {
       const k=b.dataset.v;
       if (S.sup[k]) { const id=S.sup[k]; S.loadFor(id).qty=S.sortie(id)%Math.max(1,S.supportUnits(id).length)+1; }
       else S.volley[k] = S.deviceCount(k) % S.deviceMax(k) + 1;
-      hintOff(); snd.click?.(); nightUp();
-    } else if (b.classList.contains('sp')) fire(b.dataset.k, b); else if (b.classList.contains('sun')) { if (S.truckT>0) toast('拆车小队还没回来'); else if (S.ring()) snd.bell?.(); } else if (b.dataset.p) go(b.dataset.p); }); }
+      hintOff(); nightUp();
+    } else if (b.classList.contains('sp')) fire(b.dataset.k, b); else if (b.classList.contains('sun')) { if (S.truckT>0) toast('拆车小队还没回来'); else if (S.ring()) own(); } else if (b.dataset.p) go(b.dataset.p); }); }
   N.in = () => { slow = 0; elSet(); }; D.in = () => { slow = 0; }; const autoSp = e => { e.preventDefault(); const b = e.target.closest('.sp'); if (!b || e.type === 'contextmenu' && tch()) return; const k = b.dataset.k; const on=S.sup[k]?S.toggleSupport(k):(G.auto[k] = !G.auto[k]); skSig = ''; setSk(); slow = 0; hintOff(); toast(`${S.sk(k).name || SKILLS[k].name} 自动使用已${on ? '开启' : '关闭'}`); }; for (const t of ['contextmenu', 'held']) $('.sups', N.e).addEventListener(t, autoSp);
   rat.onclick = e => { const i = ratI, r = R(i), b = e.target.closest('.am button'); if (!r) return; if (b && b.classList.contains('lk')) { shakeE(b); toast(`${b.textContent} 需要研究`); } else if (b) { S.setAm(r, +b.dataset.k); $$('.am button', rat).forEach(x => x.classList.toggle('on', x === b)); } else if (e.target.closest('.sdw')) pickSide(i, () => popr(i)); else if (e.target.dataset.go) { go('rats'); PG.rats.show(i); } else if (e.target.closest('footer button')) { const h = cur; swap(i, () => { go(h); setTimeout(() => popr(i), 30); }); } };
   bindScene();

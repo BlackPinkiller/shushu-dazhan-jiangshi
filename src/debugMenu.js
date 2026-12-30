@@ -18,6 +18,7 @@ import { KNOW, PLACE } from './scout.js';
 import { FINDS } from './encounters.js';
 import { TUT, FREE } from './goal.js';
 import { chapter, chatter } from './dialogue.js';
+import { KIND, bark, banter } from './barks.js';
 import * as D from './debugSim.js';
 
 const keys = Object.keys, pairs = Object.entries;
@@ -263,7 +264,14 @@ export function menuFor(s,g = {},title) {
   choose('chapter','引导剧情',chapters.map((n,i)=>[i+1,n]),k => lines(s,plotLines(s,k)),'播放');
   add('chat','鼠鼠对话',[member,pick('场景',['闲聊','两鼠对话','守墙喊话'])],(id,i) => {
     const r = D.rat(s,id), b = home.find(v=>v!==r && !v.hurt);
-    return lines(s,chatter({r,role:r.at},i === 1 && b ? {r:b} : null,i === 2,[],s.cyc));
+    return lines(s,i === 2 ? banter(s,{r,row:s.slotOf(r)?.row},b && {r:b}) : chatter({r,role:r.at},i === 1 && b ? {r:b} : null,[],s.cyc));
+  },'播放');
+  choose('bark','战斗喊话',keys(KIND).map(k=>[k,KIND[k].n]),k => {
+    const L = s.slots.filter(q=>q.r && !q.r.hurt && !q.r.me && !q.du);
+    D.check(L.length,'墙上没有鼠鼠');
+    const g = L.find(q=>q.g && GUN[q.g]?.mag>1) || L[0], o = L.find(q=>q!==g);
+    const b = bark(s,k,{i:['reload','jam','hot','steam','cool','dry','melee','toss'].includes(k) ? g.i : undefined,k:0,name:BOSS[0].name,n:g.r.n},{any:()=>g.r,near:()=>o?.r});
+    return lines(s,[{id:b.r.id,text:b.t},...(b.u ? [{id:b.o.id,text:b.u}] : [])]);
   },'播放');
   add('railStory','机车剧情',[pick('剧情',rail)],i => ({text:relay(i)}),'播放');
   add('postStory','阵地见闻',[list('阵地',POSTS,k=>POSTS[k].name)],k => ({text:POSTS[k].story}),'播放');

@@ -1,17 +1,9 @@
 // 对话只由当前前台画面消费，不改模拟的随机序列，不把离线事件排到上线后播放。
 import { freshDeed, spaced } from './deeds.js';
-const voices = {
-  discipline:['过了那根木桩再打。','还远。再等两步。'],
-  spray:['再送条弹带上来！','我先压住这一片！'],
-  thrifty:['数着点，还得守到天亮。','省着打，我来捡弹壳。'],
-  finish:['趴着那只还在动。','别急，那只我来补。'],
-  relief:['你换弹，我顶上。','我装好了，换你。'],
-  relay:['远的给你，近的我来。','墙根交给我！'],
-  litShot:['等灯扫过去。','照亮一点，我看得见！'],
+// 打仗时说的在 barks.js
+export const voices = {
   shy:['刚才……是不是又响了？','别都挤过来啊！'],
   bold:['我先去。','我在这儿呢，怕什么。'],
-  keen:['草尖动了。','看见了，在那边。'],
-  owl:['一到晚上就精神了。','天亮喊我，我还想看会儿星星。'],
   quick:['好了！下一件呢？','我来，快些。'],
   tough:['这点风算什么。','还站得稳。'],
   glut:['锅底那层焦的留给我。','谁在烤土豆？'],
@@ -24,12 +16,6 @@ const voices = {
   calm:['慢点，别忙中出错。','稳住，慢慢来。'],
   nose:['这边以前住过谁呢？','那条路一直走，通到哪儿？'],
   study:['上次记在哪一页了……','让我再看一遍。']
-};
-const watch = {
-  bold:'我守前面。', glut:'天亮我要吃两碗。', lazy:'怎么还有啊……', pal:'我就在你旁边！',
-  lone:'这边交给我。', neat:'弹匣放左手边。', nose:'它们从哪儿冒出来的？',
-  hard:'这班我多守一会儿。', study:'风往左偏，记住了。', quick:'快，下一匣！',
-  tough:'别管我，看前面！', hasty:'快点，快点！', owl:'夜还长着呢。'
 };
 const pairs = [
   ['glut','闻见没？','你从半里地外就闻见了。'],
@@ -57,7 +43,7 @@ export function talkRoll() {
   talkSeed = (Math.imul(talkSeed, 1664525) + 1013904223) >>> 0;
   return talkSeed / 4294967296;
 }
-const pick = a => a[Math.floor(talkRoll()*a.length)];
+export const pick = a => a[Math.floor(talkRoll()*a.length)];
 function reminisce(a, b, cycle, roll) {
   const choices = [];
   for (const [listener, hero] of [[a,b],[b,a]]) {
@@ -84,21 +70,19 @@ function reminisce(a, b, cycle, roll) {
 }
 const line = (r,text) => ({id:r.id,text});
 const has = (r,key) => r.tr?.includes(key);
-export function chatter(a, b, battle, recent = [], cycle, roll = talkRoll) {
+export function chatter(a, b, recent = [], cycle, roll = talkRoll) {
   const r = a.r;
-  if (!battle && b && !has(r,'lone') && !has(b.r,'lone')) {
+  if (b && !has(r,'lone') && !has(b.r,'lone')) {
     const story = reminisce(r, b.r, cycle, roll);
     if (story) return story;
     const list = pairs.filter(([tag,t]) => !recent.includes(t) && (!tag || has(r,tag)));
     const pair = list.find(([tag]) => tag) || pick(list);
     if (pair) return [line(r,pair[1]),line(b.r,pair[2])];
   }
-  const traits = (r.tr || []).filter(t => voices[t]);
-  const lines = battle ? traits.flatMap(t => watch[t] || voices[t])
-    : traits.filter(t=>!['discipline','spray','thrifty','finish','relief','relay','litShot','owl','keen'].includes(t)).flatMap(t=>voices[t]);
-  if (!battle && work[a.role] && !a.walk) lines.push(...work[a.role]);
+  const lines = (r.tr || []).flatMap(t => voices[t] || []);
+  if (work[a.role] && !a.walk) lines.push(...work[a.role]);
   const choices = lines.filter(t=>!recent.includes(t));
-  const t = pick(choices.length ? choices : (battle ? ['左边！','守住！','我盯着呢。'] : ['嗯……','歇口气。','风向变了。']).filter(t=>!recent.includes(t)));
+  const t = pick(choices.length ? choices : ['嗯……','歇口气。','风向变了。'].filter(t=>!recent.includes(t)));
   return t ? [line(r,t)] : [];
 }
 

@@ -3,7 +3,7 @@ import { TEMP, talentName, talentTier } from './rats.js';
 import { baseOf, BLD } from './site.js';
 import { PLANS } from './retrofit.js';
 import { gradeEffect } from './visitors.js';
-import { snd } from './audio.js';
+import { snd } from './audio.js'; import { own } from './uisound.js';
 
 export { siteName as buildingName };
 export function modLink(k) {
@@ -13,7 +13,7 @@ export function modLink(k) {
   const fitted = plans.filter((p,i) => !p.expand && S.mods[k]?.[i]).length;
   return `<button class="mod-link">${im('i_retrofit')}改造 <b class="n">${fitted}/${open}</b></button>`;
 }
-function changed() { hintOff(); snd.buy?.(); refresh(); G.save?.(); }
+function changed() { hintOff(); refresh(); G.save?.(); }
 
 const icons = {
   sickroom:'i_med', restroom:'c_zz', lodging:'i_tentr', hiring:'i_tags',
@@ -145,6 +145,7 @@ export function visitorCard(id, back) {
   $('.return',bd).onclick = back;
   $('.take',bd).onclick = () => {
     if (!S.recruit(id)) return toast(S.hireWhy(id));
+    own();
     changed(); bdOff();
   };
   const leave = $('.decline',bd);
@@ -175,6 +176,7 @@ export function visitors(back) {
   $('.return', bd).onclick = back;
   for (const b of $$('[data-hire]', bd)) b.onclick = () => {
     if (!S.recruit(+b.dataset.hire)) return toast(S.hireWhy(+b.dataset.hire));
+    own();
     changed(); visitors(back);
   };
   for (const b of $$('[data-release]', bd)) b.onclick = () => {

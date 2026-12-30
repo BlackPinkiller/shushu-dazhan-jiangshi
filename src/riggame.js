@@ -252,7 +252,7 @@ export class GameRigs {
       wrapX:r.wrapX,wrapY:r.wrapY,bowlY:r.bowlY};
     const q=this.sample(r.actor,o,r.x,r.y,k,null,null,k<.7);
     if (!q) return null;
-    q.coat=Math.max(0,r.actor.r?.coat ?? r.c); q.light=this.pressed!=null && this.pressed===r.id ? 1.38 : 1.1; q.shadow=!r.up;
+    q.coat=Math.max(0,r.actor.r?.coat ?? r.c); q.light=this.pressed!=null && this.pressed===r.id ? 1.38 : 1.1; q.fog=r.ghost?.82:0; q.shadow=!r.up;
     return q;
   }
   wall(sim,m,s,key,flip,held,x,y,scale=1) {

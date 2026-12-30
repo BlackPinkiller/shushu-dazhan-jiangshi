@@ -5,7 +5,7 @@ import { dragRat } from './jobdrag.js';
 import { can1, menuOn, namePlate } from './uikit.js';
 import { mealText, shortMeal } from './meals.js'; import { moraleNeed, fullLevel } from './rats.js';
 import { moraleTip, moraleGrid, pk, $, $$, el, S, G, K, VW, VH, SZ, AS, im, R, NM, ME, face, bodyOf, tallOf, byGun, attOf, vitOf, area, where, page, PG, go, cur, pop, toast, hintOff, rc, fly, clamp, picOf, gidOf, sidOf, lvOf, NEED, whyNot, pickSide, pickJob, swap, refresh, hooks, fitTx } from './uikit.js';
-import { SEAT, XPH, TEMP, talentName, talentTier } from './rats.js'; import { JOBS, SKD, SLV, STN } from './jobs.js'; import { nameOf, heavy } from './goods.js'; import { snd } from './audio.js';
+import { SEAT, XPH, TEMP, talentName, talentTier } from './rats.js'; import { JOBS, SKD, SLV, STN } from './jobs.js'; import { nameOf, heavy } from './goods.js'; import { snd } from './audio.js'; import { cue } from './uisound.js';
 // 等级下面那行状态的颜色：干活、休息、养伤、在外
 const stOf = r => r.hurt ? 'h' : r.out ? 'o' : !r.me && r.at === '休息' ? 'z' : '';
 export const initRats = () => {
@@ -69,7 +69,7 @@ export const initRats = () => {
       const job = b.dataset.spec || (!r.main && r.job) || '';
       if (!job && !r.main) return toast('先选择主职');
       if (!S.setSpecialty(r, job)) { pk(0); return toast('暂时无法更换专精'); }
-      pk(0); snd.click?.(); sel = NO; refresh(); show(i);
+      pk(0); sel = NO; refresh(); show(i);
     };
   };
   // 一条链子挂两块牌：前面这块在看，后面那块露出一条边，刻着它是什么。点那条边或者牌子空白处，两块换前后
@@ -86,7 +86,7 @@ export const initRats = () => {
     if (sel === NO || turning || e.target.closest('.chain')) return;
     if (!flip.contains(e.target) && e.target.closest('button,[data-t]')) return;
     if (!back && !flip.contains(e.target) && e.target.closest('.att,.zj,.vit')) return;
-    hintOff(); snd.click?.();
+    hintOff(); cue('page', 'rats');
     // 先往两边荡开，再换前后落回去。只在平面里转，双击版里 3D 翻转字会闪没
     const old = el('div', 'oldTag'), T = turning = { old, L: [] };
     old.append(face_.cloneNode(), body_.cloneNode(true)); tag.append(old); flip.style.visibility = 'hidden';

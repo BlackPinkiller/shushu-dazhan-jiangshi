@@ -1,9 +1,10 @@
 import { $, el, S, G, R, st, face, cur, bdOn, menuOn, scr, clamp, VW, VH, PG } from './uikit.js';
 import { SHX, SHY } from './base.js';
 import { chapter, chatter, talkRoll } from './dialogue.js';
+import { KIND, kindOf, bark, banter } from './barks.js';
 
-let box, stumble, current, pending, gap = 6, turn = 0;
-const recent = [];
+let box, stumble, current, pending, gap = 6, turn = 0, still = 9, downs = 0;
+const recent = [], said = [], next = {};          // said、next：打仗时说过的、每一类最早几时能再喊
 const available = r => r && !r.hurt && !r.out && !r.rt;
 const safe = ([x,y]) => x>145 && x<VW-145 && y>(x<415 ? 300 : 208) && y<VH-145;
 // 跨场景按地图方向，同场景按镜头投影。只有气泡能完整放下时才跟随头顶。
@@ -37,20 +38,48 @@ function ambient() {
   const battle = cur==='night';
   if (cur!=='camp' && (!battle || !S.alive)) return;
   const people = battle ? S.slots : G.yard.life.L;
-  const speakers = people.filter(f=>available(f.r) && f.r!==S.me && !f.walk && locate(f.r).point);
+  const speakers = people.filter(f=>available(f.r) && !f.r.mil && f.r!==S.me && !f.walk && locate(f.r).point);
   if (!speakers.length) return;
   const a = speakers[turn++ % speakers.length];
-  const b = !battle && speakers.find(q=>q!==a && Math.hypot(q.x-a.x,q.y-a.y)<145);
-  const lines = chatter(a,b,battle,recent,S.cyc);
+  const b = speakers.find(q=>q!==a && (battle ? Math.hypot(q.x-a.x,(q.z-a.z)*170) : Math.hypot(q.x-a.x,q.y-a.y))<145);
+  const lines = battle ? banter(S,a,b,said) : chatter(a,b,recent,S.cyc);
   if (!lines.length) return;
-  recent.push(...lines.map(l=>l.text));
-  if (recent.length>8) recent.splice(0,recent.length-8);
+  keep(battle ? said : recent,lines,battle ? 30 : 8);
   return {lines,ambient:true,battle};
+}
+function keep(L,lines,n) {
+  L.push(...lines.map(l=>l.text));
+  if (L.length>n) L.splice(0,L.length-n);
+}
+// 墙上出了事，当事那只喊一声，旁边的有时接一句。正赶上别的话没说完，等一会儿；过了一秒半就算了，不攒着补喊。
+// 等的时候换了人、换了枪也算了，不能让接班的替他喊
+let late = null;
+const whose = e => { const s = e.i>=0 && S.slots[e.i]; return s ? s.r?.id+'/'+s.g : ''; };
+const guard = () => S.slots.filter(s=>available(s.r) && !s.r.mil && s.r!==S.me && !s.du && locate(s.r).point);        // 民兵是临时的，没有头像
+const crowd = {
+  any:() => { const L = guard(); return L.length ? L[Math.floor(talkRoll()*L.length)].r : null; },
+  near:r => { const s = S.slots.find(q=>q.r===r || q.lds.includes(r)), L = guard().filter(q=>q.r!==r); return !s ? L[0]?.r : L.sort((a,b)=>Math.hypot(a.x-s.x,(a.z-s.z)*170)-Math.hypot(b.x-s.x,(b.z-s.z)*170))[0]?.r; }
+};
+function shout(k,e,again) {
+  const K = KIND[k], t = S.t;
+  if (!K || cur!=='night' || !G.started || G.paused || S.intro || !S.alive) return;
+  if (next[k]>t+K.cd+9) next[k] = 0;                 // 换了一局，表从头走
+  if (next[k]>t) return;
+  if (current && (!current.ambient || K.p<3 || (current.p || 0)>=3) || !current && still<(again ? .5 : [0,2.8,1,0][K.p])) { if (!late || K.p>=KIND[late.k].p) late = {k,e,t,w:whose(e)}; return; }
+  if (talkRoll()>K.q) { next[k] = t+K.cd*.3; return; }
+  const b = bark(S,k,e,crowd,said);
+  if (!b || b.r.mil || !available(b.r) || !locate(b.r).point) return;
+  next[k] = t+K.cd;
+  const lines = [{id:b.r.id,text:b.t}];
+  if (b.o && b.u) lines.push({id:b.o.id,text:b.u});
+  keep(said,lines,30);
+  current = {lines,battle:true,ambient:true,p:K.p};
 }
 function hide() {
   if (box) box.hidden = true;
 }
 export const Talk = {
+  heard(e) { const k = e.i<0 ? '' : kindOf(e); if (k) shout(k,e); },
   relay(text,wall=false) {
     const crew=S.rats.filter(available);
     const pick=wall?crew.find(r=>S.onWall(r) && locate(r).point):crew.find(r=>r.at==='研究所')||crew.find(r=>r.at==='工坊');
@@ -65,6 +94,9 @@ export const Talk = {
     hide();
   },
   frame(dt,busy) {
+    if (cur!=='night') { late = null; downs = S.downs?.length || 0; }
+    // 顶上正报着尸潮、Boss：闲话让一让，要紧的照喊
+    if (busy && current?.p>1) busy = false;
     // 这时点点还没加入营地，气泡直接跟着他摔倒的动作。
     const runner = S.intro?.r;
     if (runner?.act === 'trip' && G.started && !G.paused && cur === 'night' && !menuOn()) {
@@ -87,6 +119,14 @@ export const Talk = {
       return;
     }
     if (G.paused) return hide();
+    still = current ? 0 : still+dt;
+    if (cur==='night') {
+      const n = S.downs?.length || 0, r = n>downs && S.ratOf(S.downs[n-1]);
+      downs = n;
+      if (r?.hurt) shout('hurt',{n:r.n});
+      if (late && !current) { const q = late; late = null; if (S.t-q.t<1.5 && whose(q.e)===q.w) { shout(q.k,q.e,1); if (late) { late.t = q.t; late.w = q.w; } } }
+      if (S.pt>20 && S.foesLeft<=8 && S.phase==='night') shout('few',{});
+    }
     if (pending != null) {
       // 先等角色和镜头回到画面。跨过的章节不重放，台词按此刻真实状态选。
       const lines = pending === S.tutN ? chapter(S,pending) : [];
@@ -103,7 +143,7 @@ export const Talk = {
     if (!current) {
       if ((gap -= dt)>0) return;
       current = ambient();
-      gap = current ? (cur==='night' ? 14 : 19) + talkRoll()*9 : 3;
+      gap = current ? (cur==='night' ? 13 : 19) + talkRoll()*9 : 3;
       if (!current) return;
     }
     const line = current.lines[0], r = R(line.id);
@@ -116,7 +156,7 @@ export const Talk = {
     if (!box) { box = el('div','ratTalk'); st.append(box); }
     if (current.left == null) {
       if (current.farewell) r.saidBye=true;
-      current.left = current.battle ? 2.6 : 3.3 + .04*line.text.length;
+      current.left = current.battle ? 1.7 + .085*line.text.length : 3.3 + .04*line.text.length;
       box.innerHTML = '<span>'+face(r.id)+'<b></b></span><p></p>';
       $('b',box).textContent = r.n;
       $('p',box).textContent = line.text;
@@ -132,7 +172,7 @@ export const Talk = {
       hide();
       current.lines.shift();
       current.left = null;
-      if (!current.lines.length) { current = null; gap = Math.max(gap,10); }
+      if (!current.lines.length) { current = null; gap = Math.max(gap,cur==='night' ? 7 : 10); }
     }
   }
 };

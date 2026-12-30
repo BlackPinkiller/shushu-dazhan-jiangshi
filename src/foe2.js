@@ -18,7 +18,9 @@ export const Foe2 = {
     if (this.fogT > 0) this.fogT -= dt; if (this.phase !== 'night') return; if ((this.kdT = (this.kdT || 0) - dt) > 0) return; const D = .1; this.kdT = D;
     for (let i = 0; i < this.n; i++) {
       const k = this.kd[i]; if (!k || this.st[i]) continue; if (k === 6 && this.x[i] < 26) { this.bang(this.x[i], Math.max(10, this.y[i]), this.z[i], .8, 500, 'gas'); this.wallHit(this.z[i], rr(22, 40), 3, .07); if (!this.st[i]) this.kill(i, 'gas'); }
-      else if ((k === 7 || k === 11) && this.x[i] < 34 && this.y[i] < 60) { this.wallHit(this.z[i], k === 11 ? rr(20, 34) : rr(12, 24), 3, k === 11 ? .09 : .05); this.emit('gslam', { x: 4, y: 50, z: this.z[i] }); this.vx[i] = 420; this.vy[i] = 90; this.fl[i] = .7; this.et[i] = 0; for (let q = 0; q < (k === 11 ? 5 : 3); q++) { const j = this.add(0, 20, clamp((this.z[i] * LANES + rr(-1.5, 1.5)) | 0, 0, LANES - 1)); if (j < 0) break; this.y[j] = this.ay[j] = this.wallH * .6; this.vy[j] = 380; this.fl[j] = .3; } }
+      // 撞完弹开，得退出去重新冲过来才算下一回：后头挤着弹不开的，在墙根不算撞
+      else if ((k === 7 || k === 11) && this.es[i] === 2) { if (this.x[i] > 58) this.es[i] = 0; }
+      else if ((k === 7 || k === 11) && this.x[i] < 34 && this.y[i] < 60 && this.fl[i] <= 0 && this.tum[i] <= 0) { this.es[i] = 2; this.wallHit(this.z[i], k === 11 ? rr(20, 34) : rr(12, 24), 3, k === 11 ? .09 : .05); this.emit('gslam', { x: 4, y: 50, z: this.z[i] }); this.vx[i] = 420; this.vy[i] = 90; this.fl[i] = .7; this.et[i] = 0; for (let q = 0; q < (k === 11 ? 5 : 3); q++) { const j = this.add(0, 20, clamp((this.z[i] * LANES + rr(-1.5, 1.5)) | 0, 0, LANES - 1)); if (j < 0) break; this.y[j] = this.ay[j] = this.wallH * .6; this.vy[j] = 380; this.fl[j] = .3; } }
       else if (k === 10 && this.x[i] < 190 && this.x[i] > 60 && this.es[i] === 0 && !this.tp[i]) { const z = this.z[i], x = this.x[i]; this.hurlNew({ T: .7, arc: this.wallH * .5, x0: x, y0: this.y[i], z, x1: rr(-40, -14), v: this.vr[i], jp: 1 }); this.del(i); i--; }
     }
   },

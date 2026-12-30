@@ -1,3 +1,4 @@
+import { cue, own } from './uisound.js';
 import { mapSignals } from './uirelays.js';
 import { POSTS } from './outposts.js';
 // 探索页：战术地图、选地点、编队装补给、路上走到哪了、战报。一趟按夜走，出门以后夜夜都有新的一段
@@ -139,7 +140,7 @@ export const initMap = () => {
     const tip = ['探索方式', '按上一趟的地点、队员和补给自动出发', '自动探索只带回普通物资，收获 −50%，罐头肉和调料 −75%', ...(bar ? [bar] : [`目的地：${S.nameP(q.pl)}`]), ...(run ? [`已完成 ${run.n} 次`, ...L] : [])];
     return `<span class="sqa"><button class="${q.auto ? '' : 'off'} ${bar && !q.auto ? 'bar' : ''}" data-t="txt:${tip.join('|')}"><span class="sw_">${im('sw1', 'a')}${im('sw0', 'z')}</span><span>探索方式<b>${q.auto ? '自动' : '手动'}</b></span></button></span>`;
   };
-  const tabs = () => { const n = S.sqMax; $('.sqt', P.e).innerHTML = n ? S.sqs.slice(0, n).map((q, i) => `<button data-i="${i}" class="${i === si ? 'on' : ''}">${n > 1 ? `小队 ${i + 1}` : '小队'}<small>${status(q)}</small>${q.res ? '<u>!</u>' : ''}</button>`).join('') + autoH() : ''; const a = $('.sqa button', P.e); if (a) a.onclick = () => { const q = q_(), w = S.setAuto(si, !q.auto); if (w) { shakeE(a); return toast(w); } snd.click?.(); upd(); }; $$('.sqt>button', P.e).forEach(b => b.onclick = () => { si = +b.dataset.i; tabs(); const q = q_(); pack = null; tray.classList.remove('on'); note.classList.remove('on'); if (q.res) report(); else if (q.st === 'out') watch(); else { rst(); toast('选择探索地点'); } }); };
+  const tabs = () => { const n = S.sqMax; $('.sqt', P.e).innerHTML = n ? S.sqs.slice(0, n).map((q, i) => `<button data-i="${i}" class="${i === si ? 'on' : ''}">${n > 1 ? `小队 ${i + 1}` : '小队'}<small>${status(q)}</small>${q.res ? '<u>!</u>' : ''}</button>`).join('') + autoH() : ''; const a = $('.sqa button', P.e); if (a) a.onclick = () => { const q = q_(), w = S.setAuto(si, !q.auto); if (w) { shakeE(a); return toast(w); } upd(); }; $$('.sqt>button', P.e).forEach(b => b.onclick = () => { si = +b.dataset.i; tabs(); const q = q_(); pack = null; tray.classList.remove('on'); note.classList.remove('on'); if (q.res) report(); else if (q.st === 'out') watch(); else { rst(); toast('选择探索地点'); } }); };
   for (const v of ['click', 'pointerdown']) tray.addEventListener(v, e => { if (!pack) e.stopPropagation(); }, true);        // 正在收起的编队面板不接点击
   const placeNote = () => {
     const [x, y] = P.onTable(XY(AT[pl]));
@@ -293,7 +294,7 @@ export const initMap = () => {
     };
     if (immediate) predict(); else eT = setTimeout(predict, 60);
   };
-  const leave = () => { const o = { i: si, ids: [...ids], pl, stay: pack.stay, spirit: pack.spirit, cart: pack.cart, kit: Object.fromEntries(Object.entries(pack.kit).filter(q => q[1] > 0)) }, w = S.leave(o); if (w) return toast(w); snd.gate?.(); toast(`小队出发，目的地：${S.nameP(pl)}`); tray.classList.remove('on'); pack = null; pl = ''; $('.mp', P.e).style.transform = ''; tabs(); refresh(); watch(); };
+  const leave = () => { const o = { i: si, ids: [...ids], pl, stay: pack.stay, spirit: pack.spirit, cart: pack.cart, kit: Object.fromEntries(Object.entries(pack.kit).filter(q => q[1] > 0)) }, w = S.leave(o); if (w) return toast(w); own(); toast(`小队出发，目的地：${S.nameP(pl)}`); tray.classList.remove('on'); pack = null; pl = ''; $('.mp', P.e).style.transform = ''; tabs(); refresh(); watch(); };
   const kind = { escape:'突围', contact:'遭遇', screen:'接应', trace:'发现', relief:'掩护', radio:'联络', path:'应变', recall: '召回', arrive: '抵达', sneak: '潜行', road: '遭遇', search: '搜寻', push: '强攻', raid: '夜袭', rest: '休整', hungry: '断粮', turn: '折返', leave: '返程', rout: '撤退', store: '入库', home: '回营', find: '发现' };
   let shown = 0, jk = '', read = [];
   const jour = (ln, k, h, slow) => {
@@ -352,8 +353,11 @@ export const initMap = () => {
   const watch = () => { const q = q_(); if (q.st !== 'out') return; note.classList.remove('on'); tray.classList.remove('on'); endb.classList.remove('on'); pack = null; const { now: n, returning, left } = S.sqRoute(q), ln = journalLines(S.sqLog(q), q.G.team.map(m => m.n), q.pl, q.c0 + si * 977 + 3); if (!ln.length) ln.push(['小队正在路上。', '']);
     recall.hidden = returning;
     const info = returning ? `返程中，还需 ${left} 夜` : `已出发 ${n || '不到 1'} 夜`;
-    jour(ln, `o${si}:${q.c0}`, `${nq(q)}<small>${info}</small>`); $('.skip', jr).textContent = '收起'; $('.skip', jr).onclick = rst; rings(); toks(); };
+    jour(ln, `o${si}:${q.c0}`, `${nq(q)}<small>${info}</small>`); $('.skip', jr).textContent = '收起'; $('.skip', jr).onclick = rst; hop = null; jr.classList.remove('run'); rings(); toks(); };
   const END = { recall: '已召回', lost: '队员失踪', break: '撤退', early: '提前返回', ok: '探索完成' };
+  // 日志一条条往外写的时候，点日志窗口里哪儿都跳过（12-30 她：“是点击日志窗口”）
+  let hop = null;
+  jr.addEventListener('click', e => { if (hop && jr.classList.contains('run') && !e.target.closest('button')) { cue('click'); hop(); } });
   const report = () => { const G = q_().res; if (!G) return; recall.hidden = true; note.classList.remove('on'); tray.classList.remove('on'); const ln = journalLines(G.log, G.team.map(t => t[1]), G.pl, (G.c0 || 0) + si * 977 + 3); const returned = foodList(G.returned);
     for(const line of G.reports||[])ln.push([line,'gd','find']);
     for(const line of G.find?.notes||[])ln.push([line,'gd',G.find.id==='ac47'&&!line.includes('研发')?'radio':'trace']);
@@ -372,7 +376,7 @@ export const initMap = () => {
         take.onclick=()=>{done();signals.show(signal)};
       }
     };
-    endb.classList.remove('on'); const k = G, skip = $('.skip', jr); skip.textContent = '跳过'; let d = 0; const end = () => { if (d++) return; skip.textContent = '收起'; skip.onclick = rst; card(); }; skip.onclick = () => { clearTimeout(P.tm); jour(ln, k, $('h3', jr).innerHTML); $('.tx', jr).scrollTop = 1e6; end(); }; jour(ln, k, `${nq(q_())}<small>${G.nights} 夜</small>`, jk !== k).then(() => { if (jk === k && jr.classList.contains('on')) end(); }); };
+    endb.classList.remove('on'); const k = G, skip = $('.skip', jr); skip.textContent = '跳过'; let d = 0; const end = () => { if (d++) return; hop = null; jr.classList.remove('run'); skip.textContent = '收起'; skip.onclick = rst; card(); }; jr.classList.add('run'); hop = skip.onclick = () => { clearTimeout(P.tm); jour(ln, k, $('h3', jr).innerHTML); $('.tx', jr).scrollTop = 1e6; end(); }; jour(ln, k, `${nq(q_())}<small>${G.nights} 夜</small>`, jk !== k).then(() => { if (jk === k && jr.classList.contains('on')) end(); }); };
   const along = (W, u) => { const Pt = W.map(XY), D = [0]; for (let i = 1; i < Pt.length; i++) D.push(D[i - 1] + Math.hypot(Pt[i][0] - Pt[i - 1][0], Pt[i][1] - Pt[i - 1][1])); const d = clamp(u, 0, 1) * D[D.length - 1]; let i = D.findIndex(v => v >= d); if (i < 1) i = 1; const t = (d - D[i - 1]) / (D[i] - D[i - 1] || 1); return [Pt[i - 1][0] + (Pt[i][0] - Pt[i - 1][0]) * t, Pt[i - 1][1] + (Pt[i][1] - Pt[i - 1][1]) * t]; };
   // 地图上的小队：按夜数走到哪一段，几张脸挤在一起
   const toks = () => { $('.sqds', P.e).innerHTML = S.sqs.filter(q => q.st === 'out').map(q => { const { now, outbound, turn, returning, left } = S.sqRoute(q), dt = clamp(S.phase === 'day' ? .5 * S.pt / S.dayLen : .5 + .5 * Math.min(1, S.pt / (S.plan?.T || 1)), 0, 1),
@@ -389,7 +393,7 @@ export const initMap = () => {
     }
     signals.position();
   };
-  const rst = () => { signals.close(); clearTimeout(P.tm); pl = ''; pack = null; [note, tray, jr, endb, gp].forEach(e => e.classList.remove('on')); $('.mp', P.e).style.transform = ''; $$('.pin', P.e).forEach(p => p.classList.remove('on')); rings(); toks(); };
+  const rst = () => { signals.close(); clearTimeout(P.tm); hop = null; jr.classList.remove('run'); pl = ''; pack = null; [note, tray, jr, endb, gp].forEach(e => e.classList.remove('on')); $('.mp', P.e).style.transform = ''; $$('.pin', P.e).forEach(p => p.classList.remove('on')); rings(); toks(); };
   const sg = () => [S.freightKg(pl),Object.values(S.posts).join(),Object.keys(S.plans).join(),S.relays.identified,S.inv.length,S.sup.rocket,S.sup.air,S.jobs.filter(j=>j.k==='restore').map(j=>j.id).join(),S.cyc, S.sqs.map(q => q.st + !!q.res + q.auto + q.halt + (q.auto && q.st === 'home' ? S.autoWait(q) : '')).join(), S.placeN, S.clueAt(), !!S.lostR].join('|'), upd = () => { sig = sg(); tabs(); pins(); signals.pins(); toks(); rings(); }, tick = () => { signals.update(); if(pack&&pl&&Number($('.beam',panel).dataset.rail)!==S.freightKg(pl))updatePlan(); if (sg() !== sig) { upd(); if (jr.classList.contains('on') && q_().st === 'out' && !q_().res) watch(); else if (jr.classList.contains('on') && q_().res && !endb.classList.contains('on')) report(); } else toks(); };
   P.in = () => { si = clamp(si, 0, Math.max(0, S.sqMax - 1)); const r = S.sqs.findIndex(q => q.res); if (r >= 0) si = r; upd(); clearInterval(tm); tm = setInterval(tick, 1000); if (r >= 0) report(); }; P.out = () => { clearInterval(tm); rst(); }; P.spot = k => { const p = $(`.pin[data-k="${k}"]`, P.e); toast('未发现，先探索附近地点'); if (p) p.animate([{ scale: 1 }, { scale: 1.5 }, { scale: 1 }], { duration: 520, iterations: 3 }); }; P.open = open; P.prep = prep;
 };

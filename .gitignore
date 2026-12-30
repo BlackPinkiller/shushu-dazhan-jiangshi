@@ -22,6 +22,7 @@ rig-out/
 /tools/*.html
 /tools/*.md
 /tools/rig-sheet.py
+/tools/sfxsheet.py
 /tools/boss-look/
 # 演示网页。里头几个 .py 是给游戏界面出图的，留
 /tools/plan/*

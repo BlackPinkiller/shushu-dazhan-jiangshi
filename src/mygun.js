@@ -73,7 +73,7 @@ export const MyGun = {
       const hh = this.ay[i] - this.r[i] - gh - sl * Math.max(0, d); if (hh > 20 || hh < -H - Math.max(30, sl * 60)) continue; const q = 1.01 + Math.abs(d) / 170 + dz * 6; if (q < bd) { bd = q; j = i; }
     }
     if (j >= 0) {
-      const aim = hand ? { vx:0, vy:0, y:this.type[j] > 9 ? clamp(Y-this.z[j]*SHY, this.y[j], this.y[j]-this.r[j]+this.tall(j)*.95) : clamp(Y-this.z[j]*SHY, this.mid(j)-this.r[j], this.mid(j)+this.r[j]) } : {};
+      const aim = hand ? { free:1, vx:0, vy:0, y:this.type[j] > 9 ? clamp(Y-this.z[j]*SHY, this.y[j], this.y[j]-this.r[j]+this.tall(j)*.95) : clamp(Y-this.z[j]*SHY, this.mid(j)-this.r[j], this.mid(j)+this.r[j]) } : {};
       this.round(s,G,A,j,fx,{ ...aim, explosive:!!(A.W || A.N) }); return;
     }        // 弹道上挡在它前头的先挨，再一只只穿过去，跟鼠鼠们的枪一样
     if (sky || !hand && Y > SHY) { const k = 1600 / L; fx(x0 + (X - x0) * k, y0 + (Y - y0) * k); return; }       // 往天上打的没碰着，就飞出去了

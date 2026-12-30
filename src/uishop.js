@@ -1,3 +1,4 @@
+import { cue } from './uisound.js';
 import { POSTS, MODES } from './outposts.js';
 import { DEVICES } from './defense.js';
 // 工坊页：工作台（正在造的那件、排队、制造人员、品质）、图纸抽屉（武器、弹药）、武器库（一件件挂墙上，能拖给鼠鼠）。盖了好几座就一座一张工作台（12-29 她要的），标题下面的牌子、滚轮左右滑着换，武器库是共用的
@@ -9,9 +10,9 @@ export const initShop = () => {
   let AT = 'shop'; const at = () => S.bLv(AT) ? AT : AT = S.kin('shop')[0] || 'shop', pw = () => S.pwAt(at());
   const J = () => S.jobsAt(at()), T_ = j => j.k === 'device' ? '城防' : j.k === 'gun' ? CL[clsOf(j.g)].n : j.k === 'fix' ? '维修' : '弹药', jn = j => j.k==='restore' ? POSTS[j.g].title : j.k==='kit' ? SUP[j.g].btn.replace('<br>','')+'补给' : j.k === 'device' ? DEVICES[j.g].name : j.k === 'ammo' ? GN[j.g] : nameOf(j.g), pc = j => (1 - j.left / j.w) * 100, cnt = j => j.k === 'ammo' ? '×' + num(j.q * j.n) : j.k === 'fix' ? '维修' : j.n > 1 ? '×' + j.n : '', ip = j => j.k==='restore' ? picOf(POSTS[j.g].id) : j.k==='kit' ? 'i_abox' : j.k === 'device' ? DEVICES[j.g].icon : j.k === 'ammo' ? PIC[j.g] : picOf(j.g), bp = j => j.k !== 'kit' && j.k !== 'ammo' && SZ['big_' + j.g] ? 'big_' + j.g : ip(j), lf = j => S.jobT(j);
   const P = page('shop', `<div class="v0">${bgx('bench')}${im('bn_vise', 'vi')}${im('bn_can', 'ca')}${im('bn_gear', 'ge')}<div class="wb">${im('bn_file', 'fi')}${im('bn_brush', 'br')}${im('bn_tube', 'tu')}<div class="on-cloth"></div><div class="who"></div><div class="q4"></div></div></div><div class="v1"><div class="rkb"></div><div class="pgs"></div><nav class="lines"></nav><div class="pgd"></div><div class="note"></div></div><div class="shade t"></div><h1 class="ttl">工坊</h1><nav class="sw"><button data-s="0">工作台</button><button data-s="1">武器库</button></nav><nav class="shops" aria-label="工坊"></nav><div class="dtp"></div><div class="rs"></div><div class="swb"></div><div class="sheet"><div class="hd"><b>图纸</b><nav class="lines bp-tabs" aria-label="图纸分类"></nav><span class="bp-total">队列 <span class="n"></span></span><button class="lnk">收起</button></div><div class="bps"></div><button class="sa l"><svg viewBox="0 0 34 34"><path d="M21 6 10 17l11 11"/></svg></button><button class="sa r"><svg viewBox="0 0 34 34"><path d="M13 6l11 11-11 11"/></svg></button></div>`);
-  const sheet = $('.sheet', P.e), note = $('.note', P.e), res = () => { const k = ['part', 'wood', 'fuel', 'build', 'ammo', 'shell'].map(k => k + have(k)).join() + '/' + S.deviceStock.log + '/' + S.deviceStock.drum; if (res.k !== k) { res.k = k; $('.rs', P.e).innerHTML = resBar(['part', 'wood', ...(S.hasSk('drum') ? ['fuel'] : []), ...(S.res.build >= 1 ? ['build'] : []), 'ammo', 'shell']); if (sheet.classList.contains('on')) bpUpdate(); } }, shut = () => sheet.classList.remove('on'); pop(sheet, shut, t => t.closest('.qt.add')); pop(note, () => note.classList.remove('on'), t => t.closest('.peg'));
+  const sheet = $('.sheet', P.e), note = $('.note', P.e), res = () => { const k = ['part', 'wood', 'fuel', 'build', 'ammo', 'shell'].map(k => k + have(k)).join() + '/' + S.deviceStock.log + '/' + S.deviceStock.drum; if (res.k !== k) { res.k = k; $('.rs', P.e).innerHTML = resBar(['part', 'wood', ...(S.hasSk('drum') ? ['fuel'] : []), ...(S.res.build >= 1 ? ['build'] : []), 'ammo', 'shell']); if (sheet.classList.contains('on')) bpUpdate(); } }, shut = e => { if (sheet.classList.contains('on') && !e?.target?.closest?.('button')) cue('shut'); sheet.classList.remove('on'); }; pop(sheet, shut, t => t.closest('.qt.add')); pop(note, () => note.classList.remove('on'), t => t.closest('.peg'));
   const bx = $('.bps', P.e), sa = () => { const m = bx.scrollWidth - bx.clientWidth; $('.sa.l', P.e).classList.toggle('on', bx.scrollLeft > 8); $('.sa.r', P.e).classList.toggle('on', bx.scrollLeft < m - 8); }; bx.onscroll = sa; bx.onwheel = e => { e.preventDefault(); bx.scrollLeft += (e.deltaY || e.deltaX) * 1.4; }; $$('.sa', P.e).forEach((b, i) => b.onclick = () => bx.scrollBy({ left: i ? 820 : -820, behavior: 'smooth' }));
-  const drop = async (html, from) => { const jobs = J(), id = jobs[jobs.length - 1].id; res(); hintOff(); que(); bpUpdate(); if (J()[0].id === id) return cloth(); const q = $(`.qt[data-j="${id}"]`, P.e); if (!q) return; const t = rc($('img', q)); q.style.opacity = 0; await fly(html, from, t, 420); q.style.opacity = ''; };
+  const drop = async (html, from) => { snd.buy(); const jobs = J(), id = jobs[jobs.length - 1].id; res(); hintOff(); que(); bpUpdate(); if (J()[0].id === id) return cloth(); const q = $(`.qt[data-j="${id}"]`, P.e); if (!q) return; const t = rc($('img', q)); q.style.opacity = 0; await fly(html, from, t, 420); q.style.opacity = ''; };
   // 弹药、炮弹各一张卡排在最前面，再是坏了的枪、能造的枪。有了炮才有炮弹那张
   const amT = k => { const v = S.needAmmo()[k], n = v > 0 ? S.res[k] / v : 0; return `txt:${GN[k]}|数量：${num(S.batch(k, at()).n)}|库存：${num(have(k))}${v > 0 ? `|可用：${n < 1 ? '不足 1 夜' : n > 99 ? '99 夜以上' : `约 ${Math.floor(n)} 夜`}` : ''}`; }, amL = k => !!lackOf({ part: S.batch(k, at()).part });
   const amC = () => ['ammo', 'shell'].filter(k => k === 'ammo' || S.res.shell >= 1 || S.inv.some(q => shellGun(q.g))).map(k => { const B = S.batch(k, at()); return `<button class="bp amc ${amL(k) ? 'lack' : ''}" data-am="${k}" data-t="${amT(k)}">${im(PIC[k], 'l')}<b>${GN[k]}</b><small>库存 <span class="n">${num(have(k))}</span></small><i>×${num(B.n)}</i><div class="c">${costs({ part: B.part }).replace(/ data-t="[^"]*"/g, '')}<em>${tim(B.work / pw())}</em></div></button>`; }).join('');
@@ -36,13 +37,12 @@ export const initShop = () => {
       input.onfocus = () => input.select();
       input.onchange = () => set(input.value);
       input.onkeydown = ev => { ev.stopPropagation(); if (ev.key === 'Enter') input.blur(); };
-      for (const btn of $$('[data-step]',e)) btn.onclick = () => { set(S.deviceTarget[k] + Number(btn.dataset.step)); snd.click?.(); };
+      for (const btn of $$('[data-step]',e)) btn.onclick = () => { set(S.deviceTarget[k] + Number(btn.dataset.step)); };
       b.onclick = () => {
         const from = rc($('.l',b)), n = J().length, w = S.order('device',{g:k, site:at()});
         if (w) { shakeE(e); return toast(w === '材料不足' ? lackTx(S.deviceRecipe(k).cost) : w); }
         if (J().length > n) return drop(im(DEVICES[k].icon),from);
-        res(); que(); bpUpdate(); if (J()[0]?.g === k) cloth();
-        snd.click?.();
+        res(); que(); bpUpdate(); snd.buy(); if (J()[0]?.g === k) cloth();
       };
     }
   };
@@ -62,7 +62,7 @@ export const initShop = () => {
   const bindPacks=()=>{
     for (const e of $$('.pack-card',bx)) {
       const id=e.dataset.pack, a=S.loadFor(id), b=$('.pack-make',e), mode=$('.pack-mode button',e);
-      mode.onclick=()=>{ a.mode=(a.mode+1)%MODES.length;mode.textContent=MODES[a.mode]+'　›';snd.click?.(); };
+      mode.onclick=()=>{ a.mode=(a.mode+1)%MODES.length;mode.textContent=MODES[a.mode]+'　›'; };
       for(const input of $$('input',e)) {
         const key=input.dataset.setting, set=v=>{input.value=a[key]=clamp(Math.floor(+v||0),0,99);};
         input.onfocus=()=>input.select();
@@ -74,7 +74,7 @@ export const initShop = () => {
         const n=J().length, why=S.order('kit',{g:id, site:at()});
         if(why){shakeE(e);return toast(why==='材料不足'?lackTx(S.kitRecipe(id, at()).cost):why);}
         if(J().length>n) return drop(im('i_abox'),rc($('.l',b)));
-        res();que();bpUpdate();if(J()[0].g===id)cloth();
+        res();que();bpUpdate();snd.buy();if(J()[0].g===id)cloth();
       };
     }
   };
@@ -90,7 +90,7 @@ export const initShop = () => {
   let tab = 0;
   for (const b of $$('button', labels)) b.onclick = () => {
     if (tab === +b.dataset.i) return;
-    tab = +b.dataset.i; snd.click?.(); bps();
+    tab = +b.dataset.i; bps();
   };
   const bpUpdate = () => {
     amUp();
@@ -138,7 +138,7 @@ export const initShop = () => {
     bpUpdate();
     requestAnimationFrame(sa);
     if (to) { const e = $(`[data-pack="${to}"],[data-g="${to}"]`, bx); if (e) bx.scrollLeft = e.offsetLeft - (e.offsetParent===bx?0:bx.offsetLeft) - 60; }
-    $$('button.bp', bx).forEach(e => e.onclick = () => { if (e.dataset.am) { const k = e.dataset.am, from = rc($('.l', e)), n0 = J().length, w = S.order('ammo', { g: k, site: at() }); if (w) { shakeE(e); return toast(w === '材料不足' ? lackTx({ part: S.batch(k, at()).part }) : w); } if (J().length > n0) return drop(im(PIC[k]), from); res(); que(); bpUpdate(); if (J()[0].g === k) cloth(); return toast(`${GN[k]} 已加入队列`); } if (e.dataset.u) { const it = S.itm(+e.dataset.u), from = rc($('.l', e)), w = S.order('fix', { u: it.u, site: at() }); if (w) { shakeE(e); return toast(w === '材料不足' ? lackTx({ part: S.fixCost(it, at()) }) : w); } drop(im(picOf(it.g)), from); return bps(); } const g = e.dataset.g, from = rc($('.l', e)), w = S.order('gun', { g, site: at() }); if (w) { shakeE(e); return toast(w === '材料不足' ? lackTx(S.costOf(g, at())) : w); } drop(im('b_' + g), from); }); };
+    $$('button.bp', bx).forEach(e => e.onclick = () => { if (e.dataset.am) { const k = e.dataset.am, from = rc($('.l', e)), n0 = J().length, w = S.order('ammo', { g: k, site: at() }); if (w) { shakeE(e); return toast(w === '材料不足' ? lackTx({ part: S.batch(k, at()).part }) : w); } if (J().length > n0) return drop(im(PIC[k]), from); res(); que(); bpUpdate(); if (J()[0].g === k) cloth(); snd.buy(); return toast(`${GN[k]} 已加入队列`); } if (e.dataset.u) { const it = S.itm(+e.dataset.u), from = rc($('.l', e)), w = S.order('fix', { u: it.u, site: at() }); if (w) { shakeE(e); return toast(w === '材料不足' ? lackTx({ part: S.fixCost(it, at()) }) : w); } drop(im(picOf(it.g)), from); return bps(); } const g = e.dataset.g, from = rc($('.l', e)), w = S.order('gun', { g, site: at() }); if (w) { shakeE(e); return toast(w === '材料不足' ? lackTx(S.costOf(g, at())) : w); } drop(im('b_' + g), from); }); };
   const odn = v => v > .45 ? '很可能' : v > .18 ? '有可能' : '少见';
   const crew = () => S.siteStaff('工坊', at()), staffKey = () => at() + crew().map(r => r.id + r.at + S.busyAt(r)).join();
   const cloth = () => { const j = J()[0], W = crew().map(r => r.id), cap = S.siteCap(at()), o = S.oddsAt(j || { site: at() }), L = $('.on-cloth', P.e), cw = L.offsetWidth || 908, ch = L.offsetHeight || 496, cz = Math.min(cw / 908, ch / 496); cloth.id = j ? j.id : 0; cloth.staff = staffKey(); let fix = 0, am = 0; if (j) { const b = bp(j), big = SZ[b], zz = Math.min((cw - 118) / big[0], (ch - 211) / big[1], (big[0] < 200 ? 230 / big[1] : big[0] < 400 ? 560 / big[0] : 1) * cz), z = `width:${Math.round(big[0] * zz)}px;height:${Math.round(big[1] * zz)}px`; fix = j.k === 'fix'; am = ['kit','restore','ammo','device'].includes(j.k); L.innerHTML = `<h2>${jn(j)}<small>${am ? cnt(j) : T_(j)}</small></h2><div class="gunw ${fix ? 'fix' : ''}"><div style="--p:${pc(j)}%" ${am ? '' : `data-t="gun:${j.g},0" data-s="r"`}>${im(b, 'g0', z)}${im(b, 'g1', z)}<i class="sp1"></i></div></div><div class="pbar"><b class="n"></b><div>剩余 <b class="n lf" style="font-size:20px"></b></div><button class="b2 quit" data-t="txt:取消制造|返还剩余材料">取消制造</button></div>`; $('.quit', L).onclick = () => { hintOff(); flip(() => S.jobDrop(j.id), 1); res(); }; } else L.innerHTML = '<div class="nil">制造队列为空</div>';
@@ -174,7 +174,7 @@ export const initShop = () => {
   const role = q => !S.divided ? '' : DUTIES.some(d => S.takes(q, d)) ? '后勤' : '制造', duty = () => {
     const L = S.kin('shop'); dtp.innerHTML = `<div class="dg"><header>自动任务</header>${DUTIES.map(d => `<b data-t="txt:自动${DT[d][0]}|${DT[d][2]}">${DT[d][0]}</b>`).join('')}${L.map(q => `<div class="nm">${im(BLD[q].im[S.bLv(q) - 1])}<span><b>${siteName(q)}</b><small></small></span></div>${DUTIES.map(d => `<button class="pt" data-q="${q}" data-d="${d}" aria-label="${siteName(q)}自动${DT[d][0]}">${im(DT[d][1])}</button>`).join('')}`).join('')}</div>`;
     const paint = () => { $$('.nm', dtp).forEach((e, i) => { const n = S.siteStaff('工坊', L[i]).length, s = $('small', e), r = role(L[i]); s.innerHTML = n ? `${r ? r + '　' : ''}<span class="n">${n} / ${S.siteCap(L[i])}</span>` : '<i>缺少人员</i>'; }); $$('.pt', dtp).forEach(b => { const on = S.takes(b.dataset.q, b.dataset.d); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.dataset.t = `txt:${siteName(b.dataset.q)}|自动${DT[b.dataset.d][0]}：${on ? '开启' : '关闭'}|指定的工坊缺少人员时，由其他工坊承接`; }); };
-    paint(); $$('.pt', dtp).forEach(b => b.onclick = () => { hintOff(); const { q, d } = b.dataset; S.dutySet(q, d, !S.takes(q, d)); snd.click?.(); paint(); shops(); b.animate([{ transform: 'scale(.86)' }, { transform: 'scale(1.08)' }, { transform: 'none' }], 240); if (qk() !== que.k) que(); });
+    paint(); $$('.pt', dtp).forEach(b => b.onclick = () => { hintOff(); const { q, d } = b.dataset; S.dutySet(q, d, !S.takes(q, d)); paint(); shops(); b.animate([{ transform: 'scale(.86)' }, { transform: 'scale(1.08)' }, { transform: 'none' }], 240); if (qk() !== que.k) que(); });
   };
   const nav = $('.shops', P.e), shops = () => {
     const L = S.kin('shop'), k = L.length > 1 ? L.map(q => q + S.bLv(q)).join() : ''; nav.hidden = !k || $('.v1', P.e).style.display !== 'none';
@@ -187,7 +187,7 @@ export const initShop = () => {
   };
   const turn = k => {
     const L = S.kin('shop'), d = Math.sign(L.indexOf(k) - L.indexOf(at())); if (!d) return; hintOff(); shut(); FX.forEach(q => q()); FX = []; const v = $('.v0', P.e), old = v.cloneNode(true); $$('.v0.gone', P.e).forEach(e => e.remove());
-    AT = k; cloth(); que(); shops(); snd.click?.(); old.classList.add('gone'); v.after(old);
+    AT = k; cloth(); que(); shops(); old.classList.add('gone'); v.after(old);
     const o = { duration: 520, easing: 'cubic-bezier(.45,.05,.2,1)', fill: 'both' }, w = d * 100, end = () => old.remove(); busy = performance.now() + 540; FX.push(end);
     old.animate([{ transform: 'none' }, { transform: `translateX(${-w}%)` }], o).onfinish = end; setTimeout(end, 800); v.animate([{ transform: `translateX(${w}%)` }, { transform: 'none' }], { ...o, fill: 'backwards' });
   };

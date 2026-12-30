@@ -34,6 +34,7 @@ export const Flight = {
     show(x + z * SHX, y + z * SHY, -1, undefined, undefined, 0, z, time, drop / 4, q.trace);
   },
   round(s, G, A, i, show, extra) {
+    if (!extra?.free && this.stray(s, G, A, i, show, extra)) return;        // free：玩家自己瞄的，弹道说了算
     this.launchRound(s,G,A,{ i, id:this.id[i], x:this.x[i], y:this.aimY(s,i) ?? this.mid(i), z:this.z[i], deck:this.onDeck(i),
       vx:clamp(this.vx[i],-240,160), vy:clamp(this.vy[i],-140,140), ...extra },show);
   },
@@ -83,7 +84,7 @@ export const Flight = {
       const hit = front >= 0 || i >= 0 && !this.st[i] && (q.deck || !this.onDeck(i)) &&
         Math.abs(this.x[i] - x) <= 2.8 * this.r[i] + 4 && this.inBody(i,y) &&
         Math.abs(this.z[i] - z) * 170 <= this.r[i] + 5;
-      if (!hit && !q.explosive && !q.scatter) continue;
+      if (!hit && (q.dud || !q.explosive && !q.scatter)) continue;        // dud：往天上打偏了的炮弹，飞出去就没了
       const owner = s.r === q.who && s.g === G.id;
       const energy = q.stop == null ? q.energy : 1 / (1 + (1 / Math.sqrt(q.energy) - 1) * q.stop) ** 2;
       const a = { ...q, i:s.i, z:p.z, row:s.row, g:G.id, r:q.who, kills:0, cold:owner ? s.cold : 0,
@@ -97,7 +98,7 @@ export const Flight = {
         if (!q.head || !this.headshot(i,d,'pistol',40,10)) this.hurt(i,d,'pistol',40,10);
         this.emit('imp',{g:G.id,z:this.z[i],x:this.sx(i),y:this.sy(i)+this.up(i),h:this.mat(i,0),p:A.dep});
         if (s.r === q.who) s.kills += this.kills - before;
-      } else if (q.scatter) this.scat(a,G,A,x,z,hit ? i : -1,q.min,q.far,p);
+      } else if (q.scatter) this.scat(a,G,A,x,z,hit ? i : -1,q.min,q.far,p,y);
       else if (q.explosive) {
         if (hit && A.dep) {
           this.ap = A.ap;

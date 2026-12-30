@@ -217,7 +217,7 @@ export const Support = {
     if (this.hoseT > 0) this.hoseStep(dt); for (let k = this.doz.length - 1; k >= 0; k--) this.dozStep(this.doz[k], dt) || this.doz.splice(k, 1);
   },
   fly(p, dt) {
-    if (p.wait > 0) { p.wait -= dt; return true; } if (p.wait !== undefined) { p.wait = undefined; if (!p.i) this.emit('plane', { id: p.id, orbit: p.pass ? 0 : 1 }); }
+    if (p.wait > 0) { p.wait -= dt; return true; } if (p.wait !== undefined) { p.wait = undefined; if (!p.i) this.emit('plane', { id: p.id, orbit: p.K.fly === 'orbit' ? 1 : 0, T: p.T + (p.T0 || 0) }); }
     const K = p.K, top = (x, z) => this.topAt(clamp((z * LANES) | 0, 0, LANES - 1), x); p.t += dt; const far = this.viewR + 500;
     if (p.dive) { // 斯图卡：高空飞到跟前，一头扎下来，啸叫着扔下一大四小，再拉起来
       if (p.st === 0) { p.x += K.v * dt; if (p.x >= p.tx - 190) { p.st = 1; p.t = 0; p.x0 = p.x; p.y0 = p.y; this.emit('siren', { i: p.i }); } return true; }

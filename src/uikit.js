@@ -8,7 +8,7 @@ export function namePlate(r) {
 }
 // 界面底子（照 设计/界面.html 那套拟物的样子）：取图、鼠鼠上毛色、悬停信息、弹窗、飞过去的动画、左边那条、换页、挑鼠鼠、挑岗位、换枪。各页在 uihud uirats uishop uilab uimap uicamp uimenu
 import { GUN } from './arms.js'; import { SUP } from './support.js'; import { COATS } from './coats.js'; import { mealText, shortMeal } from './meals.js'; import { SEAT, moraleOf, moraleNeed, moraleGap, MOR_CAP } from './rats.js'; import { JOBS, SKD, SLV, STN, WAR } from './jobs.js'; import { fmt } from './base.js';
-import { RES, CL, clsOf, jobOf, needLv, heavy, heatOf, nameOf, QN, twOk } from './goods.js'; import { WX, SEASON, seasonOf } from './weather.js'; import { snd } from './audio.js'; import { safe } from './guard.js';
+import { RES, CL, clsOf, jobOf, needLv, heavy, heatOf, nameOf, QN, twOk } from './goods.js'; import { WX, SEASON, seasonOf } from './weather.js'; import { snd } from './audio.js'; import { cue, own } from './uisound.js'; import { safe } from './guard.js';
 import { rangeBands } from './range.js'; import { BLD, baseOf } from './site.js';
 // 同一种盖了好几座的时候，名字后面带上第几座
 export const siteName = k => { const b = baseOf(k); return BLD[k].n + (S.kin(b).length > 1 ? ' ' + (k.split('_')[1] || 1) : ''); };
@@ -337,9 +337,9 @@ function syncDock() {
   for (const e of $$('.rail button[data-p],.dock button[data-p]',st)) e.classList.toggle('off_',!dockOn(e.dataset.p));
 }
 hooks.push(syncDock);
-export const go = id => { hintOff(); if (cur === id) return; preparePage(id); const a = PG[cur], b = PG[id]; if (a && !(a.hud && b.hud)) veil.animate([{ opacity: .5 }, { opacity: 0 }], { duration: 190, easing: 'ease-out' }); if (a) { a.e.classList.remove('on'); a.out && safe('页面', () => a.out()); } cur = id; if (b.hud) base = id === 'camp' ? id : ''; G.pageT = performance.now(); b.e.classList.add('on'); document.body.dataset.pg = id; b.in && safe('页面', () => b.in()); const sub = DOCK.some(d => d[0] === id); rail.classList.toggle('on', sub); rail.classList.toggle('cp', id === 'camp'); $$('button[data-p]', rail).forEach(e => { e.classList.toggle('on', e.dataset.p === id); }); syncDock(); menu(0); };
+export const go = id => { hintOff(); if (cur === id) return; preparePage(id); const a = PG[cur], b = PG[id]; if (a) { if (!b.hud || id === 'camp' || cur === 'camp') cue('page', b.hud ? 'camp' : id); else if (!a.hud) cue('shut'); } if (a && !(a.hud && b.hud)) veil.animate([{ opacity: .5 }, { opacity: 0 }], { duration: 190, easing: 'ease-out' }); if (a) { a.e.classList.remove('on'); a.out && safe('页面', () => a.out()); } cur = id; if (b.hud) base = id === 'camp' ? id : ''; G.pageT = performance.now(); b.e.classList.add('on'); document.body.dataset.pg = id; b.in && safe('页面', () => b.in()); const sub = DOCK.some(d => d[0] === id); rail.classList.toggle('on', sub); rail.classList.toggle('cp', id === 'camp'); $$('button[data-p]', rail).forEach(e => { e.classList.toggle('on', e.dataset.p === id); }); syncDock(); menu(0); };
 const mask = () => { const on = pkr.classList.contains('on') || $('.menu').classList.contains('on'); $('.mask').classList.toggle('on', on); document.body.classList.toggle('dim_', on); };
-export const pk = on => { if (on) pkr.scrollTo(0, 0); pkr.classList.toggle('on', !!on); mask(); }, menu = on => { $('.menu').classList.toggle('on', !!on); if (on) PG.menu_?.(); if (!on) pkr.classList.remove('on'); mask(); }, menuOn = () => pkr.classList.contains('on') || $('.menu').classList.contains('on');
+export const pk = on => { if (!on !== !pkr.classList.contains('on')) cue(on ? 'click' : 'shut'); if (on) pkr.scrollTo(0, 0); pkr.classList.toggle('on', !!on); mask(); }, menu = on => { if (!on !== !menuOn()) cue(on ? 'click' : 'shut'); $('.menu').classList.toggle('on', !!on); if (on) PG.menu_?.(); if (!on) pkr.classList.remove('on'); mask(); }, menuOn = () => pkr.classList.contains('on') || $('.menu').classList.contains('on');
 export const wxPic = k => { const dk = k === 'storm' || k === 'bolt', cl = (y, a, b) => `<g transform="translate(0 ${y})"><path d="M13 29a8 8 0 0 1 1-16 11.500 11.500 0 0 1 21.500-2.500A9.500 9.500 0 0 1 41 29z" fill="url(#wc${k})"/><path d="M13 29a8 8 0 0 1-6-4c6 2 28 2 41-1a9.500 9.500 0 0 1-7 5z" fill="${b}" opacity=".55"/><path d="M16 14.500a9.500 9.500 0 0 1 17-3" fill="none" stroke="#fff" stroke-width="1.600" stroke-linecap="round" opacity="${a}"/></g>`, drop = (n, v) => `<g class="wd ${v}">${Array.from({ length: n }, (_, i) => `<path d="M${13 + i * 27 / (n - 1)} ${33 + i % 2 * 4}l-2.600 6.500"/>`).join('')}</g>`; return `<svg viewBox="0 0 54 54"><defs><linearGradient id="wb${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${{ sun: '#4f8fc4', snow: '#7d93a8', blood: '#170a12' }[k] || (dk ? '#20293a' : '#39485c')}"/><stop offset="1" stop-color="${{ sun: '#bfe0f0', snow: '#cfdbe4', blood: '#5a1c1c' }[k] || (dk ? '#4a5670' : '#7f909f')}"/></linearGradient><linearGradient id="wc${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${dk ? '#8d99a8' : '#f2f4f5'}"/><stop offset="1" stop-color="${dk ? '#4a5563' : '#9dabb8'}"/></linearGradient></defs><rect width="54" height="54" fill="url(#wb${k})"/>${k === 'sun' ? '<g stroke="#ffd978" stroke-width="2.600" stroke-linecap="round">' + Array.from({ length: 8 }, (_, i) => `<path d="M27 8v4.500" transform="rotate(${i * 45} 27 27)"/>`).join('') + '</g><circle cx="27" cy="27" r="10" fill="#ffc94f"/><circle cx="24" cy="24" r="5" fill="#ffe9a8" opacity=".7"/>' : k === 'blood' ? '<circle cx="27" cy="25" r="17" fill="#e0492c" opacity=".22"/><circle cx="27" cy="25" r="12.500" fill="#d9482c"/><g fill="#9c2a1c" opacity=".75"><ellipse cx="23" cy="21" rx="4.400" ry="3.200"/><ellipse cx="31" cy="27" rx="3.600" ry="4.600"/><circle cx="24" cy="31" r="2.300"/></g><path d="M16 21a12.500 12.500 0 0 1 9-8.300" fill="none" stroke="#ffb08c" stroke-width="1.500" stroke-linecap="round" opacity=".8"/><path d="M0 47c9-4 16-2 25-3s18-4 29-1v11H0z" fill="#0d060a"/>' : cl(2, dk ? .25 : .75, dk ? '#1d2430' : '#6d7d8c') + (k === 'snow' ? `<g class="wd s">${[13, 21, 29, 37].map((x, i) => `<circle cx="${x}" cy="${36 + i % 2 * 5}" r="1.900"/>`).join('')}</g>` : k === 'bolt' ? '<path d="M29 29 21 40h5.500L23 50l10.500-13H28l4-8z" fill="#ffd34d" stroke="#7a4d08" stroke-width=".7"/>' : drop(k === 'storm' ? 6 : 4, k))}</svg>`; };
 // ---- 岗位、挑鼠鼠 ----
 export const unit = (i, k) => S.unit(R(i), k);
@@ -397,12 +397,13 @@ export const postJob = async (i, b, from, active, to, put) => {
   const prev = keyOf(r), g0 = S.gid(r), L = site ? S.siteStaff(k, site) : S.staff(k);
   // 动画期间人数可能变化，不能临时挤掉另一只鼠鼠。
   const other = o ? L.find(q => q.id === +o && !S.busyAt(q) && can1(q)) : null;
-  const si0 = r.si; if (put?.si != null) r.si = put.si; if (put) { G.yard.landed = { id: r.id, at: put.at }; }
+  const si0 = r.si; if (put?.si != null) r.si = put.si; if (put) { G.yard.landed = { id: r.id, at: put.at, t: S.t }; }
   if ((o ? !other : L.length >= (site ? S.siteCap(site) : S.seatCap(k))) || !S.post(r, k, other, site)) {
     r.si = si0; G.yard.landed = null;
     toast(r.out ? '外出中，返回后才能安排' : '无法安排');
     return;
   }
+  if (put?.hb && !site) { r.ws = put.hb; S.sync(); }        // 同样的房子有两座，放哪座就在哪座
   if (put) { const f = G.yard.life.L.find(f => f.id === r.id); if (f) { [f.x, f.y] = put.at; f.q = []; } }
   const g1 = S.gid(r);
   const grid = b.closest('.jobs,.post-tags');
@@ -414,7 +415,7 @@ export const postJob = async (i, b, from, active, to, put) => {
   b.replaceChildren(...landed.childNodes);
   b.classList.add('cur', 'ok');
   $('.sl .me', b)?.animate([{ transform: 'scale(1.45)' }, { transform: 'scale(1)' }], { duration: 280 });
-  refresh(); G.save?.(); snd.buy?.();
+  refresh(); G.save?.(); if (!put) snd.drop();
   toast(`${r.n} → ${site ? siteName(site) : k}${g1 !== g0 && g1 !== 'c96' ? '　已装备 ' + nameOf(g1) : ['机枪位', '防空位', '后排'].includes(k) && !heavy(g1) ? '　<span class="w">没有空闲的武器</span>' : ''}`);
   await new Promise(resolve => setTimeout(resolve, put ? 160 : 400));
   return true;
@@ -440,10 +441,10 @@ export const pickJob = (i, cb) => {
     if (!b || b.disabled || b.classList.contains('cur')) return;
     const to = jobTarget(b, e.target);
     if (!to) return;
-    pkr.onclick = null;
+    pkr.onclick = null; own();
     const active = () => pkr.classList.contains('on') && pkr.contains(b);
     await postJob(i, b, rc($('header .me', pkr)), active, to);
-    if (active()) { pk(0); cb(); }
+    if (active()) { own(60); pk(0); cb(); }
   };
 };
 // 就地挑一只：按对这个活有多大用排，写明能涨多少
@@ -482,7 +483,7 @@ export const bestIt = (r, g) => S.freeIt(g).sort((a, b) => S.worthIt(r, b) - S.w
 // 没有备用的，就跟拿着它的里头等级最低的那只对换
 export const loan = (i, g) => { if (S.freeIt(g).length) return -9; const L = users(g).filter(q => q !== +i && !R(q).out).sort((a, b) => (a === ME) - (b === ME) || lvOf(a, jobOf(g)) - lvOf(b, jobOf(g))); return L.length ? L[0] : -9; };
 export const whyNot = (i, g) => { const r = R(i); if (r.out) return '小队在外'; if (r.hurt) return '正在养伤'; if (r.me) return canTw(g) ? '' : TWNO; if (heavy(g)) { const k = clsOf(g) === 'hmg' ? '机枪位' : clsOf(g) === 'aa' ? '防空位' : '后排'; if (!S.seatCap(k)) return `${k}未开放，需要升级城墙`; } return ''; };
-export const equip = (i, g, o = loan(i, g), u) => { const r = R(i), w = whyNot(i, g); if (w) { toast(w); snd.no?.(); return false; } const s = slotOf(i, g), it = u ? S.itm(u) : o !== -9 ? S.inv.find(q => q.g === g && S.holder(q.u)?.id === o) : bestIt(r, g); if (!it || !S.equip(r, it.u, s)) { toast('无法装备'); return false; } const [k, l] = NEED(g), d = l - S.lvOf(r, k); snd.reload?.(GUN[g]); toast(`${r.n} ${s ? '随身武器：' : '已装备 '}${nameOf(g)}${d > 0 ? `　<span class="w">${k}低 ${d} 级，精准、装填下降</span>` : ''}`); refresh(); return true; };
+export const equip = (i, g, o = loan(i, g), u) => { const r = R(i), w = whyNot(i, g); if (w) { toast(w); snd.no?.(); return false; } const s = slotOf(i, g), it = u ? S.itm(u) : o !== -9 ? S.inv.find(q => q.g === g && S.holder(q.u)?.id === o) : bestIt(r, g); if (!it || !S.equip(r, it.u, s)) { toast('无法装备'); return false; } const [k, l] = NEED(g), d = l - S.lvOf(r, k); own(); snd.reload(GUN[g], 1); toast(`${r.n} ${s ? '随身武器：' : '已装备 '}${nameOf(g)}${d > 0 ? `　<span class="w">${k}低 ${d} 级，精准、装填下降</span>` : ''}`); refresh(); return true; };
 export let SW = null; export const endSwap = () => { SW = null; PG.shop.swap(null); }, swap = (i, from) => { SW = { i: +i, from }; PG.shop.swap(+i); go('shop'); }, back = () => { if (SW) { const q = SW; endSwap(); return q.from(); } go(homeOf()); };
 // 武器库里拖一支枪：一拖就到鼠鼠页，松在谁身上谁装备，完了自己回武器库
 export let DG = null; export const dragGun = (g, img, e0) => { const a = rc(img), gh = el('div', 'dgun', `${im(picOf(g))}<div class="chip"></div>`), [key, need] = NEED(g); DG = { g, key, home: a, t: null, x: 0, y: 0 }; st.append(gh); document.body.classList.add('dragging'); hintOff(); PG.rats.drop(DG); go('rats');
@@ -496,7 +497,7 @@ export let DG = null; export const dragGun = (g, img, e0) => { const a = rc(img)
 // 公用的小窗：bdAt 说清挨着哪儿，put 往里填
 let bd = null, boardAnchor, bdView;
 export const bdAt = anchor => { boardAnchor = anchor; };
-export const bdOff = () => { bd?.classList.remove('on'); };
+export const bdOff = () => { if (!bd || !bdOn()) return; cue('shut'); bd.classList.remove('on'); };
 export const bdOn = () => bd.classList.contains('on');
 function positionBoard() {
   const [x, y, up] = boardAnchor(), w = bd.offsetWidth, h = bd.offsetHeight;
@@ -508,7 +509,7 @@ function positionBoard() {
 export function put(w, h) {
   bd.style.width = w + 'px';
   bd.innerHTML = h;
-  if (!bdOn()) bd.scrollTop = 0;
+  if (!bdOn()) { bd.scrollTop = 0; cue('click'); }
   bd.classList.add('on');
   positionBoard();
   return bd;
@@ -594,7 +595,7 @@ export const initKit = game => {
   { const B = document.body, T = v => { B.dataset.touch = v ? '1' : '0'; }; T(matchMedia('(hover:none)').matches); let lp, on = 0; const stop = () => { clearTimeout(lp); lp = 0; };
     addEventListener('pointerdown', e => { T(e.pointerType === 'touch'); stop(); on = 0; const X = e.clientX, Y = e.clientY, find = () => document.elementFromPoint(X, Y)?.closest('[data-t]'); if (e.pointerType === 'touch' && e.isPrimary && find()) lp = setTimeout(() => { let t = find(); if (B.classList.contains('dragging') || !t) return; on = 1; t.dispatchEvent(new Event('held', { bubbles: true })); hintAt(() => { if (!t.isConnected) t = find(); hE = t; return t && { r: rc(t), h: tipOf(t), side: t.dataset.s }; }); }, 480); }, true);
     addEventListener('pointermove', e => { if (lp && !on && hold && Math.hypot(e.clientX - hold[0], e.clientY - hold[1]) > 7) stop(); }, true); addEventListener('pointercancel', stop, true);
-    addEventListener('pointerup', () => { stop(); if (!on) return; on = 0; const eat = c => { c.stopPropagation(); c.preventDefault(); }; addEventListener('click', eat, true); setTimeout(() => removeEventListener('click', eat, true), 60); clearTimeout(hO); hO = setTimeout(hintOff, 2600); }, true); }
-  addEventListener('pointerdown', e => { if (!e.target.closest || e.target.closest('.pkr,.mask,.rail,.menu')) return; POP.filter(([q, , k]) => q.classList.contains('on') && !q.contains(e.target) && !(k && k(e.target))).forEach(p => { p[1](e); G.shutT = performance.now(); }); }, true);
+    addEventListener('pointerup', () => { stop(); if (!on) return; on = 0; const eat = c => { own(); c.stopPropagation(); c.preventDefault(); }; addEventListener('click', eat, true); setTimeout(() => removeEventListener('click', eat, true), 60); clearTimeout(hO); hO = setTimeout(hintOff, 2600); }, true); }
+  addEventListener('pointerdown', e => { if (!e.target.closest || e.target.closest('.pkr,.mask,.rail,.menu')) return; POP.filter(([q, , k]) => q.classList.contains('on') && !q.contains(e.target) && !(k && k(e.target))).forEach(p => { p[1](e); G.shutT = performance.now(); if (!e.target.closest('button')) cue('shut'); }); }, true);
   rail.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.p) go(b.dataset.p); else back(); }; $('.mask').onclick = () => menu(0); $('.nchip').onclick = () => { if (SW) endSwap(); go(homeOf()); };
 };

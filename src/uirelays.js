@@ -196,7 +196,7 @@ export function mapSignals(P,xy,reset,route,along){
 
 
     const study=g=>{close();go('lab');PG.lab.focusGun(g)};
-    for(const b of $$('[data-at]',note))b.onclick=()=>{r.point=+b.dataset.at;snd.click?.();G.save?.();update()};
+    for(const b of $$('[data-at]',note))b.onclick=()=>{r.point=+b.dataset.at;G.save?.();update()};
     const patrol=$('.patrol',note);if(patrol)patrol.onclick=()=>{r.patrol=!r.patrol;G.save?.();update()};
     const research=$('[data-study]',note);if(research)research.onclick=()=>study(rail?'foundry':p.id);
     $('.act-yard',note).onclick=()=>{
@@ -204,7 +204,7 @@ export function mapSignals(P,xy,reset,route,along){
       if(done||j){close();go('shop');if(done)PG.shop.bps(id);return}
       const err=S.order('restore',{g:k});
       if(err)return toast(err);
-      snd.click?.();G.save?.();refresh();pins();show(k);
+     G.save?.();refresh();pins();show(k);
     };
     current=status();update();position();
   }

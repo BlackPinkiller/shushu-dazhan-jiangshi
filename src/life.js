@@ -224,7 +224,7 @@ export class Life {
       this.walk(f,dt);
       if (!f.q.length || !f.r.out && !this.yard.cooks.some(c=>c.id===f.id)) this.departing.splice(i,1);
     }
-    if (!on) { this.off = 1; return; } const W = this.who(), M = new Map(W.map(q => [q[0].id, q])), first = this.off || !this.started, night = this.sim.phase !== 'day'; if (this.off) this.L.length = 0; this.off = 0; this.started = true; if (night !== this.nt) { this.nt = night; for (const f of this.L) if (!f.q.length && f.role !== '工地') f.t = Math.min(f.t, rr(.5, 9)); }
+    if (!on) { this.off = 1; return; } const W = this.who(), M = new Map(W.map(q => [q[0].id, q])), first = this.off || !this.started, night = this.sim.phase !== 'day'; if (this.off) this.L = this.L.filter(f => f.id === this.yard.held); this.off = 0; this.started = true; if (night !== this.nt) { this.nt = night; for (const f of this.L) if (!f.q.length && f.role !== '工地') f.t = Math.min(f.t, rr(.5, 9)); }
     const rescan = (this.scan=(this.scan||0)-dt)<=0;
     if(rescan) this.scan=.45;
     for (let i=this.L.length-1;i>=0;i--) if (!M.has(this.L[i].id)) this.L.splice(i,1);
@@ -232,7 +232,7 @@ export class Life {
       let f=this.L.find(q=>q.id===r.id);
       if (!f) {
         f={id:r.id,r,role,sd:R(),dir:1,q:[],wk:0,act:'idle',up:0};
-        const on=this.yard.landed;
+        const on=this.yard.landedNow();
         if (!first) [f.x,f.y]=on?.id===r.id ? on.at : toW(1590,330);
         this.next(f,r,first || role==='访客');
         if (first) f.t*=R();
@@ -249,7 +249,7 @@ export class Life {
       Object.assign(f,{role,since:this.time,u:null,stint:undefined,trip:'',walk:0,q:[]});
       this.next(f,r,seated,true);
     }
-    this.kids(dt); for (const f of this.L) { if (f.q.length) this.walk(f, dt); else if (f.role === '工地' && f.u) this.work(f, dt); else { f.wk += dt; if ((f.t -= dt) <= 0) this.next(f, M.get(f.id)[0], 0); } }
+    this.kids(dt); for (const f of this.L) { if (f.id === this.yard.inHand) continue; if (f.q.length) this.walk(f, dt); else if (f.role === '工地' && f.u) this.work(f, dt); else { f.wk += dt; if ((f.t -= dt) <= 0) this.next(f, M.get(f.id)[0], 0); } }
   }
   walk(f, dt) { const [x, y] = f.q[0]; if (x === 'box' || x === 'drop') { f.box = x === 'box' ? 1 : 0; f.q.shift(); if (!f.q.length) this.sit(f); return; } const a = x - f.x, b = y - f.y, d = Math.hypot(a, b), st = (f.pace || (f.box ? 58 : f.u ? 84 + (f.haul ? 0 : Math.min(120, d * .55)) : 66)) * dt;        // 去工地是跑过去的，离得远跑得快
     f.walk = 1; f.up = 0; f.on = 0; if (d <= st + .2) { f.x = x; f.y = y; f.q.shift(); if (!f.q.length) { f.walk = 0; if (f.role !== '工地' && f.sp) this.sit(f); } } else { f.x += a * st / d; f.y += b * st / d; if (Math.abs(a) > 2) f.dir = a < 0 ? -1 : 1; f.wk += st / 26; } }
@@ -266,13 +266,14 @@ export class Life {
       out.push({x:k.x,y:k.y,up:0,fl:k.dir<0,c:k.c,k:.66,actor:k,who:'x',dir:k.dir,seed:100000+k.c,time:this.time,act:k.run?'run':'idle'});
     }
     for (const f of this.departing.length ? this.L.concat(this.departing) : this.L) {
-      if (f.hide || f.id===this.yard.inHand || !f.walk && f.act==='in') continue;
+      const mine=f.id===this.yard.inHand;
+      if (f.hide || mine && !this.yard.ghost || !f.walk && f.act==='in') continue;
       const w=f.r.core || 'x', fl=f.dir<0, carry=f.box?'lca':f.uniform, b=baseOf(f.destination || f.sp?.[6]);
       // 只在进田的最后一段撒种，路上仍扛锄头，不改派工和路线。
       const sow=carry==='farmw' && f.sp?.[4]==='till' && f.q.length===1 && Math.hypot(f.x-f.sp[0],f.y-f.sp[1])<65;
       const act=f.walk ? (sow?'sow':carry || 'walk') : daily[f.act]?.(f,b,this.sim.phase!=='day') || (activities.has(f.act)?f.act:'idle');
       const o={x:f.x,y:f.y,up:f.up||0,fl,c:f.r.coat,on:f.on||0,id:f.id,
-        actor:f,who:w,dir:f.dir,act,seed:f.id,time:this.time-(f.since||0)};
+        actor:f,who:w,dir:f.dir,act,seed:f.id,time:this.time-(f.since||0),ghost:mine};
       anchors[act]?.(o,this,f,b);
       out.push(o);
     }

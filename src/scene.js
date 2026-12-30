@@ -58,12 +58,14 @@ export class Scene {
     this.slant([0, 0, 1, 1], r, 262, LK, L2, c); const H = r[3] - r[1], X = (r[0] + r[2]) / 2, W = r[2] - r[0], n = Math.round(H / 3); for (const [q, a] of [[0, .5], [.5, .4]]) for (let i = 0; i < n; i++) { const t = (i + q) / n, y = r[3] - (t + .5 / n) * H; if (t + 1 / n > 1) break; this.R.spr([0, t, 1, t + 1 / n], X + this.off * (LK + (y - 262) * L2), y, W, H / n, 0, ...c, a); }
   }
   // 一栋房子、一棵树：塌的垫在底下，完好的盖在上头慢慢没掉
-  piece(w, k, kb) { const S = this.R.spr, u = w.p.s.ruin, br = w.sl, c = [k, k, k], d = [kb, kb, kb]; if (br) { if (u > .004 && w.b) this.slant(w.b, w.br, 200, 0, L1, d); if (u < .996 && w.a) this.slant(w.a, w.ar, 200, 0, L1, c, 1 - u); return; } const dx = w.l * this.off; if (u > .004 && w.b) S(w.b, ...this.rc(w.br, dx), 0, ...d); if (u < .996 && w.a) S(w.a, ...this.rc(w.ar, dx), 0, ...c, 1 - u); }
+  piece(w, k, kb, g = 1, b = 1) { const S = this.R.spr, u = w.p.s.ruin, br = w.sl, c = [k, k * g, k * b], d = [kb, kb * g, kb * b]; if (br) { if (u > .004 && w.b) this.slant(w.b, w.br, 200, 0, L1, d); if (u < .996 && w.a) this.slant(w.a, w.ar, 200, 0, L1, c, 1 - u); return; } const dx = w.l * this.off; if (u > .004 && w.b) S(w.b, ...this.rc(w.br, dx), 0, ...d); if (u < .996 && w.a) S(w.a, ...this.rc(w.ar, dx), 0, ...c, 1 - u); }
   // 城外的地、对岸、河
   land(C, fogc, o) {
     const R = this.R, S = R.spr, T = this.T, U = [0, 0, 1, 1], k = 1 + .22 * o.nl, kk = [k, k, k], B = this.J.box, off = this.off = o.cx - LX;       // 画的时候算：暂停着也能拖
-    { const h = this.box('city'); h[0] += CITY * off; S(U, ...h, 0, k, k, k); R.flush(T.land_c, C, fogc); } if (o.omen) o.omen(this.box('hill'), HILL * off); { const h = this.box('hill'); h[0] += HILL * off; S(U, ...h, 0, k, k, k); R.flush(T.land_h, C, fogc); }
-    this.slant(U, B.wat, 200, 0, L1, kk); R.flush(T.land_w, C, fogc); this.bands(B.bank, kk); R.flush(T.land_v, C, fogc); for (const w of this.far) this.piece(w, k, 1 + .5 * o.nl); R.flush(T.land_p, C, fogc);
+    // 血月：越远的越被天染透。贴图里烘着一层灰蓝的远气，不跟着变就会泛白，跟天脱开
+    const m = Math.sqrt(o.blood), red = (r, g, b) => [k * (1 + (r - 1) * m), k * (1 + (g - 1) * m), k * (1 + (b - 1) * m)], hue = red(1.72, .80, .66), bk = red(1.18, .84, .72), far = 1 - .3 * o.blood;
+    { const h = this.box('city'); h[0] += CITY * off; S(U, ...h, 0, ...hue); R.flush(T.land_c, C, fogc); } if (o.omen) o.omen(this.box('hill'), HILL * off); { const h = this.box('hill'); h[0] += HILL * off; S(U, ...h, 0, ...hue); R.flush(T.land_h, C, fogc); }
+    this.slant(U, B.wat, 200, 0, L1, bk); R.flush(T.land_w, C, fogc); this.bands(B.bank, bk); R.flush(T.land_v, C, fogc); for (const w of this.far) this.piece(w, k * (1 + .12 * o.blood), (1 + .5 * o.nl) * (1 + .12 * o.blood), far, far - .1 * o.blood); R.flush(T.land_p, C, fogc);
     const { Z, X, tZ, time, farK, right } = o, p = this.p, fr = key(this.m.front, p), run = ANIM.run[0], wk = ANIM.walk[0];
     // 对岸：远的先画
     for (const f of FAR) { const den = .16 + .9 * farK; if (f.a > den) continue; const y = 258 + 66 * Math.pow(f.d, 1.15), c = depS(y), span = right + 260 - fr, x = fr + span - ((f.u * span + time * 58 * c * (.6 + .6 * f.k)) % span), lim = fr + (y - 262) * 1.6 * (p < 5.4 ? 1 : .2), al = clamp((x - lim) / 46); if (al <= 0) continue; const dx = lag(y) * off, far = farK > .3 || f.k > .5, k = ((time * (far ? 1.5 : .9) * (.8 + f.k * .5) + f.u * 9) % 1 * 8) | 0, v = (.5 + .3 * f.k) * (1 + .9 * o.nl); S(Z.n[f.v][(far ? run : wk) + k], x + dx, y + 18 * c, 60 * c, 60 * c, 0, v, v, v, al, .2 + .4 * f.d); }
@@ -75,9 +77,9 @@ export class Scene {
     const nl = o.nl; for (const s of this.smoke) { const u = s.t / s.life, w = lerp(.15, .30, nl) + .2 * u, g = s.b * nl * (1 - u) * .5; S(X.smoke[s.f], s.x + s.l * off, s.y, s.s, s.s, s.t * .12 + s.f, w + g, w * .97 + g * .4, w * .96 + g * .1, s.a * Math.min(1, s.t * 1.6) * (1 - u) ** 1.2, .1); }
   }
   // 河这边：地、电线杆、草；叠上预先烘好的光影（sw = [太阳的影子几成, 角落的暗几成]，一棵树、一座桥塌了，它的影子跟着换）；再是桥、树、农场
-  front(C, fogc, nl) {
+  front(C, fogc, nl, blood = 0) {
     const R = this.R, S = R.spr, T = this.T, U = [0, 0, 1, 1], k = 1 + .22 * nl, [a, b] = this.sw, N = this.parts.filter(q => q.near); S(U, ...this.box('near'), 0, k, k, k); R.flush(T.land, C, fogc, T.land_n); S(U, ...this.box('near'), 0, a, b, 0); R.flush(T.land_ns, C, fogc);
-    for (const q of N) for (const [uv, r, v] of [[q.sa, q.sar, 1 - q.s.ruin], [q.sb, q.sbr, q.s.ruin]]) if (uv && v > .004) q.n === 'bridge' ? this.slant(uv, r, 200, 0, L1, [a, b, 0], v) : S(uv, ...this.rc(r), 0, a, b, 0, v); R.flush(T.land_ps, C, fogc); for (const q of N) for (const w of q.sp) this.piece(w, k, 1 + .3 * nl); R.flush(T.land_p, C, fogc);
+    for (const q of N) for (const [uv, r, v] of [[q.sa, q.sar, 1 - q.s.ruin], [q.sb, q.sbr, q.s.ruin]]) if (uv && v > .004) q.n === 'bridge' ? this.slant(uv, r, 200, 0, L1, [a, b, 0], v) : S(uv, ...this.rc(r), 0, a, b, 0, v); R.flush(T.land_ps, C, fogc); for (const q of N) for (const w of q.sp) this.piece(w, k, 1 + .3 * nl, 1 - .16 * blood, 1 - .24 * blood); R.flush(T.land_p, C, fogc);
   }
   // 逃过来的鼠：q 是画那张片子的参数，x、y 是脚踩着的地方。影子跟丧尸一起投（main.js 的 R.cast），人在影子之后画
   // 有鼠来投奔的那天，从村子那边跑过来（w 他的毛色）；村子没了就不从那儿来。folk：每天逃难来的普通鼠鼠，大小不一，桥炸了以后从河这边的大路来

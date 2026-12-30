@@ -5,7 +5,7 @@ import { buildingName, modLink, improvements, visitorCard, visitors, visitorKey,
 import { moraleOverview, $, $$, el, S, G, K, SZ, im, ME, face, page, PG, cur, pop, toast, hintAt, hintOff, pt, scr, clamp, num, tim, eatTx, row, costs, resBar, menuOn, lackOf, lackTx, PIC, rewardText, have, crewBox, put, bdAt, bdOff, bdOn, lvOf, can1, R, go, refresh, hooks, shakeE, VW, VH, SW } from './uikit.js';
 import { GRADE, GRADES, dietGrade, TASTE, DISH, STAPLES, DRY_YIELD, dishName, dishPoints } from './meals.js';
 import { workLabel, freeByMoving, blocksAnother } from './placement.js';
-import { BLD, ZK, KIN, CROP, FORD, OPEN, baseOf, mixOf, ingN } from './site.js'; import { SEAT, moraleNeed } from './rats.js'; import { at, plotAt, toW, PLOTS, CAMV, PXU, KIT, COOP, inR, CLEAR, spotRadius } from './lot.js'; import { Hud, holdRat } from './uihud.js'; import { dragRat } from './jobdrag.js'; import { snd } from './audio.js'; import { SUB } from './stage.js';
+import { BLD, ZK, KIN, CROP, FORD, OPEN, baseOf, mixOf, ingN } from './site.js'; import { SEAT, moraleNeed } from './rats.js'; import { at, plotAt, toW, PLOTS, CAMV, PXU, KIT, COOP, inR, CLEAR, spotRadius } from './lot.js'; import { Hud, holdRat } from './uihud.js'; import { dragRat } from './jobdrag.js'; import { snd } from './audio.js'; import { cue } from './uisound.js'; import { Marks } from './marks.js'; import { SUB } from './stage.js';
 export const initCamp = () => {
   const P = page('camp', `<div class="shade t"></div><svg class="ovl"></svg><div class="tms"></div><button class="visitorPin" hidden></button>${Hud.top()}<button class="stake" hidden aria-label="开拓空地" data-t="txt:开拓空地">${im('i_clear')}</button><div class="rs"></div><button class="lnk cancelLot" hidden>取消</button><button class="tg">${im('i_hammer')}<b>建造</b></button><div class="shelf" inert><button class="lnk cl">收起</button><button class="shift prev" aria-label="上一组建筑"></button><div class="its"></div><button class="shift next" aria-label="下一组建筑"></button></div>`, 1), shelfE = $('.shelf', P.e), ovl = $('.ovl', P.e), tms = $('.tms', P.e);
   const JOBOF = { shop: '工坊', lab: '研究所', med: '医务室', board: '训练场', saw: '林地' }, imOf = (k, l) => BLD[k].im[Math.max(0, l - 1)], nmOf = k => k === 'land' ? '开拓空地' : k === 'wall' ? '城墙' : BLD[k].n;
@@ -123,7 +123,7 @@ export const initCamp = () => {
   };
   const plantMode = (bd, re) => {
     const b = $('.food-mode', bd);
-    if (b) b.onclick = () => { S.setPlantAuto(+b.dataset.mode); hintOff(); snd.click?.(); re(); };
+    if (b) b.onclick = () => { S.setPlantAuto(+b.dataset.mode); hintOff(); re(); };
   };
   const cols = n => n < 6 ? n : Math.ceil(n / 2);
   const crops = i => { const p = S.plots[i], left = c => { const q = Math.max(1, Math.ceil((c === p.c ? 1 - p.g : 1) * CROP[c].t / Math.max(.05, S.growSpd(c)))); return q; }; open_ = () => crops(i); const q = PLOTS[i]; const n = S.nextOf('farm');
@@ -137,7 +137,7 @@ export const initCamp = () => {
       <div class="plant-actions">${p.c ? `<div class="growth"><span>生长</span><i class="tape" style="--p:${p.g * 100}%"></i><b class="n">${Math.floor(p.g * 100)}%</b></div>` : ''}
       <button class="lnk up_">${S.upOf('farm') ? '查看工地' : n ? '菜地升级' : '菜地改造'}</button>
       <button class="b2 all_" ${p.c ? '' : 'hidden'}>${p.c ? '全部种' + CROP[p.c].n : '全部种植'}</button></div>${hand_('菜地')}`);
-    const x = $('.up_', bd); if (x) x.onclick = () => info('farm'); $$('.sd button', bd).forEach(b => b.onclick = () => { const c = b.dataset.c; if (b.classList.contains('lk')) return shakeE(b); S.setPlantAuto(false); if (S.plant(i, c)) { snd.buy?.(); G.yard.dust(...at(...q), 6, 30, .6); } crops(i); hintOff(); }); plantMode(bd, () => crops(i)); $('.all_', bd).onclick = () => { if (!p.c) return toast('选择作物'); S.setPlantAuto(false); let m = 0; for (let j = 0; j < 14; j++) if (S.plant(j, p.c)) { m++; G.yard.dust(...at(...PLOTS[j]), 3, 30, .6); } crops(i); toast(m ? `${m} 块地已改种${CROP[p.c].n}` : '已全部种植'); }; hands(bd, '菜地', () => crops(i)); };
+    const x = $('.up_', bd); if (x) x.onclick = () => info('farm'); $$('.sd button', bd).forEach(b => b.onclick = () => { const c = b.dataset.c; if (b.classList.contains('lk')) return shakeE(b); S.setPlantAuto(false); if (S.plant(i, c)) { snd.plant(); G.yard.dust(...at(...q), 6, 30, .6); } crops(i); hintOff(); }); plantMode(bd, () => crops(i)); $('.all_', bd).onclick = () => { if (!p.c) return toast('选择作物'); S.setPlantAuto(false); let m = 0; for (let j = 0; j < 14; j++) if (S.plant(j, p.c)) { m++; G.yard.dust(...at(...PLOTS[j]), 3, 30, .6); } if (m) snd.plant(); crops(i); toast(m ? `${m} 块地已改种${CROP[p.c].n}` : '已全部种植'); }; hands(bd, '菜地', () => crops(i)); };
   const next = () => S.phase === 'night' ? '明晚' : '今晚';
   const qty = n => n < .05 && n > 0 ? '<0.1' : n >= 100 ? num(Math.round(n)) : String(+n.toFixed(1));
   const cooked = (plan = S.cookPlan()) => {
@@ -261,7 +261,7 @@ export const initCamp = () => {
     const panel = $('.kitchen', bd);
     const touch = e => panel.classList.toggle('touching', e.targetTouches.length > 0);
     for (const type of ['touchstart', 'touchend', 'touchcancel']) panel.addEventListener(type, touch, { passive: true });
-    const update = () => { hintOff(); snd.click?.(); kitchen(); };
+    const update = () => { hintOff(); kitchen(); };
     for (const b of $$('[data-mode]', bd)) b.onclick = () => { S.auto.cook = +b.dataset.mode; update(); };
     const input = $('#dry-target', bd);
     if (input) {
@@ -285,7 +285,7 @@ export const initCamp = () => {
       b.onclick = () => {
         if (S.diet[group] === grade) return;
         S.diet[group] = grade;
-        hintOff(); snd.click?.(); showMeal(bd, targets);
+        hintOff(); showMeal(bd, targets);
         $('path', b).animate([{ strokeDashoffset: 160 }, { strokeDashoffset: 0 }], { duration: 240, easing: 'ease-out' });
       };
     }
@@ -354,7 +354,7 @@ export const initCamp = () => {
   };
   list.onpointermove = list.onpointerup = take;
   list.onlostpointercapture = () => { press = null; };
-  const shelf = v => { press = null; up = P.shelfOpen = v; shelfE.inert = !v; shelfE.classList.toggle('on', v); $('.tg', P.e).classList.toggle('off', v); if (v) { bdOff(); items(); } }; P.shelf = shelf; pop(shelfE, () => shelf(false)); $('.tg', P.e).onclick = () => shelf(true); $('.cl', P.e).onclick = () => shelf(false);
+  const shelf = v => { if (!v !== !up) cue(v ? 'page' : 'shut', 'shop'); press = null; up = P.shelfOpen = v; shelfE.inert = !v; shelfE.classList.toggle('on', v); $('.tg', P.e).classList.toggle('off', v); if (v) { bdOff(); items(); } }; P.shelf = shelf; pop(shelfE, () => shelf(false)); $('.tg', P.e).onclick = () => shelf(true); $('.cl', P.e).onclick = () => shelf(false);
   P.up = (i, h) => { const [a, b] = scr(...at(...PLOTS[i])), t = el('span', 'fl_', h); t.style.left = a + 'px'; t.style.top = b - 14 + 'px'; P.e.append(t); setTimeout(() => t.remove(), 1500); };
   const res = () => { const L = ['wood', 'part', 'build', 'food'].filter(k => k === 'wood' || k === 'food' || S.res[k] >= 1 || S.bLv('farm')); $('.rs', P.e).innerHTML = resBar(L); };
   const items = () => { const A = Object.keys(BLD).filter(k => !S.bLv(k) && !S.upOf(k) && S.canMore(k)), L = A.filter(k => !S.nextOf(k).lk), X = A.filter(k => !BLD[k].of && S.nextOf(k).lk).slice(0, Math.max(1, 6 - L.length)); $('.its', P.e).innerHTML = [...L, ...X].map(k => { const n = S.nextOf(k), lk = n.lk; const K = KIN[baseOf(k)]; return `<button class="it ${lk ? 'lk_' : lackOf(n.c) ? 'lack' : ''}" data-k="${k}" data-t="txt:${BLD[k].n}|${BLD[k].d[0]}${BLD[k].of && S.nthTx(k, S.kin(baseOf(k)).length) ? `|第 ${S.kin(baseOf(k)).length + 1} 座效率：${S.nthTx(k, S.kin(baseOf(k)).length)}` : ''}${lk ? `|${lockT(n)}` : ''}">${im(BLD[k].im[0] || 'i_seeds', 'h')}<span class="nm">${BLD[k].n}${BLD[k].of ? `<i>已有 <b class="n">${K.filter(q => S.bLv(q) || S.upOf(q)).length}</b></i>` : ''}</span>${lk ? im('c_lock', 'lk') : `<span class="co">${Object.entries(n.c).map(([q, v]) => `<span class="${S.res[q] < v ? 'no' : ''}">${im(PIC[q])}<b class="n">${v}</b></span>`).join('')}<small>${tim(n.t)}</small></span>`}</button>`; }).join('') || '<p>没有可建造的建筑</p>';
@@ -444,7 +444,7 @@ export const initCamp = () => {
       if (!d.mv && cur === 'camp') shelf(true);
     } else if (d.mv) {
       if (!S.move(d.k,d.p)) return toast('此处无法放置');
-      snd.thud?.(200);
+      snd.drop();
       G.yard.dust(...G.yard.pos(d.k),16,60);
       refresh();
       G.save?.();
@@ -550,7 +550,7 @@ export const initCamp = () => {
       h = `<h5>${v.n}<small>访客</small></h5>${v.job ? row(v.job,v.lv+' 级') : ''}`;
     } else if (q.t === 'b') { const b = BLD[q.k], u = S.upOf(q.k), lv = S.bLv(q.k); r = q.k === 'farm' ? (g => g ? box(g[0] - 30, g[1] - 10, g[0] + 30, g[1] + 50) : box(...at(...PLOTS[1]), ...at(...PLOTS[0])))(G.yard.sign()) : box(...rectOf(q.k)); h = `<h5>${b.n}<small>${b.L.length > 1 && lv ? lv + ' 级' : ''}</small></h5>${u ? row(u.mod ? S.modName(u.mod) : u.lv > 1 ? '升级中' : '建造中', tim(S.upT(u))) + '<p>点击更换工人</p>' : lv ? `<p>${b.d[lv - 1]}</p>` : row('地块', OPEN[1])}`; } else if (q.t === 'p') { const [u, v] = PLOTS[q.i], p = S.plots[q.i], a = scr(...at(u, v + 30)); r = { x: a[0] - 60, y: a[1], w: 120, h: 80 }; h = p.c ? `<h5>${CROP[p.c].n}</h5>${row('生长', Math.floor(p.g * 100) + '%')}` : '<h5>空地</h5><p>可种植</p>'; } else if (q.t === 'k') { r = box(...KIT); h = `<h5>伙房</h5>${S.seeds.length ? row(next(), cooked()) : ''}${S.seeds.length ? feed() : ''}${row('烹饪', S.seated('伙房').length + ' 只')}`; } else if (q.t === 'h') { r = box(...COOP); h = `<h5>鸡舍</h5>${row('母鸡', `${S.hens} / 12`)}${S.hens ? row('每日鸡蛋', '+' + S.hens) + row('鸡蛋', `${Math.floor(S.larder.egg || 0)} / ${num(S.larCap)}`) : '<p>来源：探索橡树农场</p>'}`; } return {r,h}; }), q.t === 'p' ? 260 : 160); };
   /* ---------- 每帧：工地牌子、空地圈、格子亮边 ---------- */
-  const poly = (i, c) => `<polygon class="${c}" points="${[[-48, -30], [48, -30], [48, 30], [-48, 30]].map(([a, b]) => scr(...at(PLOTS[i][0] + a, PLOTS[i][1] + b)).map(v => v.toFixed(1)).join()).join(' ')}"/>`; let osig = '';
+  const poly = (i, c) => `<polygon class="${c}" points="${[[-48, -30], [48, -30], [48, 30], [-48, 30]].map(([a, b]) => scr(...at(PLOTS[i][0] + a, PLOTS[i][1] + b)).map(v => v.toFixed(1)).join()).join(' ')}"/>`; let osig = '', lots = false;
   const badge = $('.visitorPin', P.e);
   badge.onclick = () => visit('fire');
   let lastVisitors = '';
@@ -631,22 +631,18 @@ export const initCamp = () => {
       const t = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; if (e.t_ !== t) e.style.transform = e.t_ = t; const p = ((1 - u.left / u.w) * 100).toFixed(3); if (e.p_ !== p) { e.p_ = p; $('.tape', e).style.setProperty('--p', p + '%'); } { const s = $('p span', e), t = u.cr.length ? tim(S.upT(u)) : '缺少鼠鼠'; if (s.textContent !== t) { s.textContent = t; e.classList.toggle('lk', !u.cr.length); } } });
     let o = '';
     if (drag) {
-      const { rings,mask } = S.lotPlan(drag.k);
+      const { rings,mask } = S.lotPlan(drag.k); Marks.clear(); lots = true;
       for (const p of rings) {
         const [x,y] = previewAt(p);
         if (x < 48 || x > VW-48 || drag.p && Math.hypot(p.x-drag.p.x,2*(p.y-drag.p.y)) < 176) continue;
-        const r = Math.min(72,spotRadius(rings,p))*zoom();
-        const shade=drag.p && blocksAnother(mask,drag.p,p) ? ' class="taken"' : '';
-        o += `<ellipse${shade} cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${r}" ry="${r/2}"/>`;
+        Marks.put('l'+p.x+','+p.y, drag.p && blocksAnother(mask,drag.p,p) ? 'lotNo' : 'lot', ...toW(p.x,p.y), Math.min(66,spotRadius(rings,p)*.94)/PXU);
       }
-      if (drag.p) {
-        const [x,y] = previewAt(drag.p);
-        o += `<ellipse class="on" cx="${x}" cy="${y}" rx="96" ry="48"/>`;
-      }
-    } else if (hot && hot.t === 'p') o = poly(hot.i, ''); else if (hot && hot.k === 'farm' && !S.upOf('farm')) o = G.yard.nextP().map(i => poly(i, 'nx')).join(''); if (o !== osig) { osig = o; ovl.innerHTML = o; }
+      if (drag.p) Marks.put('on', 'lotOn', ...toW(drag.p.x,drag.p.y), Math.max(80, SZ[imOf(drag.k,drag.lv)][0]*ZK(drag.k)*.47)/PXU);
+    } else if (lots) { lots = false; Marks.off(); }
+    if (drag) ; else if (hot && hot.t === 'p') o = poly(hot.i, ''); else if (hot && hot.k === 'farm' && !S.upOf('farm')) o = G.yard.nextP().map(i => poly(i, 'nx')).join(''); if (o !== osig) { osig = o; ovl.innerHTML = o; }
     if (pv) { const p = previewAt(pv.p); if (p) setG(pv.g, pv.k, 1, ...p); }
   };
-  P.in = () => { previousWest=S.campWest; pan(P.pan,true); sig = ''; slow = 0; res(); items(); }; P.out = () => { clearTimeout(ht); if (drag) drop(true); Road.drop(); if (pv) { pv.g.remove(); pv = null; } bdOff(); shelf(false); hot = null; hk = ''; G.canvas.style.cursor = ''; if (G.yard) G.yard.hot = ''; ovl.innerHTML = osig = ''; };
+  P.in = () => { previousWest=S.campWest; pan(P.pan,true); sig = ''; slow = 0; res(); items(); }; P.out = () => { clearTimeout(ht); if (drag) drop(true); Road.drop(); if (pv) { pv.g.remove(); pv = null; } bdOff(); shelf(false); if (lots) { lots = false; Marks.off(); } hot = null; hk = ''; G.canvas.style.cursor = ''; if (G.yard) G.yard.hot = ''; ovl.innerHTML = osig = ''; };
   P.key = () => { if (drag) { drop(true); return true; } if (bdOn()) { bdOff(); return true; } if (up) { shelf(false); return true; } }; hooks.push(() => { if (cur === 'camp') { sig = ''; slow = 0; staffRefresh?.(); } });
   Hud.camp(P);
 };
