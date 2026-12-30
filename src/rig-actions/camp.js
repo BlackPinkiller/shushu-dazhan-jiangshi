@@ -94,10 +94,10 @@ class Camp {
     this.contacts.length=this.grips
     this.draw()
     world(p,o)
-    if(o.from&&o.enter!=null&&o.enter<1)return joinCamp(o.from,p,o.enter)
+    if(o.from&&o.enter!=null&&o.enter<1)return joinCamp(o.from,p,o.enter,this.join??={})
     if(o.leave!=null&&o.leave>0){
       const end=o.to||this.turn.frame({empty:true,gun:'gew98',who,dir,act:'hold',t:0})
-      return joinCamp(p,end,o.leave)
+      return joinCamp(p,end,o.leave,this.join??={})
     }
     return p
   }

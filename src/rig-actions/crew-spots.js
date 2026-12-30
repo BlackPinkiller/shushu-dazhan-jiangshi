@@ -19,4 +19,4 @@ export const posts={
   m40rr:[[80,72,8],[-106,-43,15]], nap12:[[78,58,7],[-106,-43,15]],
   ontos:[[81,68,7],[-106,-43,15]]
 };
-export const crewSpot=(s,m)=>!m.legacy && posts[s.main?.g || s.g]?.[m.j];
+export const crewSpot=(s,m)=>posts[s.main?.g || s.g]?.[m.j];

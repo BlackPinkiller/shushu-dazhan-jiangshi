@@ -18,6 +18,8 @@ export const reloadTime=(o,g)=>clamp(o.rlk??(o.rl>0?1-o.rl/GUN[g].rl:o.t??0))
 export const transitions={enter:.16,leave:.18}
 const axis=[-7,6,17,22,21].map((d,i)=>d*PI/180+i*.0125)
 
+const farFirst=[true,false],nearFirst=[false,true],pins=['SN','SF','hip','hipF']
+const sockets=['handle','sight','butt','pocket','pivot','socket','support','near','far']
 export function begin(r,o,gun,act,t,p=createRig(r)){
   const g=mounts[gun],m=MUZ[gun]
   if(!g)throw Error('没有炮位 '+gun)
@@ -44,7 +46,7 @@ export function begin(r,o,gun,act,t,p=createRig(r)){
     const [u,v]=g.port
     link(J.port,m.p?p.gx(u,v):p.ox+u,m.p?p.gy(u,v):p.oy+v)
   }else link(J.port,J.muzzle[0],J.muzzle[1])
-  for(const k of ['handle','sight','butt','pocket','pivot','socket','support','near','far'])link(J[k],0,0)
+  for(let i=0;i<sockets.length;i++)link(J[sockets[i]],0,0)
   // 周期边界归零，下一遍重新抽取停顿和探头幅度。摇轮和枪身永远不走这条曲线。
   const t0=p.progress,w=sin(PI*t0)**2
   p.variation=sin(id*73.379+n*19.723+1.28)*w
@@ -128,7 +130,7 @@ function blend(p,q,u){
   const f=q.yaw*p.yaw
   p.hx=mix(p.hx,q.hx*f,u);p.hy=mix(p.hy,q.hy,u)
   p.lean=mix(p.lean,q.lean*f,u);p.hr=mix(p.hr,q.hr*f,u)
-  for(const far of [true,false]){
+  for(const far of farFirst){
     const hand=far?'F':'H',h=p.joints[hand],to=q.joints[hand],foot=q.joints[far?'footF':'foot']
     const x=far?'farX':'nearX',y=far?'farY':'nearY',a=far?'farA':'ha'
     const lift=abs(p[x]-foot[0]*p.yaw)>1?6:0
@@ -184,7 +186,7 @@ function solve(p,o){
   }
   if(p.duck){
     const w=p.duck*(1-u),c=cos(p.hr),s=sin(p.hr)
-    for(const far of [false,true]){
+    for(const far of nearFirst){
       const x=far?5.832:-5.832,y=far?-15.768:-9.288,H=far?J.F:J.H
       point(p,far,mix(H[0],h[0]+x*c-y*s,w),mix(H[1],h[1]+x*s+y*c,w),
         w>.45?'slap':far?p.handF:p.hand,mix(far?p.farA:p.ha,-1.28,w),w===1?{ear:far?'earF':'ear',x,y}:null)
@@ -208,7 +210,7 @@ function solve(p,o){
   if(u){
     link(h,mix(h[0],q.joints.hd[0]*p.yaw,u),mix(h[1],q.joints.hd[1],u))
     // 根节点已经混合过一次，只过渡肩胯相对于腰的位置。
-    for(const k of ['SN','SF','hip','hipF'])link(J[k],mix(J[k][0],hx+(q.joints[k][0]-q.hx*q.yaw)*p.yaw,u),mix(J[k][1],hy+q.joints[k][1]-q.hy,u))
+    for(const k of pins)link(J[k],mix(J[k][0],hx+(q.joints[k][0]-q.hx*q.yaw)*p.yaw,u),mix(J[k][1],hy+q.joints[k][1]-q.hy,u))
   }
   if(p.shoulder)p.ty=max(-11,min(9,p.ty))
   link(J.pocket,...J.SN)
@@ -217,6 +219,10 @@ function solve(p,o){
   p.ny=h[1]-(hy+p.s*(B.hd[0]+8)+p.c*(B.hd[1]+21))
 }
 // 在同一对掌指之间连续提交所有活动件，外部炮图可插在 partsAt。
+function farPalm(p,prefix){
+  const F=p.joints.F
+  p.flat(prefix+p.handF,F[0],F[1],p.farA,.97,0,0,'C_far_'+prefix+p.handF,.82)
+}
 export function finish(p,o){
   const J=p.joints,T=p.turning,view=T?.trunk,who=p.who,f=p.phase
   p.side=who==='x'?'':p.r.sides[who][p.yaw<0?1:0]
@@ -250,11 +256,10 @@ export function finish(p,o){
   p.arm(false)
   const panels=p.meshes[--p.count].sections
   if(p.hideFar)p.meshes[p.count++]=panels[0]
-  const far=(prefix)=>p.flat(prefix+p.handF,...J.F,p.farA,.97,0,0,'C_far_'+prefix+p.handF,.82)
-  if(p.hideFar){far('p_');far('f_')}
+  if(p.hideFar){farPalm(p,'p_');farPalm(p,'f_')}
   p.head(f,false,false)
   if(!p.hideFar)p.meshes[p.count++]=panels[0]
-  if(!p.hideFar)far('p_')
+  if(!p.hideFar)farPalm(p,'p_')
   p.paw('p_')
   p.partsAt=p.count
   for(let i=0;i<p.ntools;i++){
@@ -270,7 +275,7 @@ export function finish(p,o){
     m.weapon=true;m.alpha=b.alpha
     if(b.cut)m.cut(...b.cut)
   }
-  if(!p.hideFar)far('f_')
+  if(!p.hideFar)farPalm(p,'f_')
   const da=atan2(J.wrist[1]-J.el[1],J.wrist[0]-J.el[0])-p.ha
   p.flat('cuff',...J.wrist,p.ha+.52*atan2(sin(da),cos(da)),1,-5.2,0)
   p.meshes[p.count++]=panels[1]

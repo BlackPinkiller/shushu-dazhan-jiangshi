@@ -3,9 +3,9 @@ import {GUN} from '../arms.js'
 const base={q:1.18,range:[-.56,.88,10]}
 // 每把枪的装填分段均为归一化进度。依次为摸到卡榫、解锁、拔净、收回、
 // 拿新匣、到插口、挂住、锁定、摸柄、拉到底、复进、回握。
-const box={...base,legacy:'u_rifle',q:1.2,grip:[.2,5.4],hat:2,fire:'auto',reload:'drum'}
+const box={...base,q:1.2,grip:[.2,5.4],hat:2,fire:'auto',reload:'drum'}
 const extra={
-  leef:{...base,legacy:'u_rifle',title:'李-恩菲尔德 No.4',hat:2,grip:[-5,3.6],support:[14,2.6],stock:[-20,2.8],
+  leef:{...base,title:'李-恩菲尔德 No.4',hat:2,grip:[-5,3.6],support:[14,2.6],stock:[-20,2.8],
     muzzle:[54,-1.7],sight:[5,-6.8],port:[8,-5.5],eject:[6,-5],action:[-1.2,-4.4,9.6],knob:[-2.6,1.2],ball:8,
     reload:'strip',fire:'bolt',capacity:5,clips:2,stack:10,rail:'rail5',round:'round',boltBody:true,
     boltTimes:[.056,.104,.175,.809,.884,.928,.992],shots:[.141,.342,.654,.86],labels:['抽栓','首夹入槽','次夹压弹','推栓上膛']},
@@ -18,7 +18,7 @@ const extra={
   m2c:{...box,title:'M2 卡宾枪',q:1.18,grip:[-3.2,3.6],support:[18,2],stock:[-19.2,2.3],muzzle:[41,-1.9],sight:[5.8,-5.6],
     port:[9.5,1.7],hold:[1.6,6.8],travel:[.9,8.4],button:[5.8,2],action:[12.2,-1.8,6.7],eject:[8,-3.7],
     times:[.053,.106,.166,.273,.313,.437,.477,.533,.635,.718,.762,.894],shots:[.139,.39,.51,.713],labels:['快拔','提新匣','推入','短拉柄']},
-  stg44:{...box,title:'StG 44',legacy:'units',support:[20,2.6],stock:[-20.5,1.6],muzzle:[42.4,-1.4],sight:[8.4,-8],
+  stg44:{...box,title:'StG 44',support:[20,2.6],stock:[-20.5,1.6],muzzle:[42.4,-1.4],sight:[8.4,-8],
     port:[10.5,.8],hold:[1.7,8.6],travel:[2,13],button:[6.9,.8],action:[8,-5,10.6],eject:[9,-5],left:true,
     times:[.08,.144,.234,.352,.415,.568,.616,.684,.781,.868,.914,.989],shots:[.224,.489,.64,.86],labels:['下拔长匣','转腕','送弯匣','左拉柄']},
   qbz95:{...box,title:'95 式自动步枪',hat:3,q:1.26,support:[18.6,2.6],stock:[-21.6,.4],muzzle:[45.6,-2.4],sight:[7,-11],
@@ -27,7 +27,7 @@ const extra={
   fal:{...box,title:'FN FAL',support:[20,2.6],stock:[-20.8,1.2],muzzle:[57,-2],sight:[10.6,-8.9],
     port:[15.4,.6],hold:[-2.9,7.2],travel:[4.6,9.5],rock:-.4,button:[7.6,1.4],action:[11.9,-4.4,11.5],eject:[9,-4.3],left:true,
     times:[.071,.132,.219,.334,.395,.517,.562,.632,.747,.842,.9,.991],shots:[.179,.557,.607,.84],labels:['解锁','扣前唇','扳直','左前拉柄']},
-  akm:{...box,title:'AKM',legacy:'units',support:[19,2.6],stock:[-20.2,2],muzzle:[43.4,-1.4],sight:[15,-7.3],
+  akm:{...box,title:'AKM',support:[19,2.6],stock:[-20.2,2],muzzle:[43.4,-1.4],sight:[15,-7.3],
     port:[13,1],hold:[-.8,7.8],travel:[5.6,10.7],rock:-.61,button:[6.7,1.4],action:[11.4,-4,10.7],eject:[8,-3.4],
     times:[.074,.14,.228,.324,.376,.505,.555,.654,.722,.803,.873,.976],shots:[.079,.186,.552,.615],labels:['拇指顶榫','前摆卸匣','挂前沿','后扳入锁']},
   hk416:{...box,title:'HK416',hat:3,q:1.26,support:[20,2.6],stock:[-20.7,1],muzzle:[47,-2.6],sight:[7,-9.4],

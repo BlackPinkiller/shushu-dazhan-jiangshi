@@ -3,13 +3,13 @@ import { resource, preload, ahead, urlOf, sweep } from './assets.js';
 import { CROP } from './site.js'; import { clamp, lerp, sstep, TAU, rnd } from './core.js';
 import { closeUp } from './lift.js'; import { Road } from './road.js'; import { Debug } from './debug.js';
 import { WK } from './base.js'; import { Sim, FIRST, LANES, SHX, SHY, DT, wallHOf, MAX, RK, WD, GUN, SKILLS, WIREW, fmt } from './sim.js';
-import { GameRigs, NECK, flyPart, traceLine, queueRat, queueGear, drawTop, ratQ } from './riggame.js';
+import { loadActors, NECK, flyPart, traceLine, queueRat, queueGear, drawTop, gearQ } from './riggame.js';
 import { makeGL } from './gl.js';
 import * as Art from './art.js';
-import { Mate, Hand, ME_, gear, LADDER, NEST, BOWL } from './crew.js';
+import { Mate, Hand, ME_, LADDER, NEST, BOWL } from './crew.js';
 import { Twin } from './twin.js'; import { makeShots, shellArt, isStick, wants, dep } from './shots.js';
 import { BOSS, bossAt } from './boss.js'; import { Bodies, NP } from './body.js'; import { Rags } from './rag.js'; import { Horde, scSz } from './horde.js';
-import { Title } from './title.js'; import { Scene } from './scene.js'; import { Top, layout, compose, top as topLv } from './walltop.js'; import { Sky } from './sky.js'; import { WX } from './weather.js'; import { Yard } from './yard.js'; import { EDGE, CAMV, PXU } from './lot.js'; import { AIMS } from './muzzle.js';
+import { Title } from './title.js'; import { Scene } from './scene.js'; import { Top, layout, compose, top as topLv } from './walltop.js'; import { Sky } from './sky.js'; import { WX } from './weather.js'; import { Yard } from './yard.js'; import { EDGE, CAMV, PXU } from './lot.js';
 import { VILLAGE } from './map.js';
 import { snd } from './audio.js'; import { safe, note } from './guard.js';
 import { AS, loadKit, initKit, fit, go, cur, menu, menuOn, toast, refresh, PG as PAGE, DOCK, back, DG, POP, tim, rewardText, dockOn, wallOf, bdOn } from './uikit.js';
@@ -18,8 +18,7 @@ import { nameOf, QN, heavy } from './goods.js'; import { SUB } from './stage.js'
 const Q = new URLSearchParams(location.search), $ = s => document.querySelector(s), rr = (a, b) => a + (b - a) * Math.random();
 const touch = matchMedia('(pointer:coarse)').matches; const canvas = $('#c'), sim = new Sim(), KEY = 'shuda-2';      // 12-26 大改以后另起一份存档，以前那份（shoudaotianliang-1）留着不读
 let brutes, brutePages, rigs;
-const rigMode = Q.get('rig') || 'on';        // 骨骼鼠。地址后面加 ?rig=old 看旧图，both 两套并排
-let yard, farm; let R, Z, X, G, FX, atlas, tZ, tX, tS0, tS1, rats, tU, tE, tB, tB2, tF, ZE, ZB, ZB2, KZ, bodies, rags, horde, scene, ST = {}, LG = null, ready = false;
+let yard, farm; let R, Z, X, G, FX, atlas, tZ, tX, tS0, tS1, gearArt, tE, tB, tB2, tF, ZE, ZB, ZB2, KZ, bodies, rags, horde, scene, ST = {}, LG = null, ready = false;
 const cam = { x: 0, y: 0, vw: 1240, vh: 700, sh: 0, kx: 0, ky: 0, zx: 0, p: 0, bottom: -110, left: -350 };
 export const game = { sim, cam, speed: 1, paused: false, started: false, T: 0, aim: null, over: null, mouse: null, mt: -99, mates: [], hands: [], all: [], auto: {}, lamp: 'auto', trig: 0, tap: 0, lk: 1, lum: 0, fade: 0, inY: null, get canvas() { return canvas; } };
 // ---------- 粒子 ----------
@@ -46,16 +45,18 @@ async function boot() {
     }
     return preload(one(img(u, raw)));
   };
-  const names = ['boss', 'zomb', 'elite', 'support', 'rats', 'units', 'flame', 'blast', 'foe2', 'boss2', 'brute'];
+  const names = ['boss', 'zomb', 'elite', 'support', 'gear', 'flame', 'blast', 'foe2', 'boss2', 'brute'];
+  let got=0;
+  // 图和清单各一份，另有场景清单、木料和骨骼两份。触屏延迟解码也只记一次。
+  const total=names.length*2+SN.length+4, one=async p=>{const r=await p;LD.set(.2+.28*++got/total);return r;};
   const metadata = Promise.all([...names.map(n => one(json('art/' + n + '.json'))), one(json(D + 'scene.json'))]);
-  const [boss, zomb, elite, sup, rat, unit, flame, blast, foe, boss2, cuts] =
+  const [boss, zomb, elite, sup, equipment, flame, blast, foe, boss2, cuts] =
     names.map(n => read('art/' + n + '.webp'));
-  const rigImage = rigMode !== 'old' && read('art/rig.webp', true);
-  const rigData = rigImage && preload(one(json('art/rig.json')));
-  const logs = read(D + 'logs.webp'), rw = read('art/rats_w.webp', true), uw = read('art/units_w.webp', true);
+  const rigImage=read('art/rig.webp',true), rigData=preload(one(json('art/rig.json')));
+  const logs = read(D + 'logs.webp');
   const sc = SN.map(n => read(D + n + '.webp', /_n$/.test(n)));
-  if (!PK) ahead(['art/sheets.json', D + 'yard_g.json', D + 'walltop.json', ...TOPS.map(q => D + 'wall_top' + q + '.webp'), ...TOPS.map(q => D + 'walltop' + q + '.webp'), ...['farm.webp', 'farm.json', 'farm_m.webp', ...['med', 'life', 'site'].flatMap(n => [n + '.webp', n + '_e.webp', n + '_m.webp', n + '.json']), ...['camp', 'u_me'].flatMap(n => [n + '.webp', n + '_w.webp', n + '.json'])].map(n => 'art/' + n)]);
-  const [bj, zj, ej, pj, rj, uj, fj, xj, kj, b2j, cutJ, sj] = await metadata;
+  if (!PK) ahead([D + 'yard_g.json', D + 'walltop.json', ...TOPS.map(q => D + 'wall_top' + q + '.webp'), ...TOPS.map(q => D + 'walltop' + q + '.webp'), ...['farm.webp', 'farm.json', 'farm_m.webp', ...['med', 'life', 'site'].flatMap(n => [n + '.webp', n + '_e.webp', n + '_m.webp', n + '.json'])].map(n => 'art/' + n)]);
+  const [bj, zj, ej, pj, gearJ, fj, xj, kj, b2j, cutJ, sj] = await metadata;
   const zi = await zomb(); mark('读图'); await LD.step(.3, '准备丧尸');
   atlas = new Art.Atlas(4096, 8192, touch ? .5 : 1);
   Z = Art.bakeZombies(atlas, zi, zj); release(zi);
@@ -77,27 +78,21 @@ async function boot() {
   sim.bruteHit = (id,d,c,dir,zone) => brutes.hit(id,d,c,dir,zone,sim.wp);
   mark('高级'); await LD.step(.5, '准备场景');
   for (let i = 0; i < SN.length; i++) { ST[SN[i]] = upload(await sc[i](), /_n$/.test(SN[i])); if (/_n?s$|_ps$/.test(SN[i])) R.shade(ST[SN[i]]); if (i % 2) await LD.step(.55 + .1 * i / SN.length); } for (const n of SN) if (/_m$/.test(n)) { const a = n.slice(0, -2); R.mask(ST[a], ST[n], a === 'land', a === 'wall_face' ? .8 : 1); } mark('场景'); scene = game.scene = new Scene(R, VILLAGE, sj, ST); bodies = new Bodies(zj, ej, kj); rags = new Rags(bodies); horde = new Horde(R, Z, ZE, KZ, X, bodies, rags, sim); tS0 = skyTexture(false); tS1 = skyTexture(true); await LD.step(.67, '准备鼠鼠');
-  if (rigImage) {
-    let data, im;
-    try {
-      [data, im] = await Promise.all([rigData(), rigImage()]);
-      safe('骨骼', () => {
-        R.loadRig(data.atlas, im, touch ? .5 : 1);
-        rigs = game.rigs = new GameRigs(data, rigMode, part);
-      });
-    } catch (e) { safe('骨骼',()=>{ throw e; }); } finally { if (im) release(im); }
-    mark('骨骼');
-  }
-  rats = { t: upload(await rat()), f: {} }; tU = upload(await unit()); R.coat(rats.t, upload(await rw(), true), rj.h / rj.hw); R.coat(tU, upload(await uw(), true), uj.h / uj.hw); cutS(rj, rats.t); cutS(uj, tU); await LD.step(.72); sheets = await json('art/sheets.json'); const g0 = got; { const [fi, fj] = await Promise.all([img('art/farm.webp'), json('art/farm.json'), pack('camp')]); farm = { t: upload(fi), f: {} }; R.mask(farm.t, upload(await img('art/farm_m.webp'))); for (const n of ['med', 'life', 'site']) { LD.set(.74 + .02 * ++got - .02 * g0); const [mi, me, mj] = await Promise.all([img(`art/${n}.webp`), img(`art/${n}_e.webp`), json(`art/${n}.json`)]), D = farm[n] = { a: solidOf(mi), t: upload(mi), e: upload(me), f: {} }; R.mask(D.t, upload(await img(`art/${n}_m.webp`))); for (const k in mj.f) { const [x, y, w, h, ox, oy] = mj.f[k], q = [x / mj.w, y / mj.h, (x + w) / mj.w, (y + h) / mj.h]; q.o = [ox / mj.q, oy / mj.q, w / mj.q, h / mj.q]; q.t = D.t; D.f[k] = q; } } for (const k in fj.f) { const [x, y, w, h, ox, oy] = fj.f[k], q = [x / fj.w, y / fj.h, (x + w) / fj.w, (y + h) / fj.h], u = RK / fj.q; q.o = [ox * u, oy * u, w * u, h * u]; farm.f[k] = q; } } FX = makeShots({ part, flash, cam, sim, snd, chutes, decal: (x, z, w, life) => decal(X.scorch[(Math.random() * 3) | 0], x, z, w, .9, life) }); mark('鼠'); await LD.step(.8, '准备营地');
+  rigs=game.rigs=await loadActors(R,touch ? .5 : 1,part,
+    fresh=>!fresh?rigData():PK?json('art/rig.json'):resource('art/rig.json','json',true),
+    async fresh=>!fresh?rigImage():img('art/rig.webp',true,PK?null:await resource('art/rig.webp','blob',true)),release);
+  mark('骨骼');
+  gearArt={t:upload(await equipment()),f:{}}; cutS(gearJ,gearArt.t); await LD.step(.72);
+  let farmCount=0; { const [fi, fj] = await Promise.all([img('art/farm.webp'), json('art/farm.json')]); farm = { t: upload(fi), f: {} }; R.mask(farm.t, upload(await img('art/farm_m.webp'))); for (const n of ['med', 'life', 'site']) { LD.set(.74 + .02 * ++farmCount); const [mi, me, mj] = await Promise.all([img(`art/${n}.webp`), img(`art/${n}_e.webp`), json(`art/${n}.json`)]), D = farm[n] = { a: solidOf(mi), t: upload(mi), e: upload(me), f: {} }; R.mask(D.t, upload(await img(`art/${n}_m.webp`))); for (const k in mj.f) { const [x, y, w, h, ox, oy] = mj.f[k], q = [x / mj.w, y / mj.h, (x + w) / mj.w, (y + h) / mj.h]; q.o = [ox / mj.q, oy / mj.q, w / mj.q, h / mj.q]; q.t = D.t; D.f[k] = q; } } for (const k in fj.f) { const [x, y, w, h, ox, oy] = fj.f[k], q = [x / fj.w, y / fj.h, (x + w) / fj.w, (y + h) / fj.h], u = RK / fj.q; q.o = [ox * u, oy * u, w * u, h * u]; farm.f[k] = q; } } FX = makeShots({ part, flash, cam, sim, snd, chutes, decal: (x, z, w, life) => decal(X.scorch[(Math.random() * 3) | 0], x, z, w, .9, life) }); mark('鼠'); await LD.step(.8, '准备营地');
   let sv = null; try { sv = JSON.parse(localStorage.getItem(KEY)); } catch (e) { } if (sv && !Q.has('new')) { sim.load(sv); game.saved = sv; if (sv.lamp === 'off') game.lamp = 'off'; if (sv.skA) game.auto = sv.skA; game.inY = sv.inY || null; await LD.step(.81, '结算离线收益'); res0 = { ...sim.res, food: sim.amountOf('food') }; off = gone(sv.at); offAt = Date.now(); }
-  await campArt(sim.townLv); await topArt(sim.wall); Sky.set(sim); await LD.step(.83); wantAll(); { const L = Object.values(packs); let k = 0; await Promise.all(L.map(async p => { await p; LD.set(.83 + .06 * ++k / L.length); })); } await LD.step(.89); yard = game.yard = new Yard(sim); yard.gj = await json(D + 'yard_g.json'); yard.fed = m => { const [x, y] = sxy(m.x, sim.wallH + m.h + 56, m.z); Hud.plus(x, y); }; game.farm = farm; game.scene = scene;
+  await campArt(sim.townLv); await LD.step(.84); await topArt(sim.wall); Sky.set(sim); await LD.step(.89); yard = game.yard = new Yard(sim); yard.gj = await json(D + 'yard_g.json'); yard.fed = m => { const [x, y] = sxy(m.x, sim.wallH + m.h + 56, m.z); Hud.plus(x, y); }; game.farm = farm; game.scene = scene;
   for (let i = 0; i < sim.slots.length; i++) { const m = new Mate(i); const p = m.post(sim.slots[i]); m.x = p[0]; m.z = p[1]; m.h = sim.slots[i].y; m.seat(sim.slots[i]); if (!sim.slots[i].r) { m.act = 'gone'; m.q.push({ do: 'gone', t: 1e9 }); } game.mates.push(m); }
-  for (const s of sim.slots) for (const j of [0, 1]) { const m = new Hand(s.i, j, !rigs || rigs.off), p = m.post(s); m.x = p[0]; m.z = p[1]; m.h = s.y; m.seat(s); if (!s.lds[j]) { m.act = 'gone'; m.q.push({ do: 'gone', t: 1e9 }); } game.hands.push(m); } game.all = [...game.mates, ...game.hands];
+  for (const s of sim.slots) for (const j of [0, 1]) { const m = new Hand(s.i, j), p = m.post(s); m.x = p[0]; m.z = p[1]; m.h = s.y; m.seat(s); if (!s.lds[j]) { m.act = 'gone'; m.q.push({ do: 'gone', t: 1e9 }); } game.hands.push(m); } game.all = [...game.mates, ...game.hands];
   cam.p = clamp((sim.wallH - 112) / (27 * 12)); resize(); addEventListener('resize', resize); await LD.step(.92, '准备界面'); await kit(); initKit(game); initHud(); initRats(); await LD.step(.95); initShop(); initLab(); initMap(); initCamp(); initMenu({ save, reset, debug: () => Debug.toggle() }); go('day'); { const a = $('#again'), b = $('#go'); b.textContent = game.saved ? '继续游戏' : '开始游戏'; a.hidden = !game.saved; b.onclick = start; a.onclick = () => { if (a.dataset.s) return reset(); a.dataset.s = 1; a.textContent = '确认删除存档并重新开始'; }; } Road.init(game, wheelScene, fromCamp => go(fromCamp ? wallOf() : 'camp')); Debug.init(game, { key: KEY, save, load: s => { localStorage.setItem(KEY, s); game.dead = 1; location.reload(); } }); ready = true; mark('好了'); if (!PK) setTimeout(sweep, 20000); await LD.step(1); setTimeout(() => $('#load').remove(), 700); document.body.classList.add('ready'); game.fade = 0;
   view(0); Title.init(game); if (Q.has('play')) { start(); Title.end(); } requestAnimationFrame(loop);
 }
-const PK = globalThis.PK, LD = globalThis.LD; let got = 0;        // PK 是打包以后拆图的（index.html）
-const json = async u => PK ? PK.json(u) : resource(u, 'json'), blobOf = async u => PK ? PK.blob(u) : resource(u, 'blob'), one = async p => { const r = await p; if (!ready) LD.set(.2 + .28 * Math.min(1, ++got / (rigMode === 'old' ? 46 : 48))); return r; };
+const PK = globalThis.PK, LD = globalThis.LD;        // PK 是打包以后拆图的（index.html）
+const json = async u => PK ? PK.json(u) : resource(u, 'json'), blobOf = async u => PK ? PK.blob(u) : resource(u, 'blob');
 async function img(u, raw, downloaded) {
   const b = downloaded ?? await blobOf(u);
   if (typeof createImageBitmap === 'function') {
@@ -146,19 +141,7 @@ const topArt = async (w, soft) => {
 };
 let campN = -1; const campArt = async (k, soft) => { if (campN === k) return; campN = k; const L = ['', '_n', '_e', '_s', '_m'], I = await Promise.all(L.map(q => img(`${VILLAGE.dir}camp${k}${q}.webp`, q === '_n'))); if (campN !== k) return I.forEach(release); const old = {}, del = () => { for (const q of L) if (old[q]) R.gl.deleteTexture(old[q]); }; L.forEach((q, i) => { old[q] = ST['camp' + q]; ST['camp' + q] = upload(I[i], q === '_n'); }); if (soft && old['']) { scene.was?.del(); scene.was = { t: old, k: 0, del }; } else del(); R.shade(ST.camp_s); R.mask(ST.camp, ST.camp_m); };
 const solidOf = im => { const w = im.width >> 3, h = im.height >> 3, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, w, h); const q = g.getImageData(0, 0, w, h).data, d = new Uint8Array(w * h); for (let i = 0; i < d.length; i++) d[i] = q[i * 4 + 3]; c.width = 1; return { w, h, d }; };
-const cutS = (J, T) => { for (const k in J.f) { const [x, y, w, h, ox, oy] = J.f[k], q = [x / J.w, y / J.h, (x + w) / J.w, (y + h) / J.h], u = RK / J.q; q.o = [ox * u, oy * u, w * u, h * u]; q.t = T; q.fur = k.startsWith('x.'); rats.f[k] = q; } };
-// 后来加的枪、炊事班和小分队各有各的图集：用上了哪张才装哪张，不一次全塞进显存。没装好的那一两眨眼，鼠先站着
-let sheets = {};
-const packs = {}, pack = game.pack = n => packs[n] ||= (async () => {
-  const coat = () => img(`art/${n}_w.webp`, true);
-  const [im, J, w] = await Promise.all([img(`art/${n}.webp`), json(`art/${n}.json`), touch ? null : coat()]);
-  const t = upload(im);
-  R.coat(t, upload(w || await coat(), true), J.h / J.hw);
-  cutS(J, t);
-  packs[n].ok = 1;
-})();
-const wantS = game.wantS = id => { const n = sheets[id]; if (n && !packs[n]) pack(n); return n ? packs[n] : null; }; let wantT = 0;
-const wantAll = () => { for (const s of sim.slots) { if (s.g) wantS(s.g); if (s.main) wantS(s.main.g); } if (sim.boss || sim.plan?.el?.some(e => e.bk !== undefined || e.ty === 10)) wantS('stick'); wantS(sim.gid(sim.me)); if (!packs.u_me) pack('u_me'); if (!packs.camp) pack('camp'); };
+const cutS = (J, T) => { for (const k in J.f) { const [x, y, w, h, ox, oy] = J.f[k], q = [x / J.w, y / J.h, (x + w) / J.w, (y + h) / J.h], u = RK / J.q; q.o = [ox * u, oy * u, w * u, h * u]; q.t = T; gearArt.f[k] = q; } };
 function resize() { const d = Math.min(devicePixelRatio || 1, touch ? 1.5 : 2), w = innerWidth, h = innerHeight, k = Math.min(1, 2560 / (w * d)); R.size(Math.max(2, Math.round(w * d * k)), Math.max(2, Math.round(h * d * k))); }
 function save() { if (!game.started || game.dead || hid || sim.intro || Q.has('new')) return false; try { localStorage.setItem(KEY, JSON.stringify({ ...sim.save(), lamp: game.lamp, skA: game.auto, inY: game.inY })); return true; } catch (e) { if (!game.nosave) { game.nosave = 1; Hud.say('无法保存进度', '当前浏览器不支持本地存档，关闭后进度会丢失', 4, 'red'); } } }
 function reset() {
@@ -210,8 +193,8 @@ function start() { if (game.started) return; game.started = true; sim.twin = new
 // ---------- 事件 → 声音和特效 ----------
 function onEvents() {
   for (const e of sim.ev) { dep.z = null;
-    if (e.t === 'shot') FX.shot(e, rigs?.source(sim.slots[e.i] || sim.my,e.g)); else if (e.t === 'imp') FX.impact(e.x, e.y, -.5, e.h, e.p, e.g, 0, e.z);
-    else if (e.t === 'toss') FX.toss(e, rigs?.source(sim.slots[e.i] || sim.my,e.g,sim.shells));
+    if (e.t === 'shot') FX.shot(e, rigs.source(sim.slots[e.i] || sim.my,e.g)); else if (e.t === 'imp') FX.impact(e.x, e.y, -.5, e.h, e.p, e.g, 0, e.z);
+    else if (e.t === 'toss') FX.toss(e, rigs.source(sim.slots[e.i] || sim.my,e.g,sim.shells));
     else if (e.t === 'pool') FX.pool(e);
     else if (e.t === 'flares') FX.flares(e);
     else if (e.t === 'reload') snd.reload(e.i < 0 ? sim.my.G : GUN[sim.slots[e.i].g]);
@@ -267,7 +250,7 @@ function onEvents() {
     else if (e.t === 'chapter') Hud.chapter(e.stage);
     else if (e.t === 'goal') { snd.done(); toast(`目标完成：${e.n}`); refresh(); } else if (e.t === 'sub') { const b = SUB[e.i]; if (e.i) Hud.say(b.n, '', 5, 'sun_'); refresh(); } else if (e.t === 'open') { snd.done(); toast(`解锁：${e.n}`); refresh(); } else if (e.t === 'seeds') { toast(`获得种子：${e.L.map(c => CROP[c].n).join('、')}`); refresh(); } else if (e.t === 'truckHome') { snd.done(); toast('已获得：维克斯重机枪（损坏）、制造图纸'); refresh(); } else if (e.t === 'truck') { yard.gatherTruck(game.all); refresh(); } else if (e.t === 'sknew') { toast(e.on ? `技能已装备：${SKILLS[e.k].name}` : `技能已解锁：${SKILLS[e.k].name}，可在菜单中更换`); refresh(); } else if (e.t === 'sup') { toast(`支援装备可用：${nameOf(e.id)}`); refresh(); } else if (e.t === 'supbreak') toast(`${nameOf(e.id)} 损坏，需要维修`);
     else if (e.t === 'eat') { if (e.hungry) toast('有鼠鼠没吃饱，士气下降'); else if (e.raw) toast(sim.cookN ? '熟食不足，部分鼠鼠直接食用食材' : '熟食不足，伙房缺少烹饪人员'); else if (e.low) toast(`${e.low} 只鼠鼠士气不足，可去伙房调整伙食`); } else if (e.t === 'crop') { if (cur === 'camp') PAGE.camp.up(e.i, `<img src="${AS['f_' + e.c]}">+${e.n}`); } else if (e.t === 'gear' || e.t === 'order') refresh();
-    else if (e.t === 'jam') { const m = game.mates[e.i], q = sim.my, [x, y] = m ? sxy(m.x, sim.wallH + m.h, m.z) : sxy(q.x, sim.wallH + q.y, q.z); Hud.jam(x, y + (m ? 58 : 80)); snd.ping(); } else if (e.t === 'hot') { const s = sim.slots[e.i], [x, y] = sxy(s.x + 26, sim.wallH + s.y + 26, s.z); snd.fizz(); for (let i = 0; i < 9; i++) part({ k: 'sm', x: x + rr(-14, 16), y: y + rr(-4, 6), vx: rr(-8, 8), vy: rr(26, 64), life: rr(.7, 1.5), s: rr(6, 12), gr: 20, a: .4, f: i & 3 }); } else if (e.t === 'steam') { const s = sim.slots[e.i], [x, y] = sxy(s.x + 26, sim.wallH + s.y + 26, s.z); snd.fizz(); const spray=rigs && !rigs.off && (s.main||s.cooling) && (s.main||s).K?.lf?.water && s.lds.some(Boolean)?()=>{}:part; for (let i = 0; i < 12; i++) spray({ k: 'wa', x: x - 24 + rr(-3, 3), y: y + 8 + rr(-3, 3), vx: rr(60, 190), vy: rr(-10, 70), g: 420, life: rr(.2, .4), s: rr(1.6, 3.4) }); for (let i = 0; i < 8; i++) spray({ k: 'sm', x: x + rr(-12, 16), y: y + rr(-4, 8), vx: rr(-10, 10), vy: rr(24, 60), life: rr(.6, 1.2), s: rr(8, 15), gr: 26, a: .45, f: i & 3 }); }
+    else if (e.t === 'jam') { const m = game.mates[e.i], q = sim.my, [x, y] = m ? sxy(m.x, sim.wallH + m.h, m.z) : sxy(q.x, sim.wallH + q.y, q.z); Hud.jam(x, y + (m ? 58 : 80)); snd.ping(); } else if (e.t === 'hot') { const s = sim.slots[e.i], [x, y] = sxy(s.x + 26, sim.wallH + s.y + 26, s.z); snd.fizz(); for (let i = 0; i < 9; i++) part({ k: 'sm', x: x + rr(-14, 16), y: y + rr(-4, 6), vx: rr(-8, 8), vy: rr(26, 64), life: rr(.7, 1.5), s: rr(6, 12), gr: 20, a: .4, f: i & 3 }); } else if (e.t === 'steam') { const s = sim.slots[e.i], [x, y] = sxy(s.x + 26, sim.wallH + s.y + 26, s.z); snd.fizz(); const spray=(s.main||s.cooling) && (s.main||s).K?.lf?.water && s.lds.some(Boolean)?()=>{}:part; for (let i = 0; i < 12; i++) spray({ k: 'wa', x: x - 24 + rr(-3, 3), y: y + 8 + rr(-3, 3), vx: rr(60, 190), vy: rr(-10, 70), g: 420, life: rr(.2, .4), s: rr(1.6, 3.4) }); for (let i = 0; i < 8; i++) spray({ k: 'sm', x: x + rr(-12, 16), y: y + rr(-4, 8), vx: rr(-10, 10), vy: rr(24, 60), life: rr(.6, 1.2), s: rr(8, 15), gr: 26, a: .45, f: i & 3 }); }
     else if (e.t === 'act') { const r = sim.ratOf(e.id); snd.whistle(); if (r) { const s = sim.slotOf(r); const [x, y] = s ? sxy(s.x, sim.wallH + s.y, s.z) : sxy(sim.my.x, sim.wallH + sim.my.y, sim.my.z); Hud.up(x, y + 74, e.n); } } else if (e.t === 'side' || e.t === 'sideoff') { game.mates[e.i].t0 = 0; } else if (e.t === 'fog') { const [x, y] = sxy(e.x, 20, e.z); for (let i = 0; i < 14; i++) part({ z: e.z, k: 'sm', x: x + rr(-80, 80), y: y + rr(-10, 60), vx: rr(-26, 12), vy: rr(2, 18), life: rr(3, 6), s: rr(40, 70), gr: 26, a: .34, f: i & 3 }); } else if (e.t === 'ring') snd.bell();
     else if (e.t === 'plane') snd.plane(e.id, e.orbit); else if (e.t === 'siren') snd.siren(e.i); else if (e.t === 'throw') snd.toss(1);
     else if (e.t === 'rally') { snd.horn(); const x = 1.1 * SHX - 60, y = sim.wallH + 1.1 * SHY + 60; for (let i = 0; i < 3; i++) part({ k: 'wv', x, y, life: .6 + i * .2, r: 160 + 90 * i, w: 2 }); }
@@ -277,7 +260,7 @@ function onEvents() {
     else if (e.t === 'boom') FX.boom(e); else if (e.t === 'flash') Sky.flash(e);
     else if (e.t === 'strike') { const x = e.x + (e.rod ? ROD : e.z) * SHX, g = (e.rod ? ROD : e.z) * SHY + (e.rod ? 0 : e.y), y = g + (e.rod ? 176 : 0); Sky.strike(x, y); flash(x, y + 10, 460, [.72, .82, 1], 3.2, .35, 0, null, 0, 0, e.rod ? ROD : e.z); decal(X.scorch[0], e.x, e.z, 120, .8, 30); part({ k: 'wv', x, y: g, life: .5, r: 210, w: 5 }); for (let i = 0; i < 16; i++) { const a = rr(.2, 2.94), v = rr(120, 420); part({ k: 'cl', x, y: g + 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 620, life: rr(.6, 1.4), s: rr(2, 6), r: 0, vr: rr(-9, 9), fy: e.z * SHY + 2 }); } for (let i = 0; i < 9; i++) part({ k: 'sm', x: x + rr(-46, 46), y: g + rr(0, 26), vx: rr(-16, 16), vy: rr(16, 52), life: rr(1, 2.4), s: rr(14, 30), gr: 20, a: .42, f: i & 3 }); cam.sh = Math.max(cam.sh, 5); }
     
-    else if (e.t === 'launch') FX.launch(e,rigs?.source(sim.slots[e.i] || sim.my,e.g,sim.shells));
+    else if (e.t === 'launch') FX.launch(e,rigs.source(sim.slots[e.i] || sim.my,e.g,sim.shells));
     else if (e.t === 'railStory') Hud.relay(e.text);
     else if (e.t === 'railShot') { snd.thud(360); Hud.relay('捂耳朵！',true); }
     else if (e.t === 'flare') { const [x, y] = sxy(e.x, 0, e.z), z = lerp(.86, 1.2, clamp((e.K.wait - 2) / 5)) * rr(.9, 1.12); flares.push({ x, y, z0: e.z, m: e.mark, t: 0, z, wd: rr(1.5, 8), gu: rr(4, 9), tw: rr(6, 15), h: [rr(0, 6), rr(0, 6), rr(0, 6)], f: [rr(.35, .8), rr(1.2, 2.2), rr(.016, .026)], vy: rr(56, 72) * z }); }
@@ -347,11 +330,10 @@ let paceN = 0, paceT = 0; function pace(dt) { if (sim.phase !== 'night' || game.
 let stepK = 4e-4, drawMs = 4;        // 每多一只，算一步多花几毫秒；画一帧大概几毫秒
 export function advance(dt) {
   const d = dt * (Q.has('dev') || game.dbg ? game.speed : 1) * (sim.rain > 0 ? .5 : 1);
-  yard.life.old=!rigs?.hasCamp || rigs.off;
-  rigs?.begin(!game.started ? dt : game.paused ? 0 : d, cam);
+  rigs.begin(!game.started ? dt : game.paused ? 0 : d, cam);
   if (!game.started) { Title.step(dt); for (const m of game.all) if (onW(m)) m.update(dt, sim); Sky.step(dt, sim, R, 0); } else if (!game.paused) { acc += d; let n = 0; const t0 = performance.now(), room = clamp(15 - drawMs, 5, 12);
     // 三倍速、几万只的时候一帧要算好几步：算不完就让游戏慢一点，不拖住画面（不然越欠越多，越来越卡）
-    if (Title.on) { Title.step(dt); acc = 0; farK *= Math.exp(-dt * 5); } while (acc >= DT) { const a = performance.now(), last = acc < DT * 2 || n >= 13 || !game.full && a - t0 + stepK * (sim.n + 2500) > room; sim.step(last); rigs?.tick(sim); brutes.step(sim); rags.sync(sim, scOf); rags.step(sim); acc -= DT; n++; if (sim.ev.length > 40) onEvents(); if (last) { acc %= DT; break; } stepK += ((performance.now() - a) / (sim.n + 2500) - stepK) * .1; } safe('效果', onEvents, () => { sim.ev.length = 0; }); autoSkill(); safe('鼠鼠', () => { for (const m of game.all) if (onW(m)) m.update(d, sim); }); if (sim.phase === 'day' && !game.called && sim.dayLen - sim.pt < 4.2) { game.called = true; for (const m of game.all) if (on(m)) m.back(sim); } if (sim.phase !== 'day') game.called = false; if (sim.phase === 'day' && sim.seated('伙房').length && !game.ate && sim.pt > .8 && sim.dayLen - sim.pt > 12) { game.ate = 1; yard.serve(game.mates); } if (yard.cooks.length && (yard.nt ? sim.phase !== 'night' : sim.phase !== 'day' || sim.dayLen - sim.pt < 3.5) && !yard.off) { yard.off = 1; yard.clear(); } scene.sqGo(d, sim); yard.step(d, game.mates, scene.yard, game.all, scene.sq); yard.smoke(d, part, cam.left < EDGE); Sky.step(d, sim, R, 1); if ((wantT -= dt) <= 0) { wantT = .4; wantAll(); } safe('特效', () => fx(d), tidy); } }
+    if (Title.on) { Title.step(dt); acc = 0; farK *= Math.exp(-dt * 5); } while (acc >= DT) { const a = performance.now(), last = acc < DT * 2 || n >= 13 || !game.full && a - t0 + stepK * (sim.n + 2500) > room; sim.step(last); rigs.tick(sim); brutes.step(sim); rags.sync(sim, scOf); rags.step(sim); acc -= DT; n++; if (sim.ev.length > 40) onEvents(); if (last) { acc %= DT; break; } stepK += ((performance.now() - a) / (sim.n + 2500) - stepK) * .1; } safe('效果', onEvents, () => { sim.ev.length = 0; }); autoSkill(); safe('鼠鼠', () => { for (const m of game.all) if (onW(m)) m.update(d, sim); }); if (sim.phase === 'day' && !game.called && sim.dayLen - sim.pt < 4.2) { game.called = true; for (const m of game.all) if (on(m)) m.back(sim); } if (sim.phase !== 'day') game.called = false; if (sim.phase === 'day' && sim.seated('伙房').length && !game.ate && sim.pt > .8 && sim.dayLen - sim.pt > 12) { game.ate = 1; yard.serve(game.mates); } if (yard.cooks.length && (yard.nt ? sim.phase !== 'night' : sim.phase !== 'day' || sim.dayLen - sim.pt < 3.5) && !yard.off) { yard.off = 1; yard.clear(); } scene.sqGo(d, sim); yard.step(d, game.mates, scene.yard, game.all, scene.sq); yard.smoke(d, part, cam.left < EDGE); Sky.step(d, sim, R, 1); safe('特效', () => fx(d), tidy); } }
 // 临时的火花、烟、光、信号弹：画它们一直出错就全清掉
 function tidy(k) { if (k < 3) return; ps.length = lights.length = decals.length = flares.length = chutes.length = 0; dep.z = null; }
 game.campWheel = d => PAGE.camp.wheel(d);
@@ -362,13 +344,13 @@ function wheelScene() {
   return cur;
 }
 // 后颈对着鼠标，身子往下吊，跟着甩；落地压一下再站直
-function held(L, dt, ratAt, C, fogc) {
-  const r = L.r, f = rats.f[(r.core || 'x') + '.idle0'] || rats.f['x.idle0'], up1 = rigs ? NECK * RK : f.o[1] * .78, H = up1 / cam.u; if (L.px) L.k = L.px * cam.u / f.o[1]; L.px = 0; L.len = H * L.k; L.step(dt); if (L.over) return;
-  const k = L.k, q = L.st === 'drop' ? Math.sin(Math.PI * (L.land || 0)) * .14 : 0, up = up1 * k, [x, y] = toWorld(L.x, L.y), c = Math.cos(L.a), s = Math.sin(L.a); L.len = up / cam.u; L.wx = x + s * up * .5; L.wy = y - c * up * .5;
+const liftHeight={dd:104.76,ny:133.76,x:105.76}; // 从头像拖入时的起始比例，抓点仍跟后颈骨。
+function held(L,dt,C,fogc){
+  const r = L.r, up1=NECK*RK, H = up1 / cam.u; if (L.px) L.k = L.px * cam.u / ((liftHeight[r.core]||liftHeight.x)*(RK/.88)); L.px = 0; L.len = H * L.k; L.step(dt); if (L.over) return;
+  const k = L.k, up = up1 * k, [x, y] = toWorld(L.x, L.y), c = Math.cos(L.a), sn = Math.sin(L.a); L.len = up / cam.u; L.wx = x + sn * up * .5; L.wy = y - c * up * .5;
   // 拎在手里的不开火
   if (L.st === 'held') { const s = sim.slots.find(s => s.r === r); if (s) s.pin = Math.max(s.pin, .2); }
-  if (rigs) { const s = sim.slots.find(s => s.r === r || s.lds.includes(r)), from = s ? s.r === r ? game.mates[s.i] : game.hands[s.i * 2 + s.lds.indexOf(r)] : yard.life.L.find(f => f.id === r.id); rigs.draw(R.rig, rigs.held(L, sim, from, x, y, toWorld(L.fx ?? 0, L.fy ?? 0), dt)); return R.flush(R.rig, C, fogc); }
-  ratAt({ ...f, 0: f[0], o: [f.o[0] * k * (1 + q), f.o[1] * k * (1 - q), f.o[2] * k * (1 + q), f.o[3] * k * (1 - q)] }, x + s * up, y - c * up, L.a, L.dir < 0, 1.16, 0, r.core ? -1 : r.coat); R.flush(f.t || rats.t, C, fogc);
+  const s = sim.slots.find(s => s.r === r || s.lds.includes(r)), from = s ? s.r === r ? game.mates[s.i] : game.hands[s.i * 2 + s.lds.indexOf(r)] : yard.life.L.find(f => f.id === r.id); rigs.draw(R.rig, rigs.held(L, sim, from, x, y, toWorld(L.fx ?? 0, L.fy ?? 0), dt)); return R.flush(R.rig, C, fogc);
 }
 function frame(dt) { if (!ready) return; game.T += dt; const t0 = performance.now(); safe('战斗', () => advance(dt), () => { acc = 0; sim.ev.length = 0; }); safe('页面', () => PAGE[cur]?.tick?.(dt)); const t1 = performance.now(), full = !game.staffView && PAGE[cur] && !PAGE[cur].hud && performance.now() - game.pageT > 260; if (!full) safe('画面', () => { view(dt); render(dt); if (cur === 'day' || cur === 'night') Road.draw(dt, Title.on ? 0 : sim.n); }, k => { R.drop(); tidy(k); }); safe('界面', () => { Hud.frame(dt); Debug.frame(dt); }); game.last = performance.now() - t0; drawMs += (performance.now() - t1 - drawMs) * .05; game.ms = lerp(game.ms || 5, game.last, .05); }
 // 技能开着自动的：隔一会儿放一样，别一窝蜂全砸下去
@@ -392,7 +374,7 @@ function fx(dt) {
   for (let i = lights.length - 1; i >= 0; i--) { const l = lights[i]; l.t += dt; if (l.t >= l.life) { lights[i] = lights[lights.length - 1]; lights.pop(); } }
   dep.z = null;
   // 喷火
-  for (const s of sim.slots) if (s.G?.kind === 'fire' && s.on) { const M = sim.muzzle(s), [x, y] = sxy(M.x, M.y, M.z), v = (s.range || 220) * 2.1, jets=rigs?.jets(s); for (let k = 0, m = 3 + (s.range / 170 | 0); k < m; k++) { const a = s.aim + rr(-.06, .06), q = Math.random() * dt * v; const vv = v * rr(.72, 1.06); const p={ k: 'jet', x: x + Math.cos(a) * q, y: y + Math.sin(a) * q, vx: Math.cos(a) * vv, vy: Math.sin(a) * vv, life: rr(.4, .68), s: 7, gr: rr(44, 84) * (s.wide || 1), f: (Math.random() * 8) | 0, g: v * (s.sag || 0) * 2.6 - 40, a: rr(0, TAU) };
+  for (const s of sim.slots) if (s.G?.kind === 'fire' && s.on) { const M = sim.muzzle(s), [x, y] = sxy(M.x, M.y, M.z), v = (s.range || 220) * 2.1, jets=rigs.jets(s); for (let k = 0, m = 3 + (s.range / 170 | 0); k < m; k++) { const a = s.aim + rr(-.06, .06), q = Math.random() * dt * v; const vv = v * rr(.72, 1.06); const p={ k: 'jet', x: x + Math.cos(a) * q, y: y + Math.sin(a) * q, vx: Math.cos(a) * vv, vy: Math.sin(a) * vv, life: rr(.4, .68), s: 7, gr: rr(44, 84) * (s.wide || 1), f: (Math.random() * 8) | 0, g: v * (s.sag || 0) * 2.6 - 40, a: rr(0, TAU) };
     if(jets){p.start=q;p.spread=a-s.aim;p.speed=vv;jets.push(p);}
     part(p); } if (Math.random() < .35) { const d = (s.range || 220) * rr(.55, .95); part({ k: 'sm', x: x + Math.cos(s.aim) * d, y: y + Math.sin(s.aim) * d + 8, vx: rr(-10, 24), vy: rr(30, 80), life: rr(.7, 1.3), s: rr(12, 24), gr: 34, a: .3, f: (Math.random() * 4) | 0, d: .5 }); } }
   // 信号弹的红烟：慢慢往上冒，越高越散，让风推弯。每一发的风向大小、粗细、一阵浓一阵淡、扭的样子都随机，风还会变；这一轮打完（mark.hold）就停，剩下的三秒左右散完
@@ -471,14 +453,13 @@ function shade(S, q, gx, gy, al = 1) {
   S(r, gx + X - gx + KX * (Y - gy), gy + KY * (Y - gy), l, hh, Math.atan2(uy, ux), 1, 1, 1, al, 0, !!q[11], (ux * wx + uy * wy) / l / hh);
 }
 // 点点、奶油没单独画的姿势用通用的那套，上他们的毛色
-const pose_ = (m, s, k) => { let q = k, f = rats.f[q]; if (!f && k[0] !== 'x') f = rats.f[q = 'x' + k.slice(k.indexOf('.')).replace(/(walk|run|nap|idle)L/, '$1')]; if (!f) { game.miss = k; f = rats.f[q = `${m.who}.stand${s.G?.hat ?? 0}0`] || rats.f[q = `${m.who}.idle0`]; } m.ct = q[0] === 'x' ? m.coat : -1; return f; };
 // Boss 要来的那三夜：远处一声吼，山后头有个影子走过去（飞的那只是一片黑影从地上掠过）。越近越大、越勤
 const omen = { t: 14, on: 0, L: 9, B: null }; function omenStep(dt) {
   if (omen.on > 0) { omen.on -= dt; return; } if (sim.phase !== 'night') { omen.t = 10 + Math.random() * 6; return; } const d = sim.omen; if (d < 1 || (omen.t -= dt) > 0) return; const b = bossAt(sim.night + d); if (!b) return; const v = BOSS[b.k].k; omen.t = 22 + d * 14 + rr(0, 14); omen.L = 10; omen.on = 10; omen.king = v === 'king'; omen.B = null; omen.k = (.66 - .06 * d) * (v === 'butch' || v === 'wail' ? 1.12 : 1); omen.x = rr(820, 1080);
   if (!omen.king) { const own = ZB2[v]?.body; omen.B = own ? ZB2[v] : v === 'giant' || v === 'tower' ? ZE.big : ZB[v]; omen.t1 = own ? tB2 : omen.B === ZE.big ? tE : tB; } snd.far(omen.king ? 1 : 0); cam.sh = Math.max(cam.sh, 1.2 + (3 - d) * .8);
 }
 function render(dt) {
-  const S = R.spr, T = game.T, ph = game.started ? sim.phase : 'night', C = [cam.x, cam.y, 2 / cam.vw, 2 / cam.vh], fogc = N3([.36, .45, .56], [.45, .33, .34], Sky.sky), H = sim.wallH; R.n = 0; R.rig?.frame(C, fogc, KX, KY);
+  const S = R.spr, T = game.T, ph = game.started ? sim.phase : 'night', C = [cam.x, cam.y, 2 / cam.vw, 2 / cam.vh], fogc = N3([.36, .45, .56], [.45, .33, .34], Sky.sky), H = sim.wallH; R.n = 0; R.rig.frame(C, fogc, KX, KY);
   // 天色
   const NIGHT = N3([.245, .295, .405], [.40, .44, .50], game.lum), DAY = Sky.day([1.08, 1.03, .95]), DAWN = Sky.dawn([1.02, .84, .68]); let aN = Sky.night(NIGHT, sim.wx.snow), aD = DAWN, sunX = 9999, skyK = 0; const left = sim.dayLen - sim.pt;
   // 天亮：营地离城墙太远，自己扫一遍（12-27 她说“到营地就直接全亮了, 给他个优雅的过渡方式”），镜头滑过去的时候两边接着
@@ -516,94 +497,84 @@ function render(dt) {
   horde.frame(T, nl, dim, cam.left, cam.left + cam.vw, flames, bin); horde.al = Title.al; horde.run = Title.out > 0;
   // 贴着原点摆一张画好的图：k 亮度，h 烧红
   const inHand = game.lift?.id ?? -1; yard.inHand = inHand;
-  const mask = [], ratAt = (f,px,py,rot,fl,k=1.16,h=0,coat=-1) => {
-    const q=ratQ(f,px,py,rot,fl);
-    S(f,q[1],q[2],q[3],q[4],rot,k*(1+h*.28),k*(1-h*.06),k*(1-h*.16),1,0,fl,0,f.fur ? coat : -1);
-    return q;
-  };
+  const mask=[],gearAt=(q,k,h=0)=>S(q[0],q[1],q[2],q[3],q[4],q[5],k*(1+h*.28),k*(1-h*.06),k*(1-h*.16),1,0,q[11]);
   // ===== 场景 =====
-  R.begin('sc'); if (cam.bottom < -128) { S(X.px, cam.left + cam.vw / 2, -210, cam.vw + 200, 150, 0, .2, .185, .14); R.flush(tZ, C, fogc); } scene.sw = [lerp(.62, .28, nl) * clr * (1 - .4 * Sky.cover * nl), lerp(.62, .42, nl)]; scene.land(C, fogc, { omen: omen.on > 0 && omen.B ? (h, dx) => { const u = 1 - omen.on / omen.L, k = omen.k, X0 = omen.x + dx - 90 * u * omen.L / 10; bones(S, omen.B, X0, h[1] + h[3] / 2 - 104, k, { L: .22, al: sstep(0, .2, u) * sstep(1, .78, u) * .8, fog: .5, F: X0 / (33 * k), sw: 1 }); R.flush(omen.t1, C, fogc); } : null, Z, X, tZ, time: T, farK, right, nl, cx: cam.left + cam.vw / 2 }); R.flush(tZ, C, fogc); scene.front(C, fogc, nl); const refs = scene.refs(rats, sim);
+  R.begin('sc'); if (cam.bottom < -128) { S(X.px, cam.left + cam.vw / 2, -210, cam.vw + 200, 150, 0, .2, .185, .14); R.flush(tZ, C, fogc); } scene.sw = [lerp(.62, .28, nl) * clr * (1 - .4 * Sky.cover * nl), lerp(.62, .42, nl)]; scene.land(C, fogc, { omen: omen.on > 0 && omen.B ? (h, dx) => { const u = 1 - omen.on / omen.L, k = omen.k, X0 = omen.x + dx - 90 * u * omen.L / 10; bones(S, omen.B, X0, h[1] + h[3] / 2 - 104, k, { L: .22, al: sstep(0, .2, u) * sstep(1, .78, u) * .8, fog: .5, F: X0 / (33 * k), sw: 1 }); R.flush(omen.t1, C, fogc); } : null, Z, X, tZ, time: T, farK, right, nl, cx: cam.left + cam.vw / 2 }); R.flush(tZ, C, fogc); scene.front(C, fogc, nl); const refs = scene.refs(sim);
   scene.town(C, fogc, sw => yard.ground(ST, C, fogc, R, sw));
-  const mesh = R.rig, pair = rigs?.both, legacy=!rigs || rigs.off || pair;
-  if (rigs) rigs.pressed=pressedRat() ?? (PAGE.camp?.dn?.t==='guest' ? PAGE.camp.dn.i : null);
+  const mesh=R.rig;
+  rigs.pressed=pressedRat() ?? (PAGE.camp?.dn?.t==='guest' ? PAGE.camp.dn.i : null);
   // 梯子上的鼠还在墙后，用同一只播放器接到墙头。
   {
     const lx = LADDER[0] - 5 + LADDER[1] * SHX, ly = H + LADDER[1] * SHY;
     S(G.ladder, lx, ly - 26, 17, 84); R.flush(tZ, C, fogc);
-    let cur;
-    const to = t => { if (cur && t !== cur) R.flush(cur,C,fogc); cur=t; };
-    const climb = (m,s,k,fl,held,f,coat) => {
+    const climb = (m,s,k,fl,held) => {
       const x=m.x+m.z*SHX, y=H+m.z*SHY+m.dy;
-      const q=rigs?.wall(sim,m,s,k,fl,held,x,y);
-      if (q) { to(mesh); rigs.draw(mesh,q); }
-      if (f && legacy) { to(f.t || rats.t); ratAt(f,x+(q?52:0),y,0,fl,1.16,0,coat); }
+      const q=rigs.wall(sim,m,s,k,fl,held,x,y);
+      if(q)rigs.draw(mesh,q);
     };
     for (const m of game.all) if (m.dy<0 && m.act!=='gone') {
-      const [k,fl,,held]=m.frame(sim), s=sim.slots[m.i];
-      climb(m,s,k,fl,held,legacy && pose_(m,s,k),m.ct);
+      const [k,fl,held]=m.action(sim), s=sim.slots[m.i];
+      climb(m,s,k,fl,held);
     }
     for (const c of yard.folk) if (c.dy<0 && !(c.wait>0)) {
-      const k=yard.fr(c,T); climb(c,c,k,false,false,rats.f[k],c.coat);
+      climb(c,c,c.act,false,false);
     }
-    to(null);
+    R.flush(mesh,C,fogc);
   }
   scene.lit = []; scene.hearths = scene.yard ? yard.hearths : []; scene.posts = scene.yard ? yard.posts : null;
-  const campSpan={start:mesh?.count};
+  const campSpan={start:mesh.count};
   if (scene.yard) {
     let cur=null;
     const to=t=>{ if (t===cur) return; if (cur) R.flush(cur,C,fogc); cur=t; };
     // 投影先排队，等院子按远近画完再取整段索引，和墙头共用这帧的上传。
-    if (mesh && !rigs?.off && dayl>0) R.cast(C,[0,.58*dayl*clr,0],[0,0,1,0,0,0,1,0],()=>mesh.range(1,campSpan));
-    scene.lit=yard.draw({S2:S,to,rigs,mesh,rats,farm,T,hot:yard.hot,
-      rat:(f,x,y,fl,c)=>{ to(f.t || rats.t); ratAt(f,x,y,0,fl,1.1,0,c); },
-      cast:(f,x,y)=>{ to(tZ); S(X.soft,x+9,y+2.4,34,8,.22,0,0,0,.5); }});
+    if (dayl>0) R.cast(C,[0,.58*dayl*clr,0],[0,0,1,0,0,0,1,0],()=>mesh.range(1,campSpan));
+    scene.lit=yard.draw({S2:S,to,rigs,mesh,farm,T,hot:yard.hot,
+      cast:(x,y)=>{ to(tZ); S(X.soft,x+9,y+2.4,34,8,.22,0,0,0,.5); }});
     to(null);
   }
-  campSpan.end=mesh?.count;
+  campSpan.end=mesh.count;
   for (let q = 0; q < nz; q++) { const i = ordz[q]; if (x[i] < -WD && y[i] < H + 6) { one(i); behind++; } } R.flush(tZ, C, fogc); scene.wall(C, fogc, H); if (sim.brZ >= 0 && sim.dent >= 1) { const k = .5 * clamp(H / 247, .62, 1.15), z0 = sim.brZ - .19 * clamp(H / 247, .62, 1.15), e = clamp((sim.t - brT0) * 5); const kk = lerp(.9, .5, nl); S(X.breach, 2 + z0 * SHX + (75 - 12) * k, H + z0 * SHY - (230 - 152) * k, 150 * k, 460 * k, 0, kk, kk, kk, e); R.flush(tZ, C, fogc); }
   // 墙头：从远到近
   const top = [], gs = (r, x, y, z, s = 1, rot = 0, k = 1) => { const [ox, oy, w, h] = r.o; const cx = (w / 2 - ox) * s, cy = (oy - h / 2) * s, c = Math.cos(rot), q = Math.sin(rot); S(r, x + z * SHX + c * cx - q * cy, y + z * SHY + q * cx + c * cy, w * s, h * s, rot, k, k, k); };
-  const add = (z, fn, t) => top.push([z, fn, t]), tc = new Map([[tZ, []], [rats.t, []], [tU, []]]), tcs = (t, q, gx, gy, a) => { let l = tc.get(t); if (!l) tc.set(t, l = []); l.push([q, gx, gy, a]); }, foot = (x, y, w, h, a = 1, sl = false) => tcs(tZ, sl ? [X.soft, x, y - .4, w * .56, h * .8] : [X.pool, x + 1, y - .6, w * .92, h * 1.25], 0, 0, sl ? -.5 * a : -a);        // tc：墙头要投影的；foot 脚底下贴地那一小片，已经有斜影子的（sl）只在脚跟压一点点暗
-  const kings = [], bird = b => { if (b.king) { kings.push(b); return; } const nm = b.v ? 'vult' : 'crow', dn = b.st === 8, f = rats.f[nm + (dn ? 0 : b.st === 3 ? 3 + ((b.t * 16) | 0) % 3 : ((b.v ? (b.t * 1.1 % 1 < .55 ? b.t * 1.1 % 1 / .55 * 6 : 2) : b.t * 24) | 0) % 6)], t = dn ? b.a * b.t : clamp(b.vy / 420, -.5, .5) * b.dir + (b.st === 3 ? .45 : 0); ratAt(f, b.x + b.z * SHX, b.y + b.z * SHY, t, b.dir < 0, (b.v ? 1.35 : 1.7) + Math.max(0, b.hit)); };
+  const add = (z, fn, t) => top.push([z, fn, t]), tc = new Map([[tZ, []], [gearArt.t, []]]), tcs = (t, q, gx, gy, a) => { let l = tc.get(t); if (!l) tc.set(t, l = []); l.push([q, gx, gy, a]); }, foot = (x, y, w, h, a = 1, sl = false) => tcs(tZ, sl ? [X.soft, x, y - .4, w * .56, h * .8] : [X.pool, x + 1, y - .6, w * .92, h * 1.25], 0, 0, sl ? -.5 * a : -a);        // tc：墙头要投影的；foot 脚底下贴地那一小片，已经有斜影子的（sl）只在脚跟压一点点暗
+  const kings = [], bird = b => { if (b.king) { kings.push(b); return; } const nm = b.v ? 'vult' : 'crow', dn = b.st === 8, f = gearArt.f[nm + (dn ? 0 : b.st === 3 ? 3 + ((b.t * 16) | 0) % 3 : ((b.v ? (b.t * 1.1 % 1 < .55 ? b.t * 1.1 % 1 / .55 * 6 : 2) : b.t * 24) | 0) % 6)], t = dn ? b.a * b.t : clamp(b.vy / 420, -.5, .5) * b.dir + (b.st === 3 ? .45 : 0); gearAt(gearQ(f, b.x + b.z * SHX, b.y + b.z * SHY, t, b.dir < 0), (b.v ? 1.35 : 1.7) + Math.max(0, b.hit)); };
   const lam = sim.lights.map((L, k) => { const [ax, ay, sc] = LAMPS[k], X = ax, Y = H + ay, a = Math.atan2(L.y - Y, L.x - X), hot = clamp(L.hot / .5) * clamp(((L.hot0 || 5.5) - L.hot) * 5); return { X, Y, sc, a, d: Math.hypot(L.x - X, L.y - Y), hot, lk: nl * L.lk * (ph === 'lost' ? .15 : 1) * (sim.dark > 0 ? sim.dark > 4.6 ? .5 + .5 * Math.sin(T * 60) : .03 : 1), x: L.x, y: L.y, r: L.r }; });
   for (const q of [lam[1], lam[0]]) { S(G.lampst, q.X, q.Y - 9 * q.sc, 14 * q.sc, 20 * q.sc); S(G.lamp, q.X, q.Y, 30 * q.sc, 30 * q.sc, q.a); } gs(G.bellb, 14, H + 244, 0, .62, bellT < 4 ? Math.sin(bellT * 10) * .5 * Math.exp(-bellT * .6) : 0);
   add(NEST[1] + .01, () => gs(G.nest, NEST[0], H, NEST[1], .72)); add(BOWL[1] - .004, () => gs(G.bowl, BOWL[0], H, BOWL[1], .5)); for (const zz of LAN) add(zz, () => gs(G.lantern, -8, H + 25, zz, .46));
   // 雨棚、火炉、避雷针（营地里造的，build.js）
   const LF = farm.life.f, prop = (n, x, z, s = 1) => { const r = LF[n], [ox, oy, w, h] = r.o; add(z, () => { S(r, x + z * SHX + (w / 2 - ox) * s, H + z * SHY + (oy - h / 2) * s, w * s, h * s); mask.push([r, x + z * SHX + (w / 2 - ox) * s, H + z * SHY + (oy - h / 2) * s, w * s, h * s, 0, 0, 0, 0, 1, 0, false]); }, r.t); };
-  // 同一个脚底原点。旧格、骨骼二选一，并排时把旧格挪到右边。
-  const wallLayer={mesh,rigs,add,foot,tcs,rats,mask,ratAt,miss:name=>{game.miss=name;}};
+  // 脚底为原点，装备和骨骼按同一排号入队。
+  const wallLayer={mesh,rigs,top,gearArt,mask,gearAt,shadows:tc.get(gearArt.t)};
   // 玩家那挺
   { const s = sim.my, px = s.x + s.z * SHX, py = H + s.y + s.z * SHY; foot(px + 28, py + .6, 34, 8, .75);
-    const [key,,rot=0]=ME_.frame(sim,rigs?.dt ?? dt), f=rats.f[key] || rats.f['x.bos1s0'], k=s.sc;
-    const q=rigs?.wall(sim,ME_,s,key,false,true,px,py,k);
-    if (legacy && !rats.f[key]) game.miss=key;
+    const key=ME_.action(sim,rigs.dt??dt)[0], k=s.sc;
+    const q=rigs.wall(sim,ME_,s,key,false,true,px,py,k);
     queueGear(wallLayer,s,q,px,py,true,true,true);
     foot(px,py+.6,50,10,.8);
-    queueRat(wallLayer,q,f && {...f,0:f[0],o:f.o.map(v=>v*k),fur:true},px,py,s.z-.001,rot,false,sim.me.coat,false,1.2,k);
+    queueRat(wallLayer,q,s.z-.001);
   }
   // 岗位上的家伙和鼠。鼠不在的时候枪搁着、头盔放地上
   // 枪烫了、没弹了：架着的那挺留在原地，鼠往前站一步，拿随身的打
-  for (const s0 of sim.slots) if (s0.main && heavy(s0.main.g)) { const s = { ...s0, g: s0.main.g, G: GUN[s0.main.g], aim: -.12, rec: 0, heat: Math.max(s0.heat, s0.hot) }, px = s.x + s.z * SHX, py = H + s.y + s.z * SHY; foot(px + 18, py + .6, 40, 9, .9); for (const [g, x, y, a, heat = 0] of gear(s, true, true)) { const f = rats.f[g]; if (f) add(s.z + .002, () => mask.push(ratAt(f, px + x, py + y, a, false, 1.12, heat * heat)), f.t); } }
+  for (const s0 of sim.slots) if (s0.main && heavy(s0.main.g)) { const s = { ...s0, g: s0.main.g, G: GUN[s0.main.g], aim: -.12, rec: 0, heat: Math.max(s0.heat, s0.hot) }, px = s.x + s.z * SHX, py = H + s.y + s.z * SHY; foot(px + 18, py + .6, 40, 9, .9); queueGear(wallLayer,s,null,px,py,true,true,false,true); }
   for (const m of game.mates) {
     const s=sim.slots[m.i]; if (!onW(m)) continue;
-    const [k,fl,rot=0,held=false,worn=false]=m.frame(sim), px=s.x+s.z*SHX, py=H+s.y+s.z*SHY;
+    const [k,fl,held,worn]=m.action(sim), px=s.x+s.z*SHX, py=H+s.y+s.z*SHY;
     const K=s.G?.kind, crew=K==='crew'||K==='cram', o=s.main && heavy(s.main.g) ? 1 : 0;
     const mx=m.x+m.z*SHX-5*o, my=H+m.h+m.z*SHY-5*o, up=m.act!=='gone' && m.dy>=0 && m.actorId!==inHand;
-    const q=up ? rigs?.wall(sim,m,s,k,fl,held,mx,my) : null;
-    const carrying=q && !q.P.bare || rigs && !rigs.off && m.actorId===inHand && !heavy(s.g);
+    const q=up ? rigs.wall(sim,m,s,k,fl,held,mx,my) : null;
+    const carrying=q && !q.P.bare || m.actorId===inHand && !heavy(s.g);
     if (s.g && K !== 'rifle' && K !== 'snipe' && K !== 'lmg') foot(px + (s.row === 'mid' ? 26 : s.type === 'gren' && K !== 'hmg' || s.type === 'fire' ? -16 : 18), py + .6, crew ? 78 : s.row === 'mid' ? 60 : 40, crew ? 11 : 9, .9, s.y < 90);
     queueGear(wallLayer,s,q,px,py,held || carrying,worn || carrying);
     if (!up) continue;
-    const f=legacy && pose_(m,s,k);
-    foot((rigs?.bodyAt(m)?.cx??mx)+1,my+.6,44,9,1,m.h<90);
-    queueRat(wallLayer,q,f,mx,my,m.z-.03*o,rot,fl,m.ct,m.h<90);
+    foot((rigs.bodyAt(m)?.cx??mx)+1,my+.6,44,9,1,m.h<90);
+    queueRat(wallLayer,q,m.z-.03*o);
   }
   for (const m of game.hands) {
     if (m.act==='gone' || m.dy<0 || m.actorId===inHand) continue;
-    const [k,fl,rot=0]=m.frame(sim), s=sim.slots[m.i], mx=m.x+m.z*SHX, my=H+m.h+m.z*SHY;
-    const q=rigs?.wall(sim,m,s,k,fl,false,mx,my), f=legacy && pose_(m,s,k);
-    foot((rigs?.bodyAt(m)?.cx??mx)+1,my+.6,44,9,1,m.h<90);
-    queueRat(wallLayer,q,f,mx,my,m.z,rot,fl,m.ct,m.h<90);
+    const [k,fl]=m.action(sim), s=sim.slots[m.i], mx=m.x+m.z*SHX, my=H+m.h+m.z*SHY;
+    const q=rigs.wall(sim,m,s,k,fl,false,mx,my);
+    foot((rigs.bodyAt(m)?.cx??mx)+1,my+.6,44,9,1,m.h<90);
+    queueRat(wallLayer,q,m.z);
     const water=q?.P.pour;
     if(water?.flow) add(m.z-.001,()=>{
       const [u,v]=water.lip,[a,b]=water.target,k=q.scale*RK;
@@ -618,28 +589,28 @@ function render(dt) {
   }
   for (const c of yard.folk) {
     if (c.dy<0 || c.wait>0) continue;
-    const k=yard.fr(c,T), fl=c.dir<0, mx=c.x+c.z*SHX, my=H+c.h+c.z*SHY;
-    const q=rigs?.wall(sim,c,c,k,fl,false,mx,my);
+    const k=c.act, fl=c.dir<0, mx=c.x+c.z*SHX, my=H+c.h+c.z*SHY;
+    const q=rigs.wall(sim,c,c,k,fl,false,mx,my);
     foot(mx+1,my+.6,46,9,1,true);
-    queueRat(wallLayer,q,rats.f[k],mx,my,c.z-.003,0,fl,c.coat,true);
+    queueRat(wallLayer,q,c.z-.003);
   }
-  if (rigs) for (const p of ps) if (p.part) add(p.z-.004,()=>rigs.debris(mesh,p),mesh);
+  for (const p of ps) if (p.part) add(p.z-.004,()=>rigs.debris(mesh,p),mesh);
   for (let q = 0; q < nz; q++) { const i = ordz[q]; if (!sim.tp[i]) continue;
     add(z[i] - .01, () => one(i));
     if (y[i] < H + 30) foot(x[i] + z[i] * SHX + 2, H + z[i] * SHY, 30, 8, .7); }
-  for (const b of sim.birds) if (b.st === 3 && !b.king) add(b.z - .02, () => bird(b), rats.t);
+  for (const b of sim.birds) if (b.st === 3 && !b.king) add(b.z - .02, () => bird(b), gearArt.t);
   R.flush(tZ, C, fogc); const shA = [lerp(.68, .74, nl) * clr, lerp(.68, .52, nl) * clr], shL = lam.flatMap(q => [q.x, q.y, q.r, clamp(q.lk)]), lk0 = lam.map(q => sstep(.2, .6, q.lk)), litB = Math.max(sstep(.25, .6, 1 - nl) * (1 - sstep(.3, .8, Sky.cover)), sstep(.25, .6, game.lum)), litAt = (px, py) => { let v = litB; for (let k = 0; k < 2; k++) { const q = lam[k]; if (lk0[k] > v) v = Math.max(v, lk0[k] * (1 - sstep(.95, 1.25, Math.sqrt((px - q.x) ** 2 + (py - q.y) ** 2) / q.r))); } return v; };        // 有没有一边来的光（白天、照明弹、探照灯）：有就投斜影子，没有就脚下一团软的，两样不一起出现（12-26 她说的）
   // run 在整帧排完后才执行，投影先占位，本体按 top 的顺序填同一段索引。
-  const wallSpan={start:mesh?.count};
+  const wallSpan={start:mesh.count};
   R.cast(C, [lerp(.74, .54, nl), lerp(.74, .54, nl), H], [0, 0, 1, 0, 0, 0, 1, 0], () => {
     for (const [t,l] of tc) {
       for (const [q,gx,gy,a] of l) if (a<0) S(...q,0,1,1,1,-a); else shade(S,q,gx,gy,a);
       R.flush(t,C,fogc);
     }
-    mesh?.range(1,wallSpan);
+    mesh.range(1,wallSpan);
   });
   drawTop(top,R,tZ,C,fogc);
-  wallSpan.end=mesh?.count;
+  wallSpan.end=mesh.count;
   // 场上：地上的痕迹、影子、丧尸、滚木
   for (const c of sim.craters) { const [x, y] = sxy(c.x, 0, c.z), e = Math.min(1, c.t * 6, (c.T - c.t) / 1.5); for (const [k, q, a] of [[0, 2.9, .95], [1, 2.1, .95], [2, 1.4, .9]]) S(X.scorch[k], x, y, c.r * q, c.r * q * .62, 0, 1, 1, 1, a * e); }
   for (const P of sim.pools) { const [x, y] = sxy(P.x, 0, P.z), e = Math.min(1, P.t * 1.5, (P.T - P.t) / 1.2); S(X.scorch[P.x * 3 % 3 | 0], x, y, P.r * 2.9, P.r * 1.9, 0, 1, 1, 1, .9 * e); }
@@ -650,7 +621,7 @@ function render(dt) {
   for (const [x, z, v] of wires) fd.push([z + .06, () => S(X.wire[v], x + z * SHX + X.wireO[0], z * SHY + X.wireO[1], X.wireO[2], X.wireO[3])]);
   for (const s of sim.fslots) if (s.type === 'mine' && s.armed) for (let z = .01; z < 1; z += .25) fd.push([z, () => { gs2(X.mine, s.x + (z * 40 % 14) - 7, z, .3); gs2(X.mineb, s.x + (z * 40 % 14) - 7, z - .008, .3); }]); fd.sort((a, b) => a[0] - b[0]);
   { let hit = 0; for (const s of sim.fslots) if (s.type === 'trench') { if (!hit++) R.flush(tZ, C, fogc); const [bx, by, bw, bh] = scene.box('trench'), k = 1 + .3 * nl; S([0, 0, 1, 1], s.x + bx, by, bw, bh, 0, k, k, k); } if (hit) R.flush(ST.trench, C, fogc); }
-  const roadSpan={start:mesh?.count};
+  const roadSpan={start:mesh.count};
   R.flush(tZ, C, fogc); denP.set(den); den.fill(0); R.cast(C, [...shA, 0], shL, () => { if (omen.on > 0 && omen.king) { const u = 1 - omen.on / omen.L, q = ZB.king[1 + ((T * 1.6 | 0) & 1)], k = 5.2; S(q.r, lerp(cam.right + 260, cam.left - 300, u), 96 + 40 * Math.sin(u * 3), q.w * k, q.h * k * .42, .04, 1, 1, 1, .85); R.flush(tB, C, fogc); }
     // 城墙自己的影子落在墙脚前面：贴着墙根最浓，墙越高拖得越长
     { const l = Math.min(170, .66 * H), y0 = -170, y1 = 214; S(X.wallsh, l / 2 + (y0 + y1) / 2 * SHX / SHY, (y0 + y1) / 2, l, y1 - y0, 0, 1, 1, 1, lerp(.8, .4, nl), 0, false, SHX / SHY); }
@@ -676,21 +647,13 @@ function render(dt) {
     for (const L of sim.lures) { const r = X.sup.lure, y0 = L.z * SHY; const l = litAt(L.x + L.z * SHX, y0); S(X.soft, L.x + L.z * SHX, y0, 34 - 14 * l, 8 - 3 * l, 0, 1, 1, 1, .9 - .5 * l); if (l > .05) shade(S, [r, L.x + L.z * SHX, y0 + r.h / 2, r.w * 1.2, r.h * 1.2], 0, y0, .95 * l); }
     for (const r of refs) {
       const c=r.c, l=litAt(r.x,r.y);
-      r.pose=rigs?.road(r);
+      r.pose=rigs.road(r);
       if (r.pose) r.pose.shadow=l>.05 ? l : false;
-      const stand = x => {
-        if (l<.95) S(X.soft,x+c,r.y,48*c,14*c,0,1,1,1,r.a*(1-l));
-        if (l>.05) S(X.soft,x+c,r.y,26*c,7*c,0,1,1,1,.7*r.a*l);
-      };
-      stand(r.x);
-      if (pair && r.pose) stand(r.x+52*c);
-      if (l>.05 && legacy) {
-        const m=r.y>192 ? .5 : 1;
-        S(X.soft,r.x+17*c*m+(r.pose?52*c:0),r.y+6.4*c*m,54*c*m,15*c*(.4+.6*m),.38,1,1,1,r.a*l);
-      }
+      if(l<.95)S(X.soft,r.x+c,r.y,48*c,14*c,0,1,1,1,r.a*(1-l));
+      if(l>.05)S(X.soft,r.x+c,r.y,26*c,7*c,0,1,1,1,.7*r.a*l);
     }
     R.flush(tZ,C,fogc);
-    mesh?.range(1,roadSpan);
+    mesh.range(1,roadSpan);
     for (const kz of [0, 1]) { for (let j = 0; j < el.length; j += 2) { const i = el[j]; if (kd[i] > 4 !== !!kz) continue; const c = scOf(i), F = (kz ? KZ.k[kd[i]] : ZE.e[type[i] - 4]).f[sim.fr[i]], X0 = ax[i] + z[i] * SHX, oy = z[i] * SHY; if (F) shade(S, [F, X0, ay[i] - r0[i] + oy + 18 * c, Art.ZS * c, Art.ZS * c, sim.dro[i]], X0, oy, el[j + 1]); } R.flush(kz ? tF : tE, C, fogc); }
     // 巨尸、尸球、Boss：跟画的时候一样摆一遍骨头，投到地上
     for (const i of sim.el) if (type[i] === 9 && x[i] > -20) {
@@ -716,12 +679,8 @@ function render(dt) {
     const to = t => { if (cur && t!==cur) R.flush(cur,C,fogc); cur=t; };
     for (const r of refs) {
       if (r.pose) { to(mesh); rigs.draw(mesh,r.pose); }
-      if (legacy) {
-        if (r.pose) r.q[1]+=52*r.c;
-        to(r.q[0].t); S(...r.q);
-      }
     }
-    to(null); roadSpan.end=mesh?.count;
+    to(null); roadSpan.end=mesh.count;
   }
   const logs = sim.logs.filter(L => L.wait <= 0).sort((a, b) => b.z - a.z); let li = 0; const logs1 = zc => { while (li < logs.length && logs[li].z - .1 > zc) { const L = logs[li++]; drawLog(S, L); if (L.fire) for (let k = 0; k < 5; k++) { const [x, y] = sxy(L.x, L.y, L.z + (k / 4 - .5) * L.hl * 1.8), s = L.rest ? 1 - L.rest / 9 : 1; fire(k & 1 ? 'c' : 'a0', T * 12 + k * 7, x, y - 4, 22 * s, 35 * s, 1, k & 1, clamp(-L.vx / 700, -.5, .5)); } } };
   // 碎块跟丧尸一起按远近画
@@ -747,14 +706,12 @@ function render(dt) {
   { const r = sim.intro?.r;
     if (r) {
       const up = r.act === 'climb', dn = r.act === 'trip' && r.t > .62;
-      const f = rats.f[dn ? `dd.napL${r.t < .8 ? 0 : 1}` : `dd.runL${((r.ph % 1) * 8) | 0}`];
       const a = up ? -Math.PI / 2 : r.a, h = up ? 0 : r.act === 'leap' ? 15 * (1 + r.a / Math.PI * 2) : 15;
       const x=r.x+r.z*SHX+Math.sin(a)*h, y=r.y+r.z*SHY+h-Math.cos(a)*h;
-      if (rigs || f) things.push({z:r.z,f:()=>{
+      things.push({z:r.z,f:()=>{
         R.flush(tZ,C,fogc);
-        const q=rigs?.intro(mesh,r,x,y,a,dn);
+        const q=rigs.intro(mesh,r,x,y,a,dn);
         if (q) R.flush(mesh,C,fogc);
-        if (legacy && f) { ratAt(f,x+(q?52:0),y,a,true,1.16); R.flush(f.t,C,fogc); }
       }});
       things.sort((a,b)=>b.z-a.z);
     }
@@ -789,22 +746,22 @@ for (let k = 0; k < tossed.length; k += 4) S(tossed[k], tossed[k + 1], tossed[k 
   const fly = []; if (sim.rocks?.length) { R.flush(tZ, C, fogc); brutes.rocks(sim.rocks,S,sim.gk()); R.flush(tB2, C, fogc); }
   for (const s of sim.shells) if (s.t >= 0) { const u = s.t / s.T, bx = lerp(s.x0, s.x1, u), by = sim.shellY(s, u), bz = lerp(s.z0, s.z1, u), u2 = u + .02, a = Math.atan2(sim.shellY(s, u2) - by + (s.z1 - s.z0) * .02 * SHY, (s.x1 - s.x0) * .02 + (s.z1 - s.z0) * .02 * SHX), [g, w, h] = shellArt(X, s);
     let sx=bx+bz*SHX, sy=by+bz*SHY;
-    const start=rigs?.shell(s,sx,sy);
+    const start=rigs.shell(s,sx,sy);
     if (start) [sx,sy]=start;
     if (isStick(s)) { const r = -s.t * 13; if (s.fx.W > .5) for (const d of [-3, 3]) S(g, sx - Math.sin(r) * d, sy + Math.cos(r) * d, w, h, r); S(g, sx, sy, w, h, r); } else { S(g, sx, sy, w, h, a, 1.2, 1.2, 1.2); if (s.rocket) fly.push(sx, sy, a, s.rocket === 2 ? 1 : .55); } }
   for (const c of chutes) if (c.t > .4) { const [x, y] = chuteAt(c), k = Math.min(1, (c.t - .4) * 2.4), v = .82; S(X.chute, x, y + 14 * k, 27 * k, 29 * k, .09 * Math.sin(c.t * 1.1 + c.p), v, v, v * .94, 1 - sstep(c.T + 1.6, c.T + GONE, c.t)); }
   // 天上飞的。秃鹫爪子底下吊着一只
   for (const b of sim.birds) if (b.v && b.st < 8 && b.load >= 0) S(Z.n[b.load][Art.ANIM.tumble[0] + ((b.t * 3 | 0) & 3)], b.x + b.z * SHX - 2 * b.dir, b.y + b.z * SHY - 27, Art.ZS * 1.05, Art.ZS * 1.05, .3 * Math.sin(b.t * 2.4), .95, .95, 1);
   for (const b of sim.birds) if (b.gas) { const q = KZ.float[(b.t * .8 | 0) & 1], t = q.t, dn = b.st === 8, a = dn ? b.a * b.t * .4 : .1 * Math.sin(b.t * .9 + b.a), k = 1.12 * (1 + .03 * Math.sin(b.t * 2.1)), w = t[6] * 44 * k, h = t[7] * 56 * k, L = 1.05 + Math.max(0, b.hit) * .5; S(t, b.x + b.z * SHX, b.y + b.z * SHY, w, h, a, L, L, L); }
-  R.flush(tZ, C, fogc); for (const b of sim.birds) if (!b.gas && (b.st !== 3 || b.king)) bird(b); R.flush(rats.t, C, fogc);
+  R.flush(tZ, C, fogc); for (const b of sim.birds) if (!b.gas && (b.st !== 3 || b.king)) bird(b); R.flush(gearArt.t, C, fogc);
   for (const b of kings) brutes.draw(b, S, 1.3+nl*.35+Math.max(0,b.hit)*.4, flushBrute);
   R.flush(tZ, C, fogc); S([0, 0, 1, 1], ...scene.box('fore')); R.flush(ST.fore, C, fogc); if (cam.bottom < -128) { const [x, y, w, h] = scene.box('fore'); S([1, 0, 0, 1], x - 260, y - 74, w, h, 0, .62, .62, .62); S([0, 0, 1, 1], x + 190, y - 150, w, h, 0, .34, .34, .34); R.flush(ST.fore, C, fogc); }
   dots(p0);
   // ===== 拎在手里的那只 =====
-  if (game.lift) held(game.lift, dt, ratAt, C, fogc);
+  if (game.lift) held(game.lift, dt, C, fogc);
   // ===== 自己发光的 =====
   R.begin('em'); const E = (r, xx, yy, w, h, a, c, k, fl2) => S(r, xx, yy, w, h, a, c[0] * k, c[1] * k, c[2] * k, 1, 0, fl2);
-  { const hh = [X.haze[0] + .001, X.haze[1] + .0006, X.haze[2] - .001, X.haze[3]], hc = N3([.018, .045, .042], [.085, .052, .024], dayl).map(v => v * (1 - .9 * Math.max(Sky.cover, dayl * (1 - Sky.sea[2])))); E(hh, cam.left + cam.vw / 2, 238, cam.vw + 160, 130, 0, hc, 1); E([hh[0], hh[3], hh[2], hh[1]], cam.left + cam.vw / 2, 303 + 58, cam.vw + 160, 116, 0, hc, 1); R.flush(tZ, C, fogc); scene.vis = (x, y, s) => vis(x, y, 1.1, s, 26); scene.glow(C, fogc, H, nl, X, tZ, T); R.add(0); for (const i of giants) if (!BS) { BS = (r, a, b, w, h, t) => S(r, a, b, w, h, t, 0, 0, 0, 1); big1(i); BS = null; R.flush(texOf(i), C, fogc); } for (const t of new Set(mask.map(q => q[0].t))) { for (const q of mask) if (q[0].t === t) S(...q); R.flush(t, C, fogc); } mesh?.range(2,wallSpan); R.add(1); }
+  { const hh = [X.haze[0] + .001, X.haze[1] + .0006, X.haze[2] - .001, X.haze[3]], hc = N3([.018, .045, .042], [.085, .052, .024], dayl).map(v => v * (1 - .9 * Math.max(Sky.cover, dayl * (1 - Sky.sea[2])))); E(hh, cam.left + cam.vw / 2, 238, cam.vw + 160, 130, 0, hc, 1); E([hh[0], hh[3], hh[2], hh[1]], cam.left + cam.vw / 2, 303 + 58, cam.vw + 160, 116, 0, hc, 1); R.flush(tZ, C, fogc); scene.vis = (x, y, s) => vis(x, y, 1.1, s, 26); scene.glow(C, fogc, H, nl, X, tZ, T); R.add(0); for (const i of giants) if (!BS) { BS = (r, a, b, w, h, t) => S(r, a, b, w, h, t, 0, 0, 0, 1); big1(i); BS = null; R.flush(texOf(i), C, fogc); } for (const t of new Set(mask.map(q => q[0].t))) { for (const q of mask) if (q[0].t === t) S(...q); R.flush(t, C, fogc); } mesh.range(2,wallSpan); R.add(1); }
   const wrm = [1, .66, .32]; for (const zz of LAN) { const lx = -8 + zz * SHX, ly = H + 32 + zz * SHY; E(X.glow, lx, ly, 46, 46, 0, wrm, .5 * nl); E(X.soft, lx, ly, 5, 7.5, 0, [1, .85, .55], .95 * nl); }
   for (const q of lam) { q.lw = q.r * (2.1 + 1.5 * q.hot); q.bk = q.lk * (1 + .8 * q.hot); const c = Math.cos(q.a), v = Math.sin(q.a), g = 110 * q.sc + 90 * q.hot; E(X.beam, q.X + c * (q.d / 2 + 14), q.Y + v * (q.d / 2 + 14), q.d + 60, q.lw, q.a, [1, .93, .74], .13 * q.bk); E(X.glow, q.X + c * 14, q.Y + v * 14, g, g, 0, [1, .93, .76], .8 * q.bk); if (q.hot > 0) E(X.pool, q.x, q.y, q.lw * 1.3, q.lw * 1.05, 0, [1, .95, .82], .07 * q.hot * q.lk); }
   // 爆破者身上的红灯，越近闪得越急；吐雾者一路往外冒白气
@@ -824,8 +781,8 @@ for (let k = 0; k < tossed.length; k += 4) S(tossed[k], tossed[k + 1], tossed[k 
     const X1 = lerp(p.x,p.x1,f), Y1 = lerp(p.y,p.y1,f) + (p.arc || 0)*4*f*(1-f);
     const angle = Math.atan2(p.y1-p.y + (p.arc || 0)*4*(1-2*f+len/d), p.x1-p.x);
     const cx = Math.cos(angle), cy = Math.sin(angle), b = p.b ?? 1, c = p.c, m = len * .34; if (!c) E(X.trail, X1 - cx * len / 2, Y1 - cy * len / 2, len, p.w * 1.7, angle, [.8, .82, .84], .13 * b); else { E(X.trail, X1 - cx * len / 2, Y1 - cy * len / 2, len, p.w * 2.4, angle, c, .42 * b); E(X.trail, X1 - cx * m / 2, Y1 - cy * m / 2, m, p.w * 1.2, angle, [c[0], c[1] * .5 + .45, c[2] * .5 + .4], .55 * b); } } else if (p.k === 'hit') { const w = p.s * (.45 + .6 * Math.sqrt(u)); if (nl > .02) E(X.burst[p.f], p.x, p.y, w, w * p.q, p.a, BLG, (1 - u) * nl * p.dk); } else if (p.k === 'jt') { const w = p.s * (.35 + .75 * Math.sqrt(u)), o = w * .44; if (nl > .02) E(X.spray[p.f], p.x + Math.cos(p.a) * o, p.y + Math.sin(p.a) * o, w, w * .333 * p.q, p.a, BLG, (1 - u) * nl * p.dk); } else if (p.k === 'du') { const e = 1 - (1 - u) ** 2.4, w = p.s * (.6 + .55 * e) * p.q, h = p.h * (.3 + .8 * e); if (nl > .02) E(X.dust[p.f], p.x - Math.sin(p.r) * h * .31, p.y + Math.cos(p.r) * h * .31, w, h, p.r, [.2, .18, .15], (1 - u) * nl * p.dk, p.fl < 0); } else if (p.k === 'pop') { const w = p.s * (.42 + .75 * Math.sqrt(u)), q = (1 - u) * nl; E(X.pop[p.f], p.x, p.y, w, w * p.q, p.r, [.3, .06, .05], q); } else if (p.k === 'bh') { const v = Math.hypot(p.vx, p.vy), l = Math.min(4.2 - Math.max(0, p.s - 1.6) * 1.1, 1.15 + v / 105), z = p.s * (1 - .45 * u); E(X.dot, p.x, p.y, z * l, z / Math.sqrt(l) * 1.25, Math.atan2(p.vy, p.vx), BLG, clamp(1.15 - u * 1.5) * nl * .3); } else if (p.k === 'hs') { const a = clamp(1 - u * 1.25) ** 1.3, w = p.s * (.8 + .5 * Math.sqrt(u)), l = p.s * (.8 + .8 * Math.sqrt(u)); E(X.star[p.f], p.x, p.y, w, w * p.q, p.r, [1, .86, .62], 1.3 * a); if (p.sl) { const e = p.a + (p.d > 0 ? 0 : Math.PI), m = l * p.sl; E(X.tracer, p.x + Math.cos(e) * m * .16, p.y + Math.sin(e) * m * .16, m, 4.2 * (1 - u * .6), e, [1, .5, .26], .62 * a); } } else if (p.k === 'mz') { const w = 44 * p.s, a = p.tip?.a ?? p.a; E(X.muzzle[p.f], (p.tip?.x ?? p.x) + Math.cos(a) * w * .4, (p.tip?.y ?? p.y) + Math.sin(a) * w * .4, w, w * .62, a, [1, .9, .7], 1.1 * (1 - u * .5)); } else if (p.k === 'em') E(X.dot, p.x, p.y, p.s, p.s, 0, [1, .6 - .3 * u, .2], 1 - u); else if (p.k === 'jet') { const c = u < .12 ? [.8, .85, 1] : N3([1, .82, .5], [1, .5, .16], sstep(.12, .8, u)); if (u > .05 && u < .5) E(X.fireball[clamp((u * 5) | 0, 0, 5)], p.x, p.y, p.s * lerp(2.8, 1.5, u * 2), p.s * lerp(1.05, 1.3, u * 2), Math.atan2(p.vy, p.vx), c, .5 * (1 - u * 1.9) * Math.min(1, (u - .05) * 7), p.f & 1); if (u > .25 && p.a > 2.6) E(X.flame[(p.f + p.t * 14 | 0) & 7], p.x, p.y + p.s * .3, p.s * .7, p.s * 1.1, (p.a - Math.PI) * .16, [1, .9, .8], .62 * Math.min(1, (u - .25) * 5) * (1 - u), p.f & 1); } }
-  for (const s of sim.slots) if (s.G?.kind === 'fire' && s.on) { const tip=rigs?.nozzle(s),aim=tip?.angle??s.aim,M=tip||sim.muzzle(s),[mx,my]=tip?[tip.x,tip.y]:sxy(M.x,M.y,M.z), l = clamp((s.range || 200) * .5, 80, 270), n = 16; for (let k = 0; k < n; k++) { const q = (k + (T * 11) % 1) / n, a = aim + Math.sin(T * 19 + k * 1.9 + s.i) * .05 * q, h = 5 + 9 * q + 26 * q * q; E(X.soft, mx + Math.cos(a) * l * q, my + Math.sin(a) * l * q - (s.sag || 0) * l * .7 * q * q + 3 * Math.sin(T * 27 + k * 2.3) * q, l * .13 + h * 1.1, h * 1.3, a - (s.sag || 0) * q, N3([1, .86, .5], [1, .42, .1], Math.sqrt(q)), .66 * (1 - q * q) * Math.min(1, .5 + q * 6)); } }
-  for (const s of sim.slots) if (s.G?.kind === 'hmg' && s.g !== 'vickers' && s.heat > .45) { const tip=rigs?.nozzle(s), M=tip||sim.muzzle(s), [mx,my]=tip?[tip.x,tip.y]:sxy(M.x,M.y,M.z); E(X.soft, mx - Math.cos(tip?.angle??s.aim) * 10, my - Math.sin(tip?.angle??s.aim) * 10, 25, 5, tip?.angle??s.aim, [1, .3, .1], 1.3 * (s.heat - .45)); }
+  for (const s of sim.slots) if (s.G?.kind === 'fire' && s.on) { const tip=rigs.nozzle(s),aim=tip?.angle??s.aim,M=tip||sim.muzzle(s),[mx,my]=tip?[tip.x,tip.y]:sxy(M.x,M.y,M.z), l = clamp((s.range || 200) * .5, 80, 270), n = 16; for (let k = 0; k < n; k++) { const q = (k + (T * 11) % 1) / n, a = aim + Math.sin(T * 19 + k * 1.9 + s.i) * .05 * q, h = 5 + 9 * q + 26 * q * q; E(X.soft, mx + Math.cos(a) * l * q, my + Math.sin(a) * l * q - (s.sag || 0) * l * .7 * q * q + 3 * Math.sin(T * 27 + k * 2.3) * q, l * .13 + h * 1.1, h * 1.3, a - (s.sag || 0) * q, N3([1, .86, .5], [1, .42, .1], Math.sqrt(q)), .66 * (1 - q * q) * Math.min(1, .5 + q * 6)); } }
+  for (const s of sim.slots) if (s.G?.kind === 'hmg' && s.g !== 'vickers' && s.heat > .45) { const tip=rigs.nozzle(s), M=tip||sim.muzzle(s), [mx,my]=tip?[tip.x,tip.y]:sxy(M.x,M.y,M.z); E(X.soft, mx - Math.cos(tip?.angle??s.aim) * 10, my - Math.sin(tip?.angle??s.aim) * 10, 25, 5, tip?.angle??s.aim, [1, .3, .1], 1.3 * (s.heat - .45)); }
   // 远方的火光先到，落弹时拖出炽热的长尾。直接使用模拟炮弹的弧线。
   for (const s of sim.shells) if (s.c==='barrage' && !s.rocket && s.t>0 && s.big>=1) {
     const u=s.t/s.T,v=Math.max(0,u-(s.big>=4?.23:.115));
@@ -852,7 +809,7 @@ for (let k = 0; k < tossed.length; k += 4) S(tossed[k], tossed[k + 1], tossed[k 
   const lt = litUp(H);
   for (const P of sim.pools) { const [x, y] = sxy(P.x, 14, P.z); A(x, y + 30, P.r * 2.5, [1, .42, .13], .62 * Math.min(1, P.t * 4, (P.T - P.t) / 1.6) * (.92 + .08 * Math.sin(T * 9 + P.x)), .75); } for (let i = 0; i < fly.length; i += 4) A(fly[i], fly[i + 1], 190 * fly[i + 3], [1, .6, .28], .9);
   for (const c of chutes) if (c.t > 0) { const b = burnK(c); if (b > .004) { const [x, y] = chuteAt(c); A(x, y - 250, 760, N3([1, .6, .3], [1, .93, .76], Math.sqrt(b)), .82 * b * flick(c, b, T), .5); } }
-  for (const s of sim.slots) if (s.G?.kind === 'fire' && s.on) { const tip=rigs?.nozzle(s),aim=tip?.angle??s.aim,M=tip||sim.muzzle(s),[mx,my]=tip?[tip.x,tip.y]:sxy(M.x,M.y,M.z); for (const f of [.15, .5, .85]) A(mx + Math.cos(aim) * s.range * f, my + Math.sin(aim) * s.range * f, 90 + 90 * f, [1, .5, .18], .5); }
+  for (const s of sim.slots) if (s.G?.kind === 'fire' && s.on) { const tip=rigs.nozzle(s),aim=tip?.angle??s.aim,M=tip||sim.muzzle(s),[mx,my]=tip?[tip.x,tip.y]:sxy(M.x,M.y,M.z); for (const f of [.15, .5, .85]) A(mx + Math.cos(aim) * s.range * f, my + Math.sin(aim) * s.range * f, 90 + 90 * f, [1, .5, .18], .5); }
   if (game.lift?.wx != null && !game.lift.over) A(game.lift.wx, game.lift.wy, 82, [1, .88, .7], .85 * nl);        // 夜里拎在半空的也看得清是谁
   for (const q of flares) A(q.x, q.y + 10, 200, [1, .16, .1], (.6 + .5 * nl) * (q.k || 0));
   R.flush(tZ, C, fogc);
@@ -867,7 +824,7 @@ function litUp(H) {
     l.x=l.tip.x+(a==null?l.dx:d*Math.cos(a)); l.y=l.tip.y+(a==null?l.dy:d*Math.sin(a));
   } } LT.length = 0; if (!lights.length) return LT;
   const Q = lights.length > 28 ? [...lights].sort((a, b) => b.u * b.r - a.u * a.r).slice(0, 28) : lights, B = []; let crowd = 0;
-  for (const m of game.all) { const s = sim.slots[m.i]; if (m.act !== 'gone' && m.dy >= 0) { const q=rigs?.bodyAt(m); B.push(q?q.cx-m.z*SHX:m.x, m.z * 230, 9, q?q.cy-m.z*SHY+27:H+m.h+44); } if (m.j === undefined && s?.G && heavy(s.g)) B.push(s.x + 22, s.z * 230, 11, H + s.y + 24); }
+  for (const m of game.all) { const s = sim.slots[m.i]; if (m.act !== 'gone' && m.dy >= 0) { const q=rigs.bodyAt(m); B.push(q?q.cx-m.z*SHX:m.x, m.z * 230, 9, q?q.cy-m.z*SHY+27:H+m.h+44); } if (m.j === undefined && s?.G && heavy(s.g)) B.push(s.x + 22, s.z * 230, 11, H + s.y + 24); }
   for (const l of Q) {
     if (l.x + l.r * 1.1 < cam.left || l.x - l.r * 1.1 > cam.right) continue; const z = l.z ?? .5, Y = z * 230, X = l.x - z * SHX, Z = l.y - z * SHY, up = X < 6 && Z > H - 20, near = [];
     if (up) for (let i = 0; i < B.length; i += 4) { const d = (B[i] - X) ** 2 + (B[i + 1] - Y) ** 2; if (d > 90 && d < l.r * l.r) near.push([d, i]); }

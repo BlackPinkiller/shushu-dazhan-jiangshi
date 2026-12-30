@@ -33,7 +33,7 @@ for(const file of fs.readdirSync(root).filter(n=>n.endsWith('.js')).sort()){
     validate(id,d)
     const [lo,hi,n]=d.range
     const angles=Array.from({length:n},(_,i)=>lo+(hi-lo)*i/(n-1))
-    guns[id]={layer:id,group,legacy:'units',rl:GUN[id].rl||60/GUN[id].rpm,...d,angles}
+    guns[id]={layer:id,group,rl:GUN[id].rl||60/GUN[id].rpm,...d,angles}
   }
 }
 if(process.argv.includes('--json'))

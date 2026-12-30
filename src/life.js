@@ -1,20 +1,13 @@
 // 后院里的鼠鼠：不在墙上、没出远门的都在这儿。派去盖房的跑到工地抡锤子、上脚手架、运料；种地的锄地浇水；砍树的砍一阵扛回来；造枪的在工坊跟前敲；没活的吃饭、烤火、打牌、看书、打盹。
-// 只管样子，不碰数值。加一样活动：FR 里写用哪几格，spots() 里写在哪儿；画在 tools/paint/camp.py 的 DAILY
+// 这里只分派活动和地点，骨骼按活动时钟播放。
 import { hammerDown, nailX, nailY } from './rig-actions/camp-time.js'; import { RK } from './base.js';
 import { BLD, ZK, FORD, baseOf } from './site.js'; import { at, toW, PLOTS, STOVEAT, PXU } from './lot.js'; import { NODE, route } from './path.js'; import { WIN } from './weather.js';
-const R = Math.random, rr = (a, b) => a + (b - a) * R(), one = L => L[(R() * L.length) | 0], cyc = (n, s, k) => t => n + ((t * s) | 0) % k, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const FR = {
-  serve: cyc('x.cooks',3,3), eat: cyc('x.dine', 5, 4), read: t => 'x.lrd' + (t % 6 < 3 ? 0 : t % 6 < 5.6 ? 1 : 2), teach: t => 'x.ltc' + [0, 1, 0, 2][(t * .8 | 0) % 4], listen: (t, s) => 'x.lls' + (s > .72 && t % 7 < 1.6 ? 2 : (t * .5 + s * 5 | 0) % 3 === 1 ? 1 : 0),
-  chop: t => { const u = t % 1.5; return 'x.lch' + (u < .5 ? 0 : u < .62 ? 1 : u < 1.1 ? 2 : 3); }, clean: t => 'x.lcl' + [0, 1, 2, 1][(t * 2.6 | 0) % 4], hang: cyc('x.lhg', 1.3, 2), knock: t => { const u = t % .8; return 'x.lhm' + (u < .36 ? 0 : u < .44 ? 1 : 2); },
-  till: t => { let u = t % 1.08, k = 0; for (const a of [.42, .1, .22]) { if (u <= a) break; u -= a; k++; } return 'x.farmh' + k; }, pour: cyc('x.farmp', 5, 2), stir: t => `x.cookt${((t * 1.2) % 1 * 4) | 0}`, bind: t => `x.nurb${(t * 3.2 | 0) % 3}`, chart: t => `x.docc${(t * 1.1 | 0) % 4}`, sick: (t, s) => `x.pat${(t * .4 + s) % 1 < .72 ? 0 : 1}`,
-  card: (t, s) => 'x.lcd' + ((t + s * 6) % 5 < 1.1 ? 1 : 0), play: cyc('x.lgt', 2.4, 2), warm: (t, s) => 'x.lwm' + ((t * .4 + s * 3 | 0) % 2), nap: t => 'x.nap' + [0, 1, 2, 1, 0, 3][(t * 1.6 | 0) % 6], wash: cyc('x.wash', 10, 6), look: cyc('x.look', 1.4, 4), idle: cyc('x.idle', 2, 4),
-};
+const R = Math.random, rr = (a, b) => a + (b - a) * R(), one = L => L[(R() * L.length) | 0], clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const activities=new Set('serve eat read teach listen chop clean hang knock till pour stir bind chart sick card play warm nap wash look idle'.split(' '));
 // 去哪儿都走小路（path.js）；绕菜地那一圈是闲逛、追着跑的地方
 const RING = NODE.slice(0, 14);
 const workplace = {工坊:'shop',研究所:'lab',医务室:'med',训练场:'board',林地:'saw',探索队:'radio'};
-const workWalk = {医务室:'x.nurw',菜地:'x.farmw',伙房:'x.cookw'};
-const burden = {'x.lca':'lca','x.cookw':'cookw','x.docw':'docw','x.nurw':'nurw','x.farmw':'farmw','x.farms':'sow'};
-// 旧格和动作各选一次；同一张睡格既可能是床上的长睡，也可能是路边打盹。
+const workWalk = {医务室:'nurw',菜地:'farmw',伙房:'cookw'};
 const daily = {
   eat:()=> 'dine', clean:(f,b)=>b==='ammo'?'clean':'sweep',
   nap:(f,b,night)=>b==='beds' || night && f.long ? 'sleep':'nap'
@@ -169,7 +162,7 @@ export class Life {
     if (night && (rest || f.role==='休息') && R() < .3 + .4 * this.mood(r, night).sleepy && S.bLv('beds')) { const B = S.kin('beds').filter(q=>S.spotOf(q)).map(q => this.yard.pos(q)).sort((a, b) => Math.hypot(a[0] - f.x, a[1] - f.y) - Math.hypot(b[0] - f.x, b[1] - f.y)), p = this.yard.pos(S.quarters(r)) || B[0] || toW(1040,325); f.sp = [p[0] + rr(-30, 30), p[1] - 34, 0, 0, 'in', 1]; f.t = rr(20, 50); if (now) { f.x = f.sp[0]; f.y = f.sp[1]; f.act = 'in'; f.q = []; } else f.q = route(f.x, f.y, f.sp[0], f.sp[1]); return; }
     const used = this.L.filter(q => q !== f && q.sp).map(q => q.sp), C = this.spots(f, r, night, rest).filter(s => !used.some(u => Math.hypot(u[0] - s[0], u[1] - s[1]) < 9)); if (!C.length) { const p = RING[(R() * 12) | 0]; C.push([p[0] + rr(-20, 20), p[1] + rr(-10, 10), 0, R() < .5, one(['look', 'idle']), 1]); }
     let T = 0; const W = C.map(s => { const w = s[5] / (1 + (f.x === undefined ? 0 : Math.hypot(f.x - s[0], f.y - s[1]) / 420)); T += w; return w; }); let q = R() * T, i = 0; while (i < C.length - 1 && (q -= W[i]) > 0) i++; const s = f.sp = C[i]; if (s[4] === 'nap' || s[4] === 'in' || s[4] === 'warm') f.t = rr(18, 40);
-    f.uniform = !rest && (f.role==='医务室' && r.lv>4 ? 'x.docw' : workWalk[f.role]) || '';
+    f.uniform = !rest && (f.role==='医务室' && r.lv>4 ? 'docw' : workWalk[f.role]) || '';
     // 记住院子和门前位置，建筑搬迁、拆除时重算路线。
     f.destination=s[6];
     f.door=S.spotOf(f.destination);
@@ -205,8 +198,8 @@ export class Life {
     if (f.haul === 2) { const [x, y] = this.yard.pos(u.k) || [f.x, f.y]; f.full = !f.full; f.box = f.full; if (!f.full) this.yard.dust(f.x, f.y, 3, 12, .6); f.q = f.full ? [[x + 14, y - 46]] : [[x + (x < -1600 ? 172 : -172), y - 56]]; return; }
     if (f.act!==f.sp[4]) { f.since=this.time; f.hit=0; }
     f.act = f.sp[4]; f.dir = f.sp[3] ? -1 : 1; if (f.act === 'knock') { const D = BLD[u.k], p = 1 - u.left / u.w; if (!u.compact && f.ix === 3 && D?.S === 'L' && p > .18) { f.on = u; f.up = 48; }
-      const down=this.old ? f.wk%.8>.44 : hammerDown({act:'knock',seed:f.id,who:f.r.core,time:this.time-(f.since||0)});
-      if (down && !f.hit && R()<.5) this.yard.dust(f.x+(this.old?16:nailX*RK)*f.dir,f.y+(this.old?14:-nailY*RK)+f.up,1,3,.35);
+      const down=hammerDown({act:'knock',seed:f.id,who:f.r.core,time:this.time-(f.since||0)});
+      if (down && !f.hit && R()<.5) this.yard.dust(f.x+nailX*RK*f.dir,f.y+(-nailY*RK)+f.up,1,3,.35);
       f.hit=down;
     }
   }
@@ -266,23 +259,19 @@ export class Life {
     for (const k of K) { if (!k.q.length) { k.run = 0; k.wk += dt; if ((k.t -= dt) > 0) continue; if (k === A) { const n = RING[(R() * 12) | 0], P = route(A.x, A.y, n[0] + rr(-20, 20), n[1] + rr(-8, 8)); K.forEach((q, i) => { q.nx = P.map(([a, b]) => [a + rr(-9, 9), b + rr(-5, 5)]); q.t = i * .34; }); A.t = 0; } if (k.nx) { k.q = k.nx; k.nx = null; } else k.t = .1; continue; }
       const [x, y] = k.q[0], a = x - k.x, b = y - k.y, d = Math.hypot(a, b), st = 118 * dt; k.run = 1; if (d <= st + .2) { k.x = x; k.y = y; k.q.shift(); if (!k.q.length) k.t = k === A ? rr(1.4, 3.6) : .1; } else { k.x += a * st / d; k.y += b * st / d; if (Math.abs(a) > 2) k.dir = a < 0 ? -1 : 1; k.wk += st / 24; } }
   }
-  // 要画的：{ n 哪一格, x, y, up 抬多高, fl 朝左, c 毛色, k 多大, on 在哪处脚手架上 }。点点和奶油用他们自己的图
+  // 向后院和骨骼播放器提供同一份人物位置、动作和遮挡关系。
   list() {
     const out=[];
     for (const k of this.K) {
-      const n=k.run?'x.run'+(((k.wk%1)*8)|0):'x.idle'+((k.wk*3|0)%4);
-      out.push({n,x:k.x,y:k.y,up:0,fl:k.dir<0,c:k.c,k:.66,actor:k,who:'x',dir:k.dir,seed:100000+k.c,time:this.time,act:k.run?'run':'idle'});
+      out.push({x:k.x,y:k.y,up:0,fl:k.dir<0,c:k.c,k:.66,actor:k,who:'x',dir:k.dir,seed:100000+k.c,time:this.time,act:k.run?'run':'idle'});
     }
     for (const f of this.departing.length ? this.L.concat(this.departing) : this.L) {
       if (f.hide || f.id===this.yard.inHand || !f.walk && f.act==='in') continue;
-      const w=f.r.core || 'x', fl=f.dir<0, carry=f.box?'x.lca':f.uniform, b=baseOf(f.destination || f.sp?.[6]);
-      let n=f.walk ? (carry || w+'.walk')+(((f.wk%1)*8)|0) : (FR[f.act] || FR.idle)(f.wk,f.sd);
-      if (w!=='x' && !f.walk) n=n.replace(/^x\.(nap|wash|look|idle|dine)/,w+'.$1');
-      if (w!=='x' && fl) n=n.replace(/^(\w+\.(?:walk|run|nap|idle))(\d)$/,'$1L$2');
+      const w=f.r.core || 'x', fl=f.dir<0, carry=f.box?'lca':f.uniform, b=baseOf(f.destination || f.sp?.[6]);
       // 只在进田的最后一段撒种，路上仍扛锄头，不改派工和路线。
-      const sow=carry==='x.farmw' && f.sp?.[4]==='till' && f.q.length===1 && Math.hypot(f.x-f.sp[0],f.y-f.sp[1])<65;
-      const act=f.walk ? (sow?'sow':burden[carry] || 'walk') : daily[f.act]?.(f,b,this.sim.phase!=='day') || (FR[f.act]?f.act:'idle');
-      const o={n,x:f.x,y:f.y,up:f.up||0,fl,c:n.startsWith('x.')?f.r.coat:-1,on:f.on||0,id:f.id,
+      const sow=carry==='farmw' && f.sp?.[4]==='till' && f.q.length===1 && Math.hypot(f.x-f.sp[0],f.y-f.sp[1])<65;
+      const act=f.walk ? (sow?'sow':carry || 'walk') : daily[f.act]?.(f,b,this.sim.phase!=='day') || (activities.has(f.act)?f.act:'idle');
+      const o={x:f.x,y:f.y,up:f.up||0,fl,c:f.r.coat,on:f.on||0,id:f.id,
         actor:f,who:w,dir:f.dir,act,seed:f.id,time:this.time-(f.since||0)};
       anchors[act]?.(o,this,f,b);
       out.push(o);

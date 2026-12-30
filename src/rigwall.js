@@ -205,7 +205,7 @@ export function operate(data,q,o,u,dt,a) {
   const p=q.work.frame(o);
   if(crew)trim(p);
   if(u<1 && !turn && !q.native){
-    const b=joinCamp(q.from,p,u);
+    const b=joinCamp(q.from,p,u,q.join??={});
     if(mounted){b.muzzle=p.muzzle;b.console=p.console;b.emplacement=p;}
     return b;
   }

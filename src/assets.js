@@ -58,10 +58,10 @@ const flying = new Map();        // 正在下的：[已经到手的字节]。切
 const stash = () => shelf().then(c => { if (c) for (const [key, bits] of flying) if (bits.length) c.put(key, new Response(new Blob(bits))).catch(() => { }); });        // 关页面就一眨眼，不排队
 globalThis.addEventListener?.('pagehide', stash); globalThis.document?.addEventListener('visibilitychange', () => { if (document.hidden) stash(); });
 
-async function pull(u) {
+async function pull(u, fresh=false) {
   let want; for (let k = 0; want === undefined; k++) try { want = (await files())?.[u] || null; } catch { await (k < net.waits.length ? sleep(net.waits[k]) : shut()); }
   const key = want ? u + '?v=' + want[1] : u, size = want?.[0] || 0, part = size && u.endsWith('.webp'), bits = [], c = want && await shelf();
-  const old = c && await c.match(key).then(r => r?.blob()).catch(() => null);
+  const old = !fresh && c && await c.match(key).then(r => r?.blob()).catch(() => null);
   if (old?.size === size && size) return old;
   if (old && part && old.size < size) bits.push(old);
   const len = () => bits.reduce((a, b) => a + (b.size ?? b.length), 0); net.all += size; net.got += len(); net.live++; if (part) flying.set(key, bits);
@@ -69,7 +69,7 @@ async function pull(u) {
     for (let miss = 0, bad = 0; ;) {
       const had = len();
       try {
-        const { data } = await take(key, { cache: had ? 'no-store' : bad ? 'reload' : 'default' }, bits, had, size);
+        const { data } = await take(key, { cache: had || fresh ? 'no-store' : bad ? 'reload' : 'default' }, bits, had, size);
         if (!data.size) throw new Error('文件不完整');
         if (!want) return data;
         if (data.size === size && await sha(data) === want[1]) { put(key, data); return data; }
@@ -88,8 +88,8 @@ async function pull(u) {
 const early = new Map();
 // 后面肯定要用的先排上队，用到的时候已经在下了
 export const ahead = L => { for (const u of L) if (!early.has(u)) { const p = pull(u); p.catch(() => { }); early.set(u, p); } };
-export async function resource(u, kind) {
-  const p = early.get(u); early.delete(u); const b = await (p || pull(u)); if (kind === 'blob') return b;
+export async function resource(u, kind, fresh=false) {
+  const p = early.get(u); early.delete(u); const b = await (p || pull(u,fresh)); if (kind === 'blob') return b;
   try { return JSON.parse(await b.text()); } catch (e) { throw new Error(why(e) + '　' + u, { cause: e }); }
 }
 

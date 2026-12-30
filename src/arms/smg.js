@@ -1,4 +1,4 @@
-const base={q:1.18,legacy:'u_smg',range:[-.56,.88,10],hat:1}
+const base={q:1.18,range:[-.56,.88,10],hat:1}
 export default {
   w1897:{...base,title:'温彻斯特 1897',grip:[-6,2.4],support:[26,3.4],stock:[-21,2.5],muzzle:[53,-3.4],sight:[24,-7],port:[7,2.5],eject:[10,-4],
     fire:'pump',reload:'tube',capacity:5,item:'shotShell',hold:[-1.5,0],pump:'forest',action:[10,-3.6,7.6],shots:[.195,.33,.483,.898]},

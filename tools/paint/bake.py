@@ -1,4 +1,5 @@
-"""把所有动作画成两张大图：art/rats（平时的、鸟）、art/units（上墙打仗的），顺带写 src/muzzle.js（枪口在哪）。
+"""python bake.py --muzzles 只写 src/muzzle.js。原来的样张工具仍可用下面的旧入口。
+把所有动作画成两张大图：art/rats（平时的、鸟）、art/units（上墙打仗的），顺带写 src/muzzle.js（枪口在哪）。
 python bake.py            全画一遍再拼（约 4 分钟）
 python bake.py 名字开头,…   只重画这几样再拼，比如 x.gew98,crow
 画好的单格存在 tools/.bake/，没改过的不重画。
@@ -52,8 +53,15 @@ def pack(J):
     for q in combat.jobs(): m = ID.fullmatch(q[0]); g[q[0]] = 'u_' + combat.GROUP[m[1]] if m else 'units'
     for n in ['rats', 'units'] + ['u_' + k for k in combat.NEW]: sheet(n, [j for j in J if g.get(j[0], 'rats') == n])
     json.dump({i: 'u_' + k for i, k in combat.GROUP.items()}, open(R / 'art' / 'sheets.json', 'w'), separators=(',', ':'))
-    (R / 'src' / 'muzzle.js').write_text('// tools/paint/bake.py 写的，别手改：每把武器的枪口在哪。鼠的单位，原点在脚下，往上为正；[角度, x, y] 一排，或者转轴 p、枪管长 l、偏 o，或者炮口 tip\nexport const MUZ = ' + json.dumps(combat.muzzles(), separators=(',', ':')) + ';\n// 瞄准的格子：[最上, 最下, 几格]，往下为正\nexport const AIMS = ' + json.dumps({k: [round(float(v[0]), 3), round(float(v[-1]), 3), len(v)] for k, v in combat.NP.items()}) + ';\n', 'utf8')
+    write_muzzles(combat.muzzles())
+
+def write_muzzles(data):
+    (R / 'src' / 'muzzle.js').write_text('// tools/paint/bake.py 写的，别手改：每把武器的枪口在哪。鼠的单位，原点在脚下，往上为正；[角度, x, y] 一排，或者转轴 p、枪管长 l、偏 o，或者炮口 tip\nexport const MUZ = ' + json.dumps(data, separators=(',', ':')) + ';\n', 'utf8', newline='\n')
 if __name__ == '__main__':
+    if sys.argv[1:] == ['--muzzles']:
+        import combat
+        write_muzzles(combat.muzzles())
+        sys.exit()
     sys.stdout.reconfigure(encoding='utf8'); OUT.mkdir(exist_ok=True); J = jobs(); pre = sys.argv[1].split(',') if len(sys.argv) > 1 else None; t = time.time()
     nop = 'nopack' in sys.argv; D = [j for j in J if (any(j[0].startswith(p) for p in pre) if pre else True) or (not nop and not (OUT / (j[0] + '.npz')).exists())]
     if D:

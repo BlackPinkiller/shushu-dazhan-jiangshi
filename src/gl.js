@@ -1,6 +1,6 @@
 // 画面底层：一种带实例的贴图片 + 三张中间图（场景颜色、灯光、自己发光的），最后合到一起
 import { gameRigDraw } from './rigdraw.js';
-import { COATS, COAT_DATA } from './coats.js'; import { TW, TH, TX0, TSX } from './weather.js';
+import { TW, TH, TX0, TSX } from './weather.js';
 const VS = `#version 300 es
 layout(location=0) in vec2 q; layout(location=1) in vec4 a; layout(location=2) in vec4 uv; layout(location=3) in vec4 col; layout(location=4) in vec4 m;
 uniform vec4 cam; out vec2 vuv; out vec4 vc; out float vf; out vec3 vq; out vec2 vw; flat out float vs;
@@ -9,7 +9,7 @@ const NOISE = `float h2(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.3
 float ns(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
 float fb(vec2 p){ return .53*ns(p)+.27*ns(p*2.03+7.)+.14*ns(p*4.1+3.)+.06*ns(p*8.3); }`;
 const FS = `#version 300 es
-precision highp float; in vec2 vuv, vw; in vec4 vc; in float vf; in vec3 vq; flat in float vs; uniform sampler2D t, tn, tm, td; uniform vec4 sea, wea; uniform vec3 wm; uniform vec3 fogc; uniform float mode, cut, wv; uniform vec3 K[${COATS.length * 5}]; layout(location=0) out vec4 o; layout(location=1) out vec4 o2;
+precision highp float; in vec2 vuv, vw; in vec4 vc; in float vf; in vec3 vq; flat in float vs; uniform sampler2D t, tn, tm, td; uniform vec4 sea, wea; uniform vec3 wm; uniform vec3 fogc; uniform float mode, cut; layout(location=0) out vec4 o; layout(location=1) out vec4 o2;
 ${NOISE}
 // 四季和天气改场景的颜色（鼠鼠和丧尸不改）：草木换色、湿了压暗、盖雪。tm 是这张图的遮罩：红 朝上几成，绿 草木几成，蓝 是不是地面；td 是踩踏图。sea 春夏秋冬各几成；wea [雪多厚, 多湿, 夜里几成, 整数是第几帧、小数是雨多大]；wm [有没有遮罩, 是不是城外那片地, 雪打几折]
 vec3 wear(vec3 a){ vec4 q=texture(tm,vuv); vec2 P=vw; float L=dot(a,vec3(.3,.59,.11)), d=L*2.;
@@ -21,7 +21,6 @@ vec3 wear(vec3 a){ vec4 q=texture(tm,vuv); vec2 P=vw; float L=dot(a,vec3(.3,.59,
   return a; }
 void main(){ vec4 c=texture(t,vuv); if(wm.x>.5&&c.a>.004) c.rgb=wear(c.rgb/c.a)*c.a;
   if(mode>3.5){ if(mode<4.5) o=vec4(c.a*vc.a,0.,0.,0.); else { if(cut>0.&&texture(tn,vuv).a*512.>cut) discard; float a=(1.-(1.-c.r*vc.r)*(1.-c.g*vc.g))*vc.a; o=vec4(vec3(.012,.018,.045)*a,a); } o2=vec4(0.); return; }        // 4 投影：只记影子有多浓；5 预先烘好的光影层
-  if(mode>2.5&&vq.z>-.5){ vec4 w=texture(tn,vec2(vuv.x,vuv.y*wv)); int i=int(vq.z+.5)*5; vec3 b=mix(K[i],K[i+3],clamp(w.a*2.-1.,0.,1.)); b=mix(b,K[i+4],clamp(1.-w.a*2.,0.,1.)); c.rgb+=1.6*(w.r*b+w.g*K[i+1]+w.b*K[i+2]); }
   vec3 k=c.rgb*vc.rgb; k=mix(k,fogc*c.a,vf); o=vec4(k,c.a)*vc.a;
   if(mode>1.5&&mode<2.5){ float l=dot(o.rgb,vec3(.34)); vec2 d=vq.z>5.?vec2(cos(vq.z-10.),sin(vq.z-10.))*.8:-vq.xy/(length(vq.xy)+18.); o2=vec4(d*l,0.,0.); }
   else if(mode>.5&&mode<1.5){ vec4 n=texture(tn,vuv); if(cut>0.&&n.a*512.>cut) discard; o2=vec4(n.rg,1.,1.)*o.a; }
@@ -133,13 +132,14 @@ export function makeGL(canvas) {
   let F = null;
   const size = (w, h) => { if (F && F.w === w && F.h === h) return; if (F) for (const k of ['sc', 'li', 'em', 'fx', 'b1', 'b2', 'sh', 'sh2']) { gl.deleteTexture(F[k].t); F[k].t2 && gl.deleteTexture(F[k].t2); gl.deleteFramebuffer(F[k].f); } canvas.width = w; canvas.height = h; const q = (d) => [Math.max(1, Math.round(w / d)), Math.max(1, Math.round(h / d))]; F = { w, h, sc: two(fbo(w, h), w, h), li: two(fbo(...q(4), true), ...q(4), true), em: fbo(w, h, true), fx: fbo(w, h, true), b1: fbo(...q(5), true), b2: fbo(...q(5), true), sh: fbo(...q(2)), sh2: fbo(...q(2)) }; };
   // 一批：同一张贴图的一串片子。画的先记下来（ops），一帧攒齐了才一次搬给显卡、挨个画（run）：一批搬一次的话丧尸多的时候光搬就要好几毫秒
-  let n = 0, n0 = 0, ib = 0; const ops = [], run = () => { R.rig?.upload(); ib = (ib + 1) % 3; gl.bindBuffer(gl.ARRAY_BUFFER, insts[ib]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, n * STR); for (const f of ops) f(); ops.length = n = n0 = 0; };
+  let n = 0, n0 = 0, ib = 0; const ops = [], run = () => { R.rig.upload(); ib = (ib + 1) % 3; gl.bindBuffer(gl.ARRAY_BUFFER, insts[ib]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, n * STR); for (const f of ops) f(); ops.length = n = n0 = 0; };
   const R = { gl, tex, pages, sub, size, fbo, get F() { return F; }, n: 0 };
   R.loadRig = (atlas, im, scale) => {
     const t = tex(im, { scale, raw: true });
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, scale < 1 ? 1 : 2);
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR){gl.deleteTexture(t);throw Error('骨骼贴图上传失败');}
     R.rig = gameRigDraw(gl, prog, ops, atlas, t);
   };
   R.spr = (r, x, y, w, h, rot = 0, cr = 1, cg = 1, cb = 1, a = 1, fog = 0, flip = false, skew = 0, dir = 0) => { if (n >= CAP) return; const o = n++ * STR; data[o] = x; data[o + 1] = y; data[o + 2] = w; data[o + 3] = h; data[o + 4] = flip ? r[2] : r[0]; data[o + 5] = r[1]; data[o + 6] = flip ? r[0] : r[2]; data[o + 7] = r[3]; data[o + 8] = cr; data[o + 9] = cg; data[o + 10] = cb; data[o + 11] = a; data[o + 12] = rot; data[o + 13] = fog; data[o + 14] = skew; data[o + 15] = dir; };
@@ -148,10 +148,9 @@ export function makeGL(canvas) {
   const SHD = new Set(); R.shade = t => SHD.add(t);        // 这张是光影层，不是画
   const MK = new Map(); R.mask = (t, m, near = 0, k = 1) => MK.set(t, [m, near, k]);        // 这张图有换季、积雪的遮罩
   let td = null; R.wea = { sea: [0, 0, 1, 0], w: [0, 0, 0, 0] }; R.trod = d => { gl.bindTexture(gl.TEXTURE_2D, td || (td = gl.createTexture())); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, TW, TH, 0, gl.RED, gl.UNSIGNED_BYTE, d); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); };        // 踩踏图
-  const CO = new Map(); R.coat = (t, wt, k) => CO.set(t, [wt, k]);        // 这张图上的鼠要上毛色：wt 毛的明暗，k 两张图差几倍高
   const aim = (which, clear) => { const f = typeof which === 'string' ? F[which] : which; gl.bindFramebuffer(gl.FRAMEBUFFER, f.f); gl.viewport(0, 0, f.w, f.h); if (clear) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); } gl.enable(gl.BLEND); if (which === 'sc' || which === f) gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); else gl.blendFunc(gl.ONE, gl.ONE); };
   let now = ''; R.drop = () => { ops.length = n = n0 = 0; }; R.begin = (which, clear = true) => { now = which; ops.push(() => aim(which, clear)); }; R.add = on => ops.push(() => gl.blendFunc(gl.ONE, on ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA));        // add：叠亮还是盖上去
-  const draw = (cur, at, m, t, cam, fogc, nt, cut) => { gl.useProgram(P.p); const co = cur === 'sc' && !nt ? CO.get(t) : null; if (co) { nt = co[0]; gl.uniform1f(P.u.wv, co[1]); gl.uniform3fv(P.u['K[0]'], COAT_DATA); } gl.uniform1f(P.u.mode, cur === 'sh' ? 4 : SHD.has(t) ? 5 : cur === 'li' ? 2 : co ? 3 : nt ? 1 : 0); gl.uniform1f(P.u.cut, cut); gl.uniform1i(P.u.tn, 1); { const m = cur === 'sc' ? MK.get(t) : null; gl.uniform3f(P.u.wm, m ? 1 : 0, m && m[1] ? 1 : 0, m ? m[2] : 1); gl.uniform1i(P.u.tm, 2); gl.uniform1i(P.u.td, 3); if (m) { gl.uniform4f(P.u.sea, ...R.wea.sea); gl.uniform4f(P.u.wea, ...R.wea.w); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, m[0]); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, td); } } if (nt) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, nt); } gl.uniform4f(P.u.cam, ...cam); gl.uniform3f(P.u.fogc, ...fogc); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(P.u.t, 0); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, insts[ib]); for (let i = 0; i < 4; i++) gl.vertexAttribPointer(i + 1, 4, gl.FLOAT, false, STR * 4, at * STR * 4 + i * 16); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, m); };
+  const draw = (cur, at, m, t, cam, fogc, nt, cut) => { gl.useProgram(P.p); gl.uniform1f(P.u.mode, cur === 'sh' ? 4 : SHD.has(t) ? 5 : cur === 'li' ? 2 : nt ? 1 : 0); gl.uniform1f(P.u.cut, cut); gl.uniform1i(P.u.tn, 1); { const m = cur === 'sc' ? MK.get(t) : null; gl.uniform3f(P.u.wm, m ? 1 : 0, m && m[1] ? 1 : 0, m ? m[2] : 1); gl.uniform1i(P.u.tm, 2); gl.uniform1i(P.u.td, 3); if (m) { gl.uniform4f(P.u.sea, ...R.wea.sea); gl.uniform4f(P.u.wea, ...R.wea.w); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, m[0]); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, td); } } if (nt) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, nt); } gl.uniform4f(P.u.cam, ...cam); gl.uniform3f(P.u.fogc, ...fogc); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(P.u.t, 0); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, insts[ib]); for (let i = 0; i < 4; i++) gl.vertexAttribPointer(i + 1, 4, gl.FLOAT, false, STR * 4, at * STR * 4 + i * 16); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, m); };
   R.flush = (t, cam, fogc, nt = null, cut = 0) => { if (t && t === R.rig) return t.flush(); const m = n - n0, at = n0, c = now; if (!m) return; n0 = n; R.n += m; ops.push(() => draw(c, at, m, t, cam, fogc, nt, cut)); };
   // 投影：draw 里把轮廓都画进影子图（叠着的取最浓的，不会越叠越黑），化开一点，盖回场景上。k [照亮处多浓, 暗处多浓, 墙头高（0 是地上）]，lt 两盏灯各 [x, y, 半径, 夜里几成]
   R.cast = (cam, k, lt, draw) => {
