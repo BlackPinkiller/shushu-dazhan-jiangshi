@@ -1,6 +1,7 @@
 import { cue, own } from './uisound.js';
-import { mapSignals } from './uirelays.js';
+import { mapSignals, railRoute } from './uirelays.js';
 import { POSTS } from './outposts.js';
+import { riding } from './industry.js';
 // 探索页：战术地图、选地点、编队装补给、路上走到哪了、战报。一趟按夜走，出门以后夜夜都有新的一段
 import { VW, VH, $, $$, el, S, SZ, AS, im, R, NM, ME, face, bodyOf, tallOf, page, PG, go, cur, pop, toast, hintOff, rc, pt, clamp, rewardEntries, rewardQty, have, PIC, GN, TIPS, row, pickRat, lvOf, picOf, hooks, fly, shakeE, st, CN, bestIt, refresh, can1, bgx } from './uikit.js';
 import { dishName } from './meals.js';
@@ -32,26 +33,34 @@ function findCards(G){
     return `<div class="hv rr ${style}${has?' field-study':''}" data-t="gun:${g}">${im(pic)}<span>${nameOf(g)}</span><small>${label}${has?(label?'　':'')+'研发 +'+credit+'%':''}</small></div>`;
   }).join('');
 }
-export function journalLines(log, team, pl, key) {
+// ride：坐火车去的给 [去程几夜, 第几夜往回走]，路上的话换一套（12-31 她：“路线预测显示的没走铁路啊”）
+export function journalLines(log, team, pl, key, ride = 0) {
   let seed = 1 + (key * 7919) % 2147483000, bag_ = [];
   const said = {};
   const rn = () => { seed = seed * 16807 % 2147483647; return seed / 2147483647; }, pk_ = a => a[(rn() * a.length) | 0], uq = (k, a) => { let L = said[k]; if (!L || !L.length) L = said[k] = [...a.keys()].map(i => [rn(), i]).sort((x, y) => x[0] - y[0]).map(q => q[1]); return a[L.pop()]; }, spotN = pl => { if (!bag_.length) bag_ = [...SPOT[pl]].map(v => [rn(), v]).sort((x, y) => x[0] - y[0]).map(q => q[1]); return bag_.pop(); };
   const story = (e, G, pl) => { const u = G.team.filter(m => !m.lost).map(m => m.n), A = u.includes(e.by) ? e.by : pk_(u), B = pk_(u.filter(n => n !== A)) || A, k = e.kill, out = [], add = (t, c = '') => out.push([t, c]), P0 = PLACE[pl].n;
     // 旧存档的 big 可能是巨汉击杀数，也可能被大批物资名覆盖。新记录用 hoard 单独记物资。
     const hoard = e.hoard ?? (typeof e.big === 'string' ? e.big : null), giants = typeof e.big === 'number' ? e.big : 0;
-    const inn = e.k === 'search' || e.k === 'push' || e.k === 'rout' && e.spot !== undefined; if (e.flare&&!e.gunship) add(`${B}打了一发照明弹，照得路上一片白。`); if (e.boom) add(`${B}往门里塞了一包炸药，等烟散了才进去。`); const pc = e.pick ? uq('l' + e.pick, LOOT[e.pick]) : ''; switch (e.k) {
+    // 路上碰到的才有 back，营地里、屋里的没有
+    const tr = riding(pl, e.night, e.back, ride) && (e.back !== undefined || e.k === 'arrive'), rq = (k, road, rail) => tr ? uq(k + 't', rail) : uq(k, road);
+    const inn = e.k === 'search' || e.k === 'push' || e.k === 'rout' && e.spot !== undefined; if (e.flare&&!e.gunship) add(`${B}打了一发照明弹，照得${tr ? '铁轨上' : '路上'}一片白。`); if (e.boom) add(`${B}往门里塞了一包炸药，等烟散了才进去。`); const pc = e.pick ? uq('l' + e.pick, LOOT[e.pick]) : ''; switch (e.k) {
       case 'trace': case 'relief': case 'radio': case 'path': case 'contact':
         for(const line of e.parts||[e.text])add(line,e.k==='contact'||e.k==='radio'?'':'gd');
         break;
-      case 'screen': add('眼看退路就要被堵死了，炮班在路口放了烟。'+A+'摸着路边的护栏领大家撤出来，东西也都带出来了。','gd');break;
+      case 'screen': add(tr?'眼看退路就要被堵死了，炮班在道口放了烟。'+A+'让机车慢慢倒出来，东西也都带出来了。':'眼看退路就要被堵死了，炮班在路口放了烟。'+A+'摸着路边的护栏领大家撤出来，东西也都带出来了。','gd');break;
       case 'recall': add('收到召回命令，带上东西往回走。', 'gd'); break;
-      case 'arrive': add(uq('ar', [`看见${P0}了。${A}先摸过去绕了一圈，回来比了个手势。`, `到${P0}，天还没黑。大家趴在沟里看了一刻钟才动。`, `${P0}到了，外头停着几辆烧空的车。`])); break;
-      case 'sneak': add(uq('sn', [`路上有一群，${A}打手势让大家趴下，等它们过去。`, '绕开了一群丧尸，多走了一公里。', '听见前面有动静，贴着树篱过去的，没开枪。', '桥底下蹲着几只，从上头轻轻走过去的。', `${A}闻着味儿不对，换了条路。`])); break;
+      case 'arrive': add(ride && pl === 'lab' ? uq('arl', [`在军械库下了车，剩下的路走过去。看见${P0}了，${A}先摸过去绕了一圈，回来比了个手势。`, `从军械库一路走过来，到${P0}天还没黑。大家趴在沟里看了一刻钟才动。`, `火车只通到军械库，下来又走了好一段。${P0}外头停着几辆烧空的车。`]) :
+        ride ? uq('art', [`离${P0}还有一段，机车就熄了火。${A}先摸过去绕了一圈，回来比了个手势。`, `到${P0}，天还没黑。大家趴在路基底下看了一刻钟才动。`, `${P0}到了，岔线上停着几节烧空的车皮。`]) : uq('ar', [`看见${P0}了。${A}先摸过去绕了一圈，回来比了个手势。`, `到${P0}，天还没黑。大家趴在沟里看了一刻钟才动。`, `${P0}到了，外头停着几辆烧空的车。`])); break;
+      case 'sneak': add(rq('sn', [`路上有一群，${A}打手势让大家趴下，等它们过去。`, '绕开了一群丧尸，多走了一公里。', '听见前面有动静，贴着树篱过去的，没开枪。', '桥底下蹲着几只，从上头轻轻走过去的。', `${A}闻着味儿不对，换了条路。`],
+        [`铁轨边上有一群，${A}让机车熄了火，大家趴在车板上，等它们过去。`, '前头铁轨上有一群，倒回去等了半个钟头，散了才走。', '听见前面有动静，熄了火滑过去的，没开枪。', '桥底下蹲着几只，从上头慢慢开过去的。', `${A}闻着味儿不对，喊停了车，先往前探了一段。`])); break;
       case 'road':
         if(e.gunship){add(k>0?A+'带头冲过缺口，又打倒了 '+k+' 只。':'趁尸群散开，小队冲出了包围。');break}
-        add(k > 0 ? uq('rd', [`半路撞上一群，打了一阵，放倒 ${k} 只。`, `${A}踩响了一个铁桶，惊动了路边的，打死 ${k} 只才脱身。`, `拐弯碰了个正着，放倒 ${k} 只，没恋战。`, `后头一直有东西跟着，掉头打了一仗，放倒 ${k} 只。`]) :
-          uq('rd0', [`半路撞上一群，${A}招呼大家钻进路边的沟，绕了过去。`, '后头有丧尸追着，拐了几道弯才甩掉。']));
-        if (e.pick) add(uq('pr', [`路边翻倒的车里还有${pc}，捎上了。`, `在沟里捡到${pc}。`, `${A}顺手从一辆车上卸下${pc}。`]));
+        add(k > 0 ? rq('rd', [`半路撞上一群，打了一阵，放倒 ${k} 只。`, `${A}踩响了一个铁桶，惊动了路边的，打死 ${k} 只才脱身。`, `拐弯碰了个正着，放倒 ${k} 只，没恋战。`, `后头一直有东西跟着，掉头打了一仗，放倒 ${k} 只。`],
+          [`铁轨上堵着一群，停车打了一阵，放倒 ${k} 只才开过去。`, `机车的动静惊动了路基边上的，打死 ${k} 只才脱身。`, `刚过弯道就碰上一群，${A}趴在车顶上打，放倒 ${k} 只，没恋战。`, `后头一直有东西追着车跑，在最后一节车上打了一仗，放倒 ${k} 只。`]) :
+          rq('rd0', [`半路撞上一群，${A}招呼大家钻进路边的沟，绕了过去。`, '后头有丧尸追着，拐了几道弯才甩掉。'],
+            [`铁轨上堵着一群，${A}喊了声倒车，退出去好远，等它们散了才过去。`, '后头有丧尸追着车跑，开快了才甩掉。']));
+        if (e.pick) add(rq('pr', [`路边翻倒的车里还有${pc}，捎上了。`, `在沟里捡到${pc}。`, `${A}顺手从一辆车上卸下${pc}。`],
+          [`翻在路基底下的车皮里还有${pc}，捎上了。`, `在扳道房里捡到${pc}。`, `${A}顺手从一节敞车上卸下${pc}。`]));
         break;
       case 'search': { const sp = spotN(pl), L = [...new Set([...(e.loot || []).map(q => uq('l' + q, LOOT[q])), pc])].filter(Boolean).slice(0, 4), h = e.hv || e.miss || hoard;
         const f = L.length ? `翻出${L.join('、')}。` : h ? '' : '翻了半天，什么也没有。';
@@ -74,10 +83,12 @@ export function journalLines(log, team, pl, key) {
         if (pc) add(`天亮在外头捡到${pc}。`);
         break;
       case 'rest': add(`${typeof e.who === 'string' ? e.who : A}在帐篷里躺了一夜，能走了。`); break;
-      case 'hungry': add(e.h > 1 ? uq('hu', ['又是空着肚子走的一夜，都没力气说话。', '挖了几把野菜煮汤。', '还是没吃的，走一会儿歇一会儿。']) : '口粮没了，勒紧裤带接着走。', 'bad'); break; case 'turn': add(e.why === 'food' ? '口粮见底，没到地方就掉头了。' : '伤了好几只，没到地方就掉头了。', 'bad'); break;
+      case 'hungry': add(e.h > 1 ? uq('hu', [ride ? '又是空着肚子的一夜，都没力气说话。' : '又是空着肚子走的一夜，都没力气说话。', '挖了几把野菜煮汤。', ride ? '还是没吃的，谁也不想动。' : '还是没吃的，走一会儿歇一会儿。']) : ride ? '口粮没了，只好勒紧裤带。' : '口粮没了，勒紧裤带接着走。', 'bad'); break; case 'turn': add(e.why === 'food' ? '口粮见底，没到地方就掉头了。' : '伤了好几只，没到地方就掉头了。', 'bad'); break;
       case 'leave': add({ hurt: '伤员走不快，不搜了，往回走。', ammo: '弹匣快空了，往回走。', food: '口粮只够回去的，走。', full: '背包都满了，回家。', hard: '里头太多，打不进去，往回走。' }[e.why] || '往回走。'); break;
       case 'rout': {
-        const escape = k > 0 ? uq('ro', [`被围住了，放倒 ${k} 只，扔了${e.drop > .45 ? '一半东西' : '些东西'}才冲出来。`, `前后都是丧尸，打掉 ${k} 只撕开一道口子，背包丢了${e.drop > .45 ? '一半' : '两个'}。`, `被追了几百米，放倒 ${k} 只，跑的时候${e.drop > .45 ? '东西掉了一半' : '掉了些东西'}。`, `退路给堵了，打光两个弹匣，放倒 ${k} 只才冲出来，东西没全带上。`]) :
+        const part = e.drop > .45 ? '一半东西' : '些东西', escape = tr ? k > 0 ?
+          uq('rot', [`铁轨让它们堵死了，放倒 ${k} 只，扔了${part}才开过去。`, `前后都是丧尸，打掉 ${k} 只才把车倒出来，背包丢了${e.drop > .45 ? '一半' : '两个'}。`, `车让它们围住了，放倒 ${k} 只才开出来，路上颠掉了${part}。`, `退路给堵了，打光两个弹匣，放倒 ${k} 只才冲出来，东西没全带上。`]) :
+          uq('rot0', ['眼看车就要被围住，趁前头还有条缝，赶紧开了出去。', '前面堵死了，跳下路基跑了一段才甩掉它们。']) : k > 0 ? uq('ro', [`被围住了，放倒 ${k} 只，扔了${e.drop > .45 ? '一半东西' : '些东西'}才冲出来。`, `前后都是丧尸，打掉 ${k} 只撕开一道口子，背包丢了${e.drop > .45 ? '一半' : '两个'}。`, `被追了几百米，放倒 ${k} 只，跑的时候${e.drop > .45 ? '东西掉了一半' : '掉了些东西'}。`, `退路给堵了，打光两个弹匣，放倒 ${k} 只才冲出来，东西没全带上。`]) :
           uq('ro0', ['眼看就要被围住，趁街口还有条缝，赶紧挤了出去。', '退路被堵了，翻过两道矮墙才甩掉它们。']);
         add(escape + (e.lost ? `跑散了，${e.lost}没跟上。` : ''), 'bad');
         break;
@@ -85,10 +96,10 @@ export function journalLines(log, team, pl, key) {
     }
     // 打仗的零碎：照明弹、炸药、重型是谁放倒的、谁打得最多、弹打光了
     if (!giants && hoard && e.hb && e.hg) add(`${e.hb}用${nameOf(e.hg)}打倒了巨汉。`);
-    else if (giants) add(uq(inn ? 'bg' : 'bo', [`${inn ? '里头有' : '冲出来'}${giants > 1 ? CN[Math.min(10, giants)].replace('二', '两') + '只' : '一只'}巨汉，${e.hb || A}端着${nameOf(e.hg)}打倒的。`, `${inn ? '巨汉撞塌了半堵墙' : '巨汉撞翻了一辆车'}，${e.hb || A}的${nameOf(e.hg)}没停，打到它不动为止。`, `${e.hb || A}盯着巨汉的脑袋打，${nameOf(e.hg)}换了好几回弹。`])); else if (e.by && e.bg && k > 14 && rn() < .4) add(uq('by', [`多半是${e.by}那把${nameOf(e.bg)}打的。`, `${e.by}守在前头，${nameOf(e.bg)}枪管都烫手了。`, `${e.by}换弹的时候，别的几只在旁边顶着。`])); if (e.dry) add(uq('dr', ['弹打光了，都掏出了手枪。', '最后一箱弹也空了，靠手枪顶着。']), 'bad');
+    else if (giants) add(uq(inn ? 'bg' : 'bo', [`${inn ? '里头有' : '冲出来'}${giants > 1 ? CN[Math.min(10, giants)].replace('二', '两') + '只' : '一只'}巨汉，${e.hb || A}端着${nameOf(e.hg)}打倒的。`, `${inn ? '巨汉撞塌了半堵墙' : tr ? '巨汉撞歪了一节车皮' : '巨汉撞翻了一辆车'}，${e.hb || A}的${nameOf(e.hg)}没停，打到它不动为止。`, `${e.hb || A}盯着巨汉的脑袋打，${nameOf(e.hg)}换了好几回弹。`])); else if (e.by && e.bg && k > 14 && rn() < .4) add(uq('by', [`多半是${e.by}那把${nameOf(e.bg)}打的。`, `${e.by}守在前头，${nameOf(e.bg)}枪管都烫手了。`, `${e.by}换弹的时候，别的几只在旁边顶着。`])); if (e.dry) add(uq('dr', ['弹打光了，都掏出了手枪。', '最后一箱弹也空了，靠手枪顶着。']), 'bad');
     if (e.hurt) add(uq('hr', [`${e.hurt}胳膊上被抓了一道，缠上绷带接着走。`, `${e.hurt}腿上挨了一口，得搀着。`, `${e.hurt}崴了脚，落在后面。`, `${e.hurt}让铁皮划了一道长口子。`]), 'bad'); else if (e.band) add(uq('bd', [`${e.band}蹭破了点皮，当场包好了。`, `${e.band}手上划了一道，上了药，没耽误。`, `给${e.band}换了一回药。`])); return out; };
   for (let i = 0; i < 5; i++) rn();
-  const G = { team: team.map(n => ({ n })) }, ln = []; let last = -1; log.forEach(e => { const n = Math.max(1, e.night || 1); if (last < 0 && n > 1) { ln.push(['第一夜', 'd']); ln.push([pk_(['天刚黑出的门，从桥上过的河，没碰上什么。', '沿着公路边的沟走，一路没说话。', '月亮挺亮，走得比平常快。']), '']); } if (n !== last) { ln.push([`第${n > 10 ? '十' + (CN[n - 10] || '') : CN[n]}夜`, 'd']); last = n; } story(e, G, pl).forEach(([t, c], j) => ln.push([t, c, j ? '' : e.gunship&&e.k==='road'?'escape':e.k])); });
+  const G = { team: team.map(n => ({ n })) }, ln = []; let last = -1; log.forEach(e => { const n = Math.max(1, e.night || 1); if (last < 0 && n > 1) { ln.push(['第一夜', 'd']); ln.push([pk_(ride ? ['天刚黑就到了铁轨边上，机车已经烧好了水。', '坐在平车上，一路没说话，光听车轮响。', '月亮挺亮，机车没开灯，慢慢往前开。'] : ['天刚黑出的门，从桥上过的河，没碰上什么。', '沿着公路边的沟走，一路没说话。', '月亮挺亮，走得比平常快。']), '']); } if (n !== last) { ln.push([`第${n > 10 ? '十' + (CN[n - 10] || '') : CN[n]}夜`, 'd']); last = n; } story(e, G, pl).forEach(([t, c], j) => ln.push([t, c, j ? '' : e.gunship&&e.k==='road'?'escape':e.k])); });
   return ln;
 }
 
@@ -97,6 +108,8 @@ export const initMap = () => {
   const O = [[230, 560], [322, 548], [425, 478]], M = [...O, [530, 505], [640, 528]], SC = [...M, [740, 575], [822, 606]], CL = [...M, [655, 460], [655, 395]], GS = [...O, [380, 410], [372, 352]], PO_ = [...GS, [430, 300], [520, 268]], PL_ = [...M, [618, 600], [610, 640]];
   const WAY = { village: O, farm: [...O, [395, 600], [400, 690]], gas: GS, market: M, post: PO_, police: PL_, store: [...PL_, [585, 700], [560, 755]], clinic: CL, school: SC, rail: [...SC, [815, 690], [800, 762]], quarry: [...PO_, [590, 200], [655, 140]], depot: [...CL, [760, 350], [880, 345], [1015, 335]], dock: [...SC, [860, 700], [950, 775], [1045, 812]], range: [...PO_, [590, 200], [700, 165], [820, 125], [935, 112]], field: [...SC, [950, 598], [1100, 612], [1240, 640]], lab: [...CL, [760, 350], [880, 345], [1015, 330], [1150, 290], [1290, 225]] };
   const JN = { lead: '队长', scout: '侦察', eng: '工兵', med: '医疗', '': '' }, KI = { food: 'i_food', ammo: 'i_abox', med: 'i_med', tent: 'i_tentr', pick: 'i_pick', rope: 'i_rope', flare: 'i_flare', boom: 'i_boom' }, KITD = { food: '每只每夜消耗 1 份', ammo: '每场战斗消耗', med: '当场处理轻伤', tent: '宿营时恢复伤员', pick: '打开上锁库房', rope: '翻墙，减少遭遇', flare: '夜战火力 +35%', boom: '室内战火力 +50%' }, SPD = { safe: '1 只受伤或弹药低于 35% 时返回', plan: '2 只受伤或弹药低于 15% 时返回', push: '搜索完毕才返回' };
+  // 搭铁路的走铁轨，别的走公路。q.departure 是出发那天的安排，路上通了、断了铁路都不改道
+  const byRail = q => !!q.departure?.rail && !!railRoute(q.pl), route = (k, rail) => rail && railRoute(k)?.flat() || WAY[k].map(XY);
   const XY = ([x, y]) => [20 + x * .975, 12 + y * .9733], DGR = ['', '很低', '较低', '中等', '较高', '很高'], GD_ = ['gd', 'bad', 'd', ''];
   const P = page('map', `${bgx('mapt')}<div class="mpw"><div class="mp">${im('mapp', 'mapp')}<div class="fogs"></div><svg class="grat" viewBox="0 0 1600 900"></svg><svg class="rg" viewBox="0 0 1600 900"></svg><div class="pins"></div><div class="sqds"></div></div></div><div class="shade t" style="height:120px"></div><h1 class="ttl">探索</h1><nav class="sqt"></nav><div class="pnote"></div><div class="rmz"><div><svg viewBox="0 0 48 48"><path d="M24 40V12M12 23 24 10l12 13"/></svg><b></b></div></div><div class="tray"><div class="gunp"></div><div class="sq"></div><div class="kit"></div><div class="go"></div></div><div class="jr"><h3></h3><div class="tx"></div><footer><button class="b2 recall" hidden>提前召回</button><button class="lnk skip">收起</button></footer></div><div class="end"></div>`), note = $('.pnote', P.e), tray = $('.tray', P.e), rg = $('.rg', P.e), jr = $('.jr', P.e), endb = $('.end', P.e); pop(note, () => rst(), t => t.closest('.pin')); pop(tray, () => { const k = pl; tray.classList.remove('on'); pack = null; k ? open(k) : rst(); }, t => t.closest('.pin,.pnote')); pop(jr, () => rst(), t => t.closest('.end,.sqt,.sqd'));
   // 地图纸摊满桌面：长宽各自拉一点，最多差两成，再多就露出桌子；上头的标记不跟着变形
@@ -119,7 +132,9 @@ export const initMap = () => {
       const old = fogE; box.prepend(c); fogE = c; if (old) { old.style.opacity = 0; setTimeout(() => box.contains(old) && box.removeChild(old), 1700); } fogK = key; };
     pap.src = AS.pap; };
   let fogE = null; const pins = () => { fog(); $('.pins', P.e).innerHTML = Object.keys(AT).map(k => { const [x, y] = XY(AT[k]); if (k === 'camp') return `<div class="pin" style="left:${x}px;top:${y}px;pointer-events:none"><svg class="mk c" viewBox="-14 -14 92 92"><path class="w" d="M4 14 60 13V49H4.500z"/><path class="fr" d="M4 74V14L60 13V49H5"/><path class="gl" d="M19 42 32 21 45 42zM32 21v21M27 42l5-9 5 9"/></svg><b>营地</b></div>`; if (!S.placeOn(k)) return ''; const ok = S.kn[k] > 0, lost = S.lostR && S.lostR.pl === k; return `<button class="pin ${k === pl ? 'on' : ''}" data-k="${k}" data-t="place:${k}" data-s="r" style="left:${x}px;top:${y}px">${mark(k, ok)}${ok ? `<b>${PLACE[k].n}</b>` : ''}${S.clueAt() === k ? `<i class="cl_" data-t="txt:线索|这里可能有重要装备，需手动探索">!</i>` : ''}${lost ? `<span class="lo_">${face(S.lostR.r.id) || ''}<em>失踪</em></span>` : ''}</button>`; }).join(''); $$('button.pin', P.e).forEach(b => b.onclick = () => open(b.dataset.k)); };
-  const base = XY(AT.camp), rings = () => { let h = ''; const n = Q().length; if (pack && n) { const far = clamp((((pack.kit.food || 0) / n) - pack.stay + 1) / 2, 0, 6.4), r = 205 * far * .975 + 18; h += `<circle cx="${base[0]}" cy="${base[1]}" r="${r}" fill="#a5331f0f" stroke="#a5331f" stroke-width="3" stroke-dasharray="14 7"/>${(([x, y]) => `<text x="${x}" y="${y}" text-anchor="middle" style="fill:#a5331f;font-size:20px">补给范围</text>`)([-.5, -.75, -1, -.25, .25, .5, -1.25].map(a => [base[0] + r * Math.cos(a), base[1] + r * Math.sin(a)]).find(([x, y]) => x > 180 && x < 1420 && Y0 + (y - lift_) * MY > 100 && Y0 + (y - lift_) * MY < VH - tray.offsetHeight - 44 && y > 0 && y < 900) || [base[0] + 60, base[1] - 60])}`; } const L = [pl && !note.classList.contains('hid') ? pl : '', ...S.sqs.filter(q => q.st === 'out').map(q => q.pl)].filter(Boolean); for (const k of new Set(L)) h += `<path d="M${WAY[k].map(p => XY(p).map(v => v.toFixed(0)).join(' ')).join('L')}" fill="none" stroke="#a5331f" stroke-width="3.4" stroke-dasharray="13 8" stroke-linecap="round" opacity=".9"/>${(L => { let n = L.length, e = L[n - 1], a = L[n - 2]; const d = Math.hypot(e[0] - a[0], e[1] - a[1]), u = [(e[0] - a[0]) / d, (e[1] - a[1]) / d], p = [e[0] - u[0] * 40, e[1] - u[1] * 40], z = (f, s) => `${(p[0] - u[0] * f - u[1] * s).toFixed(1)} ${(p[1] - u[1] * f + u[0] * s).toFixed(1)}`; return `<path d="M${z(0, 0)}L${z(22, 11)}L${z(15, 0)}L${z(22, -11)}z" fill="#a5331f"/>`; })(WAY[k].map(XY))}`; rg.innerHTML = h; };
+  const back = (L, d) => { let i = L.length - 1; for (; i > 0; i--) { const [x, y] = L[i], [a, b] = L[i - 1], s = Math.hypot(a - x, b - y); if (s >= d && s) return [x + (a - x) * d / s, y + (b - y) * d / s]; d -= s; } return L[0]; };        // 从终点往回数多远是哪儿
+  const base = XY(AT.camp), rings = () => { let h = ''; const n = Q().length; if (pack && n) { const p = prm(), L = PLACE[pl], [tx, ty] = XY(AT[pl]), far = ((pack.kit.food || 0) / n - pack.stay + 1) / (legs(L, p.cart, p.know, 0, p.sk?.cut) + legs(L, p.cart, p.know, 1, p.sk?.cut)), r = clamp((Math.hypot(tx - base[0], ty - base[1]) + 26) * far, 18, 1300);        /* 口粮刚好够来回，圈就刚好过那个地点：推车慢、熟路近、坐火车快都算在里头 */ h += `<circle cx="${base[0]}" cy="${base[1]}" r="${r}" fill="#a5331f0f" stroke="#a5331f" stroke-width="3" stroke-dasharray="14 7"/>${(([x, y]) => `<text x="${x}" y="${y}" text-anchor="middle" style="fill:#a5331f;font-size:20px">补给范围</text>`)([-.5, -.75, -1, -.25, .25, .5, -1.25].map(a => [base[0] + r * Math.cos(a), base[1] + r * Math.sin(a)]).find(([x, y]) => !Object.keys(AT).some(k => { const [a, b] = XY(AT[k]); return (k === 'camp' || S.placeOn(k)) && Math.abs(x - a) < 96 && y - b > -34 && y - b < 66; }) && x > 180 && x < 1420 && Y0 + (y - lift_) * MY > 100 && Y0 + (y - lift_) * MY < VH - tray.offsetHeight - 44 && y > 0 && y < 900) || [base[0] + 60, base[1] - 60])}`; } const line = (Q, ride) => `<path d="M${Q.map(q => q.map(v => v.toFixed(0)).join(' ')).join('L')}" fill="none" stroke="#a5331f" stroke-width="${ride ? 3 : 3.4}"${ride ? '' : ' stroke-dasharray="13 8"'} stroke-linecap="round" opacity=".9"/>`, stop = ([x, y]) => `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="6" fill="#f0e4c4" stroke="#a5331f" stroke-width="3"/>`;
+    const L = [pl && !note.classList.contains('hid') ? [pl, !!S.freightKg(pl)] : 0, ...S.sqs.filter(q => q.st === 'out').map(q => [q.pl, byRail(q)])].filter(Boolean); for (const [k, rail] of L.filter((a, i) => L.findIndex(b => b[0] === a[0] && b[1] === a[1]) === i)) h += (rail ? railRoute(k).map((Q, i) => line(Q, i === 1)).join('') + railRoute(k).slice(1).map(Q => stop(Q[0])).join('') : line(WAY[k].map(XY))) + `${(L => { const e = L[L.length - 1], p = back(L, 40), a = back(L, 48), d = Math.hypot(p[0] - a[0], p[1] - a[1]), u = [(p[0] - a[0]) / d, (p[1] - a[1]) / d], z = (f, s) => `${(p[0] - u[0] * f - u[1] * s).toFixed(1)} ${(p[1] - u[1] * f + u[0] * s).toFixed(1)}`; return `<path d="M${z(0, 0)}L${z(22, 11)}L${z(15, 0)}L${z(22, -11)}z" fill="#a5331f"/>`; })(route(k, rail))}`; rg.innerHTML = h; };
   const stkN = k => { const v = S.stockOf(k); return v > .8 ? '充足' : v > .5 ? '较多' : v > .2 ? '较少' : '稀少'; }; // 眺望：危险在哪儿。路上按要走几夜算，室内按里头多凶算
   const W3 = (v, a, b, L) => L[v < a ? 0 : v < b ? 1 : 2], view = k => { if (!S.rats.some(r => !r.hurt && S.has(r, 'view'))) return ''; const q = PLACE[k], g = q.risk; return row('路上遭遇', W3(q.d * (.17 + .16 * g), .45, 1, ['很少', '偶尔', '频繁'])) + row('夜间袭击', W3(g, .8, 1.6, ['很少', '偶尔', '频繁'])); };
   // 地形和敌人：枪怎么配看这个。丧尸只用一句概括，不一类一类列；没去过是“不详”，去得越多越清楚：多不多，有没有护甲、巨汉，各有多少（12-27 她定的）
@@ -234,7 +249,7 @@ export const initMap = () => {
     });
     $$('[data-c]', panel).forEach(b => b.onclick = () => {
       if (pack.cart === b.dataset.c) return;
-      pack.cart = b.dataset.c; updatePlan();
+      pack.cart = b.dataset.c; updatePlan(); rings();
     });
     $('.btn', panel).onclick = leave;
     $('.b2', panel).onclick = () => {
@@ -350,7 +365,7 @@ export const initMap = () => {
     tabs(); watch();
     toast(`小队已掉头，还需 ${S.sqRoute(q_()).left} 夜回营`);
   };
-  const watch = () => { const q = q_(); if (q.st !== 'out') return; note.classList.remove('on'); tray.classList.remove('on'); endb.classList.remove('on'); pack = null; const { now: n, returning, left } = S.sqRoute(q), ln = journalLines(S.sqLog(q), q.G.team.map(m => m.n), q.pl, q.c0 + si * 977 + 3); if (!ln.length) ln.push(['小队正在路上。', '']);
+  const watch = () => { const q = q_(); if (q.st !== 'out') return; note.classList.remove('on'); tray.classList.remove('on'); endb.classList.remove('on'); pack = null; const { now: n, returning, left, outbound, turn } = S.sqRoute(q), ln = journalLines(S.sqLog(q), q.G.team.map(m => m.n), q.pl, q.c0 + si * 977 + 3, byRail(q) && [outbound, turn]); if (!ln.length) ln.push(['小队正在路上。', '']);
     recall.hidden = returning;
     const info = returning ? `返程中，还需 ${left} 夜` : `已出发 ${n || '不到 1'} 夜`;
     jour(ln, `o${si}:${q.c0}`, `${nq(q)}<small>${info}</small>`); $('.skip', jr).textContent = '收起'; $('.skip', jr).onclick = rst; hop = null; jr.classList.remove('run'); rings(); toks(); };
@@ -358,7 +373,7 @@ export const initMap = () => {
   // 日志一条条往外写的时候，点日志窗口里哪儿都跳过（12-30 她：“是点击日志窗口”）
   let hop = null;
   jr.addEventListener('click', e => { if (hop && jr.classList.contains('run') && !e.target.closest('button')) { cue('click'); hop(); } });
-  const report = () => { const G = q_().res; if (!G) return; recall.hidden = true; note.classList.remove('on'); tray.classList.remove('on'); const ln = journalLines(G.log, G.team.map(t => t[1]), G.pl, (G.c0 || 0) + si * 977 + 3); const returned = foodList(G.returned);
+  const report = () => { const G = q_().res; if (!G) return; recall.hidden = true; note.classList.remove('on'); tray.classList.remove('on'); const ln = journalLines(G.log, G.team.map(t => t[1]), G.pl, (G.c0 || 0) + si * 977 + 3, G.rail); const returned = foodList(G.returned);
     for(const line of G.reports||[])ln.push([line,'gd','find']);
     for(const line of G.find?.notes||[])ln.push([line,'gd',G.find.id==='ac47'&&!line.includes('研发')?'radio':'trace']);
     const signal=G.reports?.length && Object.keys(POSTS).find(k=>POSTS[k].pl===G.pl);
@@ -377,11 +392,11 @@ export const initMap = () => {
       }
     };
     endb.classList.remove('on'); const k = G, skip = $('.skip', jr); skip.textContent = '跳过'; let d = 0; const end = () => { if (d++) return; hop = null; jr.classList.remove('run'); skip.textContent = '收起'; skip.onclick = rst; card(); }; jr.classList.add('run'); hop = skip.onclick = () => { clearTimeout(P.tm); jour(ln, k, $('h3', jr).innerHTML); $('.tx', jr).scrollTop = 1e6; end(); }; jour(ln, k, `${nq(q_())}<small>${G.nights} 夜</small>`, jk !== k).then(() => { if (jk === k && jr.classList.contains('on')) end(); }); };
-  const along = (W, u) => { const Pt = W.map(XY), D = [0]; for (let i = 1; i < Pt.length; i++) D.push(D[i - 1] + Math.hypot(Pt[i][0] - Pt[i - 1][0], Pt[i][1] - Pt[i - 1][1])); const d = clamp(u, 0, 1) * D[D.length - 1]; let i = D.findIndex(v => v >= d); if (i < 1) i = 1; const t = (d - D[i - 1]) / (D[i] - D[i - 1] || 1); return [Pt[i - 1][0] + (Pt[i][0] - Pt[i - 1][0]) * t, Pt[i - 1][1] + (Pt[i][1] - Pt[i - 1][1]) * t]; };
+  const along = (Pt, u) => { const D = [0]; for (let i = 1; i < Pt.length; i++) D.push(D[i - 1] + Math.hypot(Pt[i][0] - Pt[i - 1][0], Pt[i][1] - Pt[i - 1][1])); const d = clamp(u, 0, 1) * D[D.length - 1]; let i = D.findIndex(v => v >= d); if (i < 1) i = 1; const t = (d - D[i - 1]) / (D[i] - D[i - 1] || 1); return [Pt[i - 1][0] + (Pt[i][0] - Pt[i - 1][0]) * t, Pt[i - 1][1] + (Pt[i][1] - Pt[i - 1][1]) * t]; };
   // 地图上的小队：按夜数走到哪一段，几张脸挤在一起
   const toks = () => { $('.sqds', P.e).innerHTML = S.sqs.filter(q => q.st === 'out').map(q => { const { now, outbound, turn, returning, left } = S.sqRoute(q), dt = clamp(S.phase === 'day' ? .5 * S.pt / S.dayLen : .5 + .5 * Math.min(1, S.pt / (S.plan?.T || 1)), 0, 1),
-      u = returning ? Math.min(1, turn / outbound) * (left - dt) / (q.G.nights - turn) : (now + dt) / outbound, [x, y] = along(WAY[q.pl], clamp(u, .04, 1)); return `<button class="sqd" data-i="${q.i}" data-t="txt:小队${S.sqMax > 1 ? ' ' + (q.i + 1) : ''}|目的地：${nq(q)}|成员：${q.ids.length}" style="left:${x}px;top:${y - 16}px">${q.ids.slice(0, 5).map(i => face(i)).join('')}</button>`; }).join(''); $$('.sqd', P.e).forEach(b => b.onclick = () => { si = +b.dataset.i; tabs(); watch(); }); };
-  const signals=mapSignals(P,k=>XY(AT[k]),()=>rst(),k=>WAY[k].map(XY),(k,u)=>along(WAY[k],u));
+      u = returning ? Math.min(1, turn / outbound) * (left - dt) / (q.G.nights - turn) : (now + dt) / outbound, [x, y] = along(route(q.pl, byRail(q)), clamp(u, .04, 1)); return `<button class="sqd" data-i="${q.i}" data-t="txt:小队${S.sqMax > 1 ? ' ' + (q.i + 1) : ''}|目的地：${nq(q)}|成员：${q.ids.length}" style="left:${x}px;top:${y - 16}px">${q.ids.slice(0, 5).map(i => face(i)).join('')}</button>`; }).join(''); $$('.sqd', P.e).forEach(b => b.onclick = () => { si = +b.dataset.i; tabs(); watch(); }); };
+  const signals=mapSignals(P,k=>XY(AT[k]),()=>rst(),route,(k,u,rail)=>along(route(k,rail),u));
   P.sized = () => {
     if (pl && note.classList.contains('on')) placeNote();
     if (pack && pl) {

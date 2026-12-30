@@ -1,6 +1,7 @@
 // 探索：小队自己挑地方、挑人、装东西；一夜一夜走，一处一处搜，会失败。出发时整趟就算好，按夜一条条亮出来
 // 上半截是数据和一趟怎么走（不碰游戏状态，tools 里也能单独跑），下半截挂在 Sim 上
 import { postSuccess } from './outposts.js';
+import { riding } from './industry.js';
 import { AUTO_HAUL } from './patrol.js';
 import { flightCall } from './fieldlog.js';
 import { safe } from './guard.js';
@@ -109,7 +110,7 @@ export function trip(Q, P, track = false, recall = null) {
         const escort=back&&!g.escorted&&!g.find?.again&&g.find?.id;
         if(escort==='ju87'){
           g.escorted=true;
-          say('path',{text:'飞行员拉住了'+up()[0].n+'。「公路上全是丧尸，我从天上看得清楚。沿灌渠走。」果然一路都没碰上。'});
+          say('path',{text:'飞行员拉住了'+up()[0].n+(riding(P.pl,g.nights,1,sk.rail&&[g.outbound,g.turn])?'。「前面那段铁轨上全是丧尸，我从天上看得清楚。先别开车，等我说走再走。」':'。「公路上全是丧尸，我从天上看得清楚。沿灌渠走。」')+'果然一路都没碰上。'});
           continue;
         }
         const B=fight('road',0,c);
@@ -421,7 +422,7 @@ export const Scout = {
     if (G.got.book && this.cur) this.labGift(G.got.book * .5);
     const find=settleFind(this,S,hv,who,got);
     safe('探索经历', () => this.tripMarks(G.team, L.n, who, hv));
-    const R = { find, reports: postSuccess(G) ? this.postVisit(S.pl) : [], c0: S.c0, end: G.end, pl: S.pl, returned, got, big, hv, who, hens, lost: lost?.n || '', bad: G.bad, kill: G.kill, nights: G.nights, log: G.log, team: G.team.map(m => [m.id, m.n]), why: G.why || '', clue: this.clueAt() }, bad = G.end === 'break' || G.end === 'lost'; S.st = 'home'; S.back = this.cyc; S.G = null; if (G.auto) this.autoHome(S, R); if (!G.auto || bad) S.res = R; if (bad) this.autoStop(S, lost ? `${lost.n}失踪` : '小队被击退'); for (const r of this.rats) if (r.at === '探索队' && !r.out && !r.hurt && !r.gun) this.stow(r, '探索队'); this.sync(); this.emit('home', { i: S.i, end: G.end, auto: G.auto && !bad, got: G.auto ? got : null });
+    const R = { find, reports: postSuccess(G) ? this.postVisit(S.pl) : [], c0: S.c0, end: G.end, pl: S.pl, returned, got, big, hv, who, hens, lost: lost?.n || '', rail: sk.rail ? [G.outbound, G.turn] : 0, bad: G.bad, kill: G.kill, nights: G.nights, log: G.log, team: G.team.map(m => [m.id, m.n]), why: G.why || '', clue: this.clueAt() }, bad = G.end === 'break' || G.end === 'lost'; S.st = 'home'; S.back = this.cyc; S.G = null; if (G.auto) this.autoHome(S, R); if (!G.auto || bad) S.res = R; if (bad) this.autoStop(S, lost ? `${lost.n}失踪` : '小队被击退'); for (const r of this.rats) if (r.at === '探索队' && !r.out && !r.hurt && !r.gun) this.stow(r, '探索队'); this.sync(); this.emit('home', { i: S.i, end: G.end, auto: G.auto && !bad, got: G.auto ? got : null });
   },
   recoverRat(r) {
     // 旧档里走散的队员还记着原来的装备，这些枪可能已经被别人领走或拆解。

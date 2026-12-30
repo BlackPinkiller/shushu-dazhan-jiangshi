@@ -15,10 +15,28 @@ const engine=`<g fill="currentColor" stroke="currentColor" stroke-linejoin="roun
 export const engineIcon='<svg viewBox="-55 -46 110 52">'+engine+'</svg>';
 const rat=`<g fill="currentColor"><ellipse cy="-6" rx="4" ry="5"/><circle cx="3" cy="-11" r="3.1"/><circle cy="-14" r="1.7"/><path d="M-2-3q-6 4-9-1" fill="none" stroke="currentColor" stroke-width="1.5"/></g>`;
 const way='M38 779 Q188 748 332 771 T645 778 Q706 765 790 759 Q941 756 1015 723 T1210 689 Q1310 692 1392 716 T1560 739';
+const toDepot='M875 756 Q942 742 942 658V428Q943 388 976 383', toDock='M904 751Q962 751 1014 795';
+// 搭铁路走哪儿：营地南边的弯道上车，沿干线、支线坐到头，剩下的路走过去。地名后面依次是：在干线上坐到哪儿、拐哪条支线、下车以后怎么走
+const FOOT=[[244,560],[208,612],[212,690],[236,762]];
+const LINE={rail:[784,'',[[800,754]]],dock:[902,toDock,[[1039,802]]],depot:[872,toDepot,[[1010,333]]],field:[1214,'',[[1216,668],[1229,635]]],
+  lab:[872,toDepot,[[1010,338],[1141,294],[1278,231]]]};
+const dots=d=>{
+  const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',d);
+  const len=p.getTotalLength(),n=Math.ceil(len/9);
+  return Array.from({length:n+1},(_,i)=>{const q=p.getPointAtLength(len*i/n);return [q.x,q.y]});
+};
+const rides={};
+// 三段：走到铁轨、坐车、下车走
+export const railRoute=k=>{
+  if(!LINE[k])return null;
+  const [to,spur,walk]=LINE[k];
+  return rides[k]||=(ride=>[FOOT,ride,[ride[ride.length-1],...walk]])
+    ([FOOT[FOOT.length-1],...dots(way).filter(([x])=>x>240&&x<to),...(spur?dots(spur):[])]);
+};
 function rails(){
   const kg=S.freightKg('rail');
   if(!S.plans.haul)return '';
-  const branch='M875 756 Q942 742 942 658V428Q943 388 976 383 M904 751Q962 751 1014 795';
+  const branch=toDepot+toDock;
   const tracks=d=>`<path d="${d}" fill="none" stroke-width="2" stroke="currentColor"/><path d="${d}" fill="none" stroke-width="9" stroke="currentColor" stroke-dasharray="1.6 6"/>`;
   const loco=(d,t,w=1)=>`<g><animateMotion dur="${t}s" repeatCount="indefinite" rotate="auto" path="${d}"/>
     <g transform="scale(.68)">${engine}
@@ -26,7 +44,7 @@ function rails(){
       ${[0,1,2].map(i=>`<circle cx="16" cy="-37" fill="#5d5039"><animate attributeName="r" values="1;10" dur="2.1s" begin="-${i*.7}s" repeatCount="indefinite"/><animate attributeName="opacity" values=".6;0" dur="2.1s" begin="-${i*.7}s" repeatCount="indefinite"/><animateTransform attributeName="transform" type="translate" values="0 0;-55 -27" dur="2.1s" begin="-${i*.7}s" repeatCount="indefinite"/></circle>`).join('')}
     </g></g>`;
   return `<svg viewBox="0 0 1600 900" class="freight-line"><g opacity=".56">${tracks(way)}${tracks(branch)}</g>
-    ${kg?loco(way,32,kg===110?3:2):''}${kg===110?loco('M875 756Q942 742 942 658V428Q943 388 976 383',23):''}</svg>`;
+    ${kg?loco(way,32,kg===110?3:2):''}${kg===110?loco(toDepot,23):''}</svg>`;
 }
 const groundwork=(k,done,j)=>{
   const yard=k==='air'?`<path d="M-71 12h142l-9 10H-77z" fill="currentColor" opacity=".52"/><path d="M-65 17H62" stroke="#eeddb9" stroke-dasharray="8 6"/><path d="M-66 10v-25q18-18 37 0v25m-30 0V-9h24v19"/>${done?Array.from({length:9},(_,i)=>`<circle cx="${-67+16*i}" cy="22" r="2" fill="#ffdf80"/>`).join(''):''}`:
@@ -73,15 +91,16 @@ function drawTrails(layer,xy,route,along,loc){
   for(const q of S.sqs){
     // 整趟战报已存在存档里，尚未走到的那一夜不能在地图上泄露。
     const log=q.st==='out'?S.sqLog(q):q.res?.log;
+    const byRail=q.st==='out'?q.departure?.rail:q.res?.rail;
     for(const e of log||[]){
       if(e.k!=='relief'&&e.k!=='trace')continue;
       const {id}=e, pl=q.res?.pl||q.pl;
       active.add(id);
       if(id==='ac47'||id==='a10'){
-        const [x,y]=along(pl,e.at??.78);
+        const [x,y]=along(pl,e.at??.78,byRail);
         live.push(overflight(id,x+(q.st==='out'?92:0),y,!!e.hits));
       }else if(q.res?.find?.kind==='unit'){
-        const track=route(pl).reverse(),path='M'+track.map(([x,y])=>Math.round(x)+' '+Math.round(y+23)).join('L');
+        const track=route(pl,byRail&&(id==='gun203'||id==='karl')).reverse(),path='M'+track.map(([x,y])=>Math.round(x)+' '+Math.round(y+23)).join('L');
         live.push(`<div class="map-convoy" style="offset-path:path('${path}')">${im('g_'+id)}</div>`);
       }else{
         const [x,y]=xy(pl);

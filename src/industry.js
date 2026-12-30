@@ -24,4 +24,6 @@ export const INDUSTRY={
 };
 // 货运干线和支线。只改变出发时的小队参数，不给已在路上的队伍追加物资。
 export const FREIGHT=['rail','dock','field','depot','lab'];
+// 实验室那头没有铁轨，坐到军械库下车：去的最后一夜、回的头一夜靠走。ride 是 [去程几夜, 第几夜往回走]，没坐火车是 0
+export const riding=(pl,night,back,ride)=>!!ride&&!(pl==='lab'&&ride[0]>1&&night===(back?ride[1]+1:ride[0]));
 export const POINTS=['自动调车','营地弯道','远郊支线','专用炮位'];
