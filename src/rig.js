@@ -55,7 +55,7 @@ class Rig{
   constructor(r){
     // 所有可选动作使用同样的工作区布局，换枪时不再为实例增删属性。
     this.freeParts=[];this.lifted=this.dangling=false;this.pieces=null;this.motion=null;this.receiver=this.barrel=this.magazine=this.ammo=this.bracing=this.contact=null
-    this.missing=this.hero=this.softArm=false;this.whole=true;this.turning=this.turnCache=null
+    this.wear=null;this.missing=this.hero=this.softArm=false;this.whole=true;this.turning=this.turnCache=null
     this.lowX=this.lowY=this.lowLean=this.lowHead=this.placeX=this.placeY=this.placeA=0
     this.prone=this.deck=this.restX=this.restY=this.center=this.splay=this.bagScale=this.feedUp=this.feedBack=this.boxX=this.boxY=0
     this.turnAngle=this.pull=this.pace=this.progress=this.hat=0;this.side=''
@@ -138,6 +138,8 @@ class Rig{
     this.hero=who==='dd'||who==='ny'
     this.softArm=bare||this.hero&&pistol
     this.hat=o.hat??(who==='y'?'officer':bare?0:g.hat)
+    // 没写就是背带、腰带和小包。营地干活的转身时照样穿着自己的围裙、大褂，空的什么都不套。
+    const wear=this.wear=who==='y'?null:o.wear??null
     const dir=o.dir<0?-1:1
     this.yaw=dir*(turn&&t>=.5?-1:1)
     this.side=who==='x'?'':r.sides[who][this.yaw<0?1:0]
@@ -372,13 +374,13 @@ class Rig{
     if(view)this.leg(true,walk,run)
     this.leg(false,walk,run)
     if(view){
-      this.turnBody(view+'strap')
+      if(wear!=='')this.turnBody(!wear||wear==='strap'?view+'strap':wear)
       if(who==='y')this.turnBody(view+'coat')
     }else{
-      if(who!=='y')this.body('strap')
-      if(!this.hero)this.body('waist')
+      if(who!=='y'&&wear!=='')this.body(wear||'strap')
+      if(!this.hero&&wear===null)this.body('waist')
     }
-    if(!this.hero)this.flat('pouch',this.waistX-2-(T?8*T.base:0),this.waistY+3+(walk?1.25*bounce:0),.14+(walk?.13*sin(f):0),1.1)
+    if(!this.hero&&wear===null)this.flat('pouch',this.waistX-2-(T?8*T.base:0),this.waistY+3+(walk?1.25*bounce:0),.14+(walk?.13*sin(f):0),1.1)
     const inFront=this.prone>.65||T&&!bare&&T.raise>.19&&t<.59
     if(inFront)this.head(f,walk,run)
     if(view)this.farArm()
@@ -433,15 +435,17 @@ class Rig{
     if(pin)scruff(this,m)
   }
   turnBody(name){
-    const T=this.turning,m=this.mesh(name,5,10),d=m.data
+    // 围裙、大褂只有侧身一张。转过来的那一瞬把它挪到正中，系带收在身子以内。
+    const own=name.startsWith('E_'),T=this.turning,m=this.mesh(name,5,10,own?T.trunk+name:name),d=m.data
+    const cx=own?m.x+m.dx*2.5+(name==='E_labcoat'?0:7):0
     const back=name.endsWith('back'),coat=back||name.endsWith('coat')
     const bag=this.who==='ny'&&name==='front_strap'
     for(let j=0,k=0;j<=m.ny;j++){
-      const y=m.y+j*m.dy,u=step(-6,-68,y)
+      const y=m.y+j*m.dy+(own?21:0),u=step(-6,-68,y)
       const mid=mix(this.hx,this.joints.hd[0],u*.81)
       const sweep=coat?-T.tail*T.sign*(1-u)**2*18*sin(PI*T.t):0
       for(let i=0;i<=m.nx;i++,k+=7){
-        const x=m.x+i*m.dx
+        const x=own?max(-26,m.x+i*m.dx-cx):m.x+i*m.dx
         const slide=bag?(17-10*u)*(1-T.sign*(1-2*step(.396,.622,T.t))):0
         d[k]=mid+x*(back?.58:1)-(T.trunk==='q_'?6*u:0)+sweep+slide
         d[k+1]=this.hy+y-(back?11*(1-u):0)-(coat?abs(sweep)*.24:0)
@@ -459,7 +463,11 @@ class Rig{
       const ear=(j,far)=>this.flat('ear',x+j*(q?14:15)-off*.22,y-(far?12:9),j===1?.83:-.08,far?.84:.96,B[0]-5.832,B[1]-9.288,'viewEar'+j)
       if(q)ear(1,true)
       this.flat(layer+'head',x,y)
-      if(this.hat)this.flat(layer+'hat'+this.hat,x,y+(this.hat===2?-3:-1))
+      if(this.hat){
+        // 没有正面图的帽子就用侧面那张，帽子中线对着头顶。
+        const id=layer+'hat'+this.hat,own=!this.r.layers[id],l=own&&this.r.layers['hat'+this.hat]
+        this.flat(own?'hat'+this.hat:id,x,y+(this.hat===2?-3:-1),0,1,own?l.x+l.w/this.r.q/2:0,own?B[1]:0,id)
+      }
       ear(-1,false)
       if(!q)ear(1,false)
       if(side<0)for(let i=start;i<this.count;i++)reflect(this.meshes[i],x)

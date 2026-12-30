@@ -27,7 +27,7 @@ export function freezeCamp(p){
   const joints={}
   for(const k in p.joints)joints[k]=p.joints[k].slice()
   return {r:p.r,who:p.who,hero:p.hero,side:p.side,yaw:p.yaw,camp:p.camp,softArm:p.softArm,config:p.config,
-    hat:p.hat,hx:p.hx,hy:p.hy,lean:p.lean,hr:p.hr,ha:p.ha,farA:p.farA,hand:p.hand,handF:p.handF,partsAt:p.partsAt,
+    hat:p.hat,wear:p.wear,hx:p.hx,hy:p.hy,lean:p.lean,hr:p.hr,ha:p.ha,farA:p.farA,hand:p.hand,handF:p.handF,partsAt:p.partsAt,
     meshes,joints,sp:p.sp.map(v=>v.slice()),tail:p.tail.map(v=>v.slice()),receiver:find(p.receiver),barrel:find(p.barrel),
     held:p.held?.map(find),contacts:p.contacts?.map(c=>({...c}))}
 }
@@ -58,6 +58,12 @@ function anchor(m,p){
   if(/hat|ear|Ear|eye|lid|head|cheek/.test(m.slot))return 'hd'
   if(p.contacts)for(const c of p.contacts)if(c.slot===m.slot)return c.h||'hip'
   return 'hip'
+}
+// 侧身和正面的帽子、背带、大褂图层不同名，换的只是画法，人还戴着、穿着。
+const cloth=/^(?:q_|front_)?(?:strap|waist|pouch|coat|back|shoulder|E_(?:apron|bib|pinny|labcoat|sling))$/
+function keeps(m,a,b){
+  if(/hat/.test(m.slot))return !!b.hat
+  return cloth.test(m.slot)&&(a.wear??'strap')===(b.wear??'strap')
 }
 function palm(m){return /^(?:[pf]_|farPalm|farFingers|campPalm|campDigits|C_far_|dFar)/.test(m.slot)}
 function align(m,x,y,r,s,angle,dir){
@@ -92,9 +98,11 @@ function shiftPose(p,x,y){
   p.hx+=x*p.yaw;p.hy+=y
   return p
 }
-function turning(a,t,w){
-  const o=w.options??={gun:'gew98',act:'turn',empty:true}
+// 帽子和衣服跟着人转，两头不一样的在转到正面时换。下一个动作不戴的，墙上那顶已经摆出来了。
+function turning(a,b,t,w){
+  const o=w.options??={gun:'gew98',act:'turn',empty:true},first=t<.5
   o.who=a.who;o.dir=a.yaw;o.t=t
+  o.hat=b.hat&&(first&&a.hat||b.hat);o.wear=(first?a:b).wear
   return (w.turn??=createRig(a.r)).frame(o)
 }
 export function joinCamp(a,b,t,w={}){
@@ -102,13 +110,13 @@ export function joinCamp(a,b,t,w={}){
   if(t>=1)return b
   if(a.yaw!==b.yaw){
     if(a.partsAt||b.partsAt){
-      const turn=turning(a,turnProgress(a.who,t),w),l=a.joints.hip,r=b.joints.hip
+      const turn=turning(a,b,turnProgress(a.who,t),w),l=a.joints.hip,r=b.joints.hip
       shiftPose(turn,mix(l[0],r[0],.5)-turn.joints.hip[0],mix(l[1],r[1],.5)-turn.joints.hip[1])
       return t<.5?joinCamp(a,turn,t*2,w):joinCamp(turn,b,t*2-1,w)
     }
     // 变向留给原转身，两端各留一小段收手、接手。
     const v=turnProgress(a.who,clamp((t-.29)/.42))
-    const turn=turning(a,v,w)
+    const turn=turning(a,b,v,w)
     return t<.36?joinCamp(a,turn,t/.36,w):t>.64?joinCamp(turn,b,(t-.64)/.36,w):turn
   }
   const u=step(0,1,t),base=t<.5?a:b,other=t<.5?b:a,dir=base.yaw
@@ -121,7 +129,7 @@ export function joinCamp(a,b,t,w={}){
   w.cheeks??=new WeakMap();w.copies??=new WeakMap()
   p.pool=p.pools[base.side]??=Object.create(null)
   p.who=base.who;p.side=base.side;p.hero=base.hero;p.bare=true;p.yaw=dir;p.softArm=base.softArm
-  p.config=base.config;p.act='join';p.progress=t;p.hat=base.hat
+  p.config=base.config;p.act='join';p.progress=t;p.hat=base.hat;p.wear=base.wear
   p.partsAt=base.partsAt
   p.lean=angle(a.lean,b.lean,u);p.hr=angle(a.hr,b.hr,u)
   p.c=cos(p.lean-.12);p.s=sin(p.lean-.12)
@@ -187,7 +195,7 @@ export function joinCamp(a,b,t,w={}){
     }else{
       shift(m,J[k][0]-base.joints[k][0],J[k][1]-base.joints[k][1])
       // 转到正面时被叫停，前胸和侧身是不同图层，躯干不能随手里物件一同消失。
-      if(!/^(?:p_|f_|far|camp|foot)|body|eye|lid|tail|head|ear|Ear/.test(m.slot))m.alpha*=fade
+      if(!/^(?:p_|f_|far|camp|foot)|body|eye|lid|tail|head|ear|Ear/.test(m.slot)&&!keeps(m,base,other))m.alpha*=fade
     }
     if(src.slot==='foot'||src.slot==='footF'){
       // 脚掌转动绕的是脚底，不是裁图中心。反求贴图原点也能接住半途换向的那一步。

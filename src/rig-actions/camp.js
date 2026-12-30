@@ -76,6 +76,7 @@ class Camp {
     const dress=outfit[act]
     p.hat=o.hat??(who==='y'?'officer':dress?'E_'+dress[0]:act==='stand'||act==='duck'?1:0)
     this.wear=who==='y'?'coat':dress?'E_'+dress[1]:p.hero||wall.has(act)?'strap':''
+    p.wear=who==='y'?null:this.wear
     const bias=this.random(4,-this.n)*TAU
     this.wave=this.f+bias+.075*this.b
     p.breath=sin(this.wave)+.16*this.s

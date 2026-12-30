@@ -519,11 +519,12 @@ export class GameRigs {
     if (!q) {
       const s=sim.slots.find(s=>s.r===L.r), id=s?.g || (from?.j==null && from?.cy && from.K?.id);
       const g=id && (!s?.main || portable(this.data.guns[id])) && !heavy(id) && available(this.data,id) ? id : null;
-      q={player:createRigPlayer(this.data),g:g || this.empty,bare:!g,alpha:1,fog:0,red:0,hot:0,shadow:false,fromPose:this.actors.get(from)?.P};
+      const P=this.actors.get(from)?.P, own=!L.r.me && /^E_/.test(P?.wear);        // 从灶边、地里、病床上拎起来的，帽子和衣服跟着人
+      q={player:createRigPlayer(this.data),g:g || this.empty,bare:!g,hat:own ? P.hat : undefined,wear:own ? P.wear : undefined,alpha:1,fog:0,red:0,hot:0,shadow:false,fromPose:P};
       this.actors.set(L,q);
     }
     const down=L.st==='drop' && L.land>0, k=L.k*RK, act=down ? 'drop' : L.t<seconds.pick && L.st==='held' ? 'pick' : 'held';
-    const P=q.P=q.player.step({who:L.r.core || 'x',id:L.id,seed:L.seed,dir:L.dir,gun:q.g,empty:q.bare,act,
+    const P=q.P=q.player.step({who:L.r.core || 'x',id:L.id,seed:L.seed,dir:L.dir,gun:q.g,empty:q.bare,hat:q.hat,wear:q.wear,act,
       t:down ? L.land : act==='pick' ? L.t/seconds.pick : 0,heldTime:L.t,swing:down ? 0 : -L.a,swingV:down ? 0 : -L.v,fromPose:q.fromPose},dt);
     heldParts(P);
     q.scale=L.k; q.coat=Math.max(0,L.r.core ? 0 : L.r.coat); q.light=1.16; q.z=0;
