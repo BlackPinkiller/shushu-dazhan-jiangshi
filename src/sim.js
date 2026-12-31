@@ -3,7 +3,7 @@
 import { KDK, KD } from './foe2.js'; import { body, hot, F32, U8, I32, AT } from './phys.js'; import { pace, nightAt, LANES, SHX, SHY, DT, MAX, NX, NY, NC, COLW, NCOL, GRAV, GU, WD, TYPES, rand, rr, clamp, wallHOf } from './base.js';
 import { GUN, SLOTS } from './arms.js';
 import { SKILLS, SUP, Support } from './support.js';
-import { Rats } from './rats.js'; import { Stock } from './stock.js'; import { Shop } from './shop.js'; import { Lab } from './lab.js'; import { Site } from './site.js'; import { Scout } from './scout.js'; import { Patrol } from './patrol.js'; import { Trade } from './trade.js'; import { Acts } from './acts.js'; import { Goal } from './goal.js'; import { Bell } from './bell.js'; import { Save } from './save.js';
+import { Rats } from './rats.js'; import { Stock } from './stock.js'; import { Shop } from './shop.js'; import { Lab } from './lab.js'; import { Site } from './site.js'; import { Scout } from './scout.js'; import { Patrol } from './patrol.js'; import { Trade } from './trade.js'; import { Rail } from './rail.js'; import { Pour, ON as POUR } from './pour.js'; import { Tide, TON, tideAt, tideK } from './tide.js'; import { Dam, DON } from './dam.js'; import { Acts } from './acts.js'; import { Goal } from './goal.js'; import { Bell } from './bell.js'; import { Save } from './save.js';
 import { Elite, elitePlan, FN, tough } from './elite.js';
 import { Meals } from './meals.js';
 import { Fire } from './fire.js';
@@ -11,7 +11,7 @@ import { Deeds } from './deeds.js';
 import { safe } from './guard.js';
 import { Boss, bossAt } from './boss.js'; import { BossAct, BKEY } from './bossact.js'; import { Mobs, backPlan, FAR } from './mobs.js'; import { Hold, CLB } from './hold.js'; import { Foot } from './foot.js';
 import { MyGun } from './mygun.js';
-import { Intro } from './intro.js'; import { Foes, TYK } from './foe.js'; import { Weather } from './weather.js'; import { partNight, hourOf, subOf, SUB, nightLen } from './stage.js'; import { MAPID, of } from './realm.js';
+import { Intro } from './intro.js'; import { Foes, TYK } from './foe.js'; import { Weather } from './weather.js'; import { partNight, hourOf, subOf, SUB, nightLen, here } from './stage.js'; import { MAPID, of } from './realm.js';
 export { SUB } from './stage.js'; export * from './base.js'; export { FIELD, WIREW } from './fire.js'; export { LINES, LINE, GUN, SLOTS } from './arms.js'; export { SKILLS, SUP, SK_MAX } from './support.js'; export { EL } from './elite.js'; export { BOSS, bossAt, bossName } from './boss.js';
 const DAZE = 2.4; export const GRAV_R = 520;
 
@@ -19,7 +19,9 @@ const DAZE = 2.4; export const GRAV_R = 520;
 // 难度：HH 是第几小时，H 是那时候一夜尸潮多少只（tools/tune.mjs 拿“那时候该有的家当”打出来的，尸墙堆多高照设计稿的曲线），中间按对数插。ba 疾行者、巨汉砸一下墙掉多少，墙越高越不怕（按级数平方算，五级以后拳头基本砸不动，后头的难处是重甲那些）；run 尸潮跑多快、dur 多少秒涌完、tough 从走到哪一步起难死多少、往前挤得多使劲、sm 前些夜尸潮之前那几拨 [至少多少只, 走得快多少, 远处那段再快多少, 头一拨天黑前几秒上路, 一拨跟一拨少隔几秒]
 // 别的据点各有一份 HH、H、E、EN，写在 TUM
 const TUM = {
-  mill: { HH: [100, 101, 102.6, 105, 108, 111, 115.2, 120, 125.2, 130, 134.4, 140, 170], H: [2600, 3400, 5200, 8000, 11500, 14500, 18000, 22000, 27000, 31000, 34500, 38500, 46000], E: [.5, .6, .8, 1, 1.25, 1.5, 1.7, 1.85, 2, 2.1, 2.2, 2.3, 2.9], EN: [.25, .3, .45, .65, .85, 1, 1.15, 1.3, 1.45, 1.55, 1.65, 1.75, 2.2] },
+  mill: { HH: [100, 101, 102.6, 105, 108, 111, 115.2, 120, 125.2, 130, 134.4, 140, 170], H: [500, 900, 1700, 2300, 3000, 3700, 5800, 10000, 14500, 21000, 32500, 51000, 60000], E: [.1, .14, .2, .3, .4, .5, .68, .8, .88, 1.5, 5, 22, 25], EN: [.3, .35, .4, .5, .6, .72, .9, 1, 1.08, 1.5, 2.4, 4.4, 4.7] },
+  port: { HH: [140, 141, 142.6, 145, 148, 151, 155.2, 160, 165.2, 170, 174.4, 180, 210], H: [900, 1600, 2800, 3500, 4100, 4700, 6200, 12600, 23000, 33500, 45000, 61000, 70000], E: [.12, .16, .22, .3, .34, .35, .36, .55, 1, 1.6, 2.8, 24, 27], EN: [.35, .4, .45, .52, .57, .61, .68, .88, 1.25, 1.52, 1.92, 4.8, 5.1] },
+  dam: { HH: [180, 181, 182.6, 185, 188, 191, 195.2, 200, 205.2, 210, 214.4, 220, 250], H: [1200, 2100, 3500, 4500, 5300, 6500, 10000, 17500, 33000, 49000, 64000, 82000, 92000], E: [.15, .2, .28, .38, .45, .52, .66, 1.1, 3.6, 8, 14, 19, 22], EN: [.4, .45, .5, .58, .67, .77, .93, 1.25, 1.85, 2.6, 3.3, 3.9, 4.2] },
 };
 export const TU = Object.assign({ HH: [0, .1, .25, .5, .75, 1.2, 2, 3, 4.5, 6.5, 9, 13, 18, 25, 34, 45, 60, 78, 98, 130], H: [8, 14, 26, 90, 330, 540, 640, 720, 800, 950, 1250, 1900, 3000, 4400, 9200, 13800, 16600, 19000, 27500, 34000], Hk: 1, E: [1, 1, 1, 1, 1, 1, 1.3, 1.6, 1, .85, 1.3, 1.9, 2.1, 1.4, 1.45, 1.9, 1.8, 1.9, 1.7, 2], EN: [1, 1, 1, 1, 1, 1, 1.3, 1.6, 1, .85, 1.15, 1.6, 2.1, 1.3, 1.4, 1.9, 1.6, 1.6, 1.4, 1.7], Ek: 1, En: 1, run: 1.9, rung: .3, far: 1.2, late: .9, nearN: 2500, ba: [.0032, .015, .15], hold: 8, holdX: 520, sm: [6, .5, 1, 4.5, 2], dur: 9, br: [.005, .06], rn: [.06, .7], tough: [8, .1, .15] }, TUM[MAPID] || {}, globalThis.TUNE || {});
 // 空着、还没架过武器的位置在哪一排
@@ -43,7 +45,7 @@ const openingWave = of({ bay: [0,0,0,5,16,30,36,34,28,24,20,12,5,2], mill: [] })
 // 血月（weather.js）：1 是一年一回的，2 是通关以后的。尸潮、高级丧尸各乘多少；越往后本来就越多，还有两个小头目压着，乘得就少（跑 tools/moon.mjs 量：平常家当、塔顶不动手，大约一半守得住）
 const moonK = (m, h) => { const u = clamp((h - 18) / 14); return !m ? [1, 1] : m > 1 ? [1.6, 1.4] : [1.45 - .27 * u, 1.35 - .3 * u]; };
 export const nightPlan = (N, moon = 0) => {
-  const h = hourOf(N), n = pace(N), MK = moonK(moon, h), T0 = (50 + Math.min(n, 10) * 5) * Math.min(1, .52 + .12 * N), T = T0 + 8, tH = T0 * .45, H = Math.max(6, Math.round((TU.Hk * hordeOf(h) + (openingWave[N] || 0)) * (moon ? MK[0] : N % 4 === 2 ? .9 : N % 4 === 0 ? 1.07 : 1))), sm = [], on = k => N >= FN[k];
+  const h = hourOf(N), n = pace(N), fr = .35 + .65 * clamp(here(h) / 16), MK = moonK(moon, h), T0 = (50 + Math.min(n, 10) * 5) * Math.min(1, .52 + .12 * N), T = T0 + 8, tH = T0 * .45, H = Math.max(6, Math.round((TU.Hk * hordeOf(h) + (openingWave[N] || 0)) * (TON && !tideK(tideAt(N)) ? 1.14 : 1) * (moon ? MK[0] : N % 4 === 2 ? .9 : N % 4 === 0 ? 1.07 : 1))), sm = [], on = k => N >= FN[k];
   const fl = Math.max(0, n - pace(FN.crow)), vu = on('vult') ? 1 + ((n - pace(FN.vult)) * 1.2 | 0) : 0, cr = k => Math.min(18, Math.round(k * (1.6 + 1.7 * fl))), birds = !on('crow') ? [] : [{ t: tH * .3, c: cr(1), v: 0 }, { t: tH + 1, c: cr(1.4), v: vu }, { t: tH + (T - tH) * .5, c: cr(1), v: vu }]; if (on('float')) { const g = Math.min(9, 2 + ((n - pace(FN.float)) * 2 | 0)); birds[0].g = Math.ceil(g / 2); birds[1].g = g; }
   for (let t = 1.5, i = 0; t < tH - 7; t += 7.5 - TU.sm[4] * young(n) + rr(-1, 1), i++) sm.push({ t, n: Math.round(Math.max(Math.min(TU.sm[0] * n / 2, H * .12), H * .05) * (.7 + .3 * young(n) + (.4 - .05 * young(n)) * i)) });
   const E = elitePlan(N, tH, T, MK[1]); E.list.push(...backPlan(N, tH, T, moon)); E.list.sort((a, b) => a.t - b.t);
@@ -54,7 +56,10 @@ export const nightPlan = (N, moon = 0) => {
     sm[0].t = 0;
   }
   return { n: N, moon, T: T + lead, late: TU.late2 ?? 150, tH: tH + lead, H, birds, el: E.list, elT: E.types, small: sm, small0: sm.map(q => q.t), all: H + sm.reduce((a, q) => a + q.n, 0), dur: TU.dur + Math.min(n, 12) * .8,
-    run: on('run') ? Math.min(.05 + TU.rn[0] * n, TU.rn[1]) : 0, brute: on('brute') ? Math.min(.004 + TU.br[0] * n, TU.br[1]) : 0, gas: on('gas') ? Math.min(.012 + .0018 * n, .03) : 0, helm: on('helm') ? Math.min(.06 + .035 * (n - pace(FN.helm)), .22) : 0, dog: on('dog') ? Math.min(.05 + .02 * (n - pace(FN.dog)), .14) : 0, split: on('split') ? .012 : 0, fireman: on('fireman') ? .02 : 0 };
+    run: on('run') ? Math.min(.05 + TU.rn[0] * n, TU.rn[1]) * fr : 0, brute: on('brute') ? Math.min(.004 + TU.br[0] * n, TU.br[1]) * fr : 0, gas: on('gas') ? Math.min(.012 + .0018 * n, .03) : 0, helm: on('helm') ? Math.min(.06 + .035 * (n - pace(FN.helm)), .22) : 0, dog: on('dog') ? Math.min(.05 + .02 * (n - pace(FN.dog)), .14) : 0, split: on('split') ? .012 : 0, fireman: on('fireman') ? .02 : 0,
+    ice: on('ice') ? .05 + .15 * clamp((h - 180) / 40, 0, 1) : 0,
+    wet: on('wet') ? .05 + .15 * clamp((h - 140) / 40, 0, 1) : 0,
+    slag: on('slag') ? .04 + .12 * clamp((h - 100) / 40, 0, 1) : 0 };
 };
 
 // 尸堆这儿往哪边斜，斜多少
@@ -74,7 +79,7 @@ export class Sim {
     this.slots = SLOTS.map((q, i) => ({ y: 0, ...q, i, x: ROWX[q.row], z0: q.z, g: null, G: null, type: null, am: 0, kills: 0, r: null, lds: [null, null], ldr: null, K: null, hot: 0 })); for (const s of this.slots) this.idle(s);
     this.fslots = FSLOTS.map((s, i) => ({ ...s, i, type: null, lv: 0, cd: 0, armed: 1, on: 0 }));
     this.over = 0; this.pile = 0; this.pileMax = 0; this.surge = 0; this.surgeT = 3; this.sunX = 9999; this.losses = 0; this.alive = 0; this.inc = 0; this.incR = 0;
-    this.bellInit(); this.setNight(); this.stockInit(); this.initDefense(); this.initOutposts(); this.shopInit(); this.labInit(); this.siteInit(); this.scoutInit(); this.mkInit(); this.wallH = wallHOf(0); this.plan = nightPlan(1); this.vol = this.rain = this.trT = 0; this.autoSh = 1; this.myAuto = 1; this.foe = {}; this.foeNew = 0; this.autoSk = 1; this.autoP = 1; this.wxInit(); this.ratStart(); this.tune(); this.dayLen = this.dayOf(); this.overMax = 3;
+    this.bellInit(); this.setNight(); this.stockInit(); this.initDefense(); this.initOutposts(); this.shopInit(); this.labInit(); this.siteInit(); this.scoutInit(); this.mkInit(); this.railInit(); this.pourInit(); this.tideInit(); this.damInit(); this.wallH = wallHOf(0); this.plan = nightPlan(1); this.vol = this.rain = this.trT = 0; this.autoSh = 1; this.myAuto = 1; this.foe = {}; this.foeNew = 0; this.autoSk = 1; this.autoP = 1; this.wxInit(); this.ratStart(); this.tune(); this.dayLen = this.dayOf(); this.overMax = 3;
     for (const k in this) if (Object.hasOwn(this, k) && typeof Sim.prototype[k] === 'function') throw new Error('数据盖住了同名的函数：' + k);
   }
   emit(t, o) { if (this.ev.length < 900) this.ev.push(Object.assign({ t }, o)); }
@@ -115,9 +120,9 @@ export class Sim {
   }
   // ---------- 一步 ----------
   step(last) {
-    if (this.pend) this.reap(); const dt = DT; this.t += dt; this.wxStep(dt); this.wallH += (wallHOf(this.wall) - this.wallH) * .06;
+    if (this.pend) this.reap(); if (POUR) this.slagFloor(); const dt = DT; this.t += dt; this.wxStep(dt); this.wallH += (wallHOf(this.wall) - this.wallH) * .06;
     if (this.phase === 'night') safe('守墙经历', () => this.watchWall());
-    this.phaseStep(dt); this.spawnStep(dt); this.lightStep(dt); this.eliteStep(dt); this.bossStep(dt); this.weaponStep(dt); this.myStep(dt); this.supStep(dt); this.actStep(dt); this.foeStep(dt); this.birdStep(dt); this.truckStep(dt);
+    this.phaseStep(dt); this.spawnStep(dt); this.lightStep(dt); this.eliteStep(dt); this.bossStep(dt); this.weaponStep(dt); this.myStep(dt); this.supStep(dt); this.actStep(dt); this.foeStep(dt); this.birdStep(dt); this.truckStep(dt); if (POUR) this.pourStep(dt); if (TON) this.tideStep(dt); if (DON) this.damStep(dt);
     // 施工和拆车都按模拟帧推进。离线由 ecoStep 一次补齐，在线不能重复结算。
     if (this.ups.length) this.upStep(dt * this.workK);
     if (this.tick % 30 === 0) { this.ecoStep(dt * 30, false); if (this.phase === 'day') this.enTo(0, Math.min(1, this.pt / this.dayLen)); else if (this.phase === 'night') this.enTo(1, Math.min(1, this.pt / this.plan.T)); } this.fieldStep(dt); if (this.gasQ.length) for (const q of this.gasQ.splice(0, 6)) this.bang(...q, .03, 0, 'gas'); this.physics(dt, last);
@@ -134,7 +139,7 @@ export class Sim {
       if (!this.bell && this.pt > P.tH - 6) { this.bell = true; this.emit('bell', {}); }
       if (!this.horde && this.pt >= P.tH) { this.horde = true; this.ratHorde(); this.queue.push({ n: P.H, rate: P.H / P.dur }); this.emit('horde', {}); }
       // 尸潮清完就天亮（12-26 她说 50 夜往后每晚都清不完，“改成打完丧尸才天亮”）。清得慢的接着打，过了 P.T 再给 P.late 秒，还剩的才归太阳；到点以后只剩零星几只、半天没动静的也不等了
-      if (this.horde && !this.queue.length && !P.el.length && !P.birds.length && this.alive < 6 && !this.boss?.hp && !this.mobs.some(b => b.tr === 1)) { if ((this.clr += dt) > (this.alive ? 12 : 1.6)) this.pt = P.T + P.late; } else this.clr = 0;
+      if (this.horde && !this.queue.length && !this.deep.length && !this.deepQ && !P.el.length && !P.birds.length && this.alive < 6 && !this.boss?.hp && !this.mobs.some(b => b.tr === 1)) { if ((this.clr += dt) > (this.alive ? 12 : 1.6)) this.pt = P.T + P.late; } else this.clr = 0;
       if (this.pt >= P.T + P.late) {
         // 提前清场会跳过倒计时，用实际战斗时间记下最近几次守住时的超时量。
         if (this.nightAt != null && !this.intro) {
@@ -148,7 +153,7 @@ export class Sim {
   }
   // 后勤：半秒算一次。画面外的、离线的也走这儿，dt 可以很大
   // 在线拆车跟随每帧行走。离线和快进直接按传入的整段时间结算。
-  ecoStep(dt, advanceTimed = true) { this.playT += dt; const wk = dt * this.workK; this.add1('wood', this.woodSpd * wk); this.postOut(dt); this.labStep(wk); this.shopStep(wk); if (advanceTimed) this.upStep(wk); this.comeStep(dt); this.folkStep(dt); this.farmStep(dt); this.ratXP(dt / 3600); if (advanceTimed) this.truckStep(dt); if ((this.ecoT = (this.ecoT || 0) - dt) <= 0) { this.ecoT = 4; this.shopAuto(); this.goalStep(); if (this.auto.act2 && this.phase === 'day') this.autoPlay?.(); } }
+  ecoStep(dt, advanceTimed = true) { this.playT += dt; const wk = dt * this.workK; this.add1('wood', this.woodSpd * wk); this.postOut(dt); this.labStep(wk); this.shopStep(wk); if (POUR) this.slagDig(dt); else if (TON) this.wreckStep(dt); else if (DON) this.gateStep(dt); if (advanceTimed) this.upStep(wk); this.comeStep(dt); this.folkStep(dt); this.farmStep(dt); this.ratXP(dt / 3600); if (advanceTimed) this.truckStep(dt); if ((this.ecoT = (this.ecoT || 0) - dt) <= 0) { this.ecoT = 4; this.shopAuto(); this.goalStep(); if (this.auto.act2 && this.phase === 'day') this.autoPlay?.(); } }
   // 今晚还剩多少只：场上的加上还没来的
   get foesLeft() { let n = this.alive; for (const q of this.queue) n += Math.max(0, q.n); return this.phase === 'night' && !this.horde ? n + this.plan.H : n; }
   setCap(k = this.capK) { this.capK = k; this.cap = this.capFix || Math.min(this.capM, capOf(this.night, k)); }
@@ -209,8 +214,8 @@ export class Sim {
       const Q = this.queue[q]; Q.a = (Q.a || 0) + Q.rate * dt * (Q.small ? 1 : (.6 + .8 * Math.min(1, (Q.age = (Q.age || 0) + dt) / 4)));
       while (Q.a >= 1 && Q.n > 0) {
         if (this.n > this.cap - 60) { Q.a = 0; break; } Q.a--; Q.n--; const u = rand(); let ty = 0;
-        let kd = 0; if (u < P.brute && !Q.small) { ty = 2; if (rand() < P.fireman * 8) kd = 3; else if (rand() < P.split * 14) kd = 4; } else if (u < P.brute + P.gas) ty = 3; else if (u < P.brute + P.gas + P.run) { ty = 1; if (rand() < P.dog) kd = 2; } else if (rand() < P.helm) kd = 1;
-        const i = this.add(ty, this.spawnX + rr(0, 90), (rand() * LANES) | 0); if (i >= 0 && kd) this.kdSet(i, kd); if (i >= 0) this.sp[i] *= Q.small ? 1 + TU.sm[1] * rr(.6, 1.4) * young(this.lv) : Math.min(3, TU.run + TU.rung * Math.max(0, this.lv - 5));
+        let kd = 0; if (DON && rand() < P.ice) kd = 20; else if (P.wet && rand() < P.wet) kd = 17; else if (P.slag && rand() < P.slag) kd = 14; else if (u < P.brute && !Q.small) { ty = 2; if (rand() < P.fireman * 8) kd = 3; else if (rand() < P.split * 14) kd = 4; } else if (u < P.brute + P.gas) ty = 3; else if (u < P.brute + P.gas + P.run) { ty = 1; if (rand() < P.dog) kd = 2; } else if (rand() < P.helm) kd = 1;
+        const ln = TON ? this.tideLane(ty, kd, Q) : (rand() * LANES) | 0; if (ln < 0) continue; const i = this.add(ty, this.spawnX + rr(0, 90), ln); if (i >= 0 && kd) this.kdSet(i, kd); if (i >= 0) this.sp[i] *= Q.small ? 1 + TU.sm[1] * rr(.6, 1.4) * young(this.lv) : Math.min(3, TU.run + TU.rung * Math.max(0, this.lv - 5));
       }
       if (Q.n <= 0) this.queue.splice(q, 1);
     }
@@ -381,8 +386,18 @@ export class Sim {
     for (let l = 0; l < LANES; l++) { let h = 0; for (let c = 39; c < 43; c++) h = Math.max(h, top[l * NCOL + c]); hs.push(h); } hs.sort((a, b) => b - a); this.pile += ((hs[0] * .6 + hs[1] * .4) / wallH - this.pile) * .1; this.pileMax = Math.max(this.pileMax, this.pile);
   }
 }
-for (const M of [Fire, Support, Deeds, Rats, Stock, Shop, Lab, Site, Meals, Scout, Patrol, Trade, Acts, Goal, Bell, Save, Elite, Boss,
-  BossAct, Mobs, Hold, Foot, MyGun, Foes, Weather, Intro])
+import { millFire, millGun } from './foe3.js';
+import { portFire, portTide, portGun, portCycle } from './foe4.js';
+import { damFire, damPower } from './foe5.js';
+// 只在装配规则时选一次据点。首领降级后仍使用同一组招式。
+const localFire = MAPID === 'mill' ? millFire(Fire) : DON ? damFire(Fire) : TON ? portFire(Fire) : Fire;
+if (TON) Sim.prototype.cycEnd = portCycle(Sim.prototype.cycEnd);
+if (localFire !== Fire) {
+  for (const key of ['Init', 'Tick', 'Attack', 'Damage', 'Big'])
+    localFire['map' + key] = localFire[DON && key === 'Init' ? 'damInitBoss' : MAPID + key];
+}
+for (const M of [localFire, Support, Deeds, Rats, Stock, Shop, Lab, Site, Meals, Scout, Patrol, Trade, Rail, Pour, TON ? portTide(Tide) : Tide, DON ? damPower(Dam) : Dam, Acts, Goal, Bell, Save, Elite, Boss,
+  BossAct, Mobs, Hold, Foot, MAPID === 'mill' ? millGun(MyGun) : TON ? portGun(MyGun) : MyGun, Foes, Weather, Intro])
   for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(M))) {
     if (k in Sim.prototype) throw Error('重名：' + k);
     Object.defineProperty(Sim.prototype, k, d);

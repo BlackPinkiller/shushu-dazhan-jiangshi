@@ -1,6 +1,6 @@
 // 拎着鼠鼠换岗位：真的提在鼠标上，放到哪个工位、哪座房子就去哪儿。从鼠鼠页拎起来的，原来的筛选、横向位置和战场镜头都保留
 import { $, $$, G, K, SZ, S, R, VW, VH, st, pt, scr, el, hintOff, can1, jobGroup, postJob, refresh, cur } from './uikit.js'; import { snd } from './audio.js';
-import { SEAT, ORD } from './rats.js';
+import { SEAT, ORD, LOAD_ORDER } from './rats.js';
 import { sgnH } from './uihud.js';
 import { wheelDelta } from './road.js';
 import { Lift } from './lift.js';
@@ -13,14 +13,14 @@ const halfW = b => SZ[BLD[b].im[Math.max(0, S.bLv(b) - 1)]][0] * ZK(b) * .47 / P
 
 const HOUSE = { 工坊: 'shop', 研究所: 'lab', 林地: 'saw', 训练场: 'board', 医务室: 'med', 探索队: 'radio', 休息: 'fire' };
 const RING = [...Array(8)].map((_, i) => [Math.cos(i * Math.PI / 4), Math.sin(i * Math.PI / 4)]);
-const LOAD = [8, 17, 23, 4, 18, 22, 12, 16, 24, 1, 19, 21, 15, 20, 14];
+const LOAD = LOAD_ORDER;
 
 // 墙上每个工位：站在哪儿，现在是谁
 function seats(me) {
   const out = [], put = (key, s, dx, r) => out.push({ key, i: s.i, x: s.x + dx + s.z * SHX, y: S.wallH + s.y + s.z * SHY, r: r && !r.mil && r !== me ? r : null });
-  for (const key of ['前排', '机枪位', '防空位', '后排']) for (const i of ORD[key].slice(0, S.seatCap(key))) { const s = S.slots[i]; if (!s.r || s.r === me || s.r.at === key) put(key, s, 0, s.r); }
+  for (const key of ['前排', '机枪位', '防空位', '后排', ...(ORD.炮塔位 ? ['炮塔位'] : [])]) for (const i of ORD[key].slice(0, S.seatCap(key))) { const s = S.slots[i]; if (!s.r || s.r === me || s.r.at === key) put(key, s, 0, s.r); }
   const hands = LOAD.map(i => S.slots[i]).filter(s => s.r && s.r !== me && (s.main?.G || s.G)?.ld && !s.du).slice(0, S.seatCap('装填手'));
-  for (const s of hands) { const [x, z] = G.hands[s.i * 2].post(s), h = s.lds[0]; out.push({ key: '装填手', i: s.i, x: x + z * SHX, y: S.wallH + s.y + z * SHY, r: h && h !== me ? h : null }); }        // 装填手站哪儿照画面上那只的站法算
+  for (const s of hands) for (let j=0;j<(s.row==='tank'&&s.G?.ld===2?2:1);j++) { const [x, z] = G.hands[s.i * 2+j].post(s), h = s.lds[j]; out.push({ key: '装填手', i: s.i, j, x: x + z * SHX, y: S.wallH + s.y + z * SHY, r: h && h !== me ? h : null }); }        // 装填手站哪儿照画面上那只的站法算
   return out;
 }
 // 营地每个岗位：在哪座房子，牌子挂在哪儿
@@ -77,26 +77,26 @@ export function dragRat(i, start, done, { px = 0, from = null } = {}) {
   const pick = (x, y, hit) => {
     const b = hit?.closest('.jc'), key = b?.dataset.k;
     if (b) {
-      if (b.classList.contains('cur')) { const q = L.find(q => q.key === key && (camp() || mine(q))); return { b, key, home: 1, si: q?.i, x: q?.x, y: q?.y }; }
+      if (b.classList.contains('cur')) { const q = L.find(q => q.key === key && (camp() || mine(q))); return { b, key, home: 1, si: q?.i, j:q?.j, x: q?.x, y: q?.y }; }
       if (b.disabled || hit.closest('[data-away]')) return null;
       const o = hit.closest('[data-relieve]')?.dataset.relieve, s = L.find(q => q.key === key && (o ? q.r?.id === +o : !q.r));
-      return { b, key, o, si: o ? null : s?.i, x: s?.x, y: s?.y };
+      return { b, key, o, si: o ? null : s?.i, j:s?.j, x: s?.x, y: s?.y };
     }
     const best = camp() ? onHouse() : onSeat(), c = best && card(best.key);
     // 原来站的地方：墙上跟工位比谁更近，免得把旁边的射手换下来
     if (stood()) { const [a, c] = lift.feet(), [x, y] = G.toScreen(...from), e = Math.hypot(a - x, (c - y) * 1.6) / (46 * K); if (e < 1 && (!best || camp() || e < best.far + .12 && !mine(best))) return { home: 1, key: '', x: from[0], y: from[1] }; }
     if (!c) return null;
     const own = c.classList.contains('cur');
-    if (own && (camp() || mine(best))) return { b: c, key: best.key, home: 1, si: best.i, hb: best.b, x: best.x, y: best.y };
+    if (own && (camp() || mine(best))) return { b: c, key: best.key, home: 1, si: best.i, j:best.j, hb: best.b, x: best.x, y: best.y };
     if (own && !S.canReseat(r, best.i)) return null;
     if (!own && c.disabled || best.r && (!can1(best.r) || S.busyAt(best.r))) return { no: '忙碌中' };
-    return { b: c, key: best.key, own, o: best.r ? '' + best.r.id : undefined, si: camp() ? null : best.i, hb: best.b, x: best.x, y: best.y };
+    return { b: c, key: best.key, own, o: best.r ? '' + best.r.id : undefined, si: camp() ? null : best.i, j:best.j, hb: best.b, x: best.x, y: best.y };
   };
   // 脚底下是地还是天：天上不画影子
   const ground = () => { const [x, y] = G.toWorld(lift.x, lift.y + lift.len); if (camp()) return y < toW(0, 70)[1]; const z = (y - S.wallH) / SHY, u = x - z * SHX; return Math.abs(z) < 1.4 && u > -310 && u < 12 || x > y / SHY * SHX && y < 175; };
   // 从场景里拎的，镜头还在那一边：原来站的地方看得见
   const stood = () => from && camp() === (home === 'camp');
-  const was = q => aim && aim.key === q.key && (camp() ? !aim.hb || aim.hb === q.b : aim.si === q.i), mine = q => q.key === r.at && q.i === seatOf(r), seatOf = r => S.slots.find(s => s.r === r || s.lds.includes(r))?.i;
+  const was = q => aim && aim.key === q.key && (camp() ? !aim.hb || aim.hb === q.b : aim.si === q.i && aim.j === q.j), mine = q => q.key === r.at && q.i === seatOf(r) && (q.j==null || S.slots[q.i].lds[q.j]===r), seatOf = r => S.slots.find(s => s.r === r || s.lds.includes(r))?.i;
   // 圈和圈隔多远，就按多远来判：g 是前排相邻两个的间距
   const onSeat = () => {
     const [fx, fy] = lift.feet().map(v => v / K), g = Math.abs(S.slots[0].z0 - S.slots[1].z0) * SHY / (G.cam.u * K); let best = null, d = 1;
@@ -147,7 +147,7 @@ export function dragRat(i, start, done, { px = 0, from = null } = {}) {
     // 脚底下的影子：松手会落在哪儿
     if (!aim && ground()) { const [x, y] = G.toWorld(lift.x, lift.y + lift.len + 10 * K); Marks.put('sh', 'sh', x, y, 21 * K * G.cam.u); }
     for (const q of L) {
-      const on = aim && aim.key === q.key && (camp() ? !aim.hb || aim.hb === q.b : aim.o ? q.r?.id === +aim.o : q.i === aim.si), own = camp() ? card(q.key)?.classList.contains('cur') : mine(q);
+      const on = aim && aim.key === q.key && (camp() ? !aim.hb || aim.hb === q.b : aim.o ? q.r?.id === +aim.o : q.i === aim.si && aim.j === q.j), own = camp() ? card(q.key)?.classList.contains('cur') : mine(q);
       if (camp() ? !on && (!own || stood()) : q.r && !on) continue;
       if (camp()) Marks.put('c' + q.key + (q.b || ''), own ? 'houseBack' : 'houseAim', q.x, q.y, q.w || 66); else Marks.put('w' + q.key + q.i, own ? on ? 'back' : 'home' : on ? aim.o ? 'swap' : 'aim' : 'free', q.x, q.y, spread(q));
     }
@@ -185,10 +185,10 @@ export function dragRat(i, start, done, { px = 0, from = null } = {}) {
     clearTimeout(delay);
     if (!aim || aim.home || !can1(r)) return goBack();
     landing = true; tape.hidden = true;
-    const on = () => { const s = S.slots[to.si]; return r.at === '装填手' ? s?.lds[0] : s?.r; }, to = aim, sat = to.si != null ? on() : null, still = () => can1(r) && r.at === post0 && seatOf(r) === seat0 && (!to.own || on() === sat), [x, y] = to.x != null ? G.toScreen(to.x, to.y) : [lift.x, lift.y + lift.len + 30];
+    const on = () => { const s = S.slots[to.si]; return r.at === '装填手' ? s?.lds[to.j || 0] : s?.r; }, to = aim, sat = to.si != null ? on() : null, still = () => can1(r) && r.at === post0 && seatOf(r) === seat0 && (!to.own || on() === sat), [x, y] = to.x != null ? G.toScreen(to.x, to.y) : [lift.x, lift.y + lift.len + 30];
     try {
       const fall = lift.drop(x, y); await new Promise(q => setTimeout(q, lift.fall * 1000)); if (!active()) return; snd.drop(); if (!still()) return;
-      const ok = to.own ? S.reseat(r, to.si, () => G.yard.landed = { id: r.id, at: G.toWorld(x, y), t: S.t }) && (G.save?.(), refresh(), true) : await postJob(i, to.b, null, active, null, { o: to.o ?? to.b.dataset.o, si: to.si, hb: to.hb, at: G.toWorld(x, y) });
+      const ok = to.own ? S.reseat(r, to.si, () => G.yard.landed = { id: r.id, at: G.toWorld(x, y), t: S.t }, to.j) && (G.save?.(), refresh(), true) : await postJob(i, to.b, null, active, null, { o: to.o ?? to.b.dataset.o, si: to.si, j:to.j, hb: to.hb, at: G.toWorld(x, y) });
       // 人已经放到位了，不用再等他从梯子跑上来那三秒
       const s = ok && S.slots.find(s => s.r === r); if (s && s.arr > .8) s.arr = .8;
       if (ok) { await fall; if (!from) await new Promise(q => setTimeout(q, 420)); }

@@ -9,6 +9,7 @@ const RED = [1, .60, .34], GRN = [.66, 1, .46], YEL = [1, .84, .5], EAST = new S
 // 每种枪：弹道多粗、多长，枪口火多大、照多亮，弹道什么颜色，抛不抛壳
 const STY = {}; export const style = id => STY[id] || (STY[id] = (() => { const G = GUN[id], k = G.k || 1, fast = G.rpm > 1100 ? .6 : 1, c = EAST.has(id) ? GRN : WEST.has(id) ? RED : YEL; if (G.line === 'aamg') return [2.2 + .9 * k, 160, .4 + .16 * k, (.42 + .12 * k) * fast, c, .5];
   switch (G.kind) { case 'rifle': return G.line === 'smg' ? G.ammo[0].shot ? [2.2, 70, .5, .7, YEL, 1] : [1.8, 90, .3, .4 * fast, c, .6] : G.rpm < 100 ? [2.6, 170, .42, .7, YEL, 1] : [2.1, 120, .36, .45, c, .6]; case 'lmg': return [2.2, 130, .4 * (fast < 1 ? 1.1 : 1), .45 * fast, c, .5]; case 'snipe': return [3 + k, 440, .55 + .25 * k, 1.1, c, 1];
+    case 'tank': return [5.6,230,1.5,1.3,YEL,0];
     case 'hmg': return G.line === 'gren' ? [3.4, 30, .5, .5, YEL, .3] : [2.2 + .9 * k, 160, .4 + .14 * k, (.42 + .12 * k) * fast, c, .5]; case 'lob': return [1.6, 60, .5, .7, YEL, 0]; default: return [2.6 + 1.2 * k, 140, .5 + .26 * k, .72 * fast, c, .25]; } })());
 export function makeShots({ part, flash, decal, cam, sim, snd, chutes }) {
   const smoke = (x, y, n, s, o = {}) => { for (let i = 0; i < n; i++) part({ k: 'sm', x: x + rr(-s, s) * .4, y: y + rr(-s, s) * .3, vx: rr(-20, 20), vy: rr(10, 46), life: rr(.6, 1.2), s: rr(.6, 1.1) * s, gr: s * 1.2, a: .3, f: i & 3, ...o }); };
@@ -42,7 +43,7 @@ export function makeShots({ part, flash, decal, cam, sim, snd, chutes }) {
   const late = [];        // 子弹飞到了才炸开，跟弹道对得上
   function shot(e, tip) {
     dep.z = null;
-    const s = sim.slots[e.i] || sim.my, G = GUN[e.g], a = Math.atan2(e.y1 - e.y0, e.x1 - e.x0), [w, len, mz, li, c, cs] = style(e.g), big = G.L.id === 'aa', miss = e.fly == null && trajectory(G,G.ammo[0],Math.hypot(e.x1-e.x0,e.y1-e.y0)),
+    const s = sim.slots[e.i] || sim.my, G = GUN[e.g], a = Math.atan2(e.y1 - e.y0, e.x1 - e.x0), [w, len, mz, li, c, cs] = style(e.g), big = G.L.id === 'aa' || G.cl === 'tank', miss = e.fly == null && trajectory(G,G.ammo[0],Math.hypot(e.x1-e.x0,e.y1-e.y0)),
       fly = Math.max(.001,e.fly ?? miss.time), arc = e.arc ?? (miss.drop / 4);
     if (miss && e.h < 0) e.y1 -= miss.drop;
     if (e.sh) for (let i = 0, m = e.q ? 22 : 9; i < m; i++) { const b = a + rr(-.09, .09) * (e.q ? 1.5 : 1), d = Math.hypot(e.x1 - e.x0, e.y1 - e.y0) * rr(.85, 1.15); part({ k: 'tr', tip, x: e.x0, y: e.y0, x1: e.x0 + Math.cos(b) * d, y1: e.y0 + Math.sin(b) * d, a: b, life: fly, arc, trace:e.trace, w: w * rr(.8, 1.3), len: len * rr(.7, 1.3), c, b: rr(.6, 1) }); }
@@ -57,7 +58,7 @@ export function makeShots({ part, flash, decal, cam, sim, snd, chutes }) {
       (tip.casings??=[]).push({p:casing,x:casing.x,y:casing.y}); casing.z=s.z; part(casing);
     } else if (!tip) part(casing); }
     if (big) shake(.35 + .3 * (G.k || 1)); if (G.kind === 'snipe') { smoke(e.x0, e.y0, 1, 9, { vx: 40 * Math.cos(a), vy: 40 * Math.sin(a) }); shake(.6 + .4 * (G.k || 1)); } else if (G.k >= 1.5 && Math.random() < .3) smoke(e.x0, e.y0, 1, 7, { vx: 34 * Math.cos(a), a: .2 });
-    if (e.h >= 0) late.push([fly * .7, e, a]); snd.gun(G, e.x0); if (e.h >= 0 && e.h < 4 && Math.random() < .45) snd.hit(Math.min(e.h, 2), e.hx, fly);
+    if (e.h >= 0) late.push([fly * .7, e, a]); if (G.cl==='tank') snd.cannon(G.k,e.x0); else snd.gun(G, e.x0); if (e.h >= 0 && e.h < 4 && Math.random() < .45) snd.hit(Math.min(e.h, 2), e.hx, fly);
   }
   // 扔出去、打出去：手榴弹没有火，榴弹噗一声，火箭筒往后喷一大口
   function toss(e, tip) {
@@ -71,7 +72,7 @@ export function makeShots({ part, flash, decal, cam, sim, snd, chutes }) {
   function launch(e,tip) { const [x, y] = sxy(e.x, e.y, e.z), k = GUN[e.g].k || 1; part({ k: 'mz', tip:tip?.flash, x, y, a: 1.05, life: .07, f: 1, s: .75 * k }); muz(e.g, x, y, 1.57, 10, 3.2, .12,tip?.flash,tip?.z??e.z); for (let i = 0; i < 5; i++) puff({ k: 'sm', x: x + rr(-3, 3), y: y + rr(0, 7), vx: rr(4, 26), vy: rr(16, 52), life: rr(.7, 1.3), s: rr(8, 14) * k, gr: 18, a: .32, f: i & 3 },tip,x,y,1.57); snd.launch(k, x); shake(1.1 + .5 * k); }
   // 爆炸看装药：机关炮的只冒一小团，榴弹有土有火，大炮翻起一柱土、烟半天不散
   function boom(e) {
-    const [x, y] = sxy(e.x, e.y, e.z), W = e.W || 0, R = e.R, low = sim.topAt(clamp((e.z * LANES) | 0, 0, LANES - 1), e.x) < 40;
+    const [x, y] = sxy(e.x, e.y, e.z), W = e.W || 0, R = e.big>=7?e.R*2.25:e.R, low = sim.topAt(clamp((e.z * LANES) | 0, 0, LANES - 1), e.x) < 40;
     if (e.c === 'gas') { shake(1); snd.gas(x); const s = Math.max(R, 40); for (const [q, d] of [[1.7, 0], [1.1, .3]]) part({ k: 'bf', n: 'smoke' + (Math.random() * 2 | 0), x: x + rr(-d, d) * s, y: y + s * (.3 + d), vx: rr(-6, 8), vy: rr(4, 16), life: rr(.8, 1.2), s: s * q * rr(.9, 1.1), a: .8, c: BILE, r: rr(-.5, .5), fl: Math.random() < .5 }); flash(x, y + 24, 150, [.62, .72, .34], .4, .16); for (let i = 0; i < 4; i++) part({ k: 'sm', x: x + rr(-20, 20), y: y + rr(0, 24), vx: rr(-34, 34), vy: rr(22, 80), life: rr(.9, 2), s: rr(24, 44), gr: 30, a: .28, f: i & 3, gas: 1 }); return; }
     if (W < .02) { const s = Math.max(R, 13); ball(x, y + s * .3, s * rr(2.6, 3.4), rr(.4, .6), 1.1, .7); if (Math.random() < .4) flash(x, y + 6, s * 5, [1, .68, .32], .7, .1); if (Math.random() < .6) part({ k: 'cl', x, y: y + 4, vx: rr(-120, 120), vy: rr(90, 260), g: 900, life: .5, s: rr(1.4, 3), r: 0, vr: rr(-12, 12), fy: y - 8 }); snd.pop(x); shake(.35); return; }
     const k = R / 62, big = Math.max(e.big || 0, W < .15 ? 0 : Math.min(1.7, Math.cbrt(W))), S = W < .15 ? .55 : 1, sk = Math.sqrt(Math.min(k, 2.4)), hot = e.N === 0 && W >= 1; if (low && W > .04) decal(e.x, e.z, R * (big > 1.5 ? 2.6 : 2.1), big > 1 ? 160 : 60);
@@ -79,7 +80,7 @@ export function makeShots({ part, flash, decal, cam, sim, snd, chutes }) {
     flash(x, y + 24, R * 7 + 60, [1, .72, .42], S * 2.3 + big * .5, .13 + .08 * k); if (W > .03) part({ k: 'wv', x, y: y + R * .2, r: R * 2.5, life: .17 + R / 520, w: Math.min(13, 5 * Math.cbrt(W)) });
     if (e.c==='barrage' && big>=3.5) {
       // 重弹炸起的两翼土浪沿地表推开，中心留给主爆心。
-      const rail=W>=700, span=Math.min(R,210);
+      const rail=W>=700||big>=7, span=Math.min(R,210);
       if(rail){snd.thud(800);part({k:'wv',x,y:y+7,r:span*4,life:1.16,w:9})}
       for(const side of [-1,1])for(let j=0;j<(rail?3:1);j++){
         const d=side*(.36+.34*j);
@@ -105,11 +106,86 @@ export function makeShots({ part, flash, decal, cam, sim, snd, chutes }) {
   const flares = e => { snd.toss(1); for (let i = 0; i < e.n; i++) chutes.push({ x: e.x + (i - (e.n - 1) / 2) * 330 + rr(-30, 30), z: .5, y0: 470 + rr(-30, 40), t: -.25 * i, T: e.T, p: rr(0, 6) }); };
   // 每一帧：火箭拖的烟
   const trail = (dt,rigs) => { bud = 0; for (let i = late.length - 1; i >= 0; i--) { const L = late[i]; if ((L[0] -= dt) > 0) continue; late[i] = late[late.length - 1]; late.pop(); const [, e, a] = L; impact(e.hx, e.hy, a, e.h, e.p, e.g, e.th & 1, e.hz, e.i < 0); if (e.h > 0 && Math.abs(e.x1 - e.hx) > 14) impact(e.x1, e.y1, a, 1, e.p * .7, e.g, e.th & 2, e.hz); } for (const s of sim.shells) { if (s.t < 0 || !s.rocket && !(s.big > 2)) continue; const u = s.t / s.T, [x, y] = sxy(lerp(s.x0, s.x1, u), sim.shellY(s, u), lerp(s.z0, s.z1, u)); if (Math.random() < dt * (s.rocket === 2 ? 46 : 60)) {const p={ k: 'sm', x: x + rr(-3, 3), y: y + rr(-3, 3), vx: rr(-8, 8), vy: rr(-4, 14), life: rr(.6, 1.3), s: s.rocket === 2 ? 10 : 6, gr: 18, a: .32, f: (Math.random() * 4) | 0 };rigs?.trail(s,p,x,y);part(p);} } };
-  return { shot, burst, impact, toss, launch, boom, pool, flares, trail };
+  let lit=false,depthT=-1;
+  function weaponEvent(e){
+    if(e.t==='broadside'){
+      const x=cam.left+cam.vw*.72;
+      for(let j=-1;j<=1;j++){
+        const u=x+96*j+rr(-22,22),q=rr(.75,1.25);
+        flash(u,318,325*q,[1,.37,.075],1.9,.3+.12*q,25,null,0,0,1);
+        part({k:'salvo',x:u,y:322+rr(-3,4),z:1,life:.26+.16*q,w:q});
+      }
+      snd.gunfar(SUP.iowa);return;
+    }
+    const [x,y]=sxy(e.x,e.y||0,e.z);
+    if(e.t==='missile'){snd.rocket(x);flash(x,y,144,[1,.61,.24],1.8,.14);return;}
+    if(e.t==='depth'){
+      // 连片落水只响一次，各自保留向上冲起的水花。
+      if(sim.t>=depthT||sim.t<depthT-1){snd.depth?.(x);depthT=sim.t+.14;}
+      const k=e.g==='rbu'?1.3:.88;
+      for(let i=0;i<20;i++){
+        const v=rr(210,520)*k;
+        part({k:'wd',x:x+rr(-8,8),y:y+2,vx:rr(-64,64),vy:v,g:760,life:v/385,s:rr(2,6)*k});
+      }
+      // 水柱：底下粗、越高越细，冲到顶就散成水雾落回来。每一发高矮、歪向哪边都不一样
+      const h=k*rr(.75,1.3),lean=rr(-26,26);
+      for(let i=0;i<8;i++){const u=i/7;part({k:'sm',wet:1,x:x+rr(-6,6)*(1-u),y:y+3+u*16*h,vx:lean*u+rr(-7,7),vy:(60+390*u)*h*rr(.88,1.08),dg:3.1,life:rr(.5,.72)+.22*u,s:(17-9*u)*k*rr(.85,1.2),sq:rr(1.5,2.3),gr:10+20*u,a:.52-.2*u,f:i&3});}
+      for(let i=0;i<7;i++){const a=(i+rr(-.4,.4))/7*TAU;part({k:'sm',wet:1,x:x+Math.cos(a)*9*k,y:y+2+Math.sin(a)*5*k,vx:Math.cos(a)*rr(50,85)*k,vy:Math.sin(a)*rr(18,34)*k,dg:3.6,life:rr(.5,.85),s:rr(9,15)*k,sq:.42,gr:24,a:.4,f:i&3});}
+      return;
+    }
+    if(e.t==='lase'){
+      smoke(x,y,1,e.hot?8:4,{a:e.hot?.34:.19,vy:25});
+      if(e.hot&&!e.air&&e.y<60&&Math.random()<.24)decal(e.x,e.z,23,23);
+      if(e.hot)for(let i=0;i<3;i++)part({k:'em',x,y,vx:rr(-75,75),vy:rr(25,116),g:480,life:rr(.12,.36),s:rr(1,2.2)});
+      return;
+    }
+    if(e.t==='ion'){
+      const [u,v]=sxy(e.tx,e.ty,e.tz),[a,b]=sxy(e.end,e.ey,e.tz);
+      part({k:'ion',x,y,u,v,x1:a,y1:b,life:.24});
+      flash(x,y,158,[.76,.89,1],2.1,.13,24,null,0,0,e.z);
+      for(let i=0;i<15;i++){
+        const f=i/21;
+        part({k:'sm',x:lerp(x,u,f),y:lerp(y,v,f)+rr(-3,3),z:lerp(e.z,e.tz,f),vx:rr(20,104),vy:rr(5,18),life:rr(.38,1.2),s:19-14*f,gr:19,a:.28,f:i&3});
+      }
+      for(const h of e.hits)impact(...sxy(...h),.06,1,4300,'rgun',1,h[2],true);
+      shake(2.1);snd.railgun?.(x);
+    }
+  }
+  function weaponLight(E,X,ps,nl,rigs){
+    const ice=[.79,.9,1],white=[1,.98,.92];
+    const segment=(x,y,u,v,w,k)=>E(X.trail,(x+u)/2,(y+v)/2,Math.hypot(u-x,v-y),w,Math.atan2(v-y,u-x),ice,k);
+    let on=false;
+    if(GUN.laws&&sim.phase==='night')for(const s of sim.slots){
+      if(!s.on||!s.r||s.G?.line!=='laser'||!s.ray)continue;
+      on=true;
+      const q=s.ray,p=q.p,tip=rigs.nozzle(s),x=tip?.x??p.x+p.z*SHX,y=tip?.y??p.y+p.z*SHY,u=q.x+q.z*SHX,v=q.y+q.z*SHY;
+      if(nl>.03)segment(x,y,u,v,1.18,.28*nl*q.k);
+      if(['rain','snow','storm','fog','bolt'].includes(sim.wxId)||sim.fogT>0){
+        for(const f of [.12,.45,.81])segment(lerp(x,u,f),lerp(y,v,f),lerp(x,u,f+.11),lerp(y,v,f+.11),1.4,.18*q.k);
+      }
+      E(X.soft,u,v,4.4,4.4,0,white,2.9*q.k);
+      E(X.glow,u,v,23,23,0,q.hot?[1,.61,.31]:ice,.86*q.k);
+    }
+    if(lit!==on){lit=on;snd.laser?.(on);}
+    for(const p of ps){
+      if(p.k==='ion'){
+        const t=1-p.t/p.life;
+        segment(p.x,p.y,p.u,p.v,2.5,.73*t);segment(p.u,p.v,p.x1,p.y1,2.1,.47*t);
+        E(X.soft,p.x,p.y,57,31,0,ice,2.8*t*t);
+        E(X.glow,p.x,p.y,142,108,0,ice,1.28*t*t);
+      }else if(p.k==='salvo'){
+        const t=1-p.t/p.life;
+        // 炮口在海平线后头，只看得见贴着水面横着闪的一片
+        E(X.glow,p.x,p.y,370*p.w,64*p.w,0,[1,.34,.06],1.2*t);
+        E(X.soft,p.x,p.y,104*p.w,11*p.w,0,[1,.72,.34],1.3*t*t);
+      }
+    }
+  }
+  return { shot, burst, impact, toss, launch, boom, pool, flares, trail, weaponEvent, weaponLight };
 }
 // 飞着的炮弹长什么样：[图, 长, 高]
 export const shellArt = (X, s) => {
-  if (s.lure) return [X.sup.lure, 24, 25]; if (s.sk === 'rs') return [X.rocket, 26, 6]; if (s.bomb) return [X.shell, 46, 15]; if (s.sk) { const K = SUP[s.sk]; return K.rocket ? [X.rocket, 30 + 10 * K.big, 6 + 2 * K.big] : K.drop ? [X.shell, 54, 22] : [X.round, 15 + 7 * s.big, 5.4 + 2.4 * s.big]; }
+  if (s.lure) return [X.sup.lure, 24, 25]; if (s.g==='rbu') return [X.rocket,24,6]; if (s.sk === 'rs') return [X.rocket, 26, 6]; if (s.bomb) return [X.shell, 46, 15]; if (s.sk) { const K = SUP[s.sk]; return K.rocket ? [X.rocket, 30 + 10 * K.big, 6 + 2 * K.big] : K.drop ? [X.shell, 54, 22] : [X.round, 15 + 7 * s.big, 5.4 + 2.4 * s.big]; }
   const G = GUN[s.g]; if (!G) return [X.shell, 17, 6.8]; if (G.kind === 'stick') return [X.stick, 13, 5]; if (G.kind === 'tube') return [X.rocket, 24, 5.6]; if (G.kind === 'gun') return [X.round, 13 + 4 * (G.k || 1), 4 + 1.6 * (G.k || 1)]; if (G.line === 'gren') return [X.gren, 8, 4.8]; const k = s.k || 1; return [X.shell, 14.5 * k, 5.2 * k]; };
 export const isStick = s => !s.sk && GUN[s.g]?.kind === 'stick';
 // 自动放技能：k 该不该放

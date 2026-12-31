@@ -2,7 +2,9 @@
 // W 装药折成 TNT 几公斤，N 有杀伤的破片几块，n 三档弹药各打几发，gap 两发隔几秒，wait 从叫到第一发落地（飞机是飞到头顶）几秒：小的来得快、大的让人等（12-26 她说都一样“反而没有那种感觉, 比如大招要更久一点, 小支援就来的快一点”），sx 横着散多开，big 炸起来多大（画面），cd 冷却（真的装填时间大约十分之一）
 // 加新型号：在那条线里插一行，图在 tools/paint/support.py 里画，重跑 tools/paint/icons.py。存档记的是 id
 import { GU, rand, rr, clamp, LANES, SHX, SHY } from './base.js';
-import { Outposts } from './outposts.js';
+import { MAPID, reach } from './realm.js';
+import { BRANCHES } from './industry.js';
+import { Outposts, LOADS, POSTS } from './outposts.js';
 import { Defense, DEVICES } from './defense.js';
 export const SK_MAX = 3;       // 技能一回带三个；支援装备不占位置，有一件能用的就能叫
 // 单个的技能：第几小段会、用一次花什么材料
@@ -41,6 +43,39 @@ const LINES5 = {
     S('karl', 7, 1941, '“卡尔”600 毫米自行臼炮', '卡尔臼炮<br>600 毫米', '600 毫米（弹重 约 2 吨）', '每 10 分钟 1 发', '全重 124 吨的自行臼炮', { W: 340, N: 24000, n: [1, 1, 2], gap: 4, wait: 12, sx: 30, big: 4.2, drop: 1, cd: 210, bp: 1 }),
     S('gustav', 8, 1941, '“古斯塔夫”800 毫米列车炮', '古斯塔夫<br>800 毫米', '800 毫米（弹重 4.8 吨）', '约 30 分钟 1 发', '史上口径最大的火炮，每夜只能发射一次', { W: 760, N: 40000, n: [1, 1, 1], gap: 4, wait: 15, sx: 0, big: 5, drop: 1, cd: 200, once: 1, bp: 1 })] },
 };
+if (reach('mill')) {
+  // 铁路沿用据点的装箱、整备和修复流程。列车共用一条侧线。
+  LINES5.rail = { name:'铁路', desc:'沿铁轨作战', up:['弹药','炮弹'], items:[
+    S('k5',8,1936,'K5(E)“利奥波德”283 毫米列车炮','K5(E)<br>列车炮','283 毫米（弹重约 250 公斤）','','全重 218 吨，炮管长约 21.5 米。每发装药约 30 公斤。选定落点，约 9 秒后首发命中。',{W:30,N:14400,n:[2,3,4],gap:3,wait:9,sx:61,big:4.2,cd:150}),
+    S('bp44',8,1944,'BP 44 装甲列车','BP 44<br>装甲列车','75 毫米、105 毫米、四联 20 毫米','','选定火力集中区。列车沿远轨出击，碾压沿线丧尸，停车射击后倒回。全程约 20 秒。',{n:[1,1,1],gap:0,wait:1.8,cd:160,train:1})
+  ]};
+  Object.assign(LOADS,{k5:[650,68,0,0,6],bp44:[760,54,8,340,6]});
+  Object.assign(BRANCHES,{k5:[],bp44:['k5']});
+  POSTS.rail={pl:'yard',name:'钢厂侧线',story:'编组场里停着一门列车炮。车轮下的枕木已经腐烂，得重铺这段侧线。',offset:[76,-48],id:'k5',title:'修复列车炮',lv:4,cost:{part:1600,build:65},work:5400};
+}
+if(reach('port')){
+  LINES5.sea={name:'舰队',desc:'海上炮击，需要海港',up:['火力','炮弹'],items:[
+    S('iowa',8,'','“衣阿华”号战列舰','衣阿华号<br>战列舰','406 毫米 Mk 7','三座三联装，九发齐射','HC Mark 13 高爆弹重 862 公斤，装药约 70 公斤。约 11 秒后分三批落弹。需要海港。',
+      {W:70,N:28500,n:[9,9,9],gap:.88,wait:11,cd:200,big:7.2,crater:30,home:'port',fixed:1})
+  ]};
+  LOADS.iowa=[1240,120,0,0,9];BRANCHES.iowa=[];
+  POSTS.sea={pl:'navy',name:'海军基地',story:'海军基地的电台还能收到舰队回音。',offset:[-80,-38],id:'iowa',title:'恢复舰队联络',lv:3,cost:{part:1800,build:68},work:6500};
+}
+if(reach('dam')){
+  LINES5.guided={name:'制导火箭',desc:'六枚火箭，选择战斗部',up:['火力','火箭弹'],items:[
+    S('himars',8,'','M142“海马斯”','M142<br>海马斯','GMLRS','一箱六枚','M31 单一战斗部重 90 公斤，分头攻击首领、精英和重甲。M30A1 以约十八万颗预制钨破片覆盖目标区。',
+      {W:18,N:8200,n:[6,6,6],gap:.16,wait:4,cd:120,big:2.5,rocket:1,fixed:1})
+  ]};
+  LOADS.himars=[1140,97,5,0,8];BRANCHES.himars=[];
+  POSTS.guided={pl:'silo',name:'导弹发射场',story:'坡上的发射车旁放着两种战斗部的弹箱。',offset:[-80,-45],id:'himars',title:'整备发射车',lv:4,cost:{part:2250,build:84},work:7400};
+}
+// 车身中心到炮耳的距离。左右两组火炮各有自己的射界、射击时钟和后坐。
+export const BP = { z:.93, half:390, cars:[['bpRear',-320],['bpWest',-166],['bpEngine',0],['bpEast',166],['bpFront',320]],
+  guns:[[-329,51,75],[-209,52,105],[-121,52,20],[121,52,20],[209,52,105],[329,51,75]] };
+const railGun = {
+  75:{rpm:10, len:50, W:.65,N:1260}, 105:{rpm:6,len:36,W:1.46,N:2350},
+  20:{rpm:800,len:24,W:.009,N:24}
+};
 const am = (w, n, txt, o) => ({ w, n, txt, ...o }), P = (name, rank, rp, cd, desc, o) => ({ name, full: name, rank, rp, cd, desc, ...o });
 export const SKILLS = {
   ...Object.fromEntries(Object.entries(LINES5).map(([k, L]) => [k, { ...L, line: k, aim: 1, rank: L.items[0].rank }])),
@@ -54,7 +89,7 @@ export const SKILLS = {
   rapid: P('急速射', 3, 0, 90, '中排和后排装填速度翻倍', { T: 10, art: 'shells', up: am('弹药', 0, ['持续时间 +3 秒', '持续时间 +3 秒', '持续时间 +4 秒'], { T: [10, 13, 16, 20] }) }),
   dozer: P('装甲推土机', 4, 0, 100, '从城门驶出，推平城墙下的尸堆', { n: 1, art: 'dozer', btn: '装甲<br>推土机', up: am('车辆', [1, 2, 3, 4], ['推土机 +1', '推土机 +1', '推土机 +1']) }),
 };
-export const SUP = {}; for (const k in SKILLS) { const K = SKILLS[k]; K.id = k; if (!K.items) continue; K.items.forEach((q, i) => { q.line = k; q.i = i; q.L = K; q.prev = q.bp ? null : K.items[i - 1] || null; q.next = q.bp ? null : K.items[i + 1] || null; q.desc = K.desc; const A = q.T || q.n; for (let j = 1; j <= 3; j++) A.push(A[2] + (q.once ? 0 : q.bp ? j >> 1 : Math.max(j, Math.round((A[2] - A[0]) * .4 * j)))); const df = A.slice(1).map((v, j) => v - A[j]);      // 五级弹药：后三级接着往上加
+export const SUP = {}; for (const k in SKILLS) { const K = SKILLS[k]; K.id = k; if (!K.items) continue; K.items.forEach((q, i) => { q.line = k; q.i = i; q.L = K; q.prev = q.bp ? null : K.items[i - 1] || null; q.next = q.bp ? null : K.items[i + 1] || null; q.desc = k === 'rail'||q.fixed ? q.note : K.desc; const A = q.T || q.n; for (let j = 1; j <= 3; j++) A.push(A[2] + (q.fixed||q.once ? 0 : q.bp ? j >> 1 : Math.max(j, Math.round((A[2] - A[0]) * .4 * j)))); const df = A.slice(1).map((v, j) => v - A[j]);      // 五级弹药：后三级接着往上加
   q.up = q.fly === 'orbit' ? { w: '油料', T: A, txt: df.map(v => `盘旋时间 +${v} 秒`) } : { w: K.up[0], n: A, txt: df.map(v => v ? `${K.up[1]} +${v}` : '到达时间 −8%') }; SUP[q.id] = q; }); }
 // 以前的技能是一样一个钮，现在归到线里
 export const OLDSK = { gun75: 'field', gun152: 'heavy', gun203: 'heavy', mort240: 'hmort', katyusha: 'rocket' };
@@ -64,10 +99,17 @@ export const AIMTXT = k => k === 'air' ? '到达时间 −10%，扫射更集中'
 const LK = Object.keys(LINES5), GR = 230; export const SUPL = LK;        // GR：炮艇机压住多大一片，十米出头（真的有四五十米，场上没那么宽）
 export const Support = {
   ...Defense, ...Outposts,
+  postVisit(pl) {
+    const notes=Outposts.postVisit.call(this,pl);
+    for(const key of ['rail','sea','guided']){
+      const p=POSTS[key];if(p && pl===p.pl && !this.posts[key]){this.posts[key]=1;notes.push(p.story);}
+    }
+    return notes;
+  },
   supportModel(id) { return SUP[id]; },
   supportCrew() { return this.rats.filter(r=>!r.rt && this.onWall(r)); },
   supportUnits(id) {
-    return this.inv.filter(i=>i.g===id && i.hp>0 && !i.fx).sort((a,b)=>b.q-a.q || b.hp-a.hp).slice(0,id==='gustav'?1:6);
+    return this.inv.filter(i=>i.g===id && i.hp>0 && !i.fx).sort((a,b)=>b.q-a.q || b.hp-a.hp).slice(0,id==='gustav'||id==='bp44'||SUP[id]?.fixed?1:6);
   },
   sortie(id) { return Math.min(this.loadFor(id).qty,this.supportUnits(id).length); },
   toggleSupport(k) {
@@ -79,8 +121,8 @@ export const Support = {
   // 升级：0 弹药看有几件、1 训练看火炮手练到几级、2 校射看品质
   mod(k, w) { if (DEVICES[k]) return Math.max(0,this.deviceMax(k)-1); if (!SKILLS[k].items) return Math.min(3, Math.max(0, (this.wall - SKW[k]) / 2 | 0)); const id = this.sup[k]; if (!id) return 0; return w === 0 ? clamp(this.sortie(id) - 1, 0, 5) : w === 1 ? this.trainN() : Math.min(5, this.supIt(k)?.q ?? 1); },
   trainN() { return Math.min(5, this.supportCrew().reduce((a, r) => Math.max(a, this.lvOf(r, '火炮')), 0) / 2 | 0); },
-  // 一件支援眼下真正的冷却：基础 × 1.7，再算训练
-  cdOf(id) { return +(SUP[id].cd * TRAIN[this.trainN()] * 1.7 * (this.dual4 ? .8 : 1)).toFixed(1); },
+  // 铁路用单独的出击周期，其他阵地保留原来的整备时间。
+  cdOf(id) { return +(SUP[id].cd * TRAIN[this.trainN()] * (SUP[id].line==='rail'||SUP[id].fixed?1:1.7) * (this.dual4 ? .8 : 1)).toFixed(1); },
   supIt(k) {
     const id = this.sup[k];
     return id && this.linked(id) ? this.supportUnits(id)[0] : null;
@@ -100,6 +142,12 @@ export const Support = {
       o.wait *= (1 - .05 * this.mod(k, 2)) * rq * (skill('view')?.9:1) * (this.modOn('fastLink')?.8:1) * (this.freeSup?.3:1);
       if(q.fly && this.relays.patrolNight===this.cyc && this.relays.airborne===q.id)o.wait=Math.max(q.fly==='dive'?1.9:1,o.wait*.32);
       if (q.bp && !q.once) o.n=a+1;
+      if(q.fixed){o.n=q.n[0];o.wait=q.wait;}
+      if(q.id==='himars'){
+        o.warhead=this.loadFor('himars').warhead||'M31';
+        o.btn='海马斯<br>'+o.warhead;
+        o.desc=o.warhead==='M31'?'分头锁定首领、精英和重甲':'空爆破片覆盖目标区';
+      }
     }
     return o;
   },
@@ -109,6 +157,7 @@ export const Support = {
   deckTog(k) { if (!SKW[k]) return false; const i = this.deck.indexOf(k); if (i >= 0) { this.deck.splice(i, 1); return true; } if (this.deck.length >= SK_MAX || SKILLS[k].items || !this.hasSk(k)) return false; this.deck.push(k); return true; },
   // 叫不了是缺什么
   skWhy(k, auto = false) {
+    if(k==='sea'&&MAPID!=='port')return '需要海港';
     if (DEVICES[k]) return this.deviceWhy(k, auto);
     if (SKILLS[k].items) {
       if (!this.supIt(k)) return '支援装备不可用';
@@ -152,10 +201,13 @@ export const Support = {
     const i=b?.in && !b.bird && !(b.roar>0) ? this.el.find(j=>this.id[j]===b.id && !this.st[j]) : undefined;
     if (i===undefined && !danger && this.alive<85) return false;
     const priority=i!==undefined && !danger ? ['siege','heavy','field','hmort','rocket','air'] : ['hmort','field','rocket','air','heavy','siege'];
+    if (this.sup.rail) priority.unshift('rail');
+    if(this.sup.sea)priority.unshift('sea');
+    if(this.sup.guided)priority.unshift('guided');
     for (const k of priority) {
       const id=this.sup[k];
       if (!id || !this.ready(k,true)) continue;
-      const a=this.loadFor(id), K=this.sk(k), focus=i!==undefined && (['heavy','siege','field'].includes(k)||id==='ju87'||id==='a10');
+      const a=this.loadFor(id), K=this.sk(k), focus=i!==undefined && (['heavy','siege','field','rail','sea','guided'].includes(k)||id==='ju87'||id==='a10');
       if (!danger && !b?.in && a.mode!==3)continue;
       if (a.mode===1 && (!b?.in || b.supportPhase!==undefined && b.supportPhase===b.ph)) continue;
       if (b?.roar>0 && !danger) continue;
@@ -179,6 +231,7 @@ export const Support = {
   use(k, sx, sy, auto = false) {
     if (!this.ready(k, auto)) return false;
     const K=this.sk(k);
+    if(K.train && this.armored)return false;
     if(K.id==='gustav' && !this.railCanHit(sx,sy))return false;
     this.skPay(k); if (SKILLS[k].items && this.boss?.in) this.boss.supportPhase=this.boss.ph; this.cd[k] = K.once ? Infinity : this.freeCd ? .5 : K.cd;
     if (K.device) {
@@ -195,6 +248,13 @@ export const Support = {
     if (k === 'lure') { this.shells.push({ x0: -30, y0: this.wallH + 40, z0: z, x1: x, z1: z, t: 0, T: 1 + x / 1400, fx: { lure: K.T }, c: 'lure', s: -1, arc: 110, k: 1, lure: 1 }); this.emit('throw', {}); return true; }
     // 先打信号弹。第一发真的打到了（炮弹、航弹落地，炮艇机开火）才算到，由打到的那一下来记 hit；到了以后烟再冒 hold 秒才散（12-26 她说“支援到达后一小段时间烟雾才消失”）：等这一轮最后一发打完，只打一下的落地就散（她：“打一下的其实落地就能散了”）；火箭炮、炮艇机打得久，最多留 5 秒。left 只是保底
     const mark = { left: K.wait + 8, hit: 0, hold: K.fly === 'orbit' ? 4 : Math.min(5, (K.n - 1) * (K.fly ? 420 / K.v : K.gap)) }; this.marks.push(mark); this.emit('flare', { x, z, k, K, mark });
+    if(K.id==='iowa')return this.navalSalvo(K,x,z,mark);
+    if(K.id==='himars')return this.guidedSalvo(K,x,z,mark);
+    if (K.train) {
+      this.armored = {x:-BP.half-8,z:BP.z,t:-K.wait,tx:x,tz:z,mark,scan:0,night:this.night,cyc:this.cyc,
+        guns:BP.guns.map(([dx,y,mm],i)=>({dx,y,mm,dir:Math.sign(dx),cd:i*.13,rec:0,burst:0}))};
+      this.emit('railIn',{}); return true;
+    }
     if (K.fly === 'pass') { for (let i = 0; i < K.n; i++) this.planes.push({ id: K.id, K, x: Math.max(-900,x-(K.bomb?300:420)-(K.wait-(K.bomb?.95:.5))*K.v) - i * 420, z: clamp(z + (i ? rr(-.2, .2) : 0), .15, .85), y: this.wallH + 250 + i * 26, tx: x, a: 0, t: 0, pass: 1, i, mark, wait: Math.max(0, K.wait - (x + (K.bomb ? 600 : 480)) / K.v - (K.bomb ? .95 : .5)) }); return true; }
     if (K.fly === 'dive') { for (let i = 0; i < K.n; i++) { const xi = Math.max(80, x + (i ? rr(-70, 70) : 0) * K.tight); this.planes.push({ id: K.id, K, x: Math.max(-900,xi-190-(K.wait-1.62)*K.v), z: clamp(z + (i ? rr(-.2, .2) : 0), .15, .85), y: this.wallH + 520, tx: xi, t: 0, dive: 1, st: 0, a: 0, i, mark, wait: Math.max(0, K.wait + i * 1.5 - (xi - 190 + 900) / K.v - 1.62) }); } return true; }
     if (K.fly === 'orbit') { const T0 = Math.min(3, K.wait); this.planes.push({ id: K.id, K, x: -700, z: .5, y: this.wallH + 330, tx: x, tz: z, t: 0, T0, T: K.T, a: 0, i: 0, mark, wait: K.wait - T0 }); return true; }
@@ -205,10 +265,96 @@ export const Support = {
   },
   // 子弹药：一发炸开撒一片
   scatter(K, x, z, c) { for (let i = 0; i < K.sub; i++) this.subs.push({ w: this.wp, t: rr(0, .5), x: Math.max(20, x + rr(-1, 1) * (K.spread || 150)), z: clamp(z + rr(-.45, .45), .03, .97), K, c }); },
+  setWarhead(type){
+    if(!SUP.himars||!['M31','M30A1'].includes(type))return false;
+    this.loadFor('himars').warhead=type;return true;
+  },
+  navalSalvo(K,x,z,mark){
+    // 每座炮塔的三发保持横向间距。整批沿纵深推进，发射闪光留在海面。
+    this.emit('broadside',{x,z});
+    for(let n=0;n<9;n++){
+      const row=n/3|0,col=n%3-1,T=1.08;
+      this.shells.push({x0:x+620,y0:1460,z0:1.24,x1:Math.max(65,x+col*112),z1:clamp(z,.27,.73)+(row-1)*.225,
+        t:T-K.wait-row*K.gap,T,arc:35,mark,fx:{...K,up:0},c:'barrage',s:-1,big:K.big,k:4.3,sk:K.id});
+    }
+    return true;
+  },
+  guidedSalvo(K,x,z,mark){
+    const area=K.warhead==='M30A1', targets=[];
+    // 发射时锁定编号。中途重排、死亡都不会把导引转给同下标的新目标。
+    if(!area)for(const i of this.el){
+      if(i>=this.n||this.st[i]||this.onDeck(i)||this.type[i]<4&&!this.kd[i])continue;
+      const score=(this.boss?.id===this.id[i]?5:this.type[i]>9?4:this.type[i]===4?3:2)*5000-Math.abs(this.x[i]-x);
+      let at=0;while(at<targets.length&&targets[at].score>score)at++;
+      if(at<6){targets.splice(at,0,{i,score});if(targets.length>6)targets.pop();}
+    }
+    for(let n=0;n<6;n++){
+      const i=targets[n]?.i,tx=i==null?Math.max(45,x+(n%3-1)*158):this.x[i];
+      const tz=i==null?clamp(z+(n<3?-.16:.16),.03,.97):this.z[i];
+      const fx=area?{...K,W:2.3,N:180000,up:65,fragPen:.12}:{...K,up:0,at:1};
+      this.shells.push({x0:-370-n*16,y0:this.wallH+9,z0:-.35,x1:tx,z1:tz,
+        t:-K.gap*n,T:K.wait,arc:Math.max(560,this.wallH+210),mark,fx,rocket:2,target:i==null?0:this.id[i],
+        c:'barrage',s:-1,big:K.big,k:2,sk:K.id});
+    }
+    return true;
+  },
+  trainStep(p,dt) {
+    if (this.night!==p.night || this.cyc!==p.cyc || this.phase!=='night' || (p.t+=dt)>=20) { this.armored=null; return; }
+    if (p.t<0) return;
+    const u=clamp(Math.min(p.t,20-p.t)/7.5), stop=clamp(p.tx,this.viewR*.38,this.viewR*.61);
+    p.x=-BP.half-8+(stop+BP.half+8)*(.5-.5*Math.cos(Math.PI*u));
+    if (p.x+BP.half>0) p.mark.hit=1;
+    if (!p.back && p.t>=12.5) { p.back=1; this.emit('railIn',{back:1}); }
+    // 只在轨道附近检查碰撞。每十分之一秒沿车长扫一次，车轮在两次检查间走不到一节车厢。
+    if ((p.scan-=dt)<=0) {
+      p.scan=.1;
+      for (let i=0;i<this.n;i++) {
+        if (this.st[i] || this.z[i]<.825 || Math.abs(this.z[i]-p.z)>.105 || this.x[i]<2 ||
+            Math.abs(this.x[i]-p.x)>BP.half || this.y[i]-this.r[i]>25 || this.onDeck(i)) continue;
+        const dir=p.back?-1:1;
+        if (this.type[i]<4 && this.type[i]!==2 && (this.id[i]&1)) {
+          this.shed(i,0,1,240); this.mi[i]=255; this.kill(i,'log');
+        } else this.hurt(i,1250,'log',dir*420,240);
+      }
+    }
+    for (const g of p.guns) {
+      g.rec=Math.max(0,g.rec-dt*6);
+      const x=p.x+g.dx;
+      if (x<60 || (g.cd-=dt)>0) continue;
+      // 火炮各自找目标。扫射只抽样查找，整列车共用原有的弹道与爆炸结算。
+      let best=-1, score=Infinity;
+      for (let k=0;k<42 && this.n;k++) {
+        const i=rand()*this.n|0;
+        if(this.st[i] || this.x[i]<60 || this.onDeck(i))continue;
+        const d=Math.abs(this.x[i]-x), facing=(this.x[i]-x)*Math.sign(g.dx);
+        const v=d+.42*Math.abs(this.x[i]-p.tx)+130*Math.abs(this.z[i]-p.tz)+(facing<0?350:0)-(this.type[i]>1?110:0);
+        if(d>50 && v<score){score=v;best=i;}
+      }
+      if(best<0){g.cd=.14;continue;}
+      const A=railGun[g.mm], fast=g.mm===20, dx=this.x[best]-x;
+      g.dir=Math.sign(dx); g.rec=1;
+      const x0=x+g.dir*A.len, x1=Math.max(45,this.x[best]+rr(-9,9)), z1=this.z[best];
+      if(x0<2){g.cd=.15;continue;}
+      g.cd+=60/A.rpm;
+      if(fast && ++g.burst===40){g.burst=0;g.cd+=1.8;}
+      this.shells.push({x0,y0:g.y,z0:p.z,x1,z1,t:0,T:.055+Math.abs(dx)/3900,arc:fast?1:g.mm===105?38:8,
+        fx:A,c:'barrage',s:-1,big:fast?.2:1,k:fast?.3:1,sk:'bp44'});
+      this.emit('railShotFx',{x:x0,y:g.y,z:p.z,d:g.dir,mm:g.mm});
+    }
+  },
   supStep(dt) {
+    if (this.armored) { this.wp='bp44'; this.trainStep(this.armored,dt); this.wp=''; }
     for (let k = this.marks.length - 1; k >= 0; k--) { const m = this.marks[k]; if ((m.left -= dt) <= 0) m.hit = 1; if (m.hit) this.marks.splice(k, 1); }
     // 叫来的炮弹：远处的炮先响，快到了才有啸叫（call 1→2→0）；制导的这时候才认准目标
-    for (const S of this.shells) { if (S.lock && S.t > -.05) { S.lock = 0; const g = this.el.find(j => this.type[j] > 9 && !this.st[j]), c = g !== undefined ? { x: this.x[g], z: this.z[g] } : this.cluster(110); if (c) { S.x1 = Math.max(50, c.x); S.x0 = S.x1 - 60; S.z0 = S.z1 = c.z; } }
+    for (const S of this.shells) {
+      if(S.sk==='himars'){
+        if(!S.lit&&S.t>=0){S.lit=1;this.emit('missile',{x:S.x0,y:S.y0,z:S.z0});}
+        if(S.target&&S.t>S.T-.22){
+          const j=this.el.find(j=>this.id[j]===S.target&&!this.st[j]);
+          if(j!==undefined){S.x1=this.x[j];S.z1=this.z[j];}
+        }
+      }
+      if (S.lock && S.t > -.05) { S.lock = 0; const g = this.el.find(j => this.type[j] > 9 && !this.st[j]), c = g !== undefined ? { x: this.x[g], z: this.z[g] } : this.cluster(110); if (c) { S.x1 = Math.max(50, c.x); S.x0 = S.x1 - 60; S.z0 = S.z1 = c.z; } }
       if (S.call === 1 && S.t > -1.6) { S.call = 2; this.emit('gunfar', { K: S.fx }); } if (S.call === 2 && S.t > (S.fx.rocket ? -.2 : S.fx.drop ? -.6 : -.1)) { S.call = 0; this.emit('inc', { K: S.fx }); } }
     if (this.rally > 0) this.rally -= dt; if (this.rapid > 0) this.rapid -= dt; const top = (x, z) => this.topAt(clamp((z * LANES) | 0, 0, LANES - 1), x);
     for (let k = this.subs.length - 1; k >= 0; k--) { const s = this.subs[k]; if ((s.t -= dt) > 0) continue; this.subs[k] = this.subs[this.subs.length - 1]; this.subs.pop(); this.wp = s.w; this.bang(s.x, Math.max(5, top(s.x, s.z) - 6), s.z, s.K.W, s.K.N, s.c, s.K, .3); this.wp = ''; }

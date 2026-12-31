@@ -269,7 +269,7 @@ export function completeCamp(s) {
   if (s.ups.length) finish(s);
   expand(s,CLEAR.length);
   const skipped = [];
-  for (const k in BLD) if (!BLD[k].of || s.bLv(k)) {
+  for (const k in BLD) if (s.bLv(k) || !BLD[k].of && !BLD[k].no) {
     if (!s.bLv(k) && !BLD[k].fix && !s.buildPlaces(k).some(Boolean)) skipped.push(BLD[k].n);
     else build(s,k,BLD[k].L.length);
   }

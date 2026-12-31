@@ -1,5 +1,6 @@
 // 探索：小队自己挑地方、挑人、装东西；一夜一夜走，一处一处搜，会失败。出发时整趟就算好，按夜一条条亮出来
 // 上半截是数据和一趟怎么走（不碰游戏状态，tools 里也能单独跑），下半截挂在 Sim 上
+import { LOCAL, here } from './places.js';
 import { postSuccess } from './outposts.js';
 import { riding } from './industry.js';
 import { AUTO_HAUL } from './patrol.js';
@@ -10,7 +11,8 @@ import { BATTERY } from './ordnance.js';
 import { rand, rr, clamp } from './base.js'; import { GUN as GG } from './arms.js'; import { SUP } from './support.js'; import { TIER, HOURS } from './stage.js'; import { atOf, clsOf, heavy, shellGun, nameOf, costOf, QWEAR, jobOf, RARE } from './goods.js'; import { armOf, battle, margin } from './squad.js';
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)), pickW = o => { let t = 0; for (const k in o) t += o[k]; let r = rand() * t; for (const k in o) if ((r -= o[k]) <= 0) return k; return Object.keys(o)[0]; };
 // d 单程几夜，risk 险度（只管遇上的机会、东西值多少、地图上几个骷髅；打起来多难看 FOE），by 探索过哪个地点以后露出来（地图上挨着的前一个；12-27 她问“已经去过它前面的了, 怎么没解锁”，原来是按钟点露的），w 翻出来各样东西的份量，hv 翻到装备的机会，of 是哪类装备，lock 有锁
-export const PLACE = {
+// 这是河湾的，后三张图的在 places.js
+const BAYP = {
   village: { n: '河湾小镇', d: 1, risk: .40, by: '',
     w: { wood: 5, food: 1.2, meat: 1, spice: .8, part: 2, seed: 1, build: 1 }, hv: .3, of: 'light', who: .10 },
   farm: { n: '橡树农场', d: 1, risk: .45, by: '',
@@ -36,6 +38,7 @@ export const PLACE = {
   // 不搜东西，去做买卖（trade.js）。探索过货运站才听说
   bridge: { n: '铁桥贸易站', d: 1, risk: .7, by: 'rail', w: {}, hv: 0, of: 'light', who: 0, trade: 1 },
 };
+export const PLACE = LOCAL ? Object.fromEntries(Object.entries(LOCAL).filter(([k]) => k !== 'start')) : BAYP;
 // 能搜的那十六处
 export const SITES = Object.keys(PLACE).filter(k => !PLACE[k].trade);
 // 那儿是什么敌人、什么地形。都是实打实的数，不跟着第几夜涨：枪和手艺到了就打得过（12-27 她：“枪械本身的战力居然没有算在里面”，原来按钟点给枪打折）
@@ -45,9 +48,9 @@ const FOE = {
   village: [70, 14, 6.3, .39, 0, 0, 0, 1], farm: [110, 22, 8.4, .47, 0, 0, 0, 1], gas: [120, 14, 8.6, .47, 0, 0, 0, 1], post: [130, 10, 15, .65, .15, .1, 1150, 1], market: [60, 20, 24, .96, 0, .15, 1170, 1], police: [50, 9, 35, 1.04, .3, .15, 1400, 1], clinic: [60, 8, 38, 1.12, 0, .15, 1400, 1], store: [70, 18, 27, .94, 0, .15, 1370, 1], school: [70, 12, 41, 1.27, 0, .15, 1400, 1],
   rail: [110, 35, 40, 1.23, .1, .8, 4000, 1.5], quarry: [140, 45, 46, 1.32, 0, 1, 4600, 1.5], depot: [100, 20, 30, .97, .5, 1, 6300, 2], dock: [110, 40, 36, 1.1, .1, 1.5, 6600, 2], range: [180, 30, 41, 1.16, .35, 1.4, 6800, 2], field: [200, 60, 39, 1.18, .3, 2, 8500, 2.5], lab: [90, 10, 22.5, .78, .45, 1.8, 9000, 2.2], bridge: [100, 20, 16, .66, .1, .15, 1300, 1],
 };
-for (const k in PLACE) { const q = FOE[k]; ['so', 'si', 'z', 'fl', 'ar', 'big', 'hp', 'tg'].forEach((n, i) => { PLACE[k][n] = q[i]; }); }
+for (const k in PLACE) { const q = PLACE[k].foe || FOE[k]; ['so', 'si', 'z', 'fl', 'ar', 'big', 'hp', 'tg'].forEach((n, i) => { PLACE[k][n] = q[i]; }); }
 export const RN = { meat: '罐头肉', spice: '调料',
-  wood: '木料', food: '口粮', part: '零件', ammo: '弹药', shell: '炮弹', med: '药品', seed: '种子', fuel: '汽油', book: '资料', build: '建材' };
+  wood: '木料', steel: '钢材', food: '口粮', part: '零件', ammo: '弹药', shell: '炮弹', med: '药品', seed: '种子', fuel: '汽油', book: '资料', build: '建材' };
 // 带什么：kg 多重
 export const KIT = { food: { n: '口粮', kg: 1 }, ammo: { n: '弹药箱', kg: 3 }, med: { n: '急救包', kg: 1.5 }, tent: { n: '帐篷', kg: 6 }, pick: { n: '撬棍', kg: 3 }, rope: { n: '绳子', kg: 3 }, flare: { n: '照明弹', kg: 2 }, boom: { n: '炸药', kg: 5 } };
 export const CARRY = 22, CART = { none: { n: '背包', kg: 0, slow: 0, noi: 0 }, hand: { n: '手推车', kg: 60, slow: .15, noi: .25 }, mule: { n: '骡子', kg: 110, slow: 0, noi: .2 }, truck: { n: '卡车', kg: 420, slow: -.4, noi: .9 } };
@@ -168,7 +171,7 @@ export const autoPack = (Q, pl, stay, cart = 'none', have = {}, o = {}) => { con
 // 越远的地方剩得越多：一包按远近加
 export const farK = L => 1 + .25 * (L.d - 1);
 // 东西值多少：越难弄的越值，找着装备另算
-const WORTH = { meat: 1.6, spice: 2,
+const WORTH = { steel: 2.2, meat: 1.6, spice: 2,
   wood: 1, food: 1, seed: 1.2, part: 1.5, fuel: 1.5, ammo: 1.3, shell: 2, med: 1.8, build: 1.6, book: 2.4 };
 const worth = (g, L) => Object.entries(g.got).reduce((a, [k, n]) => a + n * WORTH[k], 0) * farK(L) + g.hv.length * (8 + 9 * L.risk);
 export const guess = (Q, P, N = 160) => { let rk = 0; const o = { rich: 0, ok: 0, early: 0, break: 0, lost: 0, hurt: 0, nights: 0, got: {} }; for (let i = 0; i < N; i++) { const g = trip(Q, P); o[g.end]++; if (g.end === 'ok' || g.end === 'early') { rk++; o.rich += worth(g, PLACE[P.pl]); } o.hurt += g.bad.length; o.nights += g.nights; for (const k in g.got) o.got[k] = (o.got[k] || 0) + g.got[k]; } for (const k of ['ok', 'early', 'break', 'lost', 'hurt', 'nights']) o[k] /= N; for (const k in o.got) o.got[k] /= N; o.rich = o.rich / (rk || 1) * (1 + (P.sk?.loot || 0)); return o; };
@@ -177,8 +180,8 @@ export const sureOf = o => { const v = o.ok + o.early * .5; return v > .86 ? 4 :
 richOf = (o, cap) => { const v = o.rich / Math.sqrt(Math.max(4, cap) / 4); return v > 26 ? 3 : v > 14 ? 2 : v > 7 ? 1 : 0; };
 // 一包东西是多少材料：越往后越多。普通的只是零碎（12-27 她一趟带回 255 份口粮：“如果只是普通战利品, 那应该对战利品也分级…如果特别容易拿到一下拿到大笔物资就会稀释掉营地和其他东西的作用”）：营地自己能出的压得低，只有外面才有的（药、种子、汽油、资料、建材）高一点
 // BQ 是撞见的大批物资，一次搬回一大笔，跟翻到武器一样少见。改了跑 node tools/haul.mjs 存档
-const QT = { meat: 2.2, spice: 1.6, wood: 5, food: 2.6, part: 3.6, ammo: 22, shell: 4, med: 1, seed: 2, fuel: 2.2, book: 1.5, build: 5 };
-const BQ = { meat: 60, spice: 40, wood: 110, food: 105, part: 62, ammo: 420, shell: 48, med: 11, seed: 30, fuel: 26, book: 12, build: 62 };
+const QT = { steel: 1.1, meat: 2.2, spice: 1.6, wood: 5, food: 2.6, part: 3.6, ammo: 22, shell: 4, med: 1, seed: 2, fuel: 2.2, book: 1.5, build: 5 };
+const BQ = { steel: 16, meat: 60, spice: 40, wood: 110, food: 105, part: 62, ammo: 420, shell: 48, med: 11, seed: 30, fuel: 26, book: 12, build: 62 };
 const qtK = h => 1 + .075 * h;
 const BIG = .011, bigK = n => cl(.15 + .11 * n, .15, 2);        // 搜一处撞见的几率；离上回几趟了：刚拿过的很难再有，太久没有慢慢变大
 export const bigOf = (G, L, h, loot = 0) => (G.big || []).map(([q, u]) => [q, Math.round(BQ[q] * u * qtK(h) * farK(L) * (1 + loot))]);
@@ -191,7 +194,7 @@ export const haulOf = (G, L, h, loot = 0, st = 1, part = 1) => {
 };
 const FULL = 20;        // 搜空了多少夜才又有东西
 export const CARTS = { none: {}, hand: { c: { wood: 40, part: 10 } }, mule: { eat: 3 }, truck: { fuel: 5 } }, KITC = { food: { food: 1 }, ammo: { ammo: 24 }, med: { med: 1 }, tent: { wood: 12 }, pick: { part: 3 }, rope: { wood: 4 }, flare: { part: 4 }, boom: { part: 5, fuel: 1 } }, KEEP = ['tent', 'pick', 'rope'];
-// 十二级重武器各排在第几小时；TT[i+1] 是第 i 级该拿齐的钟点
+// 定节奏的那串重武器各排在第几小时（河湾十二级，往后每个据点接着排）；TT[i+1] 是第 i 级该拿齐的钟点
 const TT = TIER.map(t => t[0]).concat([HOURS]), VAL = { broke: .4, whole: .7, bp: 1 }, JP = .04, TID = TIER.map(t => t[1]);
 // 只调整超前装备进入候选的机会，不改变原有搜获率。越靠后的型号恢复越晚。
 const FREE_LEAD = .45, MAX_LEAD = 2;
@@ -214,9 +217,9 @@ const eraOf = id => {
   return i+clamp((h-TT[i])/(TT[i+1]-TT[i]));
 };
 const HV = Object.values(GG).filter(g => heavy(g.id)).map(g => g.id).concat(Object.keys(SUP)).filter(id => id !== 'gustav' && !TID.includes(id));        // 十二级以外的重武器、支援：补着给。维克斯的枪和图纸都在卡车上
-const OFK = { hmg: id => clsOf(id) === 'hmg', aa: id => clsOf(id) === 'aa', art: id => clsOf(id) === 'mort', sup: id => !!SUP[id] };
+const OFK = { tank: id => clsOf(id) === 'tank', hmg: id => clsOf(id) === 'hmg', aa: id => clsOf(id) === 'aa', art: id => clsOf(id) === 'mort', sup: id => !!SUP[id] };
 export const Scout = {
-  scoutInit() { this.sqs = [0, 1].map(i => ({ i, ids: [], st: 'home', pl: '', bond: 0, won: 0, n: 0, spirit: 'plan', cart: 'none', kit: null, stay: 2 })); this.kn = {}; this.stk = {}; this.exp = 0; this.luckSpentAt = -3; this.fieldCases = {}; this.clue = null; this.lostR = null; this.tripN = 0; this.lastG = null; this.cyc = 0; this.known1 = {}; this.newP = ['village', 'farm']; this.noSci = 0; },
+  scoutInit() { this.sqs = [0, 1].map(i => ({ i, ids: [], st: 'home', pl: '', bond: 0, won: 0, n: 0, spirit: 'plan', cart: 'none', kit: null, stay: 2 })); this.kn = {}; this.stk = {}; this.exp = 0; this.luckSpentAt = -3; this.fieldCases = {}; this.clue = null; this.lostR = null; this.tripN = 0; this.lastG = null; this.cyc = 0; this.known1 = {}; this.newP = LOCAL ? [...LOCAL.start] : ['village', 'farm']; this.noSci = 0; },
   // 卡车拆回来就能派小队；有电台、有二十只鼠，能派第二支；鼠越多一队带得越多
   get sqMax() { return !this.bLv('radio') && !this.oldMap ? 0 : this.sqs[1]?.n > 0 || this.sqs[1]?.st !== 'home' || this.bLv('radio') && this.rats.length >= 20 ? 2 : 1; }, sqCap() { const n = this.rats.length; return n < 18 ? 4 : n < 28 ? 6 : 9; }, get placeN() { return this.newP.length + Object.keys(this.kn).length; }, cartOn(k) { return k === 'none' || (k === 'hand' ? this.bMax('shop') > 1 : k === 'mule' ? this.bLv('farm') > 2 : this.bMax('depot') > 3); },
   placeOn(k) { const b = PLACE[k].by; if (PLACE[k].trade) return this.sqMax > 0 && this.mk.on > 0; return this.sqMax > 0 && (!b || this.kn[b] > 0 || this.newP.includes(k)); }, nameP(k) { return this.kn[k] > 0 || PLACE[k]?.trade ? PLACE[k].n : '未知地点'; }, knowLv(k) { return Math.min(3, this.kn[k] >> 1 || (this.kn[k] ? 1 : 0)); }, stockOf(k) { return clamp(1 - (this.stk[k] || 0)); },
@@ -255,7 +258,7 @@ export const Scout = {
   },
   kitCost(kit) { const c = {}; for (const k in kit) for (const q in KITC[k]) c[q] = (c[q] || 0) + KITC[k][q] * kit[k] * (q === 'ammo' ? 1 + this.hourN * .02 : 1); for (const q in c) c[q] = Math.ceil(c[q]); return c; },
   // 自动编队：歇着的、探索队的里头挑老手，带一个侦察；点了“自动配置”才把库里合适的轻武器分下去：照要去的地方，一只一只挑能让全队打得最快的（缺什么补什么，背太重的往后排），弹种也挑好
-  sqAuto(n = this.sqCap(), gear = this.auto.gear, pl = 'market') {
+  sqAuto(n = this.sqCap(), gear = this.auto.gear, pl = here('market')) {
     const L = this.rats.filter(r => !r.hurt && !r.out && !r.rt && !r.lock && (r.at === '探索队' || r.at === '休息') && r.hp > 45 && r.en > 20), v = r => Math.max(this.lvOf(r, '步兵'), this.lvOf(r, '爆破'), this.lvOf(r, '狙击')) + (r.at === '探索队' ? 1.5 : 0) + r.hp / 100, sc = [...L].sort((a, b) => this.lvOf(b, '侦察') - this.lvOf(a, '侦察'))[0], Q = [...new Set([sc, ...L.sort((a, b) => v(b) - v(a))].filter(Boolean))].slice(0, n);
     if (gear && Q.length) { const L = PLACE[pl], pool = this.freeIt(q => !heavy(q.g) && clsOf(q.g) !== 'fire' && clsOf(q.g) !== 'pistol').concat(Q.map(r => this.itm(r.gun)).filter(it => it && !heavy(it.g))); for (const r of Q) if (!heavy(this.gid(r))) r.gun = 0;
       // 每把都拿去那个地方试打一遍：还没轮到的先算拿手枪，屋里、路上各顶得住几倍，照各要打几仗加权；太重的往后排
@@ -263,7 +266,7 @@ export const Scout = {
       Q.forEach((r, i) => { if (heavy(this.gid(r))) M[i].set = 1; }); Q.forEach((r, i) => { if (M[i].set) return; let b = null; const seen = new Set(), a0 = M[i].a; for (const it of [...pool].sort((x, y) => y.q - x.q || y.hp - x.hp)) { if (seen.has(it.g)) continue; seen.add(it.g); const k = this.kOf(r, it.g, it.u); for (let j = 0; j < GG[it.g].ammo.length; j++) if (this.amHas(it.g, j)) { M[i].a = armOf(it.g, j, k, it, k.fx); const v = val(i); if (!b || v > b[0]) b = [v, it, j, M[i].a]; } } M[i].a = b ? b[3] : a0; if (!b) return; const it = b[1]; r.gun = it.u; r.am = b[2]; r.amg = it.g; pool.splice(pool.indexOf(it), 1); }); this.sync(); }
     return Q.map(r => r.id);
   },
-  leaveWhy(o) { const Q = this.teamOf(o.ids); if (this.phase === 'lost') return '无法出发'; if (!Number.isInteger(o.i) || o.i < 0 || o.i >= this.sqMax) return this.sqMax ? '小队未解锁' : '需要电台'; if (this.sqs[o.i].st !== 'home') return '小队在外'; if (!Q.length) return '至少 1 只鼠鼠'; if (Q.length > this.sqCap()) return `最多 ${this.sqCap()} 只`; if (!this.placeOn(o.pl)) return '未发现'; if (!this.cartOn(o.cart || 'none')) return '未解锁'; const cost = this.tripCost(o); if (cost.fuel > this.res.fuel) return '汽油不足'; const bk = PLACE[o.pl].trade && (this.bkWhy(o.bk || { sell: {}, buy: {} })); if (bk) return bk; if (load(Q, o, this.foodKg) + this.tripP(o).cargo > room(Q, this.tripP(o))) return '超重'; return this.can(cost) ? '' : this.lackOf(cost) === 'food' ? '口粮不足' : '物资不足'; },
+  leaveWhy(o) { const Q = this.teamOf(o.ids); if (this.phase === 'lost') return '无法出发'; if (!Number.isInteger(o.i) || o.i < 0 || o.i >= this.sqMax) return this.sqMax ? '小队未解锁' : '需要电台'; if (this.sqs[o.i].st !== 'home') return '小队在外'; if (!Q.length) return '至少 1 只鼠鼠'; if (Q.length > this.sqCap()) return `最多 ${this.sqCap()} 只`; if (!this.placeOn(o.pl)) return '未发现'; const td = this.tideShut(PLACE[o.pl].low); if (td) return td; if (!this.cartOn(o.cart || 'none')) return '未解锁'; const cost = this.tripCost(o); if (cost.fuel > this.res.fuel) return '汽油不足'; const bk = PLACE[o.pl].trade && (this.bkWhy(o.bk || { sell: {}, buy: {} })); if (bk) return bk; if (load(Q, o, this.foodKg) + this.tripP(o).cargo > room(Q, this.tripP(o))) return '超重'; return this.can(cost) ? '' : this.lackOf(cost) === 'food' ? '口粮不足' : '物资不足'; },
   // 出发：整趟当场算好，存着，每过一夜亮一夜
   leave(o) {
     const w = this.leaveWhy(o); if (w) return w; const S = this.sqs[o.i], Q = this.teamOf(o.ids), P = this.tripP(o), L = PLACE[o.pl], cur = this.tierCur(), T = this.tierT(), gt = this.gtN;
@@ -323,7 +326,7 @@ export const Scout = {
     this.emit('recall', { i });
     return true;
   },
-  tierCur() { const i = TID.findIndex((id, k) => k && !this.know(id)); return i < 0 ? 12 : i; }, tierT() { const h = this.hourN; let i = 0; while (i < 11 && h >= TT[i + 1]) i++; return i; },
+  tierCur() { const i = TID.findIndex((id, k) => k && !this.know(id)); return i < 0 ? TID.length : i; }, tierT() { const h = this.hourN; let i = 0; while (i < TID.length - 1 && h >= TT[i + 1]) i++; return i; },
   // 按钟点该走到第几级（带小数）。小队翻到的机会跟着它收放：落后了慢慢加大，超前了就少，可是得真的往险地跑才算（exp 是一趟一趟跑出来的，一趟最多追三分之一级，光在近处转、光靠研究不涨）
   get gtN() { return TID.slice(1).reduce((a, id) => a + Math.min(1, this.know(id) ? 1 : this.frag[id] || 0), 0); },
   tierX() { const T = this.tierT(); return T + clamp((this.hourN - TT[T]) / (TT[T + 1] - TT[T])); },
@@ -337,7 +340,7 @@ export const Scout = {
     this.clue = null;
     return '';
   },
-  tierId() { const i = this.tierCur(); return i < 12 ? TID[i] : ''; },
+  tierId() { const i = this.tierCur(); return TID[i] || ''; },
   findLead(id) { return eraOf(id)-this.tierX(); },
   canFind(id,special=false,roll=0) {
     if (!id || id==='gustav')return false;
@@ -421,7 +424,7 @@ export const Scout = {
     }
     const who = []; if (G.spots && !G.auto && this.guests.length < 5) for (let i = 0; i < Math.min(2, G.who + (sk.save_ && rand() < .25 ? 1 : 0)); i++) { const sci = !this.guests.some(q => q.sci) && (!this.rats.some(r => r.sci) && G.spots > 1 && rand() < (this.hourN / 25) ** 4 + (['school', 'lab'].includes(S.pl) ? .04 + .01 * this.hourN : .004) || S.pl === 'lab' && rand() < .3 || this.hourN >= 28 && ['school', 'lab'].includes(S.pl) && rand() < .25), doc = !sci && this.bLv('med') > 0 && S.pl === 'clinic' && rand() < .4, r = this.invite(sci ? { sci: 1 } : doc ? { job: '医疗' } : {}, '获救'); if (r) { if (sci) r.sci = 1; this.regrade(r); who.push([r.id, r.n, sci ? 'sci' : doc ? 'doc' : '']); } } if (this.hourN >= 28 && !G.auto && !this.guests.some(q => q.sci) && !this.rats.some(r => r.sci) && G.spots > 2 && ++this.noSci > 2) { const r = this.invite({ sci: 1 }, '获救'); if (r) { this.regrade(r); who.push([r.id, r.n, 'sci']); } }
     // 橡树农场搜成了能带回母鸡：头一回两只，以后碰运气，鸡舍最多十二只
-    let hens = S.pl === 'farm' && ok1 && this.hens < 12 ? !this.hens ? 2 : rand() < .5 ? 1 + (rand() < .35) : 0 : 0; hens = Math.min(hens, 12 - this.hens); this.hens += hens;
+    let hens = S.pl === here('farm') && ok1 && this.hens < 12 ? !this.hens ? 2 : rand() < .5 ? 1 + (rand() < .35) : 0 : 0; hens = Math.min(hens, 12 - this.hens); this.hens += hens;
     let lost = null; for (const m of G.team) { const r = this.ratOf(m.id); if (!r) continue; r.out = 0; if (m.lost && !lost && this.rats.length > 6) { lost = r; continue; } if (m.hurt) { this.injure(r, ''); r.bk = '探索队'; r.sev = m.hurt > 1 ? 1 : r.sev; } r.kills += Math.round(m.k ?? G.kill / G.team.length); if (m.k) this.gunK[m.g] = (this.gunK[m.g] || 0) + Math.round(m.k); { const it = this.itm(r.gun); if (it && it.g === m.g) it.hp = Math.max(1, it.hp - (.6 * G.nights + .02 * (m.k || 0)) * QWEAR[it.q] * Math.max(.3, 1 - this.has(r, 'rust'))); } { const x = .035 * G.nights * (G.end === 'ok' ? 1.3 : 1); if (m.gun !== 'pistol') this.gain(r, jobOf(m.g), x); if (m.job === 'lead' || m.gun === 'pistol') this.gain(r, '侦察', x); } r.en = Math.max(0, r.en - 4 * G.nights); }
     if (lost) { lost.gun = lost.side = 0; this.rats.splice(this.rats.indexOf(lost), 1); this.lostR = { r: lost, pl: S.pl, c: this.cyc + 7 }; } else if (this.lostR && this.lostR.pl === S.pl && G.spots) { const r = this.lostR.r; this.recoverRat(r); r.hurt = 2; r.heal = 0; who.push([r.id, r.n, 'back']); this.lostR = null; }
     const ok = L.trade ? !!trade?.ok : G.end === 'ok' || G.spots > 0, sd = this.seeds; if (ok) { this.kn[S.pl] = (this.kn[S.pl] || 0) + 1 + (rand() < (sk.map || 0) ? 1 : 0); if (!L.trade) this.stk[S.pl] = Math.min(.95, (this.stk[S.pl] || 0) + .07 * G.spots); } { const L = this.seeds.filter(c => !sd.includes(c)); if (L.length) this.emit('seeds', { L }); } if (G.end !== 'recall' || G.spots) S.bond = Math.max(0, S.bond + (G.end === 'lost' ? -2 : 1)); S.n++; if (G.end === 'ok') S.won++;
@@ -440,5 +443,5 @@ export const Scout = {
     this.rats.push(r);
   },
   // 每过一夜：地点慢慢又有东西，到点的小队回来
-  scoutDay() { this.cyc++; this.checkRail(); this.tradeDay(); for (const k in this.stk) this.stk[k] = Math.max(0, this.stk[k] - 1 / FULL); if (this.lostR && this.cyc > this.lostR.c) { if (this.lostR.r.core) this.recoverRat(this.lostR.r); this.lostR = null; } for (const S of this.sqs) if (S.st === 'out' && this.cyc - S.c0 >= S.G.nights) this.home(S); for (const k in PLACE) if (this.placeOn(k) && !this.newP.includes(k)) { this.newP.push(k); this.emit('place', { k }); } this.autoScout(); },
+  scoutDay() { this.cyc++; this.checkRail(); this.tradeDay(); this.railDay(); this.pourDay(); this.portDay(); this.damDay(); for (const k in this.stk) this.stk[k] = Math.max(0, this.stk[k] - 1 / FULL); if (this.lostR && this.cyc > this.lostR.c) { if (this.lostR.r.core) this.recoverRat(this.lostR.r); this.lostR = null; } for (const S of this.sqs) if (S.st === 'out' && this.cyc - S.c0 >= S.G.nights) this.home(S); for (const k in PLACE) if (this.placeOn(k) && !this.newP.includes(k)) { this.newP.push(k); this.emit('place', { k }); } this.autoScout(); },
 };

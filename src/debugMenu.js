@@ -4,7 +4,7 @@ import { SKW } from './support.js';
 import { POSTS } from './outposts.js';
 import { POINTS } from './industry.js';
 import { DEVICES } from './defense.js';
-import { FOE } from './foe.js';
+import { FOE, FOES } from './foe.js'; import { BKEY } from './bossact.js';
 import { WX, SEASON, seasonOf } from './weather.js';
 import { RES, QN, nameOf, twOk, heavy } from './goods.js';
 import { BLD, KIN, CROP, ingN } from './site.js';
@@ -15,6 +15,7 @@ import { GRADES, dishName } from './meals.js';
 import { JOBS, SLV } from './jobs.js';
 import { MOR_CAP } from './rats.js';
 import { KNOW, PLACE } from './scout.js';
+import { here } from './places.js';
 import { WHO } from './trade.js';
 import { FINDS } from './encounters.js';
 import { TUT, FREE } from './goal.js';
@@ -42,7 +43,7 @@ const fields = pairs(FIELD).flatMap(([k,q]) => q.lv.map((v,i) => [k+'/'+(i+1),q.
 const mods = pairs(PLANS).flatMap(([k,rows]) => rows.flatMap(p => p.options.map(o => [k+'/'+o.id,BLD[k].n+'　'+o.n])));
 const chapters = ['篝火','卡车','机匣','架枪','地图','专精','电台','接应','墙根','补给','第一次守夜'];
 const rail = ['船坞编号','机车试运转','发现列车炮','炮艇机降落'];
-const all = keys(BLD).filter(k => !BLD[k].of);
+const all = keys(BLD).filter(k => !BLD[k].of && !BLD[k].no);
 const multi = all.filter(k => KIN[k].length > 1 && !['fire','table'].includes(k));
 const pick = (label,arr) => choices(label,arr.map((name,i) => [i,name]));
 const who = (label,rs) => choices(label,rs.map(r => [r.id,r.n + (r.job && !r.me ? '　'+r.job : '') + ' '+r.lv+' 级']));
@@ -77,7 +78,7 @@ export function menuFor(s,g = {},title) {
   },!!s[key]);
   const choose = (id,name,opts,run,button) => add(id,name,[choices(name,opts)],run,button);
   const resource = list('材料',RES,k => k === 'food' ? '干粮（口粮）' : RES[k]);
-  const bosses = pick('首领',BOSS.map(b => b.name));
+  const bosses = choices('首领',BOSS.map((b,i) => [i,b.name]).filter(([i]) => FOES[BKEY[i]]));      // 只列这个据点会来的
   add('clock','时间（秒）',[choices('昼夜',[['day','白天'],['night','夜晚']],s.phase === 'night' ? 'night' : 'day'),num('秒',0,0,999,.1)],(p,n) => D.clock(s,p,n),'跳转');
   hot('night','天黑',() => D.night(s));
   hot('wave','尸潮',() => { D.night(s); return D.clock(s,'night',s.plan.tH); });
@@ -133,7 +134,7 @@ export function menuFor(s,g = {},title) {
 
   tab = '营地';
   const built = keys(BLD).filter(k=>s.bLv(k) || s.upOf(k));
-  const site = choices('建筑',keys(BLD).filter(k=>!BLD[k].of || built.includes(k)).map(k=>[k,building(k)+'　'+s.bLv(k)+' 级']));
+  const site = choices('建筑',keys(BLD).filter(k=>!BLD[k].of && !BLD[k].no || built.includes(k)).map(k=>[k,building(k)+'　'+s.bLv(k)+' 级']));
   add('build','建筑等级',[site,num('等级',1,1,5)],(k,n) => { D.check(n <= BLD[k].L.length,'最高 '+BLD[k].L.length+' 级'); D.build(s,k,n); });
   choose('more','再建一座',multi.map(k=>[k,BLD[k].n]),k => {
     const next = KIN[k].find(v=>!s.bLv(v) && !s.upOf(v));
@@ -149,7 +150,7 @@ export function menuFor(s,g = {},title) {
   hot('camp','各类建筑满级',() => D.completeCamp(s));
   add('crop','作物成熟',[list('作物',Object.fromEntries(Object.entries(CROP).filter(([,v]) => !v.buy))),pick('菜地',s.plots.map((p,i)=>'第 '+(i+1)+' 块'))],(c,i) => D.crop(s,i,c),'收获');
   add('hens','母鸡',[num('只数',2,0,12)],n => { if (!s.bLv('farm')) D.build(s,'farm',1); s.hens = n; });
-  hot('truck','拆回卡车机枪',() => {
+  if (!BLD.saw.no) hot('truck','拆回卡车机枪',() => {
     if (s.truck) return '已拆回';
     if (!s.truckT) { if (!s.bLv('saw')) D.build(s,'saw',1); const why = s.truckWhy(); D.check(!why,why); s.truckGo(); }
     s.truckStep(s.truckT);
@@ -187,7 +188,7 @@ export function menuFor(s,g = {},title) {
   add('energy','精力',[member,num('精力',100,0,100)],(id,n) => { D.rat(s,id).en = n; });
   add('morale','士气',[member,num('格数',12,0,MOR_CAP)],(id,n) => D.morale(s,D.rat(s,id),n));
   add('deed','铭牌经历',[any,choices('经历',[['last','独守城墙'],['hurt','重伤痊愈'],['boss','击毙首领'],['back','走散后归队']])],(id,k) => {
-    s.engrave(D.rat(s,id),k,k === 'boss' ? {name:s.boss?.name || BOSS[0].name} : k === 'back' ? {place:PLACE.farm.n} : {});
+    s.engrave(D.rat(s,id),k,k === 'boss' ? {name:s.boss?.name || BOSS[0].name} : k === 'back' ? {place:PLACE[here('farm')].n} : {});
   });
 
   tab = '研发';

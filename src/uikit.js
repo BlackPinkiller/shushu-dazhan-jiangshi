@@ -1,3 +1,4 @@
+import { MAPID } from './realm.js';
 import { gradeText, gradeEffect } from './visitors.js';
 
 // 名字和刻纹是一体的。老友是独立身份，不叠加随机品级。
@@ -20,6 +21,29 @@ export const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[(Math.ra
 export let S = null, G = null, K = 1, VW = 1600, VH = 900, st = null;
 // ---- 图：名字 → 地址。打包以后图是塞在页里的，先换成 blob 地址，免得一遍遍往页面里写几十 KB 的长串 ----
 export const SZ = {}; const URLS = {}, PX = {}, SKIN = new Map(), HEADS = new Map();
+// 图鉴和工坊共用战场零件，整车只在入场时拼一次。
+export function tankPictures(im,J) {
+  for (const [id,L] of Object.entries(J.ui)) {
+    for (const pre of ['b_','g_','big_']) {
+      const key=pre+id, pieces=(pre==='b_' ? [[key,0,0,0]] : L).map(([n,x,y,flip])=>{
+        const [u,v,w,h,a,b]=J.f[n];
+        return {x:x-(flip?w-a:a),y:y-b,u,v,w,h,flip};
+      });
+      const l=Math.min(...pieces.map(p=>p.x)), r=Math.max(...pieces.map(p=>p.x+p.w));
+      const t=Math.min(...pieces.map(p=>p.y)), b=Math.max(...pieces.map(p=>p.y+p.h));
+      const k=Math.min(1,(pre==='g_'?336:1024)/(r-l)), c=el('canvas');
+      c.width=Math.ceil((r-l)*k); c.height=Math.ceil((b-t)*k);
+      const g=c.getContext('2d'); g.scale(k,k); g.imageSmoothingQuality='high';
+      for(const p of pieces){
+        g.save(); g.translate(p.x-l+(p.flip?p.w:0),p.y-t);
+        if(p.flip)g.scale(-1,1);
+        g.drawImage(im,p.u,p.v,p.w,p.h,0,0,p.w,p.h); g.restore();
+      }
+      SZ[key]=[c.width,c.height]; URLS[key]=c.toDataURL();
+      if(pre!=='big_')readUI(key,URLS[key]);
+    }
+  }
+}
 export const AS = new Proxy({}, { get: (_, n) => URLS[n] || '' }), im = (n, c = '', s = '') => `<img class="${c}" src="${imageURL(n)}" alt="" draggable="false" decoding="sync" style="${s}">`;
 // 升级用与原金属加号同色的上箭头，空位和装备添加仍用加号。
 URLS.c_learn = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
@@ -84,7 +108,7 @@ const panelArt = new Set(['board','bez','bezr','bluep','sheetp','pap','bpc','dra
 const forPanel = n => panelArt.has(n) || /^[sci]_/.test(n);
 export async function loadKit(url, json, preload = true) {
   desktop = preload;
-  const J = await json('art/ui.json'); Object.assign(SZ, J.S); const pose = Object.keys(SZ).filter(n => n.startsWith('k_') && n !== 'k_dd' && n !== 'k_ny'), L = [...Object.keys(SZ), ...pose.flatMap(n => [n + '_w', n + '_t'])];
+  const J = await json('art/ui.json'); Object.assign(SZ, J.S); const pose = Object.keys(J.S).filter(n => n.startsWith('k_') && n !== 'k_dd' && n !== 'k_ny'), L = [...Object.keys(J.S), ...pose.flatMap(n => [n + '_w', n + '_t'])];
   await Promise.all(L.map(async n => {
     const path = `art/ui/${n}.webp`;
     const panel = forPanel(n);
@@ -155,7 +179,7 @@ export const bgx = n => `<div class="bgx">${im(n, 'w')}</div>`;        // 铺满
 // ---- 材料 ----
 export const PIC = { meat: 'f_meat', spice: 'f_spice', fish: 'f_fish', cheese: 'f_cheese', core: 'i_core',
   wood: 'i_wood', food: 'i_food', part: 'i_part', ammo: 'i_ammo', shell: 'i_shell', med: 'i_med', seed: 'i_seeds',
-  fuel: 'i_fuel', book: 'i_book', build: 'i_brick' }, GN = { ...RES, meat: '罐头肉', spice: '调料', fish: '熏鱼', cheese: '奶酪', core: '钢芯弹' };
+  fuel: 'i_fuel', book: 'i_book', build: 'i_brick', steel: 'i_steel' }, GN = { ...RES, meat: '罐头肉', spice: '调料', fish: '熏鱼', cheese: '奶酪', core: '钢芯弹' };
 export const have = k => Math.floor(S.amountOf(k) + 1e-6), num = v => v >= 1e5 ? fmt(v) : Math.round(v).toLocaleString();
 // 仓库快满时可能只收得下零头。过滤空项和浮点误差，保留实际入库量。
 export const rewardEntries = items => (Array.isArray(items) ? items : Object.entries(items || {})).filter(([, n]) => n > 1e-8);
@@ -252,10 +276,16 @@ export const QC = ['#8f8878', '#d9cfae', '#7fa06a', '#5d9cc0', '#e2a03c'];
 export const row = (a, b) => `<p class="r"><span>${a}</span><b>${b}</b></p>`;
 export const pmTx = (g, k) => { const v = S.perMin(g, k); return v >= 1 ? `|每分钟杀伤：约 ${num(Math.round(v))} 只` : ''; };
 export const pmRow = (g, k) => { const v = S.perMin(g, k); return v >= 1 ? row('每分钟杀伤', `约 ${num(Math.round(v))} 只`) : ''; };
+import { tankNear } from './arms/tank.js';
+import { RK as tankScale } from './base.js';
 export function bandH(id, am = 0, K) {
   const G = GUN[id], A = G?.ammo[am];
   if (A?.lum) return row('用途', '照明');
   const bands = G ? rangeBands(S, G, A, K) : Array(3).fill({ start: 0, end: 1, power: 1 });
+  if(G?.cl==='tank'||G?.line==='laser'||G?.line==='depth'){
+    const near=G.line==='depth'?58:tankNear(G,S.wallH,tankScale);
+    bands.forEach((b,i)=>b.start=clamp(near*3/S.spawnX-i,0,1));
+  }
   const bars = bands.map(({ start, end, power }, i) => {
     const tag = '近中远'[i], off = end <= start;
     const text = off ? '不可达' : start > 0 || end < 1 ? '部分可达' : '可达';
@@ -338,7 +368,7 @@ function syncDock() {
   for (const e of $$('.rail button[data-p],.dock button[data-p]',st)) e.classList.toggle('off_',!dockOn(e.dataset.p));
 }
 hooks.push(syncDock);
-export const go = id => { hintOff(); if (cur === id) return; preparePage(id); const a = PG[cur], b = PG[id]; if (a) { if (!b.hud || id === 'camp' || cur === 'camp') cue('page', b.hud ? 'camp' : id); else if (!a.hud) cue('shut'); } if (a && !(a.hud && b.hud)) veil.animate([{ opacity: .5 }, { opacity: 0 }], { duration: 190, easing: 'ease-out' }); if (a) { a.e.classList.remove('on'); a.out && safe('页面', () => a.out()); } cur = id; if (b.hud) base = id === 'camp' ? id : ''; G.pageT = performance.now(); b.e.classList.add('on'); document.body.dataset.pg = id; b.in && safe('页面', () => b.in()); const sub = DOCK.some(d => d[0] === id); rail.classList.toggle('on', sub); rail.classList.toggle('cp', id === 'camp'); $$('button[data-p]', rail).forEach(e => { e.classList.toggle('on', e.dataset.p === id); }); syncDock(); menu(0); };
+export const go = id => { hintOff(); if (cur === id) return; preparePage(id); const a = PG[cur], b = PG[id]; if (a) { if (!b.hud || id === 'camp' || cur === 'camp') cue('page', b.hud ? 'camp' : id); else if (!a.hud) cue('shut'); } if (a && !(a.hud && b.hud)) veil.animate([{ opacity: .5 }, { opacity: 0 }], { duration: 190, easing: 'ease-out' }); if (a) { a.e.classList.remove('on'); a.out && safe('页面', () => a.out()); } cur = id; if (id==='shop' && GUN.panther)tankRack(b.e); if (b.hud) base = id === 'camp' ? id : ''; G.pageT = performance.now(); b.e.classList.add('on'); document.body.dataset.pg = id; b.in && safe('页面', () => b.in()); const sub = DOCK.some(d => d[0] === id); rail.classList.toggle('on', sub); rail.classList.toggle('cp', id === 'camp'); $$('button[data-p]', rail).forEach(e => { e.classList.toggle('on', e.dataset.p === id); }); syncDock(); menu(0); };
 const mask = () => { const on = pkr.classList.contains('on') || $('.menu').classList.contains('on'); $('.mask').classList.toggle('on', on); document.body.classList.toggle('dim_', on); };
 export const pk = on => { if (!on !== !pkr.classList.contains('on')) cue(on ? 'click' : 'shut'); if (on) pkr.scrollTo(0, 0); pkr.classList.toggle('on', !!on); mask(); }, menu = on => { if (!on !== !menuOn()) cue(on ? 'click' : 'shut'); $('.menu').classList.toggle('on', !!on); if (on) PG.menu_?.(); if (!on) pkr.classList.remove('on'); mask(); }, menuOn = () => pkr.classList.contains('on') || $('.menu').classList.contains('on');
 export const wxPic = k => { const dk = k === 'storm' || k === 'bolt', cl = (y, a, b) => `<g transform="translate(0 ${y})"><path d="M13 29a8 8 0 0 1 1-16 11.500 11.500 0 0 1 21.500-2.500A9.500 9.500 0 0 1 41 29z" fill="url(#wc${k})"/><path d="M13 29a8 8 0 0 1-6-4c6 2 28 2 41-1a9.500 9.500 0 0 1-7 5z" fill="${b}" opacity=".55"/><path d="M16 14.500a9.500 9.500 0 0 1 17-3" fill="none" stroke="#fff" stroke-width="1.600" stroke-linecap="round" opacity="${a}"/></g>`, drop = (n, v) => `<g class="wd ${v}">${Array.from({ length: n }, (_, i) => `<path d="M${13 + i * 27 / (n - 1)} ${33 + i % 2 * 4}l-2.600 6.500"/>`).join('')}</g>`; return `<svg viewBox="0 0 54 54"><defs><linearGradient id="wb${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${{ sun: '#4f8fc4', snow: '#7d93a8', blood: '#170a12' }[k] || (dk ? '#20293a' : '#39485c')}"/><stop offset="1" stop-color="${{ sun: '#bfe0f0', snow: '#cfdbe4', blood: '#5a1c1c' }[k] || (dk ? '#4a5670' : '#7f909f')}"/></linearGradient><linearGradient id="wc${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${dk ? '#8d99a8' : '#f2f4f5'}"/><stop offset="1" stop-color="${dk ? '#4a5563' : '#9dabb8'}"/></linearGradient></defs><rect width="54" height="54" fill="url(#wb${k})"/>${k === 'sun' ? '<g stroke="#ffd978" stroke-width="2.600" stroke-linecap="round">' + Array.from({ length: 8 }, (_, i) => `<path d="M27 8v4.500" transform="rotate(${i * 45} 27 27)"/>`).join('') + '</g><circle cx="27" cy="27" r="10" fill="#ffc94f"/><circle cx="24" cy="24" r="5" fill="#ffe9a8" opacity=".7"/>' : k === 'blood' ? '<circle cx="27" cy="25" r="17" fill="#e0492c" opacity=".22"/><circle cx="27" cy="25" r="12.500" fill="#d9482c"/><g fill="#9c2a1c" opacity=".75"><ellipse cx="23" cy="21" rx="4.400" ry="3.200"/><ellipse cx="31" cy="27" rx="3.600" ry="4.600"/><circle cx="24" cy="31" r="2.300"/></g><path d="M16 21a12.500 12.500 0 0 1 9-8.300" fill="none" stroke="#ffb08c" stroke-width="1.500" stroke-linecap="round" opacity=".8"/><path d="M0 47c9-4 16-2 25-3s18-4 29-1v11H0z" fill="#0d060a"/>' : cl(2, dk ? .25 : .75, dk ? '#1d2430' : '#6d7d8c') + (k === 'snow' ? `<g class="wd s">${[13, 21, 29, 37].map((x, i) => `<circle cx="${x}" cy="${36 + i % 2 * 5}" r="1.900"/>`).join('')}</g>` : k === 'bolt' ? '<path d="M29 29 21 40h5.500L23 50l10.500-13H28l4-8z" fill="#ffd34d" stroke="#7a4d08" stroke-width=".7"/>' : drop(k === 'storm' ? 6 : 4, k))}</svg>`; };
@@ -398,9 +428,11 @@ export const postJob = async (i, b, from, active, to, put) => {
   const prev = keyOf(r), g0 = S.gid(r), L = site ? S.siteStaff(k, site) : S.staff(k);
   // 动画期间人数可能变化，不能临时挤掉另一只鼠鼠。
   const other = o ? L.find(q => q.id === +o && !S.busyAt(q) && can1(q)) : null;
-  const si0 = r.si; if (put?.si != null) r.si = put.si; if (put) { G.yard.landed = { id: r.id, at: put.at, t: S.t }; }
+  const si0 = r.si, j0=r.ldj;
+  if(k==='装填手' && put?.j!=null && S.slots[put.si]?.row==='tank' && S.slots[put.si].G?.ld===2)r.ldj=put.j;
+  if (put?.si != null) r.si = put.si; if (put) { G.yard.landed = { id: r.id, at: put.at, t: S.t }; }
   if ((o ? !other : L.length >= (site ? S.siteCap(site) : S.seatCap(k))) || !S.post(r, k, other, site)) {
-    r.si = si0; G.yard.landed = null;
+    r.si = si0; if(r.ldj!==j0)r.ldj=j0; G.yard.landed = null;
     toast(r.out ? '外出中，返回后才能安排' : '无法安排');
     return;
   }
@@ -417,7 +449,7 @@ export const postJob = async (i, b, from, active, to, put) => {
   b.classList.add('cur', 'ok');
   $('.sl .me', b)?.animate([{ transform: 'scale(1.45)' }, { transform: 'scale(1)' }], { duration: 280 });
   refresh(); G.save?.(); if (!put) snd.drop();
-  toast(`${r.n} → ${site ? siteName(site) : k}${g1 !== g0 && g1 !== 'c96' ? '　已装备 ' + nameOf(g1) : ['机枪位', '防空位', '后排'].includes(k) && !heavy(g1) ? '　<span class="w">没有空闲的武器</span>' : ''}`);
+  toast(`${r.n} → ${site ? siteName(site) : k}${g1 !== g0 && g1 !== 'c96' ? '　已装备 ' + nameOf(g1) : ['机枪位', '防空位', '后排', '炮塔位'].includes(k) && !heavy(g1) ? '　<span class="w">没有空闲的武器</span>' : ''}`);
   await new Promise(resolve => setTimeout(resolve, put ? 160 : 400));
   return true;
 };
@@ -477,23 +509,68 @@ export const pickRat = (title, key, cb, no = [], fn, me, off) => {
     cb(+b.dataset.i);
   };
 };
+// 炮塔逐座挑选，列表显示同型号各件的品质、耐久和当前炮长。
+function tankRack(page){
+  const rack=$('.v1',page), lines=$('.lines',rack);
+  if(!lines || $('.turret-list',rack))return;
+  const nav=el('nav','lines turret-list','<button>炮塔</button>');
+  lines.style.left='218px';rack.append(nav);
+  nav.addEventListener('click',e=>{
+    e.stopPropagation();
+    pkr.onclick=null;
+    const ids=Object.keys(GUN).filter(id=>GUN[id].cl==='tank');
+    const cards=ids.flatMap(id=>{
+      const L=S.inv.filter(q=>q.g===id).sort((a,b)=>b.q-a.q||b.hp-a.hp);
+      return L.length?L:[{g:id}];
+    });
+    pkr.className='pkr gns';
+    pkr.innerHTML='<header><b>炮塔位装备</b><small>'+(SW?'为'+R(SW.i).n+'选择炮塔':'拖到鼠鼠身上装备')+'</small></header>'+
+      '<div class="g" style="grid-template-columns:repeat(3,1fr)">'+cards.map((q,i)=>{
+        const h=q.u&&S.holder(q.u), info=!q.u?S.know(q.g)?'前往制造':'需要图纸':q.fx?'维修中':!q.hp?'已损坏':
+          QN[q.q]+'　耐久 '+Math.ceil(q.hp)+'　'+(h?h.n:'空闲');
+        return '<button data-i="'+i+'" data-t="'+(q.u?'it:'+q.u:'gun:'+q.g)+'">'+im(picOf(q.g))+
+          '<b>'+nameOf(q.g)+'</b><small>'+info+'</small></button>';
+      }).join('')+'</div>';
+    pk(1);
+    for(const b of $$('button',pkr)){
+      const q=cards[+b.dataset.i];
+      b.onclick=()=>{
+        if(DG)return;
+        if(!q.u&&!S.know(q.g))return toast('需要图纸，可从探索获得');
+        if(q.fx||q.hp<=0)return toast(q.fx?'维修中':'需要维修');
+        if(!SW||!q.u){pk(0);if(SW)endSwap();return PG.shop.bps(q.g);}
+        if(S.holder(q.u)===R(SW.i)||equip(SW.i,q.g,undefined,q.u)){pk(0);back();}
+      };
+      if(SW||!q.u||q.hp<=0||q.fx)continue;
+      b.onpointerdown=e=>{
+        if(e.button)return;
+        const end=()=>{removeEventListener('pointermove',move);removeEventListener('pointerup',end);removeEventListener('pointercancel',end);};
+        const move=m=>{
+          if(Math.hypot(m.clientX-e.clientX,m.clientY-e.clientY)<9)return;
+          end();dragGun(q.g,$('img',b),m,q.u);pk(0);
+        };
+        addEventListener('pointermove',move);addEventListener('pointerup',end);addEventListener('pointercancel',end);
+      };
+    }
+  },true);
+}
 export const pickGun = (title, L, now, cb) => { pkr.className = 'pkr gns'; pkr.innerHTML = `<header><b>${title}</b></header><div class="g">${L.map(g => `<button data-g="${g}" data-t="gun:${g}" class="${g === now ? 'on' : ''}">${im(picOf(g))}<b>${nameOf(g)}</b><small>${g === now ? '已装备' : g === 'c96' ? '默认' : '备用 ' + S.freeIt(g).length}</small></button>`).join('')}</div>`; pk(1); pkr.onclick = e => { const b = e.target.closest('button'); if (!b) return; pk(0); if (b.dataset.g !== now) cb(b.dataset.g); }; };
 export const pickSide = (i, cb) => { const r = R(i), now = S.sid(r), L = [...new Set(S.freeIt(q => ['rifle', 'smg', 'shot'].includes(clsOf(q.g))).map(q => q.g))]; if (now !== 'c96' && !L.includes(now)) L.unshift(now); pickGun('随身武器', ['c96', ...L], now, g => { if (g === 'c96') S.unequip(r, 1); else if (!S.equip(r, bestIt(r, g)?.u, 1)) return toast('无法装备'); toast(`${r.n} 随身武器：${nameOf(g)}`); refresh(); cb(); }); };
 // ---- 换枪 ----
 export const bestIt = (r, g) => S.freeIt(g).sort((a, b) => S.worthIt(r, b) - S.worthIt(r, a))[0], users = g => S.inv.filter(q => q.g === g).map(q => S.holder(q.u)).filter(Boolean).map(r => r.id), canTw = twOk, TWNO = '无法在塔顶使用';
 // 没有备用的，就跟拿着它的里头等级最低的那只对换
 export const loan = (i, g) => { if (S.freeIt(g).length) return -9; const L = users(g).filter(q => q !== +i && !R(q).out).sort((a, b) => (a === ME) - (b === ME) || lvOf(a, jobOf(g)) - lvOf(b, jobOf(g))); return L.length ? L[0] : -9; };
-export const whyNot = (i, g) => { const r = R(i); if (r.out) return '小队在外'; if (r.hurt) return '正在养伤'; if (r.me) return canTw(g) ? '' : TWNO; if (heavy(g)) { const k = clsOf(g) === 'hmg' ? '机枪位' : clsOf(g) === 'aa' ? '防空位' : '后排'; if (!S.seatCap(k)) return `${k}未开放，需要升级城墙`; } return ''; };
+export const whyNot = (i, g) => { const r = R(i); if (r.out) return '小队在外'; if (r.hurt) return '正在养伤'; if (r.me) return canTw(g) ? '' : TWNO; if (heavy(g)) { const k = CL[clsOf(g)].seat; if (!S.seatCap(k)) return `${k}未开放，需要升级城墙`; } return ''; };
 export const equip = (i, g, o = loan(i, g), u) => { const r = R(i), w = whyNot(i, g); if (w) { toast(w); snd.no?.(); return false; } const s = slotOf(i, g), it = u ? S.itm(u) : o !== -9 ? S.inv.find(q => q.g === g && S.holder(q.u)?.id === o) : bestIt(r, g); if (!it || !S.equip(r, it.u, s)) { toast('无法装备'); return false; } const [k, l] = NEED(g), d = l - S.lvOf(r, k); own(); snd.reload(GUN[g], 1); toast(`${r.n} ${s ? '随身武器：' : '已装备 '}${nameOf(g)}${d > 0 ? `　<span class="w">${k}低 ${d} 级，精准、装填下降</span>` : ''}`); refresh(); return true; };
 export let SW = null; export const endSwap = () => { SW = null; PG.shop.swap(null); }, swap = (i, from) => { SW = { i: +i, from }; PG.shop.swap(+i); go('shop'); }, back = () => { if (SW) { const q = SW; endSwap(); return q.from(); } go(homeOf()); };
 // 武器库里拖一支枪：一拖就到鼠鼠页，松在谁身上谁装备，完了自己回武器库
-export let DG = null; export const dragGun = (g, img, e0) => { const a = rc(img), gh = el('div', 'dgun', `${im(picOf(g))}<div class="chip"></div>`), [key, need] = NEED(g); DG = { g, key, home: a, t: null, x: 0, y: 0 }; st.append(gh); document.body.classList.add('dragging'); hintOff(); PG.rats.drop(DG); go('rats');
+export let DG = null; export const dragGun = (g, img, e0, unit) => { const a = rc(img), gh = el('div', 'dgun', `${im(picOf(g))}<div class="chip"></div>`), [key, need] = NEED(g); DG = { g, key, home: a, t: null, x: 0, y: 0 }; st.append(gh); document.body.classList.add('dragging'); hintOff(); PG.rats.drop(DG); go('rats');
   const chip = $('.chip', gh), find = e => { const q = document.elementFromPoint(e.clientX, e.clientY), m = q && q.closest('#p-rats .ms,#p-rats .hs button'); return m ? +m.dataset.i : null; };
   let pointer = e0;
-  const move = e => { pointer = e; const [x, y] = pt(e); DG.x = x; DG.y = y; gh.style.transform = `translate(${x}px,${y}px)`; chip.classList.toggle('left', x > VW / 2); chip.classList.toggle('above', y > VH / 2); const t = find(e); if (t === DG.t && chip.dataset.t === String(t)) return; DG.t = t; chip.dataset.t = t; PG.rats.aim(t); if (t === null) { chip.className = 'chip'; chip.innerHTML = ''; return; } const w = whyNot(t, g); if (w) { chip.classList.add('on', 'low'); chip.innerHTML = `${im('c_lock', 'ic')}<div><b>${NM(t)}</b><small class="w">${w}</small></div>`; return; } const sl = slotOf(t, g), h = sl ? sidOf(t) : gidOf(t), o = loan(t, g), low = lvOf(t, key) < need; chip.classList.add('on'); chip.classList.toggle('low', low); chip.innerHTML = h === g ? '<b>已装备</b>' : `${im(h !== 'c96' ? 'c_swap' : 'c_ups', 'ic')}<div>${im(picOf(h), 'now')}${sl ? '<small>随身武器</small>' : ''}<b>${nameOf(h)}</b>${need ? `<small class="${low ? 'w' : ''}">${key} ${lvOf(t, key)} 级${low ? `　需要 ${need} 级` : ''}</small>` : ''}${o !== -9 ? `<small>与${NM(o)}交换</small>` : ''}</div>`; };
+  const move = e => { pointer = e; const [x, y] = pt(e); DG.x = x; DG.y = y; gh.style.transform = `translate(${x}px,${y}px)`; chip.classList.toggle('left', x > VW / 2); chip.classList.toggle('above', y > VH / 2); const t = find(e); if (t === DG.t && chip.dataset.t === String(t)) return; DG.t = t; chip.dataset.t = t; PG.rats.aim(t); if (t === null) { chip.className = 'chip'; chip.innerHTML = ''; return; } const w = whyNot(t, g); if (w) { chip.classList.add('on', 'low'); chip.innerHTML = `${im('c_lock', 'ic')}<div><b>${NM(t)}</b><small class="w">${w}</small></div>`; return; } const sl = slotOf(t, g), h = sl ? sidOf(t) : gidOf(t), o = unit ? S.holder(unit)?.id ?? -9 : loan(t, g), low = lvOf(t, key) < need; chip.classList.add('on'); chip.classList.toggle('low', low); chip.innerHTML = (unit ? R(t).gun===unit : h===g) ? '<b>已装备</b>' : `${im(h !== 'c96' ? 'c_swap' : 'c_ups', 'ic')}<div>${im(picOf(h), 'now')}${sl ? '<small>随身武器</small>' : ''}<b>${nameOf(h)}</b>${need ? `<small class="${low ? 'w' : ''}">${key} ${lvOf(t, key)} 级${low ? `　需要 ${need} 级` : ''}</small>` : ''}${o !== -9 ? `<small>与${NM(o)}交换</small>` : ''}</div>`; };
   DG.position = () => move(pointer);
   const off = () => { DG.position = null; removeEventListener('pointermove', move); removeEventListener('pointerup', up, true); removeEventListener('pointercancel', no); document.body.classList.remove('dragging'); PG.rats.aim(null); }, home_ = () => { DG = null; PG.rats.drop(null); go('shop'); PG.shop.sw(1); };
-  const no = async () => { off(); gh.remove(); const d = DG; home_(); const gun = $(`.peg[data-g="${g}"] img`, PG.shop.e); if (gun) d.home = rc(gun); await fly(im(picOf(g)), { x: d.x - d.home.w / 2, y: d.y - d.home.h / 2, w: d.home.w, h: d.home.h }, d.home, 260); }, up = async e => { move(e); const t = DG.t; e.stopPropagation(); if (t === null || gidOf(t) === g || sidOf(t) === g || whyNot(t, g)) return no(); off(); gh.remove(); if (!equip(t, g)) return home_(); await PG.rats.worn(t, g, DG); home_(); }; DG.quit = no;
+  const no = async () => { off(); gh.remove(); const d = DG; home_(); const gun = $(`.peg[data-g="${g}"] img`, PG.shop.e); if (gun) d.home = rc(gun); await fly(im(picOf(g)), { x: d.x - d.home.w / 2, y: d.y - d.home.h / 2, w: d.home.w, h: d.home.h }, d.home, 260); }, up = async e => { move(e); const t = DG.t; e.stopPropagation(); if (t === null || (unit ? R(t).gun===unit : gidOf(t) === g || sidOf(t) === g) || whyNot(t, g)) return no(); off(); gh.remove(); if (!equip(t, g, undefined, unit)) return home_(); await PG.rats.worn(t, g, DG); home_(); }; DG.quit = no;
   addEventListener('pointermove', move); addEventListener('pointerup', up, true); addEventListener('pointercancel', no); move(e0); };
 // 公用的小窗：bdAt 说清挨着哪儿，put 往里填
 let bd = null, boardAnchor, bdView;
@@ -541,7 +618,7 @@ export const crewBox = (put, o) => {
 // 利用移入和按下的时间恢复可能被回收的背景，不延后开窗。
 const pageArt = {
   rats: ['sky','gate','bigtag'], shop: ['bench','bn_cloth','bn_tube','cloth','paper','drawer'],
-  lab: ['draftb','bluep','bpc'], map: ['mapt','mapp','pap','paper'], camp: ['post','shelfw','board']
+  lab: ['draftb','bluep','bpc'], map: ['mapt',MAPID === 'bay' ? 'mapp' : 'mapp_' + MAPID,'pap','paper'], camp: ['post','shelfw','board']
 };
 function prepareJobs() {
   for (const site of S.kin('shop')) {

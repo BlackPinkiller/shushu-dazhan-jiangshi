@@ -31,6 +31,17 @@ class Geo:
         at = me.color_attributes.new('c', 'FLOAT_COLOR', 'POINT'); at.data.foreach_set('color', C.astype(np.float32).ravel()); me.polygons.foreach_set('use_smooth', np.full(len(N), smooth)); me.validate(); o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o); me.materials.append(mat); return o
 def rot(ax=0, ay=0, az=0):
     c, s = math.cos, math.sin; return np.array([[c(az), -s(az), 0], [s(az), c(az), 0], [0, 0, 1]]) @ np.array([[c(ay), 0, s(ay)], [0, 1, 0], [-s(ay), 0, c(ay)]]) @ np.array([[1, 0, 0], [0, c(ax), -s(ax)], [0, s(ax), c(ax)]])
+def upright(t=.34):
+    """立着的东西绕自己的底座摆正：斜投影会把越往里的点往右上错，圆口就成了歪椭圆。乘上它就跟从正面稍微俯看一样，圆口是平的椭圆，t 是俯看多少（0 正平视，BY 跟地面一样陡）。只在搁到场上那一步乘一回"""
+    return np.array([[1, -AX, 0], [0, 1, 0], [0, t - BY, 1]])
+LEAN = .34
+def across(G, sy, fn, *a, y0=238):
+    """往里走的长东西（桥、栈桥）：照原来的坐标搭好，再把往右错的量改成跟画面高度成正比。远处本来就按高度收小，两边收成一个比例，边就是直的；只留 LEAN 那么一点斜"""
+    t = {k: Geo() for k in G}; fn(t, *a)
+    for k, v in t.items():
+        for V in v.V:
+            if len(V): V[:, 0] += LEAN * (sy(V[:, 1]) - sy(y0)) - AX * (V[:, 1] - y0)
+        if v.n: G[k].merge(v)
 _cube = {}
 def cube(n):
     if n not in _cube:

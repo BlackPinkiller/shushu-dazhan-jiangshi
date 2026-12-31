@@ -3,6 +3,8 @@ import { POSTS, ONLINE } from './outposts.js';
 import { SUP } from './support.js';
 import { POINTS } from './industry.js';
 import { snd } from './audio.js';
+import { MAPID } from './realm.js';
+import { here } from './places.js';
 
 // 在原纸图上沿既有路基行驶。车头、连杆、轨枕、机棚都用地图的笔色。
 const engine=`<g fill="currentColor" stroke="currentColor" stroke-linejoin="round">
@@ -28,14 +30,14 @@ const dots=d=>{
 const rides={};
 // 三段：走到铁轨、坐车、下车走
 export const railRoute=k=>{
-  if(!LINE[k])return null;
+  if(MAPID!=='bay'||!LINE[k])return null;
   const [to,spur,walk]=LINE[k];
   return rides[k]||=(ride=>[FOOT,ride,[ride[ride.length-1],...walk]])
     ([FOOT[FOOT.length-1],...dots(way).filter(([x])=>x>240&&x<to),...(spur?dots(spur):[])]);
 };
 function rails(){
   const kg=S.freightKg('rail');
-  if(!S.plans.haul)return '';
+  if(MAPID!=='bay'||!S.plans.haul)return '';
   const branch=toDepot+toDock;
   const tracks=d=>`<path d="${d}" fill="none" stroke-width="2" stroke="currentColor"/><path d="${d}" fill="none" stroke-width="9" stroke="currentColor" stroke-dasharray="1.6 6"/>`;
   const loco=(d,t,w=1)=>`<g><animateMotion dur="${t}s" repeatCount="indefinite" rotate="auto" path="${d}"/>
@@ -112,7 +114,7 @@ function drawTrails(layer,xy,route,along,loc){
     if(active.has(id)||!SUP[id])continue;
     const k=SUP[id].line;
     if(rec.waiting){
-      const [x,y]=xy('farm');
+      const [x,y]=xy(here('farm'));
       live.push(`<div class="field-wreck parked" style="left:${x-108}px;top:${y-21}px">${im('g_ac47')}</div>`);
     }else if(r.cover?.[id]){
       const [x,y]=xy('camp');
@@ -127,6 +129,7 @@ function drawTrails(layer,xy,route,along,loc){
     if(!sites[key]||sites[key].cyc<=rec.cyc)sites[key]={id,home,cyc:rec.cyc};
   }
   for(const [k,{id,home}] of Object.entries(sites)){
+    if(!xy.has(k))continue;        // 别的据点那边捡的，这张图上没有那地方
     const yard=home&&k!=='camp',[x,y]=yard?loc(k):xy(k);
     const dx=yard?0:k==='camp'?-88:-82,dy=yard?31:y>680?-49:48;
     live.push(`<div class="field-wreck ${home?'parked':''}" style="left:${x+dx}px;top:${y+dy}px">${im('g_'+id)}</div>`);
@@ -142,7 +145,10 @@ export function mapSignals(P,xy,reset,route,along){
   const close=()=>{key='';note.classList.remove('on');reveal?.cancel();reveal=null};
   // 镜头推到列车炮那一段，点一下就结束，不然点开的卡片会跟地图错开
   P.e.addEventListener('pointerdown',()=>{reveal?.cancel();reveal=null},true);
+  // 跟车带来的炮和飞机都停在营地周围
+  const YARD={field:[112,452],heavy:[68,545],hmort:[98,640],rocket:[86,730],air:[128,365],siege:[72,280],railgun:[108,845]};
   const loc=k=>{
+    if(MAPID!=='bay')return xy.at(YARD[k]);
     const p=POSTS[k],[x,y]=xy(p.pl);
     if(k==='railgun')return [[908,722],[677,737],[1396,718],[921,716]][S.railPosition()];
     return [x+p.offset[0],y+p.offset[1]];
@@ -154,7 +160,7 @@ export function mapSignals(P,xy,reset,route,along){
     if(pinned===state())return;
     pinned=state();
     marks.innerHTML=rails()+Object.entries(POSTS).map(([k,p])=>{
-      if(!S.posts[k])return '';
+      if(!S.posts[k]||MAPID!=='bay'&&S.posts[k]!==ONLINE)return '';
       const done=S.posts[k]===ONLINE,j=S.postOrder(k),[x,y]=loc(k),rail=k==='railgun';
       const id=k==='siege'&&!S.relays.dockFound&&!done?'':S.sup[k]||p.id;
       const flying=k==='air'&&S.phase==='night'&&(S.planes.length||S.relays.airborne);
@@ -167,7 +173,7 @@ export function mapSignals(P,xy,reset,route,along){
       const arm=$('.railcar .yard-gun',marks);
       if(arm && S.shells.some(a=>a.sk==='gustav'))arm.animate([{translate:'0'}, {translate:'-10px 2px',offset:.14}, {translate:'0'}],{duration:960});
     }
-    if(S.relays.identified&&!S.relays.uncovered&&S.posts.railgun===1&&!key&&!S.sqs.some(q=>q.res)){
+    if(MAPID==='bay'&&S.relays.identified&&!S.relays.uncovered&&S.posts.railgun===1&&!key&&!S.sqs.some(q=>q.res)){
       S.relays.uncovered=1;
       if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
         reveal=mp.animate([{transform:'none'},{transform:'translate(-20%, -54%) scale(2.8)',offset:.32},{transform:'translate(-12%, -54%) scale(2.8)',offset:.75},{transform:'none'}],{duration:3700,easing:'ease-in-out'});

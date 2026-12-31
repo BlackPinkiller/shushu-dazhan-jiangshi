@@ -18,7 +18,7 @@ def main():
     mods = {name(f): re.sub(r"from '(\.\.?/[\w/-]+\.js)'", lambda m: f"from 'sd/{name(f.parent / m[1])}'", f.read_text('utf8')) + f'\n//# sourceURL={f.name}' for f in sorted([*src.glob('*.js'), *src.glob('rig-actions/*.js'), *src.glob('arms/*.js')])}
     assert not (bad := [k for k, t in mods.items() if re.search(r"(from|import\()\s*['\"]\.", t)]), bad
     NO = {'icons', 'food', 'files'}  # 前两张只给 tools/plan/gameart.py 当底图，files 是在线版的清单，单文件版都不用
-    fs = [p for d in ('art', 'art/scene', 'art/ui') for p in sorted((R / d).glob('*')) if p.suffix in ('.json', '.webp') and p.stem not in NO]
+    fs = [p for d in files.DIRS for p in sorted((R / d).glob('*')) if p.suffix in ('.json', '.webp') and p.stem not in NO]
     big = [p for p in fs if p.suffix == '.webp']; js = {p.relative_to(R).as_posix(): p.read_text('utf8') for p in fs if p.suffix == '.json'}
     parts = [('code', gzip.compress(json.dumps(dict(mods=mods, json=js), ensure_ascii=False).encode(), 9, mtime=0))] + [(p.relative_to(R).as_posix(), p.read_bytes()) for p in big]
     h = (R / 'index.html').read_text('utf8'); tag = '<script type="module" src="src/main.js"></script>'; link = '<link rel="stylesheet" href="src/ui.css">'; assert tag in h and link in h and '<meta charset="utf-8">' in h

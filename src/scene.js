@@ -8,22 +8,34 @@ export const depS = y => y <= 190 ? 1 : Math.max(.03, 1 - (y - 190) / (HOR - 190
 // 分层移动：镜头左右挪，东西在画面上走的比例跟它缩小的比例一样，到地平线那儿几乎不动（她：“山那么远…顶多移动一点点位置”）。lag(画面上地面那么高) × (镜头中心 - 750) 就是往旁边让多少；750 是桥那儿，看着桥的时候都在原位
 // 河和桥跟着主场景，对岸才 LK；从对岸到地平线一条直线拉上去，地是连着的，接得上山脚
 const LX = 750, LK = .09, L1 = LK / 62, L2 = (.96 - LK) / (HOR - 262), HILL = .95, CITY = .98; export const lag = y => y < 200 ? 0 : y < 262 ? (y - 200) * L1 : Math.min(.96, LK + (y - 262) * L2);
+// 桥是前景：镜头挪的时候只跟着转一点点，不跟对岸一起扯。桥上走的也照这个，下了桥再合到对岸去
+const BR = L1 * .12, walkLag = y => y <= 200 ? 0 : lerp((y - 200) * BR, lag(y), sstep(264, 277, y));
 const key = (K, p) => { if (p <= K[0][0]) return K[0][1]; for (let i = 1; i < K.length; i++) if (p <= K[i][0]) return lerp(K[i - 1][1], K[i][1], sstep(K[i - 1][0], K[i][0], p)); return K[K.length - 1][1]; };
 const FAR = []; for (let i = 0; i < 2700; i++) FAR.push({ a: rnd(i * 3 + 1), d: rnd(i * 5 + 2), u: rnd(i * 7 + 3), v: (rnd(i * 11) * 8) | 0, k: rnd(i * 13) }); FAR.sort((a, b) => b.d - a.d);
 const BOD = []; for (let i = 0; i < 420; i++) BOD.push({ x: rnd(i * 3 + 9), v: rnd(i * 5 + 4), r: rnd(i * 7 + 1), f: (rnd(i * 11 + 2) * 8) | 0, k: rnd(i * 13 + 5), up: rnd(i * 17 + 3) < .3 }); BOD.sort((a, b) => b.v - a.v);
+// 站在水里的：脚底下 d 那么高的一截不画
+const dip = (u, r, d) => { const f = Math.min(.45, d / (r[3] - r[1])); return [[u[0], u[1], u[2], u[3] - (u[3] - u[1]) * f], [r[0], r[1] + (r[3] - r[1]) * f, r[2], r[3]]]; };
+const wade = (w, d) => { const o = { ...w }; if (w.a) [o.a, o.ar] = dip(w.a, w.ar, d); if (w.b) [o.b, o.br] = dip(w.b, w.br, d); return o; };
 export class Scene {
-  constructor(R, map, J, T) { this.R = R; this.m = map; this.J = J; this.T = T; this.parts = J.parts; this.off = 0; for (const q of this.parts) { q.f = map.fall[q.n] ?? 99; q.l = q.near ? 0 : q.sp.length ? q.sp.reduce((a, w) => a + lag(w.g), 0) / q.sp.length : lag(q.g); for (const w of q.sp) { w.p = q; w.l = q.near && !w.up ? 0 : lag(w.g); w.sl = q.n === 'bridge' && !w.up; } for (const f of q.fire) f[3] = q.near && q.n !== 'bridge' ? 0 : lag(f[3] ?? 0); } this.far = this.parts.filter(q => !q.near).flatMap(q => q.sp).sort((a, b) => b.g - a.g); this.p = 0; this.smoke = []; this.ref = []; this.drift = 0; this.blown = false; this.first = true; this.sq = []; }
+  constructor(R, map, J, T) { this.R = R; this.m = map; this.J = J; this.T = T; this.parts = J.parts; this.by = Object.fromEntries(J.parts.map(q => [q.n, q])); this.off = 0; for (const q of this.parts) { q.f = map.fall[q.n] ?? 99; q.l = q.near ? 0 : q.sp.length ? q.sp.reduce((a, w) => a + lag(w.g), 0) / q.sp.length : lag(q.g); for (const w of q.sp) { w.p = q; w.l = q.near ? w.up ? (w.g - 200) * BR : 0 : lag(w.g); w.sl = q.n === 'bridge' && !w.up; } for (const f of q.fire) f[3] = q.near ? q.n === 'bridge' ? 36 * BR : 0 : lag(f[3] ?? 0); } this.far = this.parts.filter(q => !q.near).flatMap(q => q.sp).sort((a, b) => b.g - a.g); this.p = 0; this.smoke = []; this.ref = []; this.drift = 0; this.blown = false; this.first = true; this.sq = []; }
   st(q) { // 这一户现在什么样
     const u = this.p - q.f; if (this.m.boom[q.n]) return { light: u < 0 ? 1 : 0, burn: u < 0 ? 0 : .5 * (1 - sstep(.05, .5, u)), ruin: u < 0 ? 0 : 1, smoke: u < 0 ? 0 : .8 * (1 - sstep(.1, .8, u)) };
     const tr = q.n[0] === 't'; return { light: u < -.05 ? 1 : u < 0 ? (Math.sin(u * 900) > -.2 ? 1 : .1) : 0, burn: sstep(0, .04, u) * (1 - sstep(tr ? .12 : .3, tr ? .3 : .75, u)), ruin: sstep(.05, .24, u), smoke: u < 0 ? 0 : tr ? .5 * (1 - sstep(.1, .4, u)) : Math.max(.55 * (1 - sstep(.9, 2.2, u)), sstep(0, .04, u) * (1 - sstep(.4, 1, u))) };
   }
   step(dt, sim, view, fx) {
+    if (this.m.reservoir) {
+      const f = sim.fwv;
+      this.gate = f?.st === 2 || (f?.st === 3 && f.t < .6) ? 'gate2' : f?.st === 1 || sim.water > .25 ? 'gate1' : 'gate0';
+      this.damp = f?.st === 3 ? 1 : Math.max(0, (this.damp || 0) - dt / 14);
+    }
     if (this.was && (this.was.k += dt / 1.5) >= 1) { this.was.del(); this.was = null; }
     if (this.wasTop && (this.wasTop.k += dt / 1.1) >= 1) { this.wasTop.del(); this.wasTop = null; }
     const ph = sim.phase, now = stepOf(sim.night + (ph === 'night' ? clamp(sim.pt / sim.plan.T) : ph === 'dawn' ? 1 : 0)) - 1; if (ph !== 'lost') sim.prog = Math.max(sim.prog || 0, now); const tp = sim.prog || 0;
     if (this.first) { this.p = tp; this.first = false; this.blown = tp > (this.m.fall.bridge ?? 99); } else this.p += clamp(tp - this.p, 0, dt * .25); this.drift += dt;
     const right = view.right;
     for (const q of this.parts) { const s = q.s = this.st(q); if (s.smoke < .02 || q.r[0] > right + 200 || !q.fire.length) continue; if (this.smoke.length < 420 && Math.random() < dt * (1 + 5 * s.smoke) * (q.n[0] === 't' ? .5 : 1)) { const f = q.fire[(Math.random() * q.fire.length) | 0], c = depS(q.r[1] + 10); this.smoke.push({ l: f[3], x: f[0] + rr(-6, 6), y: f[1] + rr(4, 12), s: rr(13, 24) * c + 6, g: rr(6, 11), vx: rr(-12, -4), vy: rr(11, 20), t: 0, life: rr(7, 12), a: .3 + .42 * s.smoke, f: (Math.random() * 4) | 0, b: s.burn }); } }
+    // 还没熄的烟囱一直冒着：[横坐标, 高度, 归哪栋, 多大]，那栋塌了就不冒了
+    if (this.m.smoke) for (const q of this.m.smoke) { const o = this.by[q[2]]; if (!o || o.s?.ruin > .1 || q[0] > right + 260 || Math.random() > dt * .95) continue; this.smoke.push({ l: q[1] > 550 ? CITY : o.l, x: q[0] + rr(-2, 2) * q[3], y: q[1] + 3, s: rr(9, 13) * q[3], g: rr(7, 10) * q[3], vx: rr(-15, -8), vy: rr(12, 17), t: 0, life: rr(9, 13), a: .42, f: (Math.random() * 4) | 0, b: .5 }); }
     for (let i = this.smoke.length - 1; i >= 0; i--) { const p = this.smoke[i]; p.t += dt; if (p.t > p.life) { this.smoke[i] = this.smoke[this.smoke.length - 1]; this.smoke.pop(); continue; } p.x += p.vx * dt * (1 + p.t * .12); p.y += p.vy * dt; p.s += p.g * dt; }
     if (!this.blown && this.p > (this.m.fall.bridge ?? 99)) { this.blown = true; fx.bridge(); }
     // 正在往这边跑的（refIn 加进来的）
@@ -58,14 +70,25 @@ export class Scene {
     this.slant([0, 0, 1, 1], r, 262, LK, L2, c); const H = r[3] - r[1], X = (r[0] + r[2]) / 2, W = r[2] - r[0], n = Math.round(H / 3); for (const [q, a] of [[0, .5], [.5, .4]]) for (let i = 0; i < n; i++) { const t = (i + q) / n, y = r[3] - (t + .5 / n) * H; if (t + 1 / n > 1) break; this.R.spr([0, t, 1, t + 1 / n], X + this.off * (LK + (y - 262) * L2), y, W, H / n, 0, ...c, a); }
   }
   // 一栋房子、一棵树：塌的垫在底下，完好的盖在上头慢慢没掉
-  piece(w, k, kb, g = 1, b = 1) { const S = this.R.spr, u = w.p.s.ruin, br = w.sl, c = [k, k * g, k * b], d = [kb, kb * g, kb * b]; if (br) { if (u > .004 && w.b) this.slant(w.b, w.br, 200, 0, L1, d); if (u < .996 && w.a) this.slant(w.a, w.ar, 200, 0, L1, c, 1 - u); return; } const dx = w.l * this.off; if (u > .004 && w.b) S(w.b, ...this.rc(w.br, dx), 0, ...d); if (u < .996 && w.a) S(w.a, ...this.rc(w.ar, dx), 0, ...c, 1 - u); }
+  piece(w, k, kb, g = 1, b = 1) { const S = this.R.spr, u = w.p.s.ruin, br = w.sl, c = [k, k * g, k * b], d = [kb, kb * g, kb * b]; if (br) { if (u > .004 && w.b) this.slant(w.b, w.br, 200, 0, BR, d); if (u < .996 && w.a) this.slant(w.a, w.ar, 200, 0, BR, c, 1 - u); return; } const dx = w.l * this.off; if (u > .004 && w.b) S(w.b, ...this.rc(w.br, dx), 0, ...d); if (u < .996 && w.a) S(w.a, ...this.rc(w.ar, dx), 0, ...c, 1 - u); }
   // 城外的地、对岸、河
   land(C, fogc, o) {
     const R = this.R, S = R.spr, T = this.T, U = [0, 0, 1, 1], k = 1 + .22 * o.nl, kk = [k, k, k], B = this.J.box, off = this.off = o.cx - LX;       // 画的时候算：暂停着也能拖
     // 血月：越远的越被天染透。贴图里烘着一层灰蓝的远气，不跟着变就会泛白，跟天脱开
     const m = Math.sqrt(o.blood), red = (r, g, b) => [k * (1 + (r - 1) * m), k * (1 + (g - 1) * m), k * (1 + (b - 1) * m)], hue = red(1.72, .80, .66), bk = red(1.18, .84, .72), far = 1 - .3 * o.blood;
     { const h = this.box('city'); h[0] += CITY * off; S(U, ...h, 0, ...hue); R.flush(T.land_c, C, fogc); } if (o.omen) o.omen(this.box('hill'), HILL * off); { const h = this.box('hill'); h[0] += HILL * off; S(U, ...h, 0, ...hue); R.flush(T.land_h, C, fogc); }
-    this.slant(U, B.wat, 200, 0, L1, bk); R.flush(T.land_w, C, fogc); this.bands(B.bank, bk); R.flush(T.land_v, C, fogc); for (const w of this.far) this.piece(w, k * (1 + .12 * o.blood), (1 + .5 * o.nl) * (1 + .12 * o.blood), far, far - .1 * o.blood); R.flush(T.land_p, C, fogc);
+    this.slant(U, B.wat, 200, 0, L1, bk); R.flush(T.land_w, C, fogc); this.bands(B.bank, bk); R.flush(T.land_v, C, fogc);
+    for (const w of this.far) {
+      this.piece(w, k * (1 + .12 * o.blood), (1 + .5 * o.nl) * (1 + .12 * o.blood), far, far - .1 * o.blood);
+      // 闸水与坝身同深，先贴闸门，再让厂房、电线和松林挡住它。
+      if (this.m.reservoir && w.p.n === 'dam') {
+        const gate = this.gate || 'gate1';
+        R.flush(T.land_p, C, fogc);
+        S(U, ...this.rc(B[gate], w.l * off), 0, ...bk);
+        R.flush(T[gate], C, fogc);
+      }
+    }
+    R.flush(T.land_p, C, fogc);
     const { Z, X, tZ, time, farK, right } = o, p = this.p, fr = key(this.m.front, p), run = ANIM.run[0], wk = ANIM.walk[0];
     // 对岸：远的先画
     for (const f of FAR) { const den = .16 + .9 * farK; if (f.a > den) continue; const y = 258 + 66 * Math.pow(f.d, 1.15), c = depS(y), span = right + 260 - fr, x = fr + span - ((f.u * span + time * 58 * c * (.6 + .6 * f.k)) % span), lim = fr + (y - 262) * 1.6 * (p < 5.4 ? 1 : .2), al = clamp((x - lim) / 46); if (al <= 0) continue; const dx = lag(y) * off, far = farK > .3 || f.k > .5, k = ((time * (far ? 1.5 : .9) * (.8 + f.k * .5) + f.u * 9) % 1 * 8) | 0, v = (.5 + .3 * f.k) * (1 + .9 * o.nl); S(Z.n[f.v][(far ? run : wk) + k], x + dx, y + 18 * c, 60 * c, 60 * c, 0, v, v, v, al, .2 + .4 * f.d); }
@@ -77,9 +100,41 @@ export class Scene {
     const nl = o.nl; for (const s of this.smoke) { const u = s.t / s.life, w = lerp(.15, .30, nl) + .2 * u, g = s.b * nl * (1 - u) * .5; S(X.smoke[s.f], s.x + s.l * off, s.y, s.s, s.s, s.t * .12 + s.f, w + g, w * .97 + g * .4, w * .96 + g * .1, s.a * Math.min(1, s.t * 1.6) * (1 - u) ** 1.2, .1); }
   }
   // 河这边：地、电线杆、草；叠上预先烘好的光影（sw = [太阳的影子几成, 角落的暗几成]，一棵树、一座桥塌了，它的影子跟着换）；再是桥、树、农场
-  front(C, fogc, nl, blood = 0) {
-    const R = this.R, S = R.spr, T = this.T, U = [0, 0, 1, 1], k = 1 + .22 * nl, [a, b] = this.sw, N = this.parts.filter(q => q.near); S(U, ...this.box('near'), 0, k, k, k); R.flush(T.land, C, fogc, T.land_n); S(U, ...this.box('near'), 0, a, b, 0); R.flush(T.land_ns, C, fogc);
-    for (const q of N) for (const [uv, r, v] of [[q.sa, q.sar, 1 - q.s.ruin], [q.sb, q.sbr, q.s.ruin]]) if (uv && v > .004) q.n === 'bridge' ? this.slant(uv, r, 200, 0, L1, [a, b, 0], v) : S(uv, ...this.rc(r), 0, a, b, 0, v); R.flush(T.land_ps, C, fogc); for (const q of N) for (const w of q.sp) this.piece(w, k, 1 + .3 * nl, 1 - .16 * blood, 1 - .24 * blood); R.flush(T.land_p, C, fogc);
+  // tide：[画水的, 横坐标 x 那儿淹掉多高]。潮水、洪水盖在地上，栈桥、桩子、树站在水里
+  front(C, fogc, nl, blood = 0, tide = null) {
+    const R = this.R, S = R.spr, T = this.T, U = [0, 0, 1, 1], k = 1 + .22 * nl, [a, b] = this.sw, N = this.parts.filter(q => q.near);
+    // 天气参数在实际绘制时读取，退水后的湿痕只作用于河这边的地。
+    let wet;
+    if (this.damp) R.op(() => { wet = R.wea.w[1]; R.wea.w[1] = Math.max(wet, this.damp); });
+    S(U, ...this.box('near'), 0, k, k, k); R.flush(T.land, C, fogc, T.land_n);
+    if (this.damp) R.op(() => { R.wea.w[1] = wet; });
+    S(U, ...this.box('near'), 0, a, b, 0); R.flush(T.land_ns, C, fogc);
+    if (tide) tide[0]();
+    for (const q of N) for (const [uv, r, v] of [[q.sa, q.sar, 1 - q.s.ruin], [q.sb, q.sbr, q.s.ruin]]) if (uv && v > .004) q.n === 'bridge' ? this.slant(uv, r, 200, 0, BR, [a, b, 0], v) : S(uv, ...this.rc(r), 0, a, b, 0, v); R.flush(T.land_ps, C, fogc); for (const q of N) for (const w of q.sp) this.piece(tide && q.n !== 'bridge' && tide[1](q.r[0]) > .5 ? wade(w, tide[1](q.r[0])) : w, k, 1 + .3 * nl, 1 - .16 * blood, 1 - .24 * blood); R.flush(T.land_p, C, fogc);
+  }
+  // 水面沿道路的纵深倾斜。浪尖跟随判定线，木头和冰块流得慢一些，露出底下的动态水纹。
+  surge(C, fogc, sim, yard) {
+    this.greenhouse = this.yard ? yard : null;
+    const f = sim.fwv;
+    if (!f || f.st < 2) return;
+    const R = this.R, B = this.J.box, skew = SHX / SHY, out = f.st === 3;
+    const x = out ? sim.spawnX + 60 + f.t * 900 : f.x, end = out ? -200 + f.t * 420 : x - 1500;
+    const band = (name, start, lo, hi, alpha) => {
+      const [l, b, r, t] = B[name], left = Math.max(2, lo, start + l), right = Math.min(hi, start + r);
+      if (right <= left) return;
+      const y = (b + t) / 2, u = v => (v - start - l) / (r - l);
+      R.spr([u(left), 0, u(right), 1], (left + right) / 2 + skew * y, y, right - left, t - b, 0, 1, 1, 1, alpha, 0, false, skew);
+    };
+    const width = B.flood[2], tx = x * .66, lo = Math.max(2, end + 80), hi = Math.min(sim.spawnX + 100, x - 61);
+    for (let u = tx + Math.floor((lo - tx) / width) * width; u < hi; u += width) {
+      for (let i = 0; i < 8; i++) band('flood', u, end + 80 + i * 22, Math.min(hi, end + 102 + i * 22), .065 * (i + 1));
+      band('flood', u, end + 256, hi, .52);
+    }
+    R.flush(this.T.flood, C, fogc);
+    if (x < sim.spawnX + 274) {
+      band('floodf', x, 2, x + B.floodf[2], .9);
+      R.flush(this.T.floodf, C, fogc);
+    }
   }
   // 逃过来的鼠：q 是画那张片子的参数，x、y 是脚踩着的地方。影子跟丧尸一起投（main.js 的 R.cast），人在影子之后画
   // 有鼠来投奔的那天，从村子那边跑过来（w 他的毛色）；村子没了就不从那儿来。folk：每天逃难来的普通鼠鼠，大小不一，桥炸了以后从河这边的大路来
@@ -107,7 +162,7 @@ export class Scene {
     if(S.truckT>0)this.truckMen(L,S);
     for(const group of [this.ref,this.sq])for(const r of group)if(r.a>0){
       const run=group===this.ref;
-      L.push({actor:r,act:run?'run':'walk',who:r.who,gun:run?null:r.gun,x:r.x+lag(r.y)*this.off,y:r.y,
+      L.push({actor:r,act:run?'run':'walk',who:r.who,gun:run?null:r.gun,x:r.x+walkLag(r.y)*this.off,y:r.y,
         c:depS(r.y)*(run?r.sc:1),a:r.a,dir:r.left?-1:1,coat:r.w,light:run?1.1:1.12});
     }
     return L;
@@ -127,24 +182,32 @@ export class Scene {
   // 自己发光的：窗户、火
   glow(C, fogc, H, nl, X, tZ, time) {
     const R = this.R, S = R.spr, T = this.T, U = [0, 0, 1, 1];
-    for (const q of this.parts) if (q.s.light > .02) { const k = nl * 1.15 * q.s.light; for (const w of q.sp) if (w.e) { const b = this.rc(w.er, w.l * this.off), v = k * this.vis(b[0], b[1], b[3] * 1.3); if (v < .01) continue; w.sl ? this.slant(w.e, w.er, 200, 0, L1, [v, v, v]) : S(w.e, ...b, 0, v, v, v); } } R.flush(T.land_e, C, fogc);
+    for (const q of this.parts) if (q.s.light > .02) { const k = nl * 1.15 * q.s.light; for (const w of q.sp) if (w.e) { const b = this.rc(w.er, w.l * this.off), v = k * this.vis(b[0], b[1], b[3] * 1.3); if (v < .01) continue; w.sl ? this.slant(w.e, w.er, 200, 0, BR, [v, v, v]) : S(w.e, ...b, 0, v, v, v); } } R.flush(T.land_e, C, fogc);
     const dk = .55 + .45 * nl; for (let n = 0; n < this.parts.length; n++) { const q = this.parts[n], b0 = q.s.burn, rest = q.n[0] === 't' || q.n === 'bridge' ? 0 : clamp((this.p - q.f - .5) * 4) * .34 * (.25 + .75 * nl); if (b0 < .02 && rest < .02) continue;
       q.fire.forEach((f, i) => { const b = Math.max(b0, (i + n) % 4 === 0 ? rest : 0); if (b < .02) return; const c = depS(q.r[1] + 24), h = clamp(f[2] / 26, .55, 1.7), fx = f[0] + f[3] * this.off; S(X.glow, fx, f[1] + 2, 120 * h * c, 84 * h * c, 0, .34 * b, .12 * b, .025 * b);
         for (let k = 0; k < 4; k++) { const e = rnd(i * 7 + k * 3 + n), s = h * c * (.42 + .75 * e) * (.6 + .5 * b) * (.86 + .2 * Math.sin(time * (4 + 3 * e) + i * 3 + k)), x = fx + (rnd(i * 5 + k * 11) - .5) * 34 * c * h, y = f[1] - 7 * c + (rnd(i * 3 + k * 7) - .5) * 16 * c * h; S(X.flame[((time * 12 + i * 3.7 + k * 2.3) % 8) | 0], x, y + 15 * s, 30 * s, 48 * s, 0, .46 * b * dk, .33 * b * dk, .24 * b * dk, 1, 0, (i + k) & 1); } }); }
-    for (const r of this.ref) if (r.lan && r.a > 0) { const c = depS(r.y), x = r.x + lag(r.y) * this.off; S(X.glow, x - 7 * c, r.y + 17 * c, 30 * c, 30 * c, 0, .8 * nl * r.a, .5 * nl * r.a, .2 * nl * r.a); S(X.soft, x - 7 * c, r.y + 17 * c, 4.4 * c, 6 * c, 0, r.a, .8 * r.a, .5 * r.a); }
+    for (const r of this.ref) if (r.lan && r.a > 0) { const c = depS(r.y), x = r.x + walkLag(r.y) * this.off; S(X.glow, x - 7 * c, r.y + 17 * c, 30 * c, 30 * c, 0, .8 * nl * r.a, .5 * nl * r.a, .2 * nl * r.a); S(X.soft, x - 7 * c, r.y + 17 * c, 4.4 * c, 6 * c, 0, r.a, .8 * r.a, .5 * r.a); }
     R.flush(tZ, C, fogc);
     // 营地、城墙挡住后面的亮光，再加上它们自己的灯
     R.add(0); for (const n of this.grounds(C)) { S(...this.tb(n), 0, 0, 0, 0); R.flush(T[n], C, fogc); } R.add(1); for (const n of this.grounds(C)) { const [e, v] = this.half(n, '_e'), q = nl * .95 * v; S(...this.tb(n), 0, q, q, q); R.flush(e, C, fogc); }
+    if (this.greenhouse && nl > .02) {
+      const yard = this.greenhouse, v = nl * yard.sim.pwK('shop');
+      if (v > .01) {
+        yard.gj.p.forEach((q, i) => { if (yard.isO(i)) S(q.uv, ...this.rc(q.b), 0, v, v, v); });
+        R.flush(T.yard_g_e, C, fogc);
+      }
+    }
     for (const A of new Set(this.lit.map(q => q[0].A))) { const L = this.lit.filter(q => q[0].A === A), dr = k => { for (const [f, x, y] of L) { const [ox, oy, w, h] = f.o; S(f, x + w / 2 - ox, y + oy - h / 2, w, h, 0, k, k, k); } }; R.add(0); dr(0); R.flush(A.t, C, fogc); R.add(1); dr(nl); R.flush(A.e, C, fogc); }
     if (this.posts && nl > .02) { R.add(1); for (const p of this.posts) if (p.on && !p.hid) { const v = nl * p.on; S(X.glow, p.bx, p.by, 54, 54, 0, .5 * v, .33 * v, .16 * v); const q = p.bg ? 7 : 9; S(X.soft, p.bx, p.by, q, q, 0, 1.1 * v, .92 * v, .62 * v); } R.flush(tZ, C, fogc); }
     for (const [x, y] of this.hearths || []) { const dk = .5 + .5 * nl; R.add(1); S(X.glow, x, y + 8, 96, 70, 0, .34 * dk, .13 * dk, .03 * dk); for (let k = 0; k < 3; k++) { const e = rnd(k * 7 + 3), s = (.36 + .2 * e) * (.9 + .16 * Math.sin(time * (5 + 3 * e) + k * 2)); S(X.flame[((time * 12 + k * 2.7) % 8) | 0], x + (k - 1) * 5, y + 6 + 17 * s, 26 * s, 48 * s, 0, .5 * dk, .36 * dk, .25 * dk, 1, 0, k & 1); } R.flush(tZ, C, fogc); }
     R.add(0); S(U, ...this.box('wall_face'), 0, 0, 0, 0); R.flush(T.wall_face, C, fogc, T.wall_face_n, H); S(U, ...this.box('wall_top', H), 0, 0, 0, 0); R.flush(T.wall_top, C, fogc); R.add(1); S(U, ...this.box('wall_top', H), 0, nl, nl, nl); R.flush(T.wall_top_e, C, fogc);
+    if (T.wall_face_e && nl > .01) { S(U, ...this.box('wall_face'), 0, nl, nl, nl); R.flush(T.wall_face_e, C, fogc); }
   }
   lights(A, nl, time, soft) {
     // 路灯：脚下一大片匀的，照得见路；灯杆跟前再亮一点
     if (this.posts && nl > .02) for (const p of this.posts) if (p.on) { const v = nl * p.on * (p.hid ? .4 : 1), x = p.x + (p.bx - p.x) * 1.6; A(x, p.y - 6, 150, [1, .78, .5], .62 * v, .62, soft); A(x, p.y + 4, 120, [1, .74, .42], .5 * v, .7); }
     if (this.yard) { A(-1330, 440, 170, [1, .74, .42], .7 * nl); A(-1150, 455, 130, [1, .7, .4], .4 * nl); for (const [f, x, y] of this.lit) if (f.o[2] > 70) A(x, y + 18, Math.min(190, 60 + f.o[2] * .55), [1, .74, .42], .62 * nl); for (const [x, y] of this.hearths || []) { A(x, y + 14, 215, [1, .54, .22], 1.3 * nl * (1 + .1 * Math.sin(time * 9) + .07 * Math.sin(time * 23))); } }
     for (const q of this.parts) { const [x, y, w] = this.rc(q.r, q.l * this.off), b = q.s.burn, r = q.n[0] === 't' || q.n === 'bridge' ? 0 : clamp((this.p - q.f - .5) * 4) * .3 * nl; if (b > .02 || r > .02) { const k = Math.max(b, r) * (1 + .13 * Math.sin(time * 9 + x) + .1 * Math.sin(time * 23 + x)); A(x, y - 14, Math.max(90, w * .8), [1, .45, .14], 2.3 * k, .5); A(x, y - 40, Math.max(150, w * 1.3), [1, .42, .13], .8 * k, .42); } }
-    for (const r of this.ref) if (r.lan && r.a > 0) { const c = depS(r.y); A(r.x + lag(r.y) * this.off - 7 * c, r.y + 14 * c, 80 * c, [1, .68, .34], .95 * nl * r.a); }
+    for (const r of this.ref) if (r.lan && r.a > 0) { const c = depS(r.y); A(r.x + walkLag(r.y) * this.off - 7 * c, r.y + 14 * c, 80 * c, [1, .68, .34], .95 * nl * r.a); }
   }
 }

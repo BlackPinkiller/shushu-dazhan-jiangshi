@@ -208,6 +208,7 @@ function water(p,spot){
   const x=b.x+10*cos(angle)+9*sin(angle),y=b.y+10*sin(angle)-9*cos(angle)
   p.pour={lip:[x*p.yaw,y],target:[X*p.yaw,Y],flow:step(.66,.96,tilt),steam:p.hot*step(.4,.95,tilt)}
 }
+import {passRound} from './tank.js'
 export function loader(r,o={},out){
   if(out&&(out===o.from||out===o.to))out=undefined
   if(o.from&&!(o.enter>0))return o.from
@@ -216,6 +217,7 @@ export function loader(r,o={},out){
   if(act==='turn')return (out??createRig(r)).frame({...o,gun:'c96',hat:o.who==='y'?'officer':o.hat??GUN[gun].hat,empty:true,act:'turn'})
   const p=begin(r,o,gun,act,handPhase(o,act,gun),out)
   p.loader=true;p.offsetX=o.mount?.[0]??0;p.offsetY=o.mount?.[1]??0
+  if(p.config.kind==='tank'||p.config.kind==='station')return passRound(p,o,approachStation)
   // 近侧弹箱放在地上，踏步去递弹时留在取弹点，不随髋部平移。
   if(o.spot?.[1]<0)tool(p,boxName(p),36,-8,0,1,0,0,'C_reserve')
   if(o.spot&&act!=='stand'&&act!=='pour')serve(p,o,act)

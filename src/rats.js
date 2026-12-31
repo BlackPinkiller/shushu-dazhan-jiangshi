@@ -5,14 +5,23 @@ import { SLOTS, GUN } from './arms.js'; import { COATN } from './coats.js'; impo
 import { BEDN } from './site.js'; import { Visitors, rollGrade, recruitLevel } from './visitors.js'; import { CL, clsOf, jobOf, needLv, heavy, heatOf, QACC } from './goods.js'; import { JOBS, OLDSK, SKD, SLV, WAR, XPH } from './jobs.js'; import { subOf } from './stage.js'; import { seasonOf, WIN } from './weather.js';
 const NAMES = '花卷 板栗 芝麻 年糕 土豆 豆包 麻薯 小满 铁蛋 米粒 馒头 橡皮 纽扣 螺丝 扳手 火柴 铆钉 煎饼 麦子 高粱 榆钱 山楂 冬瓜 南瓜 萝卜 白菜 豆芽 蘑菇 木耳 海带 虾皮 鱼丸 汤圆 元宵 粽子 麻花 油条 豆腐 豆浆 酱油 陈醋 花椒 八角 桂皮 茴香 孜然 胡椒 肉松 锅巴 窝头 烧饼 麻团 米糕 蛋挞 布丁 果冻 曲奇 可可 拿铁 摩卡 墨水 铅笔 橡子 松果 石榴 柿子 杏仁 桃酥 雪糕 冰棍 毛线 棉花 绒球 围巾 手套 雨靴 闹钟 灯泡 电池 罐头 水壶 饭盒 小雨 大雪 立冬 谷雨 惊蛰 白露 霜降 小寒 阿福 阿旺 阿贵 老六 十七 初八 半夏 当归 陀螺 弹珠 风筝 口琴 竹竿 斗笠 蓑衣 灯笼 算盘 秤砣 门闩 井盖 磨盘 油灯 火钳 锅铲 擀面杖 搪瓷 帆布 麻绳 号角'.split(' ');
 // 岗位：[在哪儿, 练什么, 图标, 涨什么, 说明]。加一种岗位：这儿一行，seatCap 里给它几个位子
+import { MAPID, of } from './realm.js';
 export const SEAT = {
+  ...of({bay:{}, mill:{炮塔位:['墙上','火炮','g_panther','直射火力','优先攻击首领、重甲和巨尸。舱内免疫酸液、鸟抓和爪击，爆炸和砸墙只受三成伤害']}}),
   前排: ['墙上', '步兵', 'g_m1', '火力', '用步枪、冲锋枪、轻机枪射击，自己找位置'], 机枪位: ['墙上', '重机枪', 'g_vickers', '火力', '操作城墙上的重机枪'], 后排: ['墙上', '火炮', 'g_stokes', '炮击', '越墙炮击，遇袭时用随身武器自卫'], 防空位: ['墙上', '防空', 'g_bofors', '防空火力', '优先对空，直射有墙下盲区。遇袭时用随身武器自卫'], 装填手: ['墙上', '装填', 'i_abox', '装填速度', '给重武器装填、散热。无装填手时装填 −50%'],
   探索队: ['小队', '侦察', 'i_comp', '队伍侦察', '编入探索小队，跟队出发'], 林地: ['后勤', '伐木', 'i_wood', '木料产量', '砍树、锯木板'], 工坊: ['后勤', '工匠', 'i_vise', '生产速度', '制造武器、弹药，维修重武器'], 工地: ['后勤', '工匠', 'i_hammer', '建造速度', '建造、升级营地建筑'], 研究所: ['后勤', '研究', 'i_roll', '研究速度', '研究新图纸'],
-  训练场: ['后勤', '步兵', 's_board', '经验', '带其他鼠鼠训练'], 菜地: ['后勤', '种植', 'f_carrot', '收成', '种植、收割'], 伙房: ['后勤', '烹饪', 'f_d_carrot', '备餐速度', '做菜、储存成菜、分餐'], 医务室: ['后勤', '医疗', 'i_med', '恢复速度', '治疗伤员'], 前哨: ['后勤', '侦察', 'i_barrow', '物资产量', '驻守林场前哨，运回木料、零件、建材。小队路程 −1 夜'], 休息: ['后勤', '', 's_beds', '', '精力恢复最快'] };
+  训练场: ['后勤', '步兵', 's_board', '经验', '带其他鼠鼠训练'], 菜地: ['后勤', '种植', 'f_carrot', '收成', '种植、收割'], 伙房: ['后勤', '烹饪', 'f_d_carrot', '备餐速度', '做菜、储存成菜、分餐'], 医务室: ['后勤', '医疗', 'i_med', '恢复速度', '治疗伤员'], 前哨: ['后勤', '侦察', 'i_barrow', '物资产量', '驻守林场前哨，运回木料、零件、建材。小队路程 −1 夜'], 休息: ['后勤', '', 's_beds', '', '精力恢复最快'], ...of({ bay: {}, mill: { 炉前: ['后勤', '工匠', 'i_steel', '钢材产量', '白天铲铁渣，得到钢材，降低墙根'] }, port: { 码头: ['后勤', '烹饪', 'f_fish', '渔获', '打鱼、晒盐、做罐头'], 拆船: ['后勤', '伐木', 'i_steel', '钢材产量', '拆搁浅的船，得到钢材和木料'] }, dam: { 机房: ['后勤', '工匠', 'c_lamp', '发电量', '检修水轮机'], 检修: ['后勤', '伐木', 'i_steel', '钢材产量', '拆换旧闸门和管道，得到钢材'] } }) };
 // 墙有几级，各排能站几只
-export const CAPW = { 前排: [2, 3, 4, 5, 6, 7, 7, 8, 9, 10, 11, 12, 12], 机枪位: [1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 4], 后排: [0, 0, 1, 1, 2, 2, 3, 3, 3, 4, 4, 5, 5], 防空位: [0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 5, 6, 6] };
+export const CAPW = of({bay: { 前排: [2, 3, 4, 5, 6, 7, 7, 8, 9, 10, 11, 12, 12], 机枪位: [1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 4], 后排: [0, 0, 1, 1, 2, 2, 3, 3, 3, 4, 4, 5, 5], 防空位: [0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 5, 6, 6] }, mill: {
+  前排:[2,2,3,4,5,5,6,6,7,8,8,9,9], 机枪位:[1,1,1,2,2,2,3,3,3,3,4,4,4],
+  防空位:[0,0,1,1,1,2,2,3,3,4,4,5,5], 后排:[0,0,1,1,1,2,2,3,3,4,4,5,5],
+  炮塔位:[0,0,0,1,1,1,1,2,2,2,3,3,3]
+}});
 // 墙上的位置先开哪几个。前排空出来的四个架重机枪；哨塔那两个给狙击手
-export const ORD = { 机枪位: [8, 4, 12, 1], 防空位: [17, 18, 16, 19, 15, 14], 后排: [23, 22, 24, 21, 20], 前排: [6, 10, 2, 9, 5, 13, 0, 11, 3, 7], 塔: [25, 26] };
+export const ORD = of({bay: { 机枪位: [8, 4, 12, 1], 防空位: [17, 18, 16, 19, 15, 14], 后排: [23, 22, 24, 21, 20], 前排: [6, 10, 2, 9, 5, 13, 0, 11, 3, 7], 塔: [25, 26] }, mill: {
+  机枪位:[6,10,2,0], 防空位:[16,18,15,19,14], 后排:[23,22,24,21,20], 前排:[7,1,11,9,5,13,3,8,12], 塔:[25,26], 炮塔位:[39,40,41]
+}});
+export const LOAD_ORDER = of({bay:[8,17,23,4,18,22,12,16,24,1,19,21,15,20,14],mill:[39,40,41,6,16,23,10,18,22,2,15,24,0,19,21,14,20]});
 export const LSLOT = new Set([...ORD.前排, ...ORD.塔]);        // 拿轻武器的位置，会自己挪
 export const SP = Object.fromEntries(Object.entries(CL).map(([k, c]) => [k, c.job]));
 // 干满几个小时升到几级
@@ -166,7 +175,7 @@ export const Rats = {
   relearn(r, k) { if (r.hurt || r.out || r.rt || k >= r.sk.length) return false; r.sk.length = k; r.rt = 2; FX.delete(r); this.free(r); r.at = '训练场'; this.sync(); return true; },
   act(r) { for (const n of r.sk) { const q = SKD[r.job + '.' + n]; if (q?.k.act) return q; } return null; },
   // ---- 岗位 ----
-  seatCap(k) { const w = Math.min(12, this.wall); if (CAPW[k]) return CAPW[k][w]; const L = q => this.bLv(q); switch (k) { case '装填手': return this.seatCap('机枪位') + this.seatCap('防空位') + this.seatCap('后排');        /* 解锁几个重武器位就有几个，城墙不另外限（12-27 她定的） */ case '林地': return L('saw') ? 3 * this.kin('saw').length + (L('saw') > 1 ? 1 : 0) + (L('saw') > 2 ? 2 : 0) : 0; case '工坊': return this.bSum('shop') * 2 + this.modCount('belt') * 2; case '工地': return 8; case '研究所': return this.bSum('lab') * 2 + (this.sciN ? Math.min(4, this.sciN) : 0); case '训练场': return L('board') ? this.kin('board').length * 2 + (this.bMax('shop') > 2 ? 2 : 0) : 0; case '菜地': return [0, 2, 3, 4, 6][L('farm')]; case '伙房': return L('farm') ? Math.max(this.beds > 24 ? 4 : 3, Math.min(8, 3 + (this.beds / 24 | 0))) : 0; case '医务室': return this.bSum('med') * 2; case '前哨': return this.bMax('depot') < 4 ? 0 : L('radio') < 2 ? 4 : 6; case '探索队': return this.sqMax * 9; } return 999; },
+  seatCap(k) { const w = Math.min(12, this.wall); if (CAPW[k]) return CAPW[k][w]; const L = q => this.bLv(q); switch (k) { case '装填手': return this.seatCap('机枪位') + this.seatCap('防空位') + this.seatCap('后排');        /* 解锁几个重武器位就有几个，城墙不另外限（12-27 她定的） */ case '林地': return L('saw') ? 3 * this.kin('saw').length + (L('saw') > 1 ? 1 : 0) + (L('saw') > 2 ? 2 : 0) : 0; case '工坊': return this.bSum('shop') * 2 + this.modCount('belt') * 2; case '工地': return 8; case '研究所': return this.bSum('lab') * 2 + (this.sciN ? Math.min(4, this.sciN) : 0); case '训练场': return L('board') ? this.kin('board').length * 2 + (this.bMax('shop') > 2 ? 2 : 0) : 0; case '菜地': return [0, 2, 3, 4, 6][L('farm')]; case '伙房': return L('farm') ? Math.max(this.beds > 24 ? 4 : 3, Math.min(8, 3 + (this.beds / 24 | 0))) : 0; case '医务室': return this.bSum('med') * 2; case '前哨': return this.bMax('depot') < 4 ? 0 : L('radio') < 2 ? 4 : 6; case '探索队': return this.sqMax * 9; case '炉前': case '拆船': case '检修': return 3 + (this.wall > 6) + (this.wall > 9); case '码头': return 3 + (this.wall > 5) + (this.wall > 8); case '机房': return 2 + (this.wall > 6); } return 999; },
   // 工地和拆车只借人。原岗位保留名额和顺序，计算产量时只算在岗者。
   busyAt(r) {
     const k = r.at === '工地' ? r.bk0
@@ -240,15 +249,37 @@ export const Rats = {
   // ---- 把鼠鼠排到墙上的位置 ----
   sync() {
     for (const r of this.rats) if (!r.hurt && !r.out) this.dropHeavy(r);
-    const S = this.slots, was = S.map(s => [s.du && !s.tmp ? null : s.r, s.lds[0]]), use = new Set(); for (const s of S) { s.r = null; s.du = s.tmp = s.hlp = 0; s.lds[0] = s.lds[1] = null; }
-    for (const k of ['机枪位', '防空位', '后排', '前排']) { const cap = this.seatCap(k), L = this.seated(k).filter(r => !r.out).slice(0, cap), O = ORD[k].slice(0, cap), put = (r, i) => { r.si = i; use.add(i); S[i].r = r; };
+    const S = this.slots, was = S.map(s => [s.du && !s.tmp ? null : s.r, s.lds[0], s.lds[1]]), use = new Set(); for (const s of S) { s.r = null; s.du = s.tmp = s.hlp = 0; s.lds[0] = s.lds[1] = null; }
+    for (const k of ['机枪位', '防空位', '后排', '前排', ...(ORD.炮塔位 ? ['炮塔位'] : [])]) { const cap = this.seatCap(k), L = this.seated(k).filter(r => !r.out).slice(0, cap), O = ORD[k].slice(0, cap), put = (r, i) => { r.si = i; use.add(i); S[i].r = r; };
       if (k === '前排' && this.wall >= 4) for (const r of L) if (clsOf(this.gid(r)) === 'snip') { const i = ORD.塔.find(i => !use.has(i)); if (i !== undefined) put(r, i); }
       const N = L.filter(r => S[r.si]?.r !== r || !use.has(r.si)); for (const r of N) if (O.includes(r.si) && !use.has(r.si)) put(r, r.si); for (const r of N) if (!(S[r.si]?.r === r)) { const i = O.find(i => !use.has(i)); if (i !== undefined) put(r, i); } }
     if (this.bLv('shop')) this.siteMap('工坊'); this.twoGuns(S); this.manGun(S); this.musMan(S);
     for (const s of S) { const du = s.du && this.itm(s.du), id = du ? du.g : s.r ? this.gid(s.r) : null, G = id && GUN[id], am0 = du || !G?.ammo[s.r?.am] ? 0 : s.r.am; const now = s.main ? s.main.g : s.g; if (now !== id || s.main && was[s.i][0] !== s.r) { if (id) this.arm(s, id, am0); else { s.main = null; s.g = s.G = s.type = null; s.hot = 0; s.lt = 0; s.z = s.zt = s.z0; this.idle(s); } } else if (id && !s.main && !s.sp1 && s.am !== am0) { s.am = am0; s.mag = 0; } if (!s.main) s.it = du || (s.r ? this.itm(s.r.gun) : null); else s.main.it = s.r ? this.itm(s.r.gun) : null; s.who = s.r?.core === 'dd' && G?.line === 'hmg' ? 'dd' : s.r?.core === 'ny' && G?.line === 'mortar' ? 'ny' : null; }
     // 装填手：先守着一只都没有的，接力的能照看两门
-    const H = [8, 17, 23, 4, 18, 22, 12, 16, 24, 1, 19, 21, 15, 20, 14].map(i => S[i]).filter(s => s.r && (s.main?.G || s.G)?.ld && !s.du); const L = this.seated('装填手').slice(0, this.seatCap('装填手')).filter(r => r.id !== this.tmp?.r); for (const r of L) { const s = H.find(s => s.i === r.si && !s.lds[0]); if (s) s.lds[0] = r; } for (const r of L) if (!H.some(s => s.lds[0] === r)) { const s = H.find(s => !s.lds[0]); if (s) { s.lds[0] = r; r.si = s.i; } else r.si = undefined; }
+    const H = LOAD_ORDER.map(i => S[i]).filter(s => s.r && (s.main?.G || s.G)?.ld && !s.du);
+    const L = this.seated('装填手').slice(0, this.seatCap('装填手')).filter(r => r.id !== this.tmp?.r);
+    // 分装弹的两道工序各占一个人。先还原手动指定的炮组，再分派余下的人。
+    const room = s => !s.lds[0] || s.row==='tank' && s.G?.ld===2 && !s.lds[1];
+    const seat = (s,r) => { s.lds[s.lds[0] ? 1 : 0] = r; r.si = s.i; };
+    for (const r of L) { const s = H.find(s => s.i === r.si && room(s)); if (s) seat(s,r); }
+    for (const r of L) if (!H.some(s => s.lds.includes(r))) {
+      const s = H.find(s => !s.lds[0]) || H.find(room);
+      if (s) seat(s,r); else r.si = undefined;
+    }
+    // 同一炮位有两个落脚点，换手时保留刚拖到的那一侧。
+    for(const i of ORD.炮塔位 || []){
+      const L=S[i].lds;
+      if(!L[1]){if(L[0])delete L[0].ldj;continue;}
+      if(L[0].ldj===1 || L[1].ldj===0)[L[0],L[1]]=[L[1],L[0]];
+      L[0].ldj=0;L[1].ldj=1;
+    }
     for (const s of S) s.ldr = s.lds[0]; for (const r of L) if (this.has(r, 'two')) { const s = H.find(s => !s.ldr); if (s) s.ldr = r; }
+    if (ORD.炮塔位) for (const i of ORD.前排) if (S[i].inset) S[i].x=S[i].inset;
+    for (const i of ORD.炮塔位 || []) {
+      const s = S[i];
+      if (!s.g) s.x = -51;
+      if (s.lds[1] !== was[i][2]) this.emit(s.lds[1] ? 'manld' : 'unmanld', {i,j:1});
+    }
     // 夜里换上来的要从梯子爬上来、走到位才打得了；“调度”换岗立即生效。mv 是装填手直接挪过去顶上（坚守、上阵）
     const mv = this.mvTo; S.forEach((s, i) => { const r = s.du && !s.tmp ? null : s.r; if (r !== was[i][0]) { s.dn = 0; s.lastT = 0; const go = mv && mv.i === i; if (r && this.phase === 'night' && !this.intro) s.arr = go ? 1.2 : (this.meK?.swift ? .3 : 3) + (s.mil ? s.d0 : 0); this.emit(go ? 'shift' : r ? 'man' : 'unman', go ? mv : { i, sw: this.meK?.swift ? 1 : 0, d: s.mil ? s.d0 : 0 }); } if (s.lds[0] !== was[i][1] && !(mv && mv.f === i)) this.emit(s.lds[0] ? 'manld' : 'unmanld', { i, j: 0 }); }); this.mvTo = null; this.tune();
   },

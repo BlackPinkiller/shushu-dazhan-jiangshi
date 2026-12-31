@@ -244,6 +244,7 @@ function breech(p,o){
   }
   coverEars(p,fireDip)
 }
+import {command,operatePanel} from './tank.js'
 export function emplaced(r,o={},out){
   if(out&&(out===o.from||out===o.to))out=undefined
   if(o.from&&!(o.enter>0))return o.from
@@ -254,6 +255,8 @@ export function emplaced(r,o={},out){
   const t=o.t??(act==='reload'?reloadTime(o,gun):o.cyc??(act==='fire'?0:1))
   const p=begin(r,o,gun,act,t,out)
   p.loader=false;p.console=g.kind==='console'?'aaboxb':null
+  if(g.kind==='tank')return command(p,o)
+  if(g.kind==='station')return operatePanel(p,o)
   if(act==='rest'&&g.kind!=='hmg'){
     hands(p,21,-48);p.hr=.21;p.lean+=p.breath*.02
   }else switch(g.kind){

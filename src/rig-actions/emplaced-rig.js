@@ -11,7 +11,8 @@ import {ik,limb,turnState} from './bones.js'
 import {world} from './stance.js'
 import {sin,cos,PI,atan2,abs,clamp,step,mix,link,min,max} from './math.js'
 
-export const mounts={...heavy,...aa,...mortar,...artillery}
+import {turrets,consoles} from '../arms/tank.js'
+export const mounts={...heavy,...aa,...mortar,...artillery,...turrets,...consoles}
 export const cycle=t=>t-Math.floor(t)
 export const pulse=(t,a,b,c,d)=>step(a,b,t)*step(d,c,t)
 export const reloadTime=(o,g)=>clamp(o.rlk??(o.rl>0?1-o.rl/GUN[g].rl:o.t??0))
@@ -42,6 +43,7 @@ export function begin(r,o,gun,act,t,p=createRig(r)){
   link(J.O,p.ox,p.oy)
   if(m.p)link(J.muzzle,p.gx(m.l,-m.o),p.gy(m.l,-m.o))
   else link(J.muzzle,p.ox+m.tip[0],p.oy-m.tip[1])
+  if(g.twin){if(!(n&1))J.muzzle[0]-=9;J.muzzle[1]+=n&1?10:-10}
   if(g.port){
     const [u,v]=g.port
     link(J.port,m.p?p.gx(u,v):p.ox+u,m.p?p.gy(u,v):p.oy+v)

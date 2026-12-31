@@ -10,6 +10,7 @@
 // 现在守的是哪个据点（src/realm.js）：装游戏之前就得定下来
 try { MAPID = (/[?&]map=(\w+)/.exec(location.search) || !/[?&]new\b/.test(location.search) && /"map":"(\w+)"/.exec(localStorage.getItem('shuda-2')) || [])[1]; } catch { }
 { const q = s => document.querySelector('#load ' + s), bar = q('.tk i'), say = q('p span'), num = q('b'), retry = q('button'); let P = 0, at = 0, T = say.textContent, N = '', stuck = 0;
+  try { const v = sessionStorage.getItem('shuda-go'); if (v) q('h2').textContent = '开往' + v; } catch { }
   const draw = () => { say.textContent = stuck || !N ? stuck ? N : T : T + '　' + N; num.hidden = !!stuck; retry.hidden = !stuck; }, reload = () => location.reload();
   window.LD = { set(p, t) { if (p > P) { P = p; bar.style.transform = `translateX(${p * 100 - 100}%)`; num.textContent = Math.round(p * 100) + '%'; } if (t) T = t; if (stuck !== 2) draw(); if (p === 1) try { sessionStorage.removeItem('shuda-r'); } catch { } },
     // 下图的进展：平常跟在后面写下了多少；断了就停在这儿，go 是接着下（assets.js）

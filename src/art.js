@@ -1,6 +1,7 @@
 // 所有图都在这里用代码画好：丧尸的各种姿势、火和烟、城墙、背景、武器、鼠
 import { TAU, clamp, lerp, rnd, noise, mk, view } from './core.js';
 import { SHX, SHY, wallHOf } from './sim.js';
+import { castSkin } from './boss3.js';
 const rr = (i, a, b) => a + (b - a) * rnd(i);
 const mixc = (a, b, u) => { const p = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)), A = p(a), B = p(b); return '#' + A.map((v, i) => Math.round(clamp(v + (B[i] - v) * u, 0, 255)).toString(16).padStart(2, '0')).join(''); };
 export const shade = (c, k) => k < 0 ? mixc(c, '#0a0c14', -k) : mixc(c, '#fff4dc', k);
@@ -46,16 +47,103 @@ export function bakeElite(im, J) {
 }
 // 变种：art/foe2.webp（tools/paint/foe2.py）。数量多的三种（尸犬、消防、分裂者）跟普通丧尸装在一张图里，免得来回换图；其余的自己一张。钢盔戴在普通丧尸头上；mound 是掘地者拱起来的土
 export function bakeFoe2(A, im, J) {
-  const w = im.width, h = im.height, EX = 96, c = mk(w, h + EX), g = c.getContext('2d'), O = { c, k: [], mound: [] }; g.drawImage(im, 0, 0); let X = 2;
+  const w = im.width, h = im.height, EX = 96, c = J.helm && mk(w, h + EX), g = c?.getContext('2d'), O = { c, k: [], mound: [] }; g?.drawImage(im, 0, 0); let X = 2;
   const cell = (q, n, own, m = n) => { if (!q) { const r = [0, 0, 0, 0]; r.t = [0, 0, 0, 0, 0, 0, 0, 0]; return r; } const [x, y, a, b, x0, y0] = q, r = own ? [x / w, y / (h + EX), (x + a) / w, (y + b) / (h + EX)] : A.add(a, b, k => k.drawImage(im, x, y, a, b, 0, 0, a, b)); r.t = [r[0], r[1], r[2], r[3], (x0 + a / 2) / n - .5, .5 - (y0 + b / 2) / m, a / n, b / m]; return r; };
   const half = (q, n, own, cx, rx, up) => { const u = n / 26, fn = k => { k.beginPath(); if (up) k.rect(0, 0, n, 13.25 * u); else k.rect(0, 13.25 * u, n, n); k.arc((13 + cx) * u, 13.25 * u, rx * u, 0, Math.PI * 2); k.clip(); k.drawImage(im, q[0], q[1], q[2], q[3], q[4], q[5], q[2], q[3]); }; if (!own) return A.add(n, n, fn); g.save(); g.beginPath(); g.rect(X, h + 4, n, n); g.clip(); g.translate(X, h + 4); fn(g); g.restore(); const r = [X / w, (h + 4) / (h + EX), (X + n) / w, (h + 4 + n) / (h + EX)]; X += n + 4; return r; };
-  for (const n in J.k) { const q = J.k[n], own = q.i > 4, p = q.p.map(v => cell(v, q.c, own)); if (q.p[10]) p.wear = p[10]; p.up = half(q.p[1], q.c, own, ...q.cx, true); p.lo = half(q.p[1], q.c, own, ...q.cx, false); O.k[q.i] = { f: q.f.map(v => cell(v, q.n, own)), p }; }
+  // 先把相近高度的动作排在同一行。两侧三档破损各有自己的画，不能把右侧翻过来凑数。
+  if (J.net) {
+    const frames=[];
+    for (const q of Object.values(J.k)) {
+      const o=O.k[q.i]={pose:q.pose};
+      for(const n of ['f','p','right','chip','chipR','bare','bareR','chipParts','bareParts']) if(q[n]) {
+        o[n]=[];
+        q[n].forEach((v,i)=>frames.push({v,i,out:o[n],size:n==='p'||n.endsWith('Parts')?q.c:q.n}));
+      }
+      o.p.up=half(q.p[1],q.c,false,...q.cx,true); o.p.lo=half(q.p[1],q.c,false,...q.cx,false);
+    }
+    frames.sort((a,b)=>b.v[3]-a.v[3]);
+    for(const f of frames) f.out[f.i]=cell(f.v,f.size,false);
+    const barn=O.k[18];
+    O.k[17].p.wear=O.k[17].p[10]; barn.p.wear=barn.p[10];
+    // 肩壳和前臂单独换，倒地时和站着时一样保留破损。
+    barn.parts=[barn.p,...[barn.chipParts,barn.bareParts].map(([arm,hand,wear])=>
+      Object.assign([],barn.p,{2:arm,3:hand,10:wear,wear}))];
+    return O;
+  }
+  for (const n in J.k) { const q = J.k[n], own = q.i > 4 && q.i < 14, p = q.p.map(v => cell(v, q.c, own)); if (q.p[10]) p.wear = p[10]; p.up = half(q.p[1], q.c, own, ...q.cx, true); p.lo = half(q.p[1], q.c, own, ...q.cx, false); const frames = a => a.map(v => cell(v, q.n, own)); O.k[q.i] = { f: frames(q.f), p, right: q.right && frames(q.right), chip: q.chip && frames(q.chip), pose: q.pose, lights:q.lights }; }
+  if (J.k.under) {
+    const q=J.k.under, under=O.k[21];
+    for (const name of ['snow','mud']) under[name]=q[name].map(v=>cell(v,q.n,false,q.n/3));
+    // 保留皮下的亮纹，夜间只重画这一层。两侧的电线和衣褶分别取样。
+    const v=J.k.volt, strip=mk(72*34,46), pen=strip.getContext('2d',{willReadFrequently:true});
+    for (const [i,[x,y,a,b,u,z]] of [...v.f,...v.right].entries())
+      pen.drawImage(im,x,y,a,b,i*34+u/2.4-13,z/2.4-4,a/2.4,b/2.4);
+    const px=pen.getImageData(0,0,strip.width,46), d=px.data;
+    for (let i=0;i<d.length;i+=4) {
+      d[i+3]*=clamp((d[i+2]-d[i]-15)/44,0,1)*clamp((d[i+2]-69)/98,0,1);
+      d[i]=175; d[i+1]=223; d[i+2]=255;
+    }
+    pen.putImageData(px,0,0);
+    O.k[22].veins=Array.from({length:72},(_,i)=>A.add(32,46,k=>k.drawImage(strip,i*34+1,0,32,46,0,0,32,46)));
+    return O;
+  }
+  if (!J.helm) {
+    // 只在装图时从锈红色裂缝提一次余烬。三套动作共用一条窄图，尸群仍按一批画。
+    const q=J.k.slag,u=q.n/60,w=34,h=42,strip=mk(36*108,h);
+    const pen=strip.getContext('2d',{willReadFrequently:true});
+    for (const [i,[x,y,a,b,ox,oy]] of [...q.f,...q.chip,...q.right].entries()) {
+      pen.drawImage(im,x,y,a,b,i*36+1+ox/u-13,oy/u-9,a/u,b/u);
+    }
+    const pixels=pen.getImageData(0,0,strip.width,h),d=pixels.data;
+    for (let i=0;i<d.length;i+=4) {
+      d[i+3]*=clamp((d[i]-1.35*d[i+1]-12)/55,0,1);
+      d[i]=d[i+1]=d[i+2]=255;
+    }
+    pen.putImageData(pixels,0,0);
+    O.k[14].ember=Array.from({length:108},(_,i)=>A.add(w,h,g=>g.drawImage(strip,i*36+1,0,w,h,0,0,w,h)));
+    O.hook=cell(J.k.cable.hook,36,false).t;
+    return O;
+  }
   O.helm = cell(J.helm.r, J.helm.n, false); O.mound = J.mound.map(v => cell(v, J.mn[0], true, J.mn[1])); O.float = J.float.map(v => cell(v, J.fn[0], false, J.fn[1])); return O;
 }
 // boss：art/boss.webp、后来的五个 art/boss2.webp，各自一张图（tools/paint/boss.py、boss2.py）。屠夫、铁甲巨尸、巢母各十块骨头，秃鹫王六格
-export function bakeBoss(im, J) {
-  const w = im.width, h = im.height, R = b => [b.x / w, b.y / h, (b.x + b.pw) / w, (b.y + b.ph) / h], O = { c: im, butch: {}, iron: {}, brood: {}, king: [] };
-  for (const k in J) { const b = J[k], [a, p] = k.split('.'); if (a === 'king') O.king[+p[1]] = { r: R(b), ...b }; else (O[a] ||= {})[p] = { ...b, r: R(b) }; } return O;
+export function bakeBoss(im, J, swarm, net) {
+  const cast=Object.keys(J).filter(k=>k.startsWith('cast.')), w=im.width;
+  let h=im.height, x=1, row=0;
+  const slots={};
+  for (const k of cast.sort((a,b)=>J[b].ph-J[a].ph)) {
+    const b=J[k];
+    slots[k]=[0,1,2].map(()=>{
+      if (x+b.pw+2>w) { x=1; h+=row+3; row=0; }
+      const slot={x,y:h+2,pw:b.pw,ph:b.ph};
+      x+=b.pw+3; row=Math.max(row,b.ph); return slot;
+    });
+  }
+  if(cast.length) h+=row+3;
+  if(net) h+=net[3]+4;
+  const R = b => [b.x / w, b.y / h, (b.x + b.pw) / w, (b.y + b.ph) / h], O = { c: im, butch: {}, iron: {}, brood: {}, king: [] };
+  for (const k in J) { const b = J[k], [a, p] = k.split('.'); if (a === 'king') O.king[+p[1]] = { r: R(b), ...b }; else (O[a] ||= {})[p] = { ...b, r: R(b) }; }
+  if(net) {
+    // 尸球比动作帧大得多，跟同样单独换纹理的首领拼在一起，主图集不空出一整行。
+    O.c=mk(w,h);
+    const g=O.c.getContext('2d'),[x,y,pw,ph]=net;
+    g.drawImage(im,0,0);
+    g.drawImage(swarm,x,y,pw,ph,2,im.height+2,pw,ph);
+    O.net={ball:{w:pw,h:ph,r:R({x:2,y:im.height+2,pw,ph})}};
+  }
+  if (cast.length) {
+    O.c=mk(w,h);
+    const g=O.c.getContext('2d',{willReadFrequently:true});
+    g.drawImage(im,0,0);
+    for(const k of cast) {
+      const b=J[k], key=k.slice(5), layers=castSkin(b,key,g.getImageData(b.x,b.y,b.pw,b.ph).data);
+      O.cast[key].heat=slots[k].map((v,j)=>{
+        g.putImageData(new ImageData(layers[j],b.pw,b.ph),v.x,v.y);
+        return R(v);
+      });
+    }
+  }
+  return O;
 }
 // 滚木：两种，滚一圈 n 格（tools/scene/logs.py）
 export function bakeLogs(A, im, J) { const f = []; for (let v = 0; v < im.height / J.h; v++) { f[v] = []; for (let k = 0; k < J.n; k++) f[v].push(A.add(J.w, J.h, g => g.drawImage(im, k * J.w, v * J.h, J.w, J.h, 0, 0, J.w, J.h))); } return { f, n: J.n, r: J.r, box: J.box }; }

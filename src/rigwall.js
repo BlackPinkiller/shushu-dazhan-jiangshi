@@ -103,9 +103,13 @@ export function station(o,m,s,rest,a) {
   o.hot=hot; o.on=!side && !!(s.on||s.fire); o.cyc=cyc; o.rest=rest;
   o.seed=o.id; o.loop=side?0:a?.loop||0; o.time=m.t;
   if(load)o.rlk=clamp(1-s.rl/G.rl);
+  if(g.kind==='station')o.cyc=load?o.rlk:1;
+  // 速射舰炮每次送进一夹，炮长不必每发都开关舱盖。
+  if(G.dual&&a?.fired&&o.on)o.cyc=((Math.max(1,a.loop)-1)%6+cyc)/6;
   if(hand){
     o.j=m.j; o.offset=m.o; o.spot=crewSpot(s,m); o.mount=loaderMount(s,m,o.spot?dir:1);
-    if(o.spot?.[0]>0)o.dir=-dir;
+    if(o.spot?.[0]>0){o.dir=-dir;if(g.kind==='station')o.mount[0]*=-1;}
+    if(g.kind==='tank'||g.kind==='station'){o.act='ldshell';o.t=o.cyc;return o;}
     const waiting=side||jam||rest&&G.hold!=='belt'||o.spot&&!load&&!o.on;
     o.act=water?'pour':waiting?'stand':'ld'+G.hold;
     o.quick=G.hold==='clip' && G.rl<1;
@@ -116,6 +120,7 @@ export function station(o,m,s,rest,a) {
     return o;
   }
   o.hasLoader=!!s.lds?.some(Boolean);
+  if(g.kind==='tank'||g.kind==='station'){o.act='hold';o.t=o.cyc;return o;}
   o.act=jam?'jam':load?'reload':rest?'rest':wheel[g.kind]||(o.on?'fire':'hold');
   o.t=jam?clamp(1-s.jam/(a?.jam||s.jam)):load?o.rlk:single.has(g.kind)&&G.mag===1?cyc:
     G.mag>1 && (g.kind==='gun'||g.kind==='amos'||g.kind==='vasilek')?1-o.rec:cyc;

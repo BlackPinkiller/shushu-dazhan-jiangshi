@@ -2,7 +2,10 @@
 // 关节坐标向左为前，向上为正。图块 c 是相对转轴的中心，j 是下一个转轴。
 import { DT, RK, SHX, SHY, WD } from './base.js';
 
-const names = ['butch','giant','iron','brood','king','tower','digm','hurl','wail','lord'];
+import { damPose, damOmen } from './boss5.js';
+import { portPose, portOmen } from './boss4.js';
+const names = ['butch','giant','iron','brood','king','tower','digm','hurl','wail','lord','furn','magn','cast','haul','whale','ghost'];
+names[16]='glac'; names[17]='pylon'; names[18]='deep';
 const { sin, cos, atan2, acos, hypot, PI, abs, min, max } = Math;
 const sat = x => max(0,min(1,x)), mix = (a,b,t) => a+(b-a)*t;
 const ease = t => t*t*(3-2*t);
@@ -16,6 +19,9 @@ const largeBore = new Set(['flak36','s60','m40rr','ontos','nap12','pm38','m120',
 const recoilCurve = t => bump(0,.083,.32,t)-.15*bump(.25,.38,.53,t);
 // 触地时间，回弹结束时间，步幅系数，髋高，平时背倾角
 const style = {
+  glac:[1.07,1.46,.76,49,0], pylon:[1.22,1.59,1.15,106,.065], deep:[1.29,1.65,.94,101,.029],
+  furn:[1.06,1.44,.71,56,.03], magn:[1.14,1.53,1.08,91,.05], cast:[1.23,1.61,1.14,105,.018],
+  haul:[1.11,1.54,.74,56,.04], whale:[.64,1.65,1,39,0], ghost:[1.38,1.8,1,0,0],
   butch:[.96,1.30,1,81,-.09], giant:[1.28,1.66,1.08,84,.10],
   iron:[1.12,1.51,.96,85,.035], brood:[.88,1.32,.84,76,.09],
   king:[1.05,1.28,1,0,0], tower:[1.32,1.70,1,0,0],
@@ -24,12 +30,12 @@ const style = {
 };
 
 // 只在读图时合并一次。离线 r 是像素矩形，游戏中是 UV，动作不需要知道二者的区别。
-export function partsOf(boss, boss2, big, extra, rect) {
+export function partsOf(boss, boss2, big, extra, rect, mill={}) {
   const all = { giant:{...big} };
   for (let n=0;n<names.length;n++) {
-    const k=names[n];
-    if (k!=='giant') all[k]= k==='king' ? {} : {...(n<4 ? boss[k] : boss2[k])};
-    for (const key in all[k]) all[k][key].page = n===1 ? 0 : n<4 ? 1 : 2;
+    const k=names[n]; if (!k) continue;
+    if (k!=='giant') all[k]= k==='king' ? {} : {...(n<4 ? boss[k] : n<10 ? boss2[k] : mill[k])};
+    for (const key in all[k]) all[k][key].page = n===1 ? 0 : n<4 ? 1 : n<10 ? 2 : 4;
   }
   for (const key in extra.parts) {
     const [k,p]=key.split('.'), b=extra.parts[key];
@@ -37,7 +43,7 @@ export function partsOf(boss, boss2, big, extra, rect) {
   }
   for (const k in all) for (const p in all[k]) {
     const b=all[k][p];
-    b.key=p; b.ground=extra.ground[k+'.'+p];
+    b.key=p; b.ground=extra.ground[k+'.'+p]||b.ground;
   }
   return all;
 }
@@ -58,6 +64,10 @@ const tiers = ['s0','s1','s2','s3'];
 class Pose {
   constructor(id,k,B,x,scale,seed) {
     this.id=id; this.k=k; this.B=B; this.style=style[k]; this.seed=seed;
+    this.mill=k==='furn'||k==='magn'||k==='cast';
+    this.dam=k==='glac'||k==='pylon'||k==='deep';
+    this.port=k==='haul'||k==='whale'||k==='ghost';
+    if (this.mill) this.open=this.pull=this.peel=this.heat=0;
     this.x=x; this.y=0; this.z=0; this.scale=scale; this.t=0; this.age=0;
     this.clock=-1; this.index=-1; this.flip=false; this.alpha=1; this.count=0;
     this.quads=Array.from({length:40},quad);
@@ -95,6 +105,16 @@ class Pose {
     q.detached=false; q.b=b; q.tag=tag; q.x=x+c*u-s*v; q.y=y+s*u+c*v; q.a=a;
     q.w=b.w*sx; q.h=b.h*sy; q.light=light; q.alpha=alpha;
     q.floor=this.dead||this.crawl||this.k==='tower'||b===this.B.lamp||b===this.B.hook ? q.y-depth(b,a,sx,sy) : 0;
+    const plate=this.k==='magn' && this.B['plate'+tag];
+    if (plate) {
+      const n=(tag[0]==='u' ? 2 : tag[0]==='f' ? 1 : 0), dir=tag.endsWith('1') ? -1 : 1;
+      const f=this.peel, r=this.pull, t=f*(1-r), shake=r*(1-r)*sin(this.t*39+n)*13;
+      const rot=mix(a,dir*(1.2+n*.8),t)+.09*shake;
+      const p=this.put(plate,x,y,rot,sx,sy);
+      p.x=mix(p.x,dir*(42+n*26),t)+shake;
+      p.y=mix(p.y,depth(plate,rot,sx,sy),t)+f*(30*r*(1-r)+shake)+45*f*(1-f);
+      p.detached=t>.5;
+    }
     return q;
   }
   // 同帧的直击、爆炸和破片只取最强的一次。幅度是躯干偏转角，独立于出招弹簧。
@@ -286,7 +306,7 @@ class Pose {
     const a=f.a, c=cos(a), s=sin(a), tip=a>0 ? (this.small ? -25 : -14) : 11;
     const x=(f.x-this.x)/this.scale+tip*(1-c)+s*shoe.j[1];
     const y=f.h+depth(shoe,a)-s*shoe.c[0]-c*shoe.c[1];
-    const u=this.hx+th.p[0], v=this.hy+th.p[1]-88;
+    const u=this.hx+th.p[0], v=this.hy+th.p[1]-(this.mill || this.dam || this.port ? B.body.p[1] : 88);
     const dx=x-u, dy=v-y, l=hypot(...th.j), m=hypot(...sh.j);
     const dist=max(abs(l-m)+.01,hypot(dx,dy)), d=min(l+m-.12,dist);
     const dir=atan2(dx,dy);
@@ -305,7 +325,8 @@ class Pose {
     const thigh=this.put(th,u,v,ta,scale);
     if (!this.small && !folded) {
       // 膝上垂下的尸块有时比脚还低。蹲下时向重叠区收，脚掌不挪动。
-      const tuck=max(0,depth(sh,shin.a,scale)-shin.y,depth(th,ta,scale)-thigh.y);
+      const sy=this.dam ? scale : 1;
+      const tuck=max(0,depth(sh,shin.a,scale,sy)-shin.y,depth(th,ta,scale,sy)-thigh.y);
       shin.y+=tuck; thigh.y+=tuck;
     }
   }
@@ -335,16 +356,25 @@ class Pose {
       // 斗齿撑地，靠肩膀越过支点。小臂角度由肘高和斗齿轮廓反解。
       A=(i ? .74 : 1.07)-walk*.31; F=i ? .15 : .98;
     }
+    if (this.mill || this.dam) { A=swing*.55+(i ? -.22 : .13); F=swing*.68+(i ? -.48 : .32); }
     A+=jolt+this.lean*.27+.12*this.pant+.3*this.inhale+.23*this.wind+.18*this.reel;
     F+=1.32*jolt+this.lean*.14+.21*this.pant+.15*this.wind-.46*this.reel;
     const toss=hurl || (left && this.far);
-    const raise=sat(u+r*.82), raisedA=(i ? -1.51 : -1.30), raisedF=(i ? -2.08 : -1.91);
+    const raise=sat(u+r*.82), raisedA=k==='cast' ? (i ? -2.17 : -2.94) : (i ? -1.51 : -1.30);
+    const raisedF=k==='cast' ? (i ? -2.58 : -3.18) : (i ? -2.08 : -1.91);
     const low=this.crawl, crawl=sin(this.t*3)*rear;
     A=mix(A,raisedA+.12*rear+this.shiver,raise);
     F=mix(F,raisedF+.09*rear+this.shiver,raise);
+    if (k==='deep' && this.action==='big') {
+      A=mix(A,i ? -.67 : .48,raise); F=mix(F,i ? -.36 : .56,raise);
+    }
+    if (!i && (k==='furn' || k==='magn') && this.action==='big') {
+      A=mix(A,k==='furn' ? .48 : .9,raise); F=mix(F,.17,raise);
+    }
     A=mix(A,-.22+crawl*.33,low); F=mix(F,-.32+crawl*.42,low);
     let endA=toss ? -.96 : wail ? -1.52 : i ? -.74 : -.54;
     let endF=toss ? -1.15 : wail ? -1.9 : i ? -.94 : -.52;
+    if (k==='cast') { endA=-1.44; endF=-1.17; }
     if (this.action==='claw'||this.after<.65&&this.lastAction==='claw') {
       endA=-.51; endF=-.48;
       A=mix(A,raisedA,low*raise); F=mix(F,raisedF,low*raise);
@@ -454,6 +484,12 @@ class Pose {
       const split=k==='brood' ? ramp(.46,.58,t) : k==='iron' && !this.bare ? ramp(.08,.29,t) : 0;
       if (split>0) this.put(this.base.body,x,y,b,squeeze,this.chest,'core',1,split);
       if (split<1) this.put(B.body,x,y,b,squeeze,this.chest,'body',1,1-split);
+      if (k==='furn') {
+        // 炉门绕右铰链打开，透视压缩只施加在门上。
+        const open=this.spring('hinge',this.dead ? .25 : this.open, this.stagger ? 29 : 14,.61);
+        const dx=8*open, dy=1.8*open;
+        this.put(B.door,x+dx*c-dy*s,y+dx*s+dy*c,b+.13*open,max(.055,1-open),this.chest);
+      }
       if (k==='iron') {
         const plate=this.loose('plate',this.armor.plate,x-29*c-79*s,y-29*s+79*c,b+sw*.23,t-.06,.70,-73,1.28,7);
         const disc=this.loose('disc',this.armor.disc,x-13*c-24*s,y-13*s+24*c,b+sw*.4,t-.16,.63,37,-1.17,14);
@@ -519,7 +555,8 @@ class Pose {
     this.lean=this.motor('spine',lean,stop ? -.32 : this.crawl ? 1.12 : k==='digm' ? .62 :
       this.far && (k==='giant'||heavy) ? .85 : .32,25,.79)+this.recoilA+this.tapBody;
     this.chest=this.spring('chest',1+.016*breath+.058*this.roarOpen-(small ? .04 : .084)*step-.04*this.inhale+twitch*.6,18,.53);
-    this.arm(1); this.leg(1); this.leg(0); this.torso(); this.arm(0);
+    if (this.dam) damPose(this,o,depth);
+    else { this.arm(1); this.leg(1); this.leg(0); this.torso(); this.arm(0); }
     if (this.crawl || this.dead) this.land();
     if (k==='digm') {
       this.buried=this.spring('buried',this.hidden ? 1 : .68*fall,16,.92);
@@ -673,6 +710,12 @@ class Pose {
   }
   update(o,x,y,z,es,et,ct,life,bird) {
     const dx=x-this.x;
+    if (this.mill && ct<0) {
+      this.heat=o.heat||0;
+      this.open=o.sta>0 ? 1 : o.ch ? ramp(0,.85,o.ch.t/o.ch.T) : o.vent>0 ? .95 : o.spitT>0 ? .32 : 0;
+      this.peel=o.bare ? ramp(0,.61,o.drop||0) : 0;
+      this.pull=sat(this.spring('pull',o.ch && o.bare ? .95*ramp(.12,1,o.ch.t/o.ch.T) : 0,16,.67));
+    }
     if (!this.dead) { this.x=x; this.y=y; this.z=z; }
     if (bird) { this.x=x; this.y=y; this.z=z; }
     if (ct>=0) {
@@ -682,6 +725,7 @@ class Pose {
         this.style=[max(.27,fall),max(.45,fall+.22)];
       }
       this.dead=true; this.fall=ct;
+      if(this.heat>0) this.heat=Math.max(0,this.heat-DT*.7);
       // 落稳前保持原来的不透明遮挡。最后一段只改变整张合成图的透明度。
       if (!bird) {
         this.rest=this.k==='iron' ? this.armor[this.bare ? 'bareRest' : 'rest'] : this.B.rest;
@@ -754,6 +798,12 @@ export class Brutes {
       p.B=p.bare ? this.parts.giant : this.parts.iron;
     }
     const o=sim.st[i] ? EMPTY : sim.bossOf(i)||sim.mobOf(i)||EMPTY;
+    if ((p.mill || p.dam || p.port) && !sim.st[i]) p.flip=sim.phase==='lost';
+    if (name==='glac') {
+      if (!p.dead && o.size) { p.iceSize=.5+.5*o.size; p.melt=o.layers>5 ? 2 : o.layers>2 ? 1 : 0; }
+      p.scale*=p.iceSize || 1;
+    }
+    if (p.port) return portPose(p,o,sim,i);
     p.update(o,x,max(0,sim.ay[i]-sim.r0[i]),sim.z[i],sim.es[i],sim.et[i],sim.st[i] ? sim.ct[i] : -1,sim.life[i]);
     // 从手里的车过渡到已有弹道。释放时和落点都由战斗模拟决定。
     if (name==='hurl' && p.strike && sim.rocks) for (const r of sim.rocks) {
@@ -798,7 +848,7 @@ export class Brutes {
       this.poses.delete(p.id);
     }
   }
-  draw(id,S,L,flush,ox=SHX,oy=SHY) {
+  draw(id,S,L,flush,ox=SHX,oy=SHY,lit=true) {
     const p=this.poses.get(id); if (!p) return;
     const sc=p.scale, X=p.x+ox*p.z,Y=p.y+oy*p.z,fog=p.k==='king' ? .02 : .04+.16*p.z;
     if (p.frozen && p.rest) {
@@ -820,7 +870,17 @@ export class Brutes {
         a=atan2(s,c*p.turn); skew=(1-p.turn*p.turn)*s*c/p.turn;
         w*=len; h*=p.turn/len;
       }
-      S(b.r,X+q.x*sc*sign*p.turn,Y+q.y*sc,w,h,a,l,l,l,q.alpha,fog,p.flip,skew,0,q.tag);
+      const x=X+q.x*sc*sign*p.turn,y=Y+q.y*sc,alpha=q.alpha*(p.mill || p.dam || p.port ? p.alpha : 1);
+      S(b.r,x,y,w,h,a,l,l,l,alpha,fog,p.flip,skew,0,q.tag);
+      // 只画朝相机的发光面。合模边先黑，拳头、脚掌先于胸口冷透。
+      if (lit && q.tag==='mast' && p.current>0) S(b.r,x,y,w,h,a,1.4,2.6,3.3,alpha*p.current,fog,p.flip,skew,20,'current');
+      if (lit && b.heat && p.heat>0) {
+        const temp=p.heat-(q.tag==='body' ? 0 : q.tag.startsWith('foot') ? .49 : q.tag.startsWith('fa') ? .31 : .14)*(1-p.heat);
+        for(let j=0;j<3;j++) {
+          const f=sat(3*temp-j);
+          if(f>0) S(b.heat[j],x,y,w,h,a,1.08,1.03,1,alpha*f,fog,p.flip,skew,20,'heat');
+        }
+      }
     }
     if (page>=0 && flush) flush(page);
     return p;
@@ -835,6 +895,24 @@ export function bones(S,B,x,y,k,q) {
     S(b.r,X+u*b.c[0]-v*b.c[1],Y+v*b.c[0]+u*b.c[1],b.w*k,b.h*k,a,q.L,q.L,q.L,q.al,q.fog);
     return [X+u*b.j[0]-v*b.j[1],Y+v*b.j[0]+u*b.j[1]];
   };
+  if (B.anchor || B.sac || B.barge) return portOmen(B,part,x,y,k,f,c);
+  if (B.fissure || B.mast || B.gate) return damOmen(B,part,x,y,k,f,c);
+  if (B.shin0) {
+    const limb=(n,X,Y,a)=>{
+      const v=part(B[n],X,Y,a);
+      if (B['plate'+n]) part(B['plate'+n],X,Y,a);
+      return v;
+    };
+    const at=(n,a)=>limb(n,x+B[n].p[0]*k,y+B[n].p[1]*k,a);
+    const arm=(i,s)=>limb('fa'+i,...at('ua'+i,s*c*.23),s*c*.27);
+    arm(1,-1);
+    for (let i=1;i>=0;i--) {
+      const a=(i ? -1 : 1)*f*.39;
+      part(B['foot'+i],...limb('shin'+i,...at('th'+i,a),a+.22*abs(c)),0);
+    }
+    at('body',0); if (B.door) at('door',0); at('head',0); arm(0,1);
+    return;
+  }
   const chain=(b,h,a,r)=>part(h,...part(b,x+k*b.p[0],y+k*b.p[1],a),r);
   chain(B.ua1,B.fa1,-.12*c,-.15*c);
   chain(B.th1,B.sh1,-.45-.4*f,-.45-.4*f+.48*max(0,-c));

@@ -41,7 +41,7 @@ export const Shop = {
   // 这一件还要多久
   jobT(j) { const k = this.siteOf(j); return j.left / this.pwAt(k) * Math.max(1, this.runningAt(k).length); },
   // 一座的速度，只看在那座里的工匠；shopPw 是全部加起来
-  pwAt(k) { const night = this.phase === 'night'; let v = 0; for (const r of this.crewIn('工坊', k)) v += this.unit(r, '工坊') * (night && this.has(r, 'night') ? 1.25 : 1); return v && v * (this.modOn('belt', k) ? 1.1 : 1) * (this.bLv(k) > 4 ? 1.25 : 1) * this.mealK * (this.by2(k, 'ammo') ? 1.1 : 1) * (this.by2(k, 'beds') ? .92 : 1); },
+  pwAt(k) { const night = this.phase === 'night'; let v = 0; for (const r of this.crewIn('工坊', k)) v += this.unit(r, '工坊') * (night && this.has(r, 'night') ? 1.25 : 1); return v && v * (this.modOn('belt', k) ? 1.1 : 1) * (this.bLv(k) > 4 ? 1.25 : 1) * this.mealK * (this.by2(k, 'ammo') ? 1.1 : 1) * (this.by2(k, 'beds') ? .92 : 1) * this.benchPw; },
   get shopPw() { return this.kin('shop').reduce((a, k) => a + this.pwAt(k), 0); },
   // 只管自己那一座的技能
   shopFx(k, q) { return this.crewIn('工坊', k).reduce((a, r) => Math.max(a, this.has(r, q)), 0); },

@@ -48,7 +48,9 @@ def land(J):
     hw = ld('bank').shape; layer('city', 'land_c', 80); layer('hill', 'land_h', 84); layer('bank', 'land_v', 84, baked('bank', hw[1], hw[0], .62)); layer('near', 'land', 86); normal('land_n', 'near_n')
     # 河这边的影子：塌没塌都有的一张；只有完好才有的、只有塌了才有的，跟着那棵树、那座桥走
     A, B = np.clip(dark('sha') * 1.3, 0, 1), np.clip(dark('shb') * 1.3, 0, 1); m = np.minimum(A, B) / 1.3; A, B = np.maximum(A, m), np.maximum(B, m); H, W = m.shape[:2]; b = bx['near']; K = W / (b[2] - b[0]); al = rs(ld('near')[..., 3], W, H, Image.BILINEAR)[..., None]; puts('land_ns', m * al)
-    w_ = ld('wat'); wh, ww = w_.shape[:2]; bw = bx['wat']; q0, q1 = int((b[3] - bw[3]) * K), int((b[3] - bw[1]) * K); d = rs((m * (1 - al))[q0:q1].astype(np.float32), ww, wh, Image.BILINEAR); layer('wat', 'land_w', 86, .45 * (1 - (1 - d[..., 0]) * (1 - d[..., 1])))
+    # 桥投在水上的影子不烘进水里：水跟着对岸平移，桥跟着前景，烘死了会跟桥错开。留给桥自己那张
+    wx = b[0] + (np.arange(W) + .5) / K; r = next(([min(q['a'][0], q['b'][0]), max(q['a'][2], q['b'][2])] for q in I['sp'] if q['n'] == 'bridge' and not q['up']), [9e9, 9e9]); own = (np.clip((wx - r[0] + 45) / 25, 0, 1) * np.clip((r[1] + 170 - wx) / 40, 0, 1))[None, :, None] * (1 - al)
+    w_ = ld('wat'); wh, ww = w_.shape[:2]; bw = bx['wat']; q0, q1 = int((b[3] - bw[3]) * K), int((b[3] - bw[1]) * K); d = rs((m * (1 - al - own))[q0:q1].astype(np.float32), ww, wh, Image.BILINEAR); layer('wat', 'land_w', 86, .45 * (1 - (1 - d[..., 0]) * (1 - d[..., 1])))
     SP = I['sp']; near = [q for q in SP if q['near'] and not q['up']]; parts = {}; ims, who, es, ew = [], [], [], []; sheets = {}
     def sheet(n):
         if n not in sheets: a = ld(n); sheets[n] = (sharp(grade(a[..., :3]) if n[0] == 'a' else grade(a[..., :3], .66, 1.12, .98), a[..., 3]) * (1 - baked(n, a.shape[1], a.shape[0], .45 if n[1] == '1' else .34)[..., None]), a[..., 3]) if n[0] != 'e' else (ld(n), None)
@@ -72,7 +74,7 @@ def land(J):
     D = np.stack(D); w = np.exp(-(D - D.min(0)) / 5) * (D < 110); w /= np.maximum(w.sum(0), 1e-5); ims, who = [], []; SY = b[3] - (np.arange(H) + .5) / K
     for i, q in enumerate(near):
         for key, c in (('sa', A), ('sb', B)):
-            e = (c - m) * w[i][..., None]; e = e * (SY > 190)[:, None, None] if q['n'] == 'bridge' else e; ys, xs = np.nonzero(nd.uniform_filter(e.max(-1), 3) > .035)
+            e = (c - m * (1 - own * (q['n'] == 'bridge'))) * w[i][..., None]; e = e * (SY > 190)[:, None, None] if q['n'] == 'bridge' else e; ys, xs = np.nonzero(nd.uniform_filter(e.max(-1), 3) > .035)
             if len(ys) < 80 * (K / 1.1) ** 2: continue
             r = (xs.min(), xs.max() + 1, ys.min(), ys.max() + 1); ims.append(np.dstack([e[r[2]:r[3], r[0]:r[1]], np.zeros((r[3] - r[2], r[1] - r[0]))])); who.append((parts[q['n']], key)); parts[q['n']][key + 'r'] = world(r, b, K)
     S, p = pack(ims, 1600); puts('land_ps', S[..., :2]); [who[i][0].__setitem__(who[i][1], [round(v, 5) for v in q]) for i, q in p.items()]

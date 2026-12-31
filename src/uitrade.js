@@ -8,7 +8,7 @@ import { cue, own } from './uisound.js';
 const icon = k => k === 'core' ? 'i_core' : LARDER.has(k) ? 'f_' + k : PIC[k];
 const label = k => k === 'core' ? '钢芯弹' : k === 'food' ? '干粮' : LARDER.has(k) ? ingN(k) : GN[k];
 const unit = k => k === 'core' ? '夜' : '';
-const USE = { meat: '做菜', spice: '做菜', fish: '做熏鱼炖土豆', cheese: '做奶酪焗玉米', core: '步枪和机枪多穿一只', shell: '炮弹' };
+const USE = { food: '口粮', potato: '做菜', wheat: '做菜', wood: '建造', steel: '城墙和炮塔', med: '治疗', fuel: '出车', meat: '做菜', spice: '做菜', fish: '做熏鱼炖土豆', cheese: '做奶酪焗玉米', core: '步枪和机枪多穿一只', shell: '炮弹' };
 const signed = n => (n > 0 ? '+' : n < 0 ? '−' : '') + num(Math.abs(n));
 export const tradeName = label, tradeIcon = icon;
 
@@ -17,7 +17,7 @@ TIPS.stall = w => {
   const sells = Object.keys(BUY).filter(k => BUY[k].w === w), wants = Object.keys(SELL).filter(k => SELL[k][3] === w);
   return `<h5>${WHO[w].full}</h5>${row('交情', lv + ' 级')}${lv ? row('收购价', `+${lv * 4}%`) + row('售价', `−${lv * 4}%`) : ''}`
     + (next ? row('下一级', `${num(S.mk.rel[w])} / ${num(next)}`) : '')
-    + `<p>收购：${w === 'mill' ? '食材、干粮、罐头肉、调料' : names(wants)}</p><p>出售：${names(sells)}</p>`;
+    + `${wants.length ? `<p>收购：${wants.length > 9 ? '食材、干粮、罐头肉、调料' : names(wants)}</p>` : ''}${sells.length ? `<p>出售：${names(sells)}</p>` : ''}`;
 };
 TIPS.ware = k => {
   const B = BUY[k];

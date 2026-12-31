@@ -1,5 +1,6 @@
 import { SHX,SHY,clamp } from './base.js';
 import { FREIGHT } from './industry.js';
+import { MAPID } from './realm.js';
 // 首次在当地发现的实物。后续型号走研究和缴获，不需要刷发现次数。
 const site=(pl,name,story,offset,id,title,lv,cost,work)=>({pl,name,story,offset,id,title,lv,cost,work});
 export const POSTS={
@@ -68,6 +69,7 @@ export const Outposts = {
     if(this.relays[pl])return [];
     this.relays[pl]=true;
     const notes=[];
+    if(MAPID!=='bay')return notes;
     for(const [k,p] of Object.entries(POSTS))if(pl===p.pl && !this.posts[k]){
       this.posts[k]=1;
       notes.push(...p.story.split('\n'));
@@ -109,7 +111,7 @@ export const Outposts = {
     }
   },
   freightKg(pl) {
-    if(!this.plans.haul || !FREIGHT.includes(pl))return 0;
+    if(MAPID!=='bay' || !this.plans.haul || !FREIGHT.includes(pl))return 0;
     const busy=this.running().some(j=>j.k==='restore' && j.g==='railgun');
     return this.plans.fleet?(busy?60:110):(busy?0:60);
   },

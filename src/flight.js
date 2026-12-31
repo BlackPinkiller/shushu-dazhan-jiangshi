@@ -77,13 +77,16 @@ export const Flight = {
       if (i >= 0 && (i >= this.n || this.id[i] !== q.id)) i = this.id.subarray(0, this.n).indexOf(q.id);
       // 每帧只查刚刚穿过的网格。已经飞过的地方不能再挡截这颗子弹。
       const front = q.scatter || q.fuse ? -1 : this.fore(p,x,y,z,i,!q.deck,q.drop,start,q.u);
+      if (this.cables?.size && !q.cut && !q.scatter && !q.explosive) this.cutFlight(q,start,front);
       if (front >= 0) {
         i = front;
         q.stop = q.trace.stop = clamp((this.x[i]-p.x)/(x-p.x));
       } else if (q.u < 1) { L[n++] = q; continue; }
       const hit = front >= 0 || i >= 0 && !this.st[i] && (q.deck || !this.onDeck(i)) &&
-        Math.abs(this.x[i] - x) <= 2.8 * this.r[i] + 4 && this.inBody(i,y) &&
+        (q.spot!=null ? this.portContact(i,q) : Math.abs(this.x[i] - x) <= 2.8 * this.r[i] + 4 && this.inBody(i,y)) &&
         Math.abs(this.z[i] - z) * 170 <= this.r[i] + 5;
+      if (q.hook && front < 0) continue;
+      if(q.spot!=null && hit && q.id===this.id[i]) this.portAim=q;
       if (!hit && (q.dud || !q.explosive && !q.scatter)) continue;        // dud：往天上打偏了的炮弹，飞出去就没了
       const owner = s.r === q.who && s.g === G.id;
       const energy = q.stop == null ? q.energy : 1 / (1 + (1 / Math.sqrt(q.energy) - 1) * q.stop) ** 2;
@@ -93,7 +96,8 @@ export const Flight = {
       this.wp = G.id; this.byMe = +(s.i < 0); this.exK = K.fx?.exec; this.bhd = K.fx?.behead; this.apA = K.fx?.bap; this.burnK = K.fx?.burnT || 0;
       if (A.mark && hit) { this.markT = 1.2; this.markX = this.x[i]; }
       const before = this.kills;
-      if (q.sidearm) {
+      if (hit && this.kd[i]===15 && (q.tank && this.id[i]===q.id || !q.scatter && !q.explosive && this.hitsTank(i,q))) this.tankHit(i);
+      else if (q.sidearm) {
         const d = q.damage * energy;
         if (!q.head || !this.headshot(i,d,'pistol',40,10)) this.hurt(i,d,'pistol',40,10);
         this.emit('imp',{g:G.id,z:this.z[i],x:this.sx(i),y:this.sy(i)+this.up(i),h:this.mat(i,0),p:A.dep});
@@ -113,6 +117,7 @@ export const Flight = {
         if (q.act === 'reap' && this.kills > before) { s.cd = .1; s.tid = -1; if (G.mag > 1) s.mag = Math.min(G.mag,s.mag+1); }
       }
       this.shooter = null;
+      if(q.spot!=null) this.portAim=null;
       this.wp = ''; this.byMe = this.exK = this.bhd = this.apA = this.burnK = this.ap = 0;
     }
     L.length = n;

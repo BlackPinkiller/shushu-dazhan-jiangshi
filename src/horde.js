@@ -43,17 +43,24 @@ export class Horde {
   man(i) {
     const s = this.sim, zz = s.z[i], ox = zz * SHX, X0 = s.ax[i] + ox; if (X0 < this.l || X0 > this.r || s.hs[i] > 54 && (s.id[i] + this.k & 3)) return;        // 埋得严严实实的四帧才查一次露没露出来
     // 人多的时候，好好站着走着的隔一帧才重新算一次姿势、明暗、露多少，中间那帧照上一帧的样子挪个位置（一格动作要管七八帧，看不出来）
-    const { Z, R, nl } = this, S = R.spr, ty = s.type[i], kd = s.kd[i], EZ = kd > 1 ? this.KZ.k[kd] : ty > 3 ? this.ZE.e[ty - 4] : null, sc = scSz(ty, s.r0[i], kd), oy = zz * SHY, id = s.id[i], old = this.lazy && (id + this.k & 1) && s.lu[i] > 0 && ty < 4 && kd < 2 && !s.st[i] && !s.rg[i] && s.burn[i] <= 0 && s.hit[i] <= 0 && s.fl[i] <= 0 && s.tum[i] <= 0 && !(s.an[i] >= 10 && s.an[i] < 200); if (old) { if (s.hs[i] > 46) return; this.old(i, ty, sc, zz, X0, oy, id); return; }
+    const { Z, R, nl } = this, S = R.spr, ty = s.type[i], kd = s.kd[i] === 20 && !s.bt[i] || s.kd[i] === 14 && s.hp[i] <= s.mhp[i]*.48 ? 0 : s.kd[i], EZ = kd > 1 ? this.KZ.k[kd] : ty > 3 ? this.ZE.e[ty - 4] : null, sc = scSz(ty, s.r0[i], kd), oy = zz * SHY, id = s.id[i], old = this.lazy && (id + this.k & 1) && s.lu[i] > 0 && ty < 4 && kd < 2 && !s.st[i] && !s.rg[i] && s.burn[i] <= 0 && s.hit[i] <= 0 && s.fl[i] <= 0 && s.tum[i] <= 0 && !(s.an[i] >= 10 && s.an[i] < 200); if (old) { if (s.hs[i] > 46) return; this.old(i, ty, sc, zz, X0, oy, id); return; }
+    if (kd===21 && !s.dn[i] && !s.st[i]) {
+      const v=s.damSnow() ? EZ.snow : EZ.mud;
+      const t=v[(s.t*11+id|0)&7].t, L=.94+.35*nl*this.dim(X0,oy+7);
+      s.fr[i]=0;
+      S(t,X0+t[4]*60,oy+7+t[5]*20,60*t[6],20*t[7],0,L,L,L,1,.04+.16*zz);
+      return;
+    }
     if (kd === 8 && s.x[i] > 170 && !s.st[i] && !s.rg[i]) { const f = this.KZ.mound[fr1(s.ph[i] * .9) * 4 | 0], t = f.t, w = 60 * 1.05, h = 20 * 1.05, b = .92 * (1 + nl * (.12 + .62 * this.dim(X0, s.y[i] + oy + 14))); s.fr[i] = 0; S(t, X0 + t[4] * w, s.ay[i] - s.r0[i] + oy + h * .3 + t[5] * h, w * t[6], h * t[7], 0, b, b, b, 1, .04 + .16 * zz); return; }        // 掘地者还在底下，只看得见一溜土拱过来
     const x = s.x[i], y = s.y[i], l = s.lane[i], dep = Math.max(0, s.topAt(l, x) - y - s.r[i]);
     // 埋得深不深，从上往下和从正面往里各算一遍，取浅的：前面三排都把它挡严了才不画，露在正面的不管上头压多高都画
     let hid = 0; if (dep > 0) { for (let n = 1; n <= 3 && n <= l; n++) hid += clamp(s.topAt(l - n, x + 9 * n) - y + 4 - 19 * n, 0, 18); if (hid > dep) hid = dep; } hid = s.hs[i] += (hid - s.hs[i]) * (s.hs[i] > 54 ? this.kb : this.ka); if (hid > 46) return;
     const st = s.st[i], burn = s.burn[i], hit = s.hit[i]; let L = (1 - .5 * clamp(hid / 58)) * (.84 + .3 * (id * 61 % 17) / 17) * (1 + nl * (.12 + .62 * this.dim(x + ox, y + oy + 14))), cr = L * .97, cg = L, cb = L * 1.03, al = this.al; s.lu[i] = L; if (hit > 0) { cr += hit * .5; cg += hit * .4; cb += hit * .3; }
     if (st) { const u = s.ct[i] / s.life[i], w = s.why[i]; al = clamp((1 - u) * 4.5); cr *= .8; cg *= .75; cb *= .75; if (s.life[i] < 1.4 || burn > 0 || w >= 4) { const q = s.life[i] < 1.4 ? clamp(u * 3) : .75; cr *= 1 - .8 * q; cg *= 1 - .84 * q; cb *= 1 - .84 * q; } } else if (burn > 0) { cr *= .46; cg *= .37; cb *= .34; } else if (s.mad[i] > 0) { cr *= 1.1; cg *= .97; cb *= .95; }
-    const fog = .04 + .16 * zz, mi = s.mi[i], g = s.rg[i] - 1, P = EZ ? EZ.p : ty === 2 ? Z.pb : ty === 3 ? Z.pg : Z.pn[s.vr[i]]; let sx, sy;
+    const fog = .04 + .16 * zz, mi = s.mi[i], g = s.rg[i] - 1, P = kd === 18 ? EZ.parts[s.dn[i]] : EZ ? EZ.p : ty === 2 ? Z.pb : ty === 3 ? Z.pg : Z.pn[s.vr[i]]; let sx, sy;
     if (g >= 0) { // 布娃娃；爬起来的头三分之一秒从瘫着的样子慢慢对上画好的动作
       const G = this.rags, u = G.up[g], m = keepOf(mi & 63, id), o = g * NP * 2, at = g * (PMAX + 14) * ST, out = this.own.subarray(at, at + (PMAX + 14) * ST), bx = G.bx[g], by = G.by[g];
-      if (u > 0 || G.tv[g] !== m) {
+      if (u > 0 || G.tv[g] !== m || kd === 18 && s.dn[i]) {
         if (u > 0) { const f = G.clip(g), ro = this.bodies.lean(s, i, dep), J = this.bodies.at(f, ty, s.ax[i], s.ay[i] - s.r0[i], ro, sc, 3, kd), e = u * u * (3 - 2 * u); for (let n = 0; n < NP * 2; n++) DQ[n] = G.p[o + n] + (J[n] - G.p[o + n]) * e - (n & 1 ? by : bx); s.fr[i] = f; s.dro[i] = ro; G.tv[g] = -1; }
         else { for (let n = 0; n < NP * 2; n++) DQ[n] = G.p[o + n] - (n & 1 ? by : bx); G.tv[g] = m; }
         this.cnt[g] = parts(P, this.X.stump, DQ, sc, m, out);
@@ -64,10 +71,27 @@ export class Horde {
       // 站着的绕着胯转，倒着的绕着落点转；飞在天上的原点在身子中间
       const by = s.ay[i] - (st ? s.r[i] : s.r0[i]) + oy, air = f >= 1000 && this.bodies.air && s.an[i] >= 10, y1 = air ? s.ay[i] + oy + 2 : by;
       if (m0 & 63 || EZ && !EZ.d && f >= 1000) {
-        const piv = f < 1000 ? 18 : 3, q = this.made(f, keepOf(m0 & 63, id), kd > 1 ? 32 + kd : EZ ? 12 + ty : ty === 2 ? 9 : ty === 3 ? 8 : s.vr[i], P, ty, piv, kd);
+        const piv = f < 1000 ? 18 : 3, q = this.made(f, keepOf(m0 & 63, id), kd === 18 ? 56 + s.dn[i] : kd > 1 ? 32 + kd : EZ ? 12 + ty : ty === 2 ? 9 : ty === 3 ? 8 : s.vr[i], P, ty, piv, kd);
         R.many(q, q.length / ST, sx, y1 + piv * sc, Math.cos(ro), Math.sin(ro), sc, cr, cg, cb, al, fog, ro); sy = y1 + (air ? 0 : f < 1000 ? 18 : 6) * sc;
       } else if (f >= 1000) { const fr = (EZ ? EZ.d : ty === 2 ? Z.db : Z.dn[ty === 3 ? 8 : s.vr[i]])[f - 1000], o = fr.o, C = Math.cos(ro), Q = Math.sin(ro), a = o[0] * sc, b = o[1] * sc - 3 * sc; S(fr, sx + C * a - Q * b, y1 + 3 * sc + Q * a + C * b, o[2] * sc, o[3] * sc, ro, cr, cg, cb, al, fog); sx += a; sy = y1 + o[1] * sc; }
-      else { sy = by + 18 * sc; const F = (EZ ? EZ.f : ty === 2 ? Z.brute : ty === 3 ? Z.gas : Z.n[s.vr[i]])[f], t = F.t || FULL, w = Art.ZS * sc, C = Math.cos(ro), Q = Math.sin(ro), u = t[4] * w, v = t[5] * w; S(F.t || F, sx + (this.run ? -C * u : C * u) - Q * v, sy + Q * u + C * v, w * t[6], w * t[7], ro, cr, cg, cb, al, fog, this.run); }
+      else { sy = by + 18 * sc; const F = (EZ ? (kd===18 && s.dn[i] ? (s.dn[i]===1 ? this.run ? EZ.chipR : EZ.chip : this.run ? EZ.bareR : EZ.bare) : this.run && EZ.right || kd===14 && s.hp[i]<=s.mhp[i]*.76 && EZ.chip || EZ.f) : ty === 2 ? Z.brute : ty === 3 ? Z.gas : Z.n[s.vr[i]])[f], t = F.t || FULL, w = Art.ZS * sc, C = Math.cos(ro), Q = Math.sin(ro), u = t[4] * w, v = t[5] * w; S(F.t || F, sx + (this.run ? -C * u : C * u) - Q * v, sy + Q * u + C * v, w * t[6], w * t[7], ro, cr, cg, cb, al, fog, this.run); }
+      if (kd>=14 && !st && f<36 && !mi) {
+        const d=this.run ? -1 : 1;
+        if (kd===22) {
+          const hot=s.et[i]>s.t, v=.72+.21*Math.sin(s.t*18+id)+.07*Math.sin(s.t*51);
+          S(EZ.veins[f+(this.run ? 36 : 0)],sx,sy+3*sc,32*sc,46*sc,ro,1,1,1,(hot ? 1 : nl*.62)*al*v,0,this.run,0,20);
+          if (hot) S(this.X.glow,sx,sy+7*sc,35*sc,52*sc,0,.31,.65,1,.38*v,0,false,0,20);
+        }
+        if (kd===14 && nl>.05) {
+          const ember=EZ.ember[f+(this.run ? 72 : s.hp[i]<=s.mhp[i]*.76 ? 36 : 0)];
+          S(ember,sx,sy,34*sc,42*sc,ro,.83,.19,.07,nl*.64*al,0,this.run,0,20);
+        }
+        if (kd===15) {
+          const p=EZ.lights[f];
+          S(this.X.px,sx+d*p[2]*sc,y1+p[3]*sc,4*sc,.64*sc,ro,.43,.82,1,nl*.75,0,false,0,20);
+          S(this.X.soft,sx+d*p[0]*sc,y1+p[1]*sc,4*sc,3*sc,0,.66,.93,1,1,0,false,0,20);
+        }
+      }
       if (kd === 1 && !(mi & HEAD)) this.hatAt(f, ty, sx, y1, ro, sc, cr, cg, cb, al, fog);
     }
     if (burn > 0 && hid < 30) { this.flames.push(sx, sy, sc * (st ? .85 : 1), id, -s.avx[i] / 600, st); this.bin[clamp(sy / 50 | 0, 0, 19) * 48 + clamp((sx + 40) / 60 | 0, 0, 47)]++; }
@@ -87,7 +111,7 @@ export class Horde {
   }
   // 飞出去的碎块：样子不变，只是挪、转
   gib(g) {
-    const ox = g.z * SHX, oy = g.z * SHY, X = g.x + ox; if (X < this.l || X > this.r) return; const Z = this.Z, P = g.kd > 1 && g.kd < 5 ? this.KZ.k[g.kd].p : g.ty === 2 ? Z.pb : g.ty === 3 ? Z.pg : Z.pn[g.v & 7], q = g.q || (g.q = frozen(P, this.X.stump, g.J, g.cx, g.cy, g.m)), b = .86 * (1 + this.nl * (.12 + .62 * this.dim(X, g.y + oy))) * (g.burn ? .4 : 1);
+    const ox = g.z * SHX, oy = g.z * SHY, X = g.x + ox; if (X < this.l || X > this.r) return; const Z = this.Z, P = g.kd > 1 && (g.kd < 5 || g.kd >= 14) ? this.KZ.k[g.kd].p : g.ty === 2 ? Z.pb : g.ty === 3 ? Z.pg : Z.pn[g.v & 7], q = g.q || (g.q = frozen(P, this.X.stump, g.J, g.cx, g.cy, g.m)), b = .86 * (1 + this.nl * (.12 + .62 * this.dim(X, g.y + oy))) * (g.burn ? .4 : 1);
     this.R.many(q, q.length / ST, X, g.y + oy, Math.cos(g.a), Math.sin(g.a), g.sc, b * .92, b * .86, b * .86, clamp((g.life - g.t) * 1.2), .04 + .16 * g.z, g.a);
   }
 }

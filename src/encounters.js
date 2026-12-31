@@ -1,6 +1,7 @@
 import { rand, clamp } from './base.js';
 import { SUP } from './support.js';
 import { ONLINE } from './outposts.js';
+import { here } from './places.js';
 import { gunshipLog, landing } from './fieldlog.js';
 
 // 只描述路上会看见的东西。阵地、撤退时的空援和回营后兑现的战利品分开记录。
@@ -48,10 +49,10 @@ export function fieldOffer(s,P,risk,roll=rand){
   let total=0;
   for(const id in FINDS){
     const d=s.findLead(id),q=SUP[id],rec=s.relays.finds?.[id];
-    const siding=id==='karl'&&P.pl==='rail'&&sk.rail;
+    const siding=id==='karl'&&P.pl===here('rail')&&sk.rail;
     if(d>2 || (!siding && (risk<1.9 && q.rank>3 || risk<2.1 && q.rank>4)))continue;
     if(rec?.waiting||id===sk.airCover||s.sqs.some(squad=>squad.G?.find?.id===id))continue;
-    const match=preference[q.line].includes(P.pl);
+    const match=preference[q.line].some(k => here(k) === P.pl);
     const rarity=(rec?.salvaged||s.know(id)) ? .14 : rec?.visits ? .48 : 1;
     const weight=rarity*(match?1.65:1)*Math.exp(-Math.max(0,d-.22)*2.55-Math.max(0,-d-.35)*.59);
     choices.push([id,total+=weight]);

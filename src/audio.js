@@ -1,5 +1,6 @@
 // 放声音：波形在 sfx.js 一段段算好（每样几个样子，随机挑），这里管多响、偏左偏右、回响
 import * as F from './sfx.js'; import { SET, onPref } from './prefs.js';
+import { MAPID, MAPS } from './realm.js';
 // 三条线：战斗、环境、界面，各有各的音量，再一起过主音量。out、wet 是眼下这一声走的那条
 let ac = null, top, world, bed, front, out, wet = [], line = {}, VL = 0, VW = 1600, noiseB, loops = {}, muted = false, held = false, away = false, pausedAt = 0, pausedTime = 0, salvo = 0, salvoT = -1; const R = Math.random, rr = (a, b) => a + (b - a) * R();
 // 样本名、出口峰值、样子数、采样率和合成参数
@@ -27,6 +28,21 @@ add('engine', -20, 1, 16000); add('water', -21);
 for (const id of ['il2', 'ju87', 'ac47', 'a10']) add('plane', id === 'a10' ? -19 : -17, 1, id === 'a10' ? 24000 : 16000, id, id === 'ac47');
 add('siren', -17.5, 2, 24000); add('glare', -17, 1, 24000);
 add('whoosh', -17, 3);
+// 换据点会重新开页。只备本地的战斗声，往返用离河湾较远的那端的车船。
+if (MAPID === 'mill') {
+  add('crane', -17, 1, 12000); add('melt', -15, 2, 12000); add('cold', -19, 1, 12000);
+} else if (MAPID === 'port') {
+  add('surface', -28, 3, 16000); add('depth', -15, 3, 16000);
+} else if (MAPID === 'dam') {
+  add('floodgate', -19, 1, 16000); add('flood', -16, 1, 16000);
+  add('zap', -19, 5, 24000, 'wire');        // 单独的键，近雷已经占了 zap
+  add('railgun', -8, 2);
+}
+// 车船的最高一层排汽哨止于 3.3 千赫，给随机长短的鸟叫留出空间。
+if (MAPID === 'bay' || MAPID === 'mill') add('depart', -19, 1, 10000, 'mill');
+if (MAPID !== 'dam') add('depart', -16.5, 1, 10000, 'port');
+add('depart', -19, 1, 10000, 'dam');
+let laserOn = false, distance = -1, shore, nextArc = 0;
 export const snd = {
   uiT: -Infinity,
   get on() { return !!ac; },
@@ -69,14 +85,43 @@ export const snd = {
     };
     prepare(true);
     // 循环放的：一段首尾接得上的，两条错开、快慢差一点，听不出在重复
-    const loop = (k, job, r, two) => { const g = k === 'moan' ? moan : loops[k] = ac.createGain(); if (g !== moan) { g.gain.value = 0; g.connect(line[/rain|pour|gale/.test(k) ? 'env' : 'war'].o); } J.push([job, d => { const B = buf(d, r); for (const [v, p] of two) { const s = ac.createBufferSource(); s.buffer = B; s.loop = true; s.playbackRate.value = v; s.connect(p ? side(p, g) : g); s.start(0, R() * B.duration); } }]); };
+    const loop = (k, job, r, two, to = line[/rain|pour|gale/.test(k) ? 'env' : 'war'].o) => {
+      const g = k === 'moan' ? moan : loops[k] = ac.createGain();
+      if (g !== moan) { g.gain.value = 0; g.connect(to); }
+      J.push([job, d => {
+        const B = buf(d, r);
+        for (const [v, p] of two) {
+          const s = ac.createBufferSource(); s.buffer = B; s.loop = true; s.playbackRate.value = v;
+          s.connect(p ? side(p, g) : g); s.start(0, R() * B.duration);
+        }
+      }]);
+    };
     for (const k of [0, 1]) J.push([['yard', sr, k], d => { Y.push(d); if (k) { const B = ac.createBuffer(2, Y[0].length, sr); Y.forEach((d, i) => B.getChannelData(i).set(d)); far.buffer = uiFar.buffer = B; } }]);
     loop('moan', ['herd'], 24000, [[.94, -.4], [1.06, .4]]); loop('rain', ['downpour', 0], 24000, [[.94, -.6], [1.05, .6]]); loop('pour', ['downpour', 1], 24000, [[.95, -.5], [1.06, .5]]); loop('gale', ['gust'], 24000, [[.96, -.5], [1.05, .5]]); loop('fire', ['blaze', sr, 0], sr, [[.94, 0], [1.05, 0]]); loop('jet', ['blaze', sr, 1], sr, [[.94, 0], [1.05, 0]]);
     for (let v = 0; v < 2; v++) { for (const W of BLAST) J.push([['blast', sr, W], lay('b' + W), 'b' + W]); J.push([['flesh', sr], lay('fl')], [['flesh', sr, 1], lay('hd')], [['dirt', sr], lay('dt')]); } for (let i = 0; i < 8; i++) J.push([['groan', 24000], lay('gr', 24000)]);
     prepare(false);
+    if (MAPID === 'port') {
+      shore = ac.createBiquadFilter(); shore.type = 'lowpass'; shore.frequency.value = 850; shore.connect(line.env.o);
+    }
+    if (MAPID === 'mill' || MAPID === 'port') loop('landscape', ['landscape', 12000, MAPID], 12000, [[.948, -.56], [1.037, .56]], shore || line.env.o);
+    if (MAPID === 'dam') loop('laser', ['laser', 12000], 12000, [[1, 0]]);
     prepareBank(J);
     const r = loops.rum = ac.createGain(); r.gain.value = 0; const rb = ac.createBiquadFilter(); rb.type = 'lowpass'; rb.frequency.value = 85; src(true).connect(rb); rb.connect(r); r.connect(out); },
-  view(l, w) { VL = l; VW = w; },        // 镜头看着哪一段，声音照这个分左右；画面外的远、小
+  view(l, w, k) {
+    VL = l; VW = w;
+    if (!loops.landscape) return;
+    this.landscape(k ?? .5);
+  },
+  // 和画面用同一条缓动的潮线。水退到远处也听得见一点，炉子熄灭则完全静下来。
+  landscape(k) {
+    if (!loops.landscape) return;
+    const v = Math.round(Math.min(1, Math.max(0, k)) * 100);
+    if (distance === v) return;
+    distance = v;
+    if (shore) shore.frequency.setTargetAtTime(690 + 24 * v, ac.currentTime, .69);
+    const g = MAPID === 'port' ? .004 + .000096 * v : .000132 * v;
+    loops.landscape.gain.setTargetAtTime(g, ac.currentTime, .69);
+  },
   mute(v) { muted = v; tune(); },
   wake() { if (ac && ac.state !== 'running') ac.resume().catch(() => {}); },
   hold(v) {
@@ -143,6 +188,26 @@ export const snd = {
   cannon(k = 1, x) { if (!ok(.05, 'cn')) return; put(bake('cn' + Math.round(k * 4), 3, r => F.shot(r, 3.2 + 1.6 * k, true)), .15 + .05 * k, { x, wet: 2, rate: rr(.94, 1.05) }); put(bake('b0.17', 2, r => F.blast(r, .17)), .1 * k, { x, wet: 2, rate: rr(.9, 1.05) }); },
   siren(i = 0, from = 0) { play('siren', [], { gain: 1 / (1 + i * .4), from }); },        // from：从第几秒放起
   gate() { play('gate'); },
+  crane() { play('crane', [], { wet: 1, rate: rr(.98, 1.02) }); },
+  melt() { play('melt', [], { wet: 1, rate: rr(.97, 1.03) }); },
+  cold() { play('cold', [], { wet: 1 }); },
+  depart(kind) { play('depart', [kind]); },
+  surface(x) { if (ok(.42, 'surface')) play('surface', [], { x, wet: 0, rate: rr(.92, 1.07) }); },
+  floodgate() { play('floodgate', [], { wet: 2 }); },
+  flood() { play('flood', [], { wet: 1 }); },
+  zap(x) {
+    // 首个音频块的时钟也可能是 0。整群同时碰网只取第一下。
+    if (!ac || ac.currentTime < nextArc || asleep()) return;
+    nextArc = ac.currentTime + .135;
+    play('zap', ['wire'], { x, wet: 0, rate: rr(.9, 1.09) });
+  },
+  laser(on) {
+    if (!loops.laser || laserOn === !!on) return;
+    laserOn = !!on;
+    loops.laser.gain.setTargetAtTime(on ? .024 : 0, ac.currentTime, on ? .069 : .093);
+  },
+  railgun(x) { if (ok(.09, 'railgun')) play('railgun', [], { x, wet: 2, rate: rr(.96, 1.04) }); },
+  depth(x) { if (ok(.18, 'depth')) play('depth', [], { x, wet: 1, rate: rr(.92, 1.06) }); },
   whistle() { play('whistle'); },
   whoosh() { if (ok(.2, 'wh')) play('whoosh'); },
   done(kind) { play('done', kind ? [kind] : []); },
@@ -162,6 +227,7 @@ gunfar(K) { if (ac && !K.rocket && !K.drop && ok(.05, 'gf')) put(bake('b8', 2, r
     play('plane', [id, id === 'ac47'], { pan: true, gain: orbit ? 1.15 : 1.28, T, loop: 0 });
   },
   cut(name) {
+    if (name === undefined || name === 'laser') this.laser(false);
     if (!ac || name !== undefined && !timed.has(name)) return;
     for (const [k, q] of waiting) if (timed.has(q.name) && (!name || q.name === name)) waiting.delete(k);
     for (const a of active) if (a.T && !a.cutting && (!name || a.name === name)) cutVoice(a);
@@ -185,6 +251,25 @@ gunfar(K) { if (ac && !K.rocket && !K.drop && ok(.05, 'gf')) put(bake('b8', 2, r
   thunder(k = .6) { if (!ac) return; const v = Math.min(1.2, k); if (k > 1) { put(bake('zap', 2, r => F.clack(r, [[.001, 5200, 1], [.02, 3900, .9], [.045, 4600, .8], [.09, 2900, .9]])), .5, { wet: 3 }); put(bake('b3', 2, r => F.blast(r, 3)), .34, { wet: 3, rate: rr(.9, 1.05) }); } put(bake('thd', 3, r => rumble(r)), .5 * v, { wet: 2, rate: rr(.85, 1.1), lp: k > 1 ? 0 : 420 + 500 * k }); },
   bell(kind = 'horde') { play('bell', [kind], { rate: rr(.987, 1.013) }); },
   heart() { play('heart'); },
+  harbor(k,stage=0) {
+    if (!ok(.22,'harbor'+stage)) return;
+    const t=ac.currentTime;
+    if (k===15) {
+      for (const f of [82,123,163]) tone('triangle',f,f*(stage===2?.67:.975),t,stage===2?1.9:1.3,.052,.16);
+    } else if (k===13) {
+      for(let i=0;i<4;i++) tone('triangle',475+i*84,160+i*65,t+i*.14,.22,.05,.009);
+      put(bake('cl',4,r=>F.clang(r,0)),.18,{wet:2,rate:stage===2?.44:.69});
+    } else {
+      tone('sine',143,stage===2?36:69,t,1.46,.16,.12);
+      tone('triangle',214,stage===2?53:153,t+.11,1.35,.064,.14);
+    }
+  },
+  magnet() {
+    if (!ok(.28,'coil')) return;
+    const t=ac.currentTime;
+    tone('sine',96,122,t,.52,.071,.065);
+    tone('triangle',196,244,t,.5,.027,.09);
+  },
   growl(k = 1) { if (ok(.4, 'gw')) put(bake('gr', 8, r => F.groan(r), 24000), .115 * k, { wet: 2, lp: 900, rate: rr(.4, .5) }); },        // Boss 蓄力：压得很低的一声
   groan(k = 1) { if (ok(.5, 'gr')) put(bake('gr', 8, r => F.groan(r), 24000), rr(.026, .05) * k, { x: VL + VW * rr(.35, 1.15), wet: 1, rate: rr(.86, 1.16) }); },
   buy() { play('buy'); },
@@ -204,7 +289,7 @@ gunfar(K) { if (ac && !K.rocket && !K.drop && ok(.05, 'gf')) put(bake('b8', 2, r
 };
 // 这几样不算战斗。把记时回调也随线路传下去，没放出声（包括连点被挡住）不算
 let sounded;
-for (const [k, L] of [['env', ['bird', 'thunder', 'gate', 'whistle']], ['ui', ['buy', 'no', 'done', 'dawn', 'lost', 'click', 'lever', 'page', 'shut', 'build', 'plant', 'lift', 'drop', 'dusk']]]) {
+for (const [k, L] of [['env', ['bird', 'thunder', 'gate', 'whistle']], ['ui', ['buy', 'no', 'done', 'dawn', 'lost', 'click', 'lever', 'page', 'shut', 'build', 'plant', 'lift', 'drop', 'dusk', 'depart']]]) {
   for (const n of L) {
     const f = snd[n];
     snd[n] = function (...a) {
@@ -302,7 +387,7 @@ function ready(k, name, small, T, start) {
   waiting.set(k, { name, short: small, start, T, when: worldTime(), until: performance.now() + grace });
 }
 // 只走当前线路，干声不接回响。按出口校准，补偿主音量 .8 和压缩器的小信号增益
-function play(name, args = [], { wet: w, rate = 1, gain = 1, at = 0, T, loop, pan, preview, from = 0 } = {}) {
+function play(name, args = [], { wet: w, rate = 1, gain = 1, at = 0, T, loop, pan, preview, from = 0, x } = {}) {
   if (!ac || timed.has(name) && !(Number.isFinite(T) && T > 0)) return;
   const k = key(name, args), clip = clips[k], small = short.has(k);
   // 首次点按后上下文可能仍在恢复。大事件照常排队，短促的反馈不能攒到恢复时一起放
@@ -319,7 +404,7 @@ function play(name, args = [], { wet: w, rate = 1, gain = 1, at = 0, T, loop, pa
     let i = R() * b.length | 0;
     if (b.length > 1 && i === previous[k]) i = (i + 1 + (R() * (b.length - 1) | 0)) % b.length;
     const buffer = b[i], duration = T || buffer.duration / rate;
-    const limit = preview ? Infinity : name === 'bird' || name === 'siren' ? 3 : duration > 1 ? 2 : Infinity;
+    const limit = preview ? Infinity : name === 'depart' ? 1 : name === 'bird' || name === 'siren' ? 3 : duration > 1 ? 2 : Infinity;
     let count = 0;
     for (const a of active) {
       if (a.end <= t) active.delete(a);
@@ -327,6 +412,7 @@ function play(name, args = [], { wet: w, rate = 1, gain = 1, at = 0, T, loop, pa
     }
     if (count >= limit) return;
     previous[k] = i;
+    if (x !== undefined) return put(buffer, 10 ** (clip.db / 20) * gain / .89, { x, wet: w, rate, at });
     const a = { name, buffer, dry, send, rate, loop, pan, at, T, duration, elapsed: elapsed + from, from,
       v: 10 ** (clip.db / 20) * gain / .89, end: Infinity };
     if (T || limit < Infinity) active.add(a);
@@ -393,6 +479,15 @@ function tune() {
     g.gain.setTargetAtTime(SET[k] ** 2, t, .03);
 }
 onPref(tune);
+// 装车页的点按声没有目的地。只认发车时整列车的位移，挂车、装不下和返回都不响。
+// 车开出画面用 3.2 秒，随后重开页面，趁最后一段把轮声收掉。
+if (globalThis.document) addEventListener('transitionrun', e => {
+  if (!ac || e.propertyName !== 'transform' || !e.target.matches?.('#p-train.off .cars')) return;
+  const to = e.target.closest('#p-train').querySelector('.tabs .on')?.dataset.k;
+  if (!MAPS[to]) return;
+  snd.depart(MAPS[to].h0 > MAPS[MAPID].h0 ? to : MAPID);
+  setTimeout(() => snd.hush('depart'), 2500);
+});
 if (globalThis.document) for (const [e, v] of [['blur', true], ['focus', false]])
   addEventListener(e, () => { away = v; tune(); });
 const TRIM = .5, VOL = { gun: .092, boom: .46, rip: .42 }, BLAST = [.012, .05, .17, 1, 3, 8, 30], bank = {}, rips = {}, busy = [];

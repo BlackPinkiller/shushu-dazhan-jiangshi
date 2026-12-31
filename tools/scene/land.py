@@ -45,11 +45,12 @@ def bridge(g, ruin):
             box(g['stone'], (XB + s * W * p - 2 * p, a, z), (XB + s * W * p + 1.6 * p, b + .3, z + (9 if i % 6 else 13) * p), lin('#99917f') * R(.88, 1.08), .1, 2, .3 * ruin)
     if ruin:
         for i in range(46): m = R(286, 326); p = float(pp(m)); s = R(6, 20) * p; V, F = stone((s * 1.5, s, s * .8), .2, 3, .1, i); g['stone'].add(V @ rot(*rng.uniform(-1.2, 1.2, 3)).T + (XB + R(-34, 34) * p, m, float(bend(m)) - 6 * p + R(-2, 5) * p), F, lin('#7d776c') * R(.7, 1.1), R(.1, .5))
+BR = lambda g, r: across(g, sy, bridge, r)
 def lamps(ruin):
     """桥上的灯，一根一根单独的：桥是斜着拉的，灯杆得一直站直"""
     ys = np.linspace(240, 356, 60)
     for i in range(3, 59, 18):
-        for s in (-1, 1): m = (ys[i] + ys[i + 1]) / 2; p = float(pp(m)); z = float(bend(m)) + 2 + 5 * (1 - 4 * ((m - 240) / 116 - .5) ** 2) * p; g = geos(); tb(g['metal'], [(XB + s * 21 * p, m, z), (XB + s * 21 * p, m, z + 46 * p)], 1.1 * p, lin('#3b3a38'), 6); V, F = stone((6 * p,) * 3, 1, 4, 0); g['win'].add(V + (XB + s * 21 * p, m, z + 48 * p), F, lin('#ffc06a') * 1.5); yield g, m
+        for s in (-1, 1): m = (ys[i] + ys[i + 1]) / 2; p = float(pp(m)); z = float(bend(m)) + 2 + 5 * (1 - 4 * ((m - 240) / 116 - .5) ** 2) * p; g = geos(); tb(g['metal'], [(XB + s * 21 * p, m, z), (XB + s * 21 * p, m, z + 46 * p)], 1.1 * p, lin('#3b3a38'), 6); V, F = stone((6 * p,) * 3, 1, 4, 0); g['win'].add(V + (XB + s * 21 * p, m, z + 48 * p), F, lin('#ffc06a') * 1.5); q = geos(); across(q, sy, lambda t: [t[k].merge(v) for k, v in g.items()]); yield q, m
 def cluster(k, x, ruin):
     r = np.random.default_rng(k * 17 + 3); q = lambda a, b: a + (b - a) * r.random(); H = [(q(-76, -58), q(382, 392)), (q(24, 50), q(366, 374)), (q(-20, 10), q(424, 440)), (q(86, 110), q(404, 424)), (q(-128, -104), q(420, 446)), (q(50, 80), q(462, 490)), (q(-70, -40), q(470, 500))]
     for i, (dx, Y) in enumerate(sorted(H, key=lambda h: -h[1])):
@@ -123,7 +124,7 @@ def one(fn, Y, *a):
     def f(ruin): g = geos(); fn(g, *a, ruin); yield g, Y
     return f
 # 名字、怎么搭、是不是河这边的
-PARTS = [(f'v{i}', lambda r, i=i, x=x: cluster(i, x, r), 0) for i, x in enumerate(CX)] + [('clock', one(clock, 388), 0), ('bridge', one(bridge, 300), 1), ('farm', one(farm, 258), 1)] + [(f't{i}', one(bank, [250, 246, 252, 247][k % 4], k, x), 1) for i, (x, k) in enumerate(BT)] + [('bridge', lamps, 2)]        # 2：立在桥上的，塌了就没了
+PARTS = [(f'v{i}', lambda r, i=i, x=x: cluster(i, x, r), 0) for i, x in enumerate(CX)] + [('clock', one(clock, 388), 0), ('bridge', one(BR, 300), 1), ('farm', one(farm, 258), 1)] + [(f't{i}', one(bank, [250, 246, 252, 247][k % 4], k, x), 1) for i, (x, k) in enumerate(BT)] + [('bridge', lamps, 2)]        # 2：立在桥上的，塌了就没了
 def layer(x, Y): x, Y = np.asarray(x, float), np.asarray(Y, float); return np.select([Y >= 1400, Y < Yn(x) + 9, Y < Yf(x) - 9, Y < 560], [4, 0, 1, 2], 3)
 def main(what=('base', 'a', 'b')):
     """base 各层的地，a 完好的房子和树，b 沦陷以后的；三份可以同时开着渲"""
@@ -158,6 +159,18 @@ def base(show, near, bed, bnk, hill, city, W):
     go('near', near, [W], 'near', K, tiles=TL, more='ny'); go('wat', bed + [W], [], 'wat', K)
     if SHADE: go('shb', near + [W], [], 'near', K, r=1); go('sha', near + [W], [], 'near', K, r=0)
     go('bank', bnk, [W], 'bank', K, r=0 if SHADE else 2, more='y'); go('hill', hill, [], 'hill', K * .6, more='y'); go('city', city, [], 'city', K * .6)
+def span():
+    """只换河湾那座桥：桥身两份（a90 完好、b90 炸断），地上的影子连旧桥的一起再算一遍（91 新的、92 旧的），bay_bridge.py 拿去补到现成的图里"""
+    begin(); M = mats(); M['stone'] = mat('地', .93, .75, .12, .24, 0, grime=.28, stretch=(1, 1, 1), fine=1.7); g = geos(); g['pud'] = Geo(); M['pud'] = mat('水洼', .06, 0, .1, .1, grime=0); M['bone'] = mat('骨', .8, .2, .2, .2, grime=.4); d = 2.6
+    terrain(g, -420, np.arange(-200, 440, d), lambda x, Y: Y < Yn(x) + 11); near = place(g, '近', M); g = geos(); terrain(g, -420, np.arange(190, 570, d), lambda x, Y: (Y > Yn(x) - 60) & (Y < Yf(x) + 60)); bed = place(g, '河床', M); W = water(); M2 = dict(M, stone=mat('石', .9, .7, .16, .3, .35, 30, .5)); O = {}
+    for v, fn in ((0, BR), (1, bridge)):
+        for r in (0, 1): g = geos(); fn(g, r); O[v, r] = place(g, f'桥{v}{r}', M2)
+    sky(.62, 2.6, (-.5, -.42, .76), .6); allo = near + bed + [W]
+    for r in (0, 1):
+        for v in (0, 1):
+            [hide(o, k != (v, r)) for k, o in O.items()]
+            if not v: see(O[v, r], allo); shoot(f'{"ab"[r]}90', (690, 170, 830, 310), K, SPP // 2)
+            if SHADE: hide(bed); see(near + [W], []); shoot(f'{"ab"[r]}9{v + 1}', (640, 180, 940, 345), K, SPP); hide(bed, False)
 whole, ruin, ground = (lambda: main(('a',))), (lambda: main(('b',))), (lambda: main(('base',)))
 def fore():
     """最前头的一排草、桩子、废料，挡在丧尸脚前面"""

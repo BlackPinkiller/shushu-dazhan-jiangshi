@@ -1,4 +1,4 @@
-import { INDUSTRY, BRANCHES } from './industry.js';
+import { INDUSTRY, BRANCHES, LOCALS } from './industry.js';
 import { SUP } from './support.js';
 import { POSTS } from './outposts.js';
 import { engineIcon } from './uirelays.js';
@@ -6,11 +6,11 @@ import { DEVICES, PLANS } from './defense.js';
 // 研究页：绘图桌上一张张蓝图，一条线一张长卷，八件一页，左右滑着看；枪画完了才研究它自己的特殊弹药。图纸要去哪儿找，也画在蓝图上
 import { bindWorker } from './uistaff.js';
 import { VW, VH, $, $$, el, S, SZ, im, warm, face, page, PG, go, cur, pop, toast, hintOff, rc, clamp, tim, pmTx, num, row, tipOf, lvOf, hooks, fly, shakeE, bgx } from './uikit.js';
-import { GUN } from './arms.js'; import { nameOf, atOf, clsOf, RL, RARE, lineOf, CL, lockTx } from './goods.js'; import { LAB, HIGH } from './lab.js'; import { PLACE } from './scout.js'; import { amSvg, amShort } from './uiam.js'; import { snd } from './audio.js';
+import { GUN } from './arms.js'; import { nameOf, atOf, clsOf, RL, RARE, lineOf, CL, lockTx } from './goods.js'; import { LAB, HIGH } from './lab.js'; import { PLACE } from './scout.js'; import { here } from './places.js'; import { amSvg, amShort } from './uiam.js'; import { snd } from './audio.js';
 const PER = 8;
 export const initLab = () => {
   // 稀有的那十三把不在线上，单开一栏：没有先后，图纸全靠小队碰，枪到手了就能研究它自己的特殊弹药
-  const rare = RL.length, defense = rare+1, support=defense+1, LN = [...RL, { n:'稀有', rare:1, out:[], G:RARE }, { n:'城防', G:Object.keys(PLANS) },{ n:"支援",G:[] }], P = page('lab', `${bgx('draftb')}<div class="bpws"></div><div class="shade t" style="height:96px"></div><h1 class="ttl">研究</h1><div class="sci"></div><nav class="lines"></nav><div class="pgd"></div><div class="ncard"></div>`), W = $('.bpws', P.e), card = $('.ncard', P.e); pop(card, () => card.classList.remove('on'), t => t.closest('.nd,.ab,.device-plan'));
+  const rare = RL.length, defense = rare+1, support=defense+1, LN = [...RL, { n:'稀有', rare:1, out:[], G:RARE }, { n:'城防', G:Object.keys(PLANS) },{ n:"支援",G:[] }], P = page('lab', `${bgx('draftb')}<div class="bpws"></div><div class="shade t" style="height:96px"></div><h1 class="ttl">研究</h1><div class="sci"></div><nav class="lines${LN.length>13?' many':''}"></nav><div class="pgd"></div><div class="ncard"></div>`), W = $('.bpws', P.e), card = $('.ncard', P.e); pop(card, () => card.classList.remove('on'), t => t.closest('.nd,.ab,.device-plan'));
   // 一页一页：line 哪条线，G 这一页的八件，off 从第几件起
   const PAGES = LN.flatMap((l, q) => Array.from({ length: Math.ceil(l.G.length / PER) }, (_, i) => ({ q, i, off: i * PER, G: l.G.slice(i * PER, i * PER + PER) }))), first = q => PAGES.findIndex(p => p.q === q), atL = q => { const i = LN[q].G.findIndex(g => !S.know(g)); return i < 0 ? LN[q].G.length : i; }, pageAt = q => { if (q >= defense) return first(q); const a = Math.min(atL(q), LN[q].G.length - 1); return first(q) + (a / PER | 0); }, knock = q => { let m = -1; LN[q].G.forEach((g, i) => { if (S.know(g)) m = i; }); return m; };
   const pct = k => Math.min(100, Math.floor(S.labPoints(k) / LAB[k] * 100)), keyL = k => INDUSTRY[k]||SUP[k] ? support : PLANS[k] ? defense : k ? GUN[S.labOf(k)[0]].bp ? rare : lineOf(S.labOf(k)[0]) : -1, akn = k => { const [g, i] = S.labOf(k); return i ? `${nameOf(g)} ${amShort(GUN[g].ammo[i].name)}` : nameOf(g); };
@@ -47,7 +47,7 @@ export const initLab = () => {
   const HOLD = { gun: '<path d="M8 -42q8 8 17 7M2 -38q8 11 14 8"/><path d="M-4 -27L40 -44M8 -32l-3 9M-4 -27l-7 8 4 4 9 -9" stroke-width="3"/>', pack: '<path d="M8 -42q8 8 15 12"/><path d="M-10 -48q-17 -2 -17 13q0 14 15 12M-24 -46h12"/>', map: '<path d="M8 -42l14 9M4 -36l16 9"/><path d="M20 -44l22 4 -3 22 -22 -4z"/><path d="M24 -36l12 2M23 -30l8 1" stroke-width="1.2"/>', pen: '<path d="M7 -43q14 2 24 -10M4 -36q12 6 26 -6"/><path d="M24 -36L50 -72l7 5L31 -31l-9 4z"/><path d="M46 -66l7 5"/>', zz: '<path d="M8 -42q9 7 6 16"/>' };
   // 图纸在哪儿：每个地方画一个小图
   const DR = { post: '<path d="M-24 0l9 -46M24 0l-9 -46M-20 -20h40M-19 -3l33 -40M19 -3l-33 -40M-30 -46h60v-7h-60zM-22 -53v-19M22 -53v-19M-32 -72l32 -17l32 17z"/>', depot: '<path d="M-46 0q0 -46 46 -46q46 0 46 46z"/><path d="M-15 0v-25h30v25M0 -25v25M-34 -30q34 -16 68 0"/><path d="M-62 0v-34M-62 -34l-8 -5v-9h16v9z"/>', rail: '<path d="M-54 -8h108v-40h-108zM-54 -48q54 -14 108 0"/><path d="M-14 -8v-36h28v36M-14 -44l28 36"/><circle cx="-34" cy="-2" r="7"/><circle cx="34" cy="-2" r="7"/><path d="M-70 6h140"/>', dock: '<path d="M-30 0v-70h60M-30 -70l-20 14M18 -70v26M12 -44h12v14h-12zM-42 0h26"/><path d="M-4 0q34 12 66 0l8 -18h-66z"/><path d="M-60 10q10 -7 20 0t20 0t20 0t20 0t20 0t20 0" stroke-width="1.4"/>', quarry: '<path d="M-60 0l18 -22h14l12 -24h18l14 22h12l16 24z"/><path d="M34 -40l18 -22M42 -68q14 0 18 14" stroke-width="2.6"/><path d="M-20 -14h12M8 -12h14" stroke-width="1.3"/>', range: '<circle cx="34" cy="-34" r="24"/><circle cx="34" cy="-34" r="14"/><circle cx="34" cy="-34" r="4"/><path d="M22 -12l-8 14M46 -12l8 14"/><circle cx="-38" cy="-8" r="9"/><path d="M-52 -4l-14 6M-46 -16L-6 -34" stroke-width="3.4"/>' };
-  const outOf = g => ({ stokes: ['post', 'quarry'] })[g] || LN[lineOf(g)].out, kn = k => S.kn[k] > 0, UNK = '<rect x="-40" y="-66" width="80" height="66" rx="6" stroke-dasharray="9 8"/><path d="M-10 -44q1 -12 12 -11q12 1 10 12q-2 7 -11 10v7M1 -17v1" stroke-width="3"/>', PEN = (x, y, s) => rat_(x, y, s, HOLD.pen);
+  const outOf = g => (({ stokes: ['post', 'quarry'] })[g] || LN[lineOf(g)].out).map(here).filter((k, i, a) => a.indexOf(k) === i), kn = k => S.kn[k] > 0, UNK = '<rect x="-40" y="-66" width="80" height="66" rx="6" stroke-dasharray="9 8"/><path d="M-10 -44q1 -12 12 -11q12 1 10 12q-2 7 -11 10v7M1 -17v1" stroke-width="3"/>', PEN = (x, y, s) => rat_(x, y, s, HOLD.pen);
   const X4 = c => 142 + c * 282, pos = i => i < 4 ? [X4(i), 96] : [X4(7 - i), 548];
   const drawDefense = e => {
     const dr = $('.draft',e);
@@ -129,6 +129,9 @@ export const initLab = () => {
       ['bertha',808,237],['karl',1022,237],
       ['haul',118,580],['fleet',340,580],['siding',570,580],['pods',808,580],['presses',1022,580]]]
   ];
+  if (LOCALS) leaves.unshift([LOCALS.title,Object.entries(LOCALS.at).map(([k,[x,y]])=>[k,x,y])]);
+  if (SUP.k5) leaves.push(['铁路支援',[['k5',330,338],['bp44',798,338]]]);
+  if(SUP.iowa)leaves.push(['海陆支援',[['iowa',330,338],...(SUP.himars?[['himars',798,338]]:[])]]);
   for(const [i,[,nodes]] of leaves.entries())
     PAGES.push({q:support,i,off:0,G:nodes.map(n=>n[0])});
   const studyTime=id=>{

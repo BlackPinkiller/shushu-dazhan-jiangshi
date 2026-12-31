@@ -15,9 +15,9 @@ def cyl(g, a, b, r, c, seg=20, al=0.): tb(g, [a, b], r, lin(c) if isinstance(c, 
 def lathe(g, p, zr, c, seg=32, al=0.): zr = np.array(zr, float); tb(g, np.c_[np.full(len(zr), p[0]), np.full(len(zr), p[1]), p[2] + zr[:, 0]], zr[:, 1], lin(c) if isinstance(c, str) else c, seg, a=al)
 class On:
     """先在自己的坐标里搭，再缩放、搁到远处：sx 画面上的横位置，Y 多远，s 几倍"""
-    def __init__(s, G, sx, Y, sc=1., az=0., dz=0.): s.G, s.p, s.sc, s.az = G, (X_(sx, Y), Y, float(bend(Y)) + dz), sc, az
+    def __init__(s, G, sx, Y, sc=1., az=0., dz=0., up=None): s.up = up; s.G, s.p, s.sc, s.az = G, (X_(sx, Y), Y, float(bend(Y)) + dz), sc, az
     def __enter__(s): s.t = {k: Geo() for k in s.G}; return s.t
-    def __exit__(s, *a): M = rot(0, 0, s.az) * s.sc; [s.G[k].merge(v, M, s.p) for k, v in s.t.items() if v.n]
+    def __exit__(s, *a): M = rot(0, 0, s.az) * s.sc; M = M if s.up is None else upright(s.up) @ M; [s.G[k].merge(v, M, s.p) for k, v in s.t.items() if v.n]
 def start():
     begin(); bpy.context.scene.cycles.transparent_max_bounces = 96; G = SC.geos(); M = SC.mats()
     for k in ('gun', 'hot', 'snow', 'water', 'soil', 'brick', 'beam', 'leaf', 'grass'): G[k] = Geo()

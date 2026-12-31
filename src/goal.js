@@ -1,4 +1,5 @@
 // 左上角那张单子。做到了自己打勾，没有惩罚，做完给点材料。挂在 Sim 上用
+import { MAPID, of } from './realm.js';
 import { GUN } from './arms.js'; import { clsOf, atOf, heavy, nameOf } from './goods.js'; import { BLD } from './site.js'; import { PLACE } from './scout.js'; import { bossName } from './boss.js'; import { WK } from './base.js'; import { SEAT } from './rats.js';
 const G = (t, now, need, go = '', gv = null) => ({ t, now, need, go, gv }), bl = (k, l = 1) => ({ ...G(l > 1 ? `${BLD[k].n}升到 ${l} 级` : `建造${BLD[k].n}`, s => s.bLv(k), l, 'camp'), bk: k }), rats = n => G('拥有鼠鼠', s => s.rats.length, n, 'rats'), wall = l => ({ ...G(l > 1 ? `城墙升到 ${l} 级` : '升级城墙', s => s.wall, l, 'camp'), bk: 'wall' }), gun = (n, t, f, go = 'shop') => G(t, s => s.inv.filter(q => q.hp > 0 && f(q.g)).length, n, go), seat = (k, n = 1) => ({ ...G(`${k}安排鼠鼠`, s => s.seated(k).length, n, k === '林地' || k === '伙房' ? 'camp' : k === '研究所' ? 'lab' : 'rats'), sk: k }), trip = n => G('完成探索', s => s.sqs[0].won + s.sqs[1].won, n, 'map'), cl = c => id => clsOf(id) === c, at = h => id => atOf(id) >= h && !heavy(id), lv = (l, n) => G(`${l} 级鼠鼠`, s => s.rats.filter(r => r.lv >= l).length, n, 'rats'), hv = (n, t, h) => gun(n, t, id => heavy(id) && atOf(id) >= h, 'map');
 // 前期以实际完成的动作推进。岗位、制作和装备的记录不会因调岗或损坏被抹掉。
@@ -30,19 +31,27 @@ export const TUT = [
   [step('9.2',{ ...G('学会首个技能', s => +[s.me,...s.rats].some(r => r.sk.length || Object.values(r.learned || {}).some(sk => sk.length)),1,'rats'), learn:1 }), step('9.1',wall(3))]
 ];
 // 后面的一串：没做完的头三样摆在单子上，做完一样补一样，先做哪样都行，一样卡住不耽误别的
-export const FREE = [
+// 后三张图各一串，编号带据点的头一个字，跟河湾的不混
+const FK = MAPID === 'bay' ? 'f' : MAPID[0] + '_', staffN = (k, t) => G(t, s => s.seated(k).length, 1, 'rats'), known = n => G(`探明 ${n} 个地点`, s => Object.values(s.kn).filter(Boolean).length, n, 'map'), own1 = (id, t) => gun(1, t, q => q === id, 'map'), plan = (k, t) => G(t, s => +!!s.plans[k], 1, 'lab');
+export const FREE = of({ bay: [
   rats(10), gun(1, '获得迫击炮', cl('mort'), 'map'), G('研究 1 种特殊弹药', s => Object.keys(s.amk).length, 1, 'lab'), bl('beds', 2), trip(4), bl('shop', 2), gun(4, '拥有轻武器', id => !heavy(id)), bl('farm', 2), gun(1, '获得防空武器', cl('aa'), 'map'), wall(4), lv(3, 3), G('获得支援武器', s => Object.keys(s.sup).length, 1, 'map'),
   bl('depot', 2), gun(3, '拥有半自动步枪', id => clsOf(id) === 'rifle' && atOf(id) >= 3.8), gun(2, '拥有火炮', cl('mort'), 'map'), wall(5), bl('smoke'), rats(18), trip(10), lv(5, 3), bl('beds', 3), gun(3, '拥有自动武器', id => !heavy(id) && GUN[id]?.rpm > 300), gun(1, '获得 12.7 毫米机枪', id => ['m2', 'dshk'].includes(id), 'map'), wall(6), G('拥有支援武器', s => Object.keys(s.sup).length, 3, 'map'), wall(7),
   bl('shop', 3), G('造出优秀武器', s => s.inv.filter(q => q.q > 2).length, 2, 'shop'), lv(6, 4), G('找到科学家', s => s.rats.filter(r => r.sci).length, 1, 'map'), bl('lab', 2), gun(3, '拥有防空武器', cl('aa'), 'map'), wall(8), gun(4, '拥有自动步枪', id => clsOf(id) === 'rifle' && atOf(id) >= 22), lv(7, 4), hv(1, '获得 88 毫米高射炮', 29), wall(9), trip(30),
-  bl('depot', 4), bl('beds', 4), rats(45), bl('shop', 4), hv(1, '获得 PM-38 迫击炮', 38), hv(1, '获得 Mk 19 榴弹发射器', 48), wall(10), lv(9, 6), G('拥有支援武器', s => Object.keys(s.sup).length, 5, 'map'), hv(1, '获得 M134“米尼岗”', 62), wall(11), rats(70), trip(90), lv(10, 8), bl('shop', 5), hv(1, '获得“密集阵”', 87), wall(12)];
+  bl('depot', 4), bl('beds', 4), rats(45), bl('shop', 4), hv(1, '获得 PM-38 迫击炮', 38), hv(1, '获得 Mk 19 榴弹发射器', 48), wall(10), lv(9, 6), G('拥有支援武器', s => Object.keys(s.sup).length, 5, 'map'), hv(1, '获得 M134“米尼岗”', 62), wall(11), rats(70), trip(90), lv(10, 8), bl('shop', 5), hv(1, '获得“密集阵”', 87), wall(12)],
+  mill: [bl('beds'), bl('shop'), staffN('炉前', '安排鼠鼠到炉前'), G('倒一次钢水', s => +!!s.milestones.pour, 1), bl('radio'), wall(5), known(2), bl('lab'), bl('farm'), rats(14), gun(1, '获得坦克炮塔', cl('tank'), 'map'), known(4), bl('shop', 2), wall(6), plan('ladle2', '研究大号钢包'),
+    bl('beds', 2), rats(20), own1('k5', '获得 K5(E) 列车炮'), bl('lab', 2), own1('t54', '获得 T-54 炮塔'), wall(7), known(7), plan('blast2', '研究热风炉'), bl('shop', 3), rats(28), own1('bp44', '获得 BP 44 装甲列车'), wall(8), plan('granul', '研究水淬渣'), own1('kv2', '获得 KV-2 炮塔'), known(10), wall(9), bl('shop', 4), rats(38), own1('m1a2', '获得 M1A2 炮塔'), wall(10), known(12), wall(11), bl('shop', 5), wall(12)],
+  port: [bl('beds'), bl('shop'), staffN('码头', '安排鼠鼠到码头'), staffN('拆船', '安排鼠鼠拆船'), bl('radio'), wall(5), known(2), bl('lab'), rats(16), own1('b57', '获得博福斯 57 毫米舰炮'), known(4), plan('canning', '研究罐头生产线'), bl('shop', 2), wall(6), own1('hedge', '获得刺猬弹'), plan('buoy', '研究雾灯浮标'),
+    bl('beds', 2), rats(24), own1('oto76', '获得奥托 76 毫米舰炮'), wall(7), bl('lab', 2), known(7), own1('iowa', '呼叫“衣阿华”号'), bl('shop', 3), wall(8), rats(32), own1('mk45', '获得 Mk 45 舰炮'), known(10), own1('rbu', '获得 RBU-6000'), wall(9), bl('shop', 4), own1('ak130', '获得 AK-130 舰炮'), rats(42), wall(10), known(12), wall(11), bl('shop', 5), wall(12)],
+  dam: [bl('beds'), bl('shop'), staffN('机房', '安排鼠鼠到机房'), G('开一次闸', s => +!!s.milestones.flood, 1), bl('radio'), wall(5), known(2), bl('lab'), plan('shock', '研究电网'), rats(18), own1('laws', '获得 LaWS 激光炮'), known(4), plan('turbine', '研究水轮机大修'), bl('shop', 2), wall(6), bl('farm', 3),
+    bl('beds', 2), rats(26), own1('himars', '获得“海马斯”'), wall(7), plan('gate', '研究快速闸门'), bl('lab', 2), known(7), own1('beam', '获得“铁束”激光炮'), bl('shop', 3), wall(8), rats(36), plan('shock2', '研究高压电网'), own1('rgun', '获得电磁炮'), known(10), wall(9), bl('shop', 4), rats(46), wall(10), known(12), wall(11), bl('shop', 5), wall(12)] });
 // 有了什么就开了什么：头一回够的时候说一声
-const OPN = { 探索: s => s.sqMax > 0, 后排炮位: s => s.seatCap('后排') > 0, 防空炮位: s => s.seatCap('防空位') > 0, 第二支小队: s => s.sqMax > 1, 手推车: s => s.cartOn('hand'), 骡子: s => s.cartOn('mule'), 卡车: s => s.cartOn('truck'), 林场前哨: s => s.seatCap('前哨') > 0, 铁桥贸易站: s => s.mk.on > 0 };
+const OPN = { 探索: s => s.sqMax > 0, 后排炮位: s => s.seatCap('后排') > 0, 防空炮位: s => s.seatCap('防空位') > 0, 第二支小队: s => s.sqMax > 1, 手推车: s => s.cartOn('hand'), 骡子: s => s.cartOn('mule'), 卡车: s => s.cartOn('truck'), 林场前哨: s => s.seatCap('前哨') > 0, 铁桥贸易站: s => s.mk.on > 0, 炮塔位: s => MAPID !== 'bay' && s.seatCap('炮塔位') > 0 };
 export const Goal = {
   // 新手单子走到第几组，走完了是 -1
-  get tutN() { const D = this.gdone ||= {}; return TUT.findIndex(L => L.some(g => !D[g.id])); },
+  get tutN() { if (MAPID !== 'bay') return -1; const D = this.gdone ||= {}; return TUT.findIndex(L => L.some(g => !D[g.id])); },
   get goals() {
     const D = this.gdone ||= {}, T = this.tutN, o = [], put = (g, id) => { const n = D[id] ? g.need : Math.min(g.need, Math.floor((g.now(this) || 0) * 2) / 2); o.push({ ...g, id, i: o.length, n, ok: n >= g.need }); };
-    if (T >= 0) TUT[T].forEach(g => put(g, g.id)); else for (let i = 0; i < FREE.length && o.length < 3; i++) if (!D['f' + i]) put(FREE[i], 'f' + i); return o;
+    if (T >= 0) TUT[T].forEach(g => put(g, g.id)); else for (let i = 0; i < FREE.length && o.length < 3; i++) if (!D[FK + i]) put(FREE[i], FK + i); return o;
   },
   goalStep() {
     const stage = this.tutN;
@@ -82,7 +91,7 @@ export const Goal = {
       if (passed || g.now(this) >= g.need || this.oldMap && (g.bk === 'radio' || k < 4 && g.bk !== 'fire'))
         D[g.id] = 1;
     }));
-    FREE.forEach((g,i) => { if (g.now(this) >= g.need) D['f' + i] = 1; });
+    FREE.forEach((g,i) => { if (g.now(this) >= g.need) D[FK + i] = 1; });
     this.opened(1);
   },
   // 拆下机枪和图纸，招募由篝火处理。

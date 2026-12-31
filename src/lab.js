@@ -2,6 +2,7 @@ import { PLANS as DEFENSE } from './defense.js';
 import { BRANCHES,INDUSTRY } from './industry.js';
 import { SUP } from './support.js';
 import { siteKey } from './outposts.js';
+import { MAPID } from './realm.js';
 const PLANS={...DEFENSE,...INDUSTRY};
 // 研究所：武器一把把画，枪有了才研究它的特殊弹药。研究出来的是图纸，东西还得工坊造。挂在 Sim 上用
 import { moraleOf } from './rats.js'; import { GUN } from './arms.js'; import { rand, clamp } from './base.js'; import { RL, atOf, lineOf, clsOf, jobOf, nameOf, heavy } from './goods.js';
@@ -30,7 +31,7 @@ export const Lab = {
       if(parents.length)return parents.some(id=>this.know(id))?'':'先研究 '+parents.map(id=>SUP[id].btn.replace('<br>','')).join(' 或 ');
       if(key==='m240fr' && this.know('stokes'))return '';
       if(key==='bertha'&&!this.plans.hoist)return '需要重型起吊';
-      if(!this.posts[siteKey(SUP[key])])return {gun75:'探索废弃哨站',s1917:'探索采石场',m240fr:'取得斯托克斯图纸',nbw41:'探索军械库',il2:'探索机场',bertha:'探索造船厂'}[key];
+      if(MAPID==='bay'&&!this.posts[siteKey(SUP[key])])return {gun75:'探索废弃哨站',s1917:'探索采石场',m240fr:'取得斯托克斯图纸',nbw41:'探索军械库',il2:'探索机场',bertha:'探索造船厂'}[key];
       return '';
     }
     const p = PLANS[key];

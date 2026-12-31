@@ -5,6 +5,7 @@ import hashlib, io, json, pathlib, re, sys
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from PIL import Image
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent)); import files
 R = pathlib.Path(__file__).resolve().parent.parent; LOG = R / 'tools/.shrunk.json'; SOFT = {'blast', 'flame', 'sky'}
 sha = lambda b: hashlib.sha1(b).hexdigest()[:16]
 def chunks(b):
@@ -25,7 +26,7 @@ def views(A, shade):
     if shade: return [200 * (1 - a * (1 - A[..., 0] / 255)) * (1 - b * (1 - A[..., 1] / 255)) for a, b in ((.62, 0), (0, .62), (.62, .62), (.28, .42))]
     return [A[..., :3] * A[..., 3:] / 255 + g * (1 - A[..., 3:] / 255) for g in (0, 40, 255)]
 def one(p):
-    p = pathlib.Path(p); b = p.read_bytes(); C = chunks(b); d = dict(C); s = p.stem; shade = bool(re.search(r'_[np]?s$', s)) and p.parent.name == 'scene'
+    p = pathlib.Path(p); b = p.read_bytes(); C = chunks(b); d = dict(C); s = p.stem; shade = bool(re.search(r'_[np]?s$', s)) and p.parent.name in ('scene', 'mill', 'port', 'dam')
     if b'VP8 ' not in d or not shade and s != 'land_w' and re.search(r'_[nwtme]$', s): return str(p), len(b), b
     A = px(b); al = A[..., 3]; rgb = A[..., :3].copy(); N = {}
     if shade: rgb[..., 2] = (A[..., 0].astype(int) + A[..., 1]) // 2        # 蓝的没用上，填成中间值，颜色那两层就省了
@@ -40,7 +41,7 @@ def one(p):
     n = join([(k, N[k] if k in N and len(N[k]) < len(v) else v) for k, v in C])
     return str(p), len(b), n if len(n) < len(b) and all(fits(x, y) for x, y in zip(V, views(px(n), shade))) else b
 def main():
-    done = set(json.loads(LOG.read_text())) if LOG.exists() else set(); L = [p for d in ('art', 'art/scene', 'art/ui') for p in (R / d).glob('*.webp') if p.stem not in ('icons', 'food', 'rig')]
+    done = set(json.loads(LOG.read_text())) if LOG.exists() else set(); L = [p for d in files.DIRS for p in (R / d).glob('*.webp') if p.stem not in ('icons', 'food', 'rig')]
     L = sorted((p for p in L if sha(p.read_bytes()) not in done), key=lambda p: -p.stat().st_size)
     if not L: return
     a = b = 0

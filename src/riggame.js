@@ -1,3 +1,4 @@
+import { turrets, consoles } from './arms/tank.js';
 import {crewSpot} from './rig-actions/crew-spots.js';
 export const NECK = 112;        // 骨架站着的时候后颈离脚多高（画笔单位），拎起来量的
 // 只读枪位。播放器、步相和还没画出来的枪口都留在画面这边。
@@ -50,6 +51,8 @@ function wallAction(r, sim, m, s, key, flip, held, a) {
   const rest=wallRest(m,key,held || m.act==='hold' && m.cy && portable(r.guns[m.K?.id]));
   const id=hand && s.main ? s.main.g : s.g;
   const idle=(sim.phase!=='night'||m.idle>2.4) && !s.on && !s.fire && !(s.rl>0||s.jam>0);
+  if((turrets[id]||consoles[id]) && (post || !hand && Math.abs(m.x-s.x)<2 && Math.abs(m.z-s.z)<.01 && m.dy>=0))
+    return station(o,m,s,idle,a);
   if (post && mounted(id) && (hand || held) && (!rest || rest==='stand'))
     return station(o,m,s,!!rest||idle,a);
   if(post && !hand && rest==='duck' && portable(r.guns[id])){
@@ -290,6 +293,7 @@ export class GameRigs {
       if(o.family==='mount'||o.family==='loader'){
         const {hip,SN}=q.P.joints,k=RK*scale*.5;
         q.cx=q.x+k*(hip[0]+SN[0]);q.cy=q.y-k*(hip[1]+SN[1]);
+        if(o.family==='mount' && turrets[s.g]){const [x,h]=turrets[s.g].hatch;q.cx=q.x+2*k*x;q.cy=q.y+2*k*(h+12);}
       }
       this.style(q,sim,m,s,o.post);
     }
@@ -520,7 +524,7 @@ export class GameRigs {
       const s=sim.slots.find(s=>s.r===L.r), id=s?.g || (from?.j==null && from?.cy && from.K?.id);
       const g=id && (!s?.main || portable(this.data.guns[id])) && !heavy(id) && available(this.data,id) ? id : null;
       const P=this.actors.get(from)?.P, own=!L.r.me && /^E_/.test(P?.wear);        // 从灶边、地里、病床上拎起来的，帽子和衣服跟着人
-      q={player:createRigPlayer(this.data),g:g || this.empty,bare:!g,hat:own ? P.hat : undefined,wear:own ? P.wear : undefined,alpha:1,fog:0,red:0,hot:0,shadow:false,fromPose:P};
+      q={player:createRigPlayer(this.data),g:g || this.empty,bare:!g,hat:own || P?.config?.kind==='tank' ? P.hat : undefined,wear:own ? P.wear : undefined,alpha:1,fog:0,red:0,hot:0,shadow:false,fromPose:P};
       this.actors.set(L,q);
     }
     const down=L.st==='drop' && L.land>0, k=L.k*RK, act=down ? 'drop' : L.t<seconds.pick && L.st==='held' ? 'pick' : 'held';
@@ -637,11 +641,40 @@ export function queueRat(layer,q,z){
   if(b)top.push(op(layer,b[0],layer.mesh,1,q),b,op(layer,b[0],layer.mesh,2,q));
   else top.push(op(layer,z,layer.mesh,3,q));
 }
+export function queueBase(layer,s,H){
+  const f=layer.gearArt.f.plinth, x=-51+SHX*s.z, y=H+SHY*s.z;
+  const entry=op(layer,s.z+.008,f.t,0,null),a=entry[1];
+  gearQ(f,x,y,0,false,1,a.box);a.light=1.06;a.hot=0;
+  layer.tcs(f.t,a.box,x,y,.65);layer.top.push(entry);
+}
+export function stationParts(s,list){
+  const v=list[1];
+  if(!v)return;
+  if(s.g==='hedge'){
+    const n=s.rl>0?Math.floor(4*(1-s.rl/s.G.rl)):4;
+    for(let j=0;j<n;j++)piece(list,'hedgeRow'+j,v[1],v[2],v[3]);
+  }else if(s.g==='ak130'){
+    // 两门炮各有摇架，只有刚刚开火的那根后坐。
+    const t=turrets.ak130.p, a=v[3], near=s.bn&1;
+    piece(list,v[0],near?v[1]:t[0]*RK,(near?v[2]:t[1]*RK)-10*RK,a,v[4]);
+    v[1]=(near?t[0]*RK:v[1])-9*RK;
+    v[2]=(near?t[1]*RK:v[2])+10*RK;
+  }
+}
+export function tankParts(s,p,list){
+  const t=turrets[s.g], lid=p?.lid??1, u=p?.progress??1;
+  const a=clamp((u-.09)*9)*clamp((.76-u)*9);
+  piece(list,s.g+'Tail',t.tail[0]*RK,(t.tail[1]+16*a)*RK,-a*.48);
+  const closed=lid>=.5;
+  piece(list,s.g+(closed?'Shut':'Open'),t.hatch[0]*RK,t.hatch[1]*RK,closed?(1-lid)*.75:-lid*1.16);
+}
 export function queueGear(layer,s,q,x,y,held,worn,chief=false,parked=false){
   const {rigs,gearArt}=layer,k=chief?s.sc:1;
   const active=!parked&&mounted(s.g),flip=active&&s.dir<0,d=flip?-1:1,z=chief?s.z:s.z+.002;
   if(q)q.barrel=null;
-  const list=gear(active?rigs.mountState(s):s,held,worn,rigs.pieces);
+  const list=gear(active?rigs.mountState(s):s,held,worn||!!turrets[s.g],rigs.pieces);
+  if(s.g==='hedge'||s.g==='ak130')stationParts(s,list);
+  if(turrets[s.g])tankParts(s,q?.P?.emplacement||q?.P,list);
   const stock=held&&q&&!s.mv&&reserves[s.g]&&gearArt.f[s.g+'r'];
   if(stock)piece(list,s.g+'r');
   const panel=active&&(q?.P?.console||s.g==='cram'&&'aaboxb');
@@ -652,12 +685,12 @@ export function queueGear(layer,s,q,x,y,held,worn,chief=false,parked=false){
     const f=box?reserveFrame(stock):gearArt.f[name];
     if(!f)continue;
     // 弹箱在尾巴和后腿之间。交接时炮身和两段鼠都沿用炮位的纵深。
-    const at=box&&q.P.meshes[0]?.slot==='tail'?1:active&&name===s.g+'g'?q?.P?.partsAt:0;
+    const at=box&&q.P.meshes[0]?.slot==='tail'?1:active&&!turrets[s.g]&&!consoles[s.g]&&name===s.g+'g'?q?.P?.partsAt:0;
     const entry=op(layer,at?s.z-(chief ? .001 : 0):z,f.t,0,q),a=entry[1];
     const rect=gearQ(f,x+d*v[1]*k,y+v[2]*k,d*v[3],box?s.dir<0:flip,k,a.box);
     a.light=chief?1.25:1.12;a.hot=v[4]*v[4];
     if(!parked&&!chief&&s.y<90){
-      const sh=a.shadow;sh[0]=rect;sh[1]=x;sh[2]=y;sh[3]=.92;layer.shadows.push(sh);
+      const sh=a.shadow;sh[0]=rect;sh[1]=x;sh[2]=y;sh[3]=.92;if(f.t===gearArt.t)layer.shadows.push(sh);else layer.tcs(f.t,rect,x,y,.92);
     }
     if(at){entry[3]=at;q.barrel=entry;}else layer.top.push(entry);
   }

@@ -1,7 +1,7 @@
 // 库存：材料、武器（一件一件有品质和耐久）、装备和换枪、弹药。挂在 Sim 上用
 import { BATTERY, fireBias, processCost } from './ordnance.js';
 import { GUN, SLOTS } from './arms.js'; import { SUP } from './support.js'; import { POWER, VOLLEY } from './power.js'; import { rand, clamp } from './base.js';
-import { RKEY, CAP0, CL, clsOf, heavy, needLv, atOf, jobOf, shellGun, nameOf, QWEAR, QACC, twOk } from './goods.js'; import { SEAT } from './rats.js'; import { LAB } from './lab.js';
+import { RKEY, CAP0, CL, clsOf, heavy, needLv, atOf, jobOf, shellGun, nameOf, QWEAR, QACC, twOk } from './goods.js'; import { SEAT } from './rats.js'; import { MAPID } from './realm.js'; import { LAB } from './lab.js';
 const DEP = [1, 2.5, 7, 18, 45];        // 仓库几级，材料能放几倍
 // 换弹只改变动作与弹种。库存以份为单位，防守的每一发在出膛前结算。
 const USE = { pistol:0, rifle:9, smg:9, shot:9, lmg:14, snip:5, gren:4, fire:6 };
@@ -17,7 +17,7 @@ function shotCost(id) {
 const WALLK = { smg: .55, shot: .5 }, TEAMK = { lmg: .5, snip: .6, gren: .5, rifle: .8 };
 export const Stock = {
   stockInit() { this.usedN = { ammo: 0, shell: 0 }; this.usedAvg = null; this.res = Object.fromEntries(RKEY.map(k => [k, 0])); this.res.wood = 12; this.res.food = 36; this.inv = []; this.iuid = 0; this.done = new Set(['c96']); this.amk = {}; this.frag = {}; this.auto = { learn: 0, rot: 1, ammo: 1, fix: 1, plant: 1, cook: 1, dryReserve: 0, gear: 0 }; this.made = {}; this.madeN = 0; this.got = {}; },
-  get depK() { return this.kin('depot').reduce((a, q) => a + DEP[this.bLv(q)] - 1, 1); }, capR(k) { return Math.round(CAP0[k] * this.storageK(k)); },
+  get depK() { return this.kin('depot').reduce((a, q) => a + DEP[this.bLv(q)] - 1, MAPID === 'bay' ? 1 : 10); }, capR(k) { return Math.round(CAP0[k] * this.storageK(k)); },
   storageK(k) { const capacity = this.depK + this.kin('depot').reduce((v, q) => v + (DEP[this.bLv(q)] - 1) * ((k === 'build' || k === 'fuel') && this.modOn('pack', q) ? .5 : k === 'food' && this.modOn('cold', q) ? .5 : (k === 'ammo' || k === 'shell') && this.modOn('stack', q) ? .5 : (k === 'wood' || k === 'part') && this.modOn('rack', q) ? .35 : 0), 0); return k === 'wood' && this.modCount('lumber') ? capacity * 1.25 : capacity; },
   amountOf(k) { return k === 'food' ? this.res.food + this.dishSum : this.res[k]; },
   // 进账：放不下的就丢了，返回真放进去多少

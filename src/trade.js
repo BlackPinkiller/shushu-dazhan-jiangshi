@@ -1,27 +1,36 @@
 // 铁桥贸易站（12-31）：铁路桥底下一条旧驳船，别的据点都派鼠来摆摊，零件当钱。去一趟照旧派小队（scout.js 的 PLACE.bridge），
 // 这里管价钱、摊主手里有多少零件、进货、交情、大单、自动买卖。价钱出发时说定，路上被打退就没成交，货带回来
-import { rand, rr, clamp } from './base.js';
+import { rand, rr, clamp } from './base.js'; import { MAPID, of } from './realm.js';
 import { GUN } from './arms.js'; import { heavy, costOf, atOf, clsOf } from './goods.js';
 import { partNight } from './stage.js'; import { ingN } from './site.js';
-// 三家据点，后面三张新地图就是它们
-export const WHO = { mill: { n: '钢厂', full: '红烟囱钢厂' }, port: { n: '海港', full: '盐角港' }, dam: { n: '大坝', full: '白水坝' } };
+// 三家摊主就是另外三个据点。人到了钢厂，钢厂那个摊子换成河湾的（键还是 mill，交情单算在 rel 里，搬家时带着走）
+const N3 = { mill: { n: '钢厂', full: '红烟囱钢厂' }, port: { n: '海港', full: '盐角港' }, dam: { n: '大坝', full: '白水坝' } };
+export const HOMEW = MAPID === 'bay' ? '' : MAPID;
+export const WHO = HOMEW ? { ...N3, [HOMEW]: { n: '河湾', full: '河湾据点' } } : N3;
 // 收什么：[一份多少, 一个几公斤, 几个换一个零件, 哪家收]
-export const SELL = {
-  wood: [200, .25, 14, 'port'], build: [40, .4, 4, 'port'],
-  egg: [60, .15, 6, 'mill'], potato: [90, .25, 9, 'mill'], carrot: [90, .25, 9, 'mill'], wheat: [90, .25, 9, 'mill'], corn: [90, .25, 9, 'mill'], cabbage: [60, .25, 5.5, 'mill'], pea: [60, .25, 5.5, 'mill'], shroom: [60, .2, 5.5, 'mill'], tomato: [40, .25, 3.4, 'mill'], pumpkin: [40, .3, 3.4, 'mill'], berry: [40, .2, 3.4, 'mill'], food: [90, .2, 11, 'mill'], meat: [20, .35, 1.5, 'mill'], spice: [20, .1, 2, 'mill'],
-  med: [20, .15, 2.5, 'dam'], book: [15, .8, 1.5, 'dam'], fuel: [20, .8, 2, 'dam'],
-};
+const RAW = w => ({ egg: [60, .15, 6, w], potato: [90, .25, 9, w], carrot: [90, .25, 9, w], wheat: [90, .25, 9, w], corn: [90, .25, 9, w], cabbage: [60, .25, 5.5, w], pea: [60, .25, 5.5, w], shroom: [60, .2, 5.5, w], tomato: [40, .25, 3.4, w], pumpkin: [40, .3, 3.4, w], berry: [40, .2, 3.4, w], food: [90, .2, 11, w], meat: [20, .35, 1.5, w], spice: [20, .1, 2, w] });
+const KNOWHOW = { med: [20, .15, 2.5, 'dam'], book: [15, .8, 1.5, 'dam'], fuel: [20, .8, 2, 'dam'] };
+export const SELL = of({
+  bay: { wood: [200, .25, 14, 'port'], build: [40, .4, 4, 'port'], ...RAW('mill'), ...KNOWHOW },
+  mill: { steel: [20, .5, .9, 'port'], build: [40, .4, 4, 'port'], wood: [200, .25, 14, 'port'], ...KNOWHOW },
+  port: { fish: [20, .3, 1.5, 'mill'], meat: [20, .35, 1.5, 'mill'], spice: [20, .1, 2, 'mill'], steel: [20, .5, 1.1, 'dam'], build: [40, .4, 4, 'port'], ...KNOWHOW },
+  dam: { cheese: [20, .3, 1.3, 'mill'], ...RAW('mill'), wood: [200, .25, 14, 'port'], build: [40, .4, 4, 'port'], book: [15, .8, 1.5, 'dam'] },
+});
 // 卖什么：一份几样、一样几公斤、一份多少零件
-export const BUY = {
-  meat: { n: 10, kg: .35, px: 20, w: 'port' }, spice: { n: 10, kg: .1, px: 15, w: 'port' }, fish: { n: 10, kg: .3, px: 22, w: 'port' }, cheese: { n: 10, kg: .3, px: 25, w: 'dam' },
-  core: { n: 3, kg: 6, px: 60, w: 'mill' }, shell: { n: 50, kg: .4, px: 40, w: 'mill' },
-};
+const FOODS = { food: { n: 60, kg: .2, px: 11 }, potato: { n: 60, kg: .25, px: 10 }, wheat: { n: 60, kg: .25, px: 10 } }, by = (o, w) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, { ...v, w }]));
+const SEA = { meat: { n: 10, kg: .35, px: 20, w: 'port' }, spice: { n: 10, kg: .1, px: 15, w: 'port' }, fish: { n: 10, kg: .3, px: 22, w: 'port' } }, HILL = { cheese: { n: 10, kg: .3, px: 25, w: 'dam' } }, CORE = w => ({ core: { n: 3, kg: 6, px: 60, w }, shell: { n: 50, kg: .4, px: 40, w } });
+export const BUY = of({
+  bay: { ...SEA, ...HILL, ...CORE('mill') },
+  mill: { ...by(FOODS, 'mill'), ...SEA, ...HILL, ...CORE('dam') },
+  port: { ...by({ wood: { n: 200, kg: .25, px: 24 }, ...FOODS }, 'port'), ...HILL, ...CORE('mill') },
+  dam: { ...by(FOODS, 'dam'), med: { n: 20, kg: .15, px: 16, w: 'dam' }, fuel: { n: 20, kg: .8, px: 18, w: 'port' }, ...SEA, steel: { n: 20, kg: .5, px: 34, w: 'mill' }, ...CORE('mill') },
+});
 export const LARDER = new Set(['egg', 'potato', 'carrot', 'wheat', 'corn', 'cabbage', 'pea', 'shroom', 'tomato', 'pumpkin', 'berry', 'meat', 'spice', 'fish', 'cheese']);
 const DOWN = .93, UP = .16;                 // 每多卖一份便宜这么多；一夜涨回来几成
 const FILL = 4;                             // 摊主的零件几夜攒满。满了大约是一夜自产，长期来回跑多挣两成多，再多武器和研发的价钱就卡不住了（tools/trade.mjs 量过）
 export const REL = [0, 200, 700, 1800, 4000], RELK = .04;
 const GUNKG = 28, nice = n => { const k = 10 ** Math.max(1, Math.floor(Math.log10(n)) - 1); return Math.round(n / k) * k; };
-const ORDER = { wood: ['修码头', '补栈桥'], build: ['补防波堤', '修仓库'], med: ['医务室空了', '有鼠发烧'], book: ['机房的图纸泡了水', '学堂缺书'], fuel: ['发电机等着用', '救护车跑不动了'], food: ['食堂见底了', '夜班不够吃'] };
+const ORDER = { steel: ['修龙门吊', '换闸门'], wood: ['修码头', '补栈桥'], build: ['补防波堤', '修仓库'], med: ['医务室空了', '有鼠发烧'], book: ['机房的图纸泡了水', '学堂缺书'], fuel: ['发电机等着用', '救护车跑不动了'], food: ['食堂见底了', '夜班不够吃'] };
 export const Trade = {
   mkInit() { this.mk = { on: 0, cash: 0, dn: {}, hot: '', cold: '', st: {}, it: null, nx: 0, rel: { mill: 0, port: 0, dam: 0 }, rule: { sell: {}, buy: {} }, big: null, bigAt: 0, due: [], n: 0 }; this.core = 0; this.coreT = 0; },
   relLv(w) { let i = 0; while (i < 4 && this.mk.rel[w] >= REL[i + 1]) i++; return i; },
@@ -66,7 +75,7 @@ export const Trade = {
   // ---- 自动填：仓里多出来的卖掉，好吃的补到够几夜 ----
   // 留多少、补到多少。没设过的按仓库和人口算，-1 是不买卖
   keepOf(k) { const r = this.mk.rule.sell[k]; if (r !== undefined) return r; const lot = SELL[k][0], v = k === 'food' ? this.eatN() * 15 : k === 'meat' || k === 'spice' ? this.tCap(k) * .5 : LARDER.has(k) ? this.tCap(k) * .3 : k === 'med' ? Math.max(this.tCap(k) * .3, 40) : this.tCap(k) * .6; return Math.ceil(v / lot) * lot; },
-  goalOf(k) { const r = this.mk.rule.buy[k]; if (r !== undefined) return r; const e = this.eatN(); if (k === 'core' || k === 'shell') return -1; if (k === 'cheese' && !(this.larder.corn > e)) return -1; return Math.max(10, Math.round(e * ({ meat: 1.5, spice: 1.2 }[k] || .75) / 10) * 10); },
+  goalOf(k) { const r = this.mk.rule.buy[k]; if (r !== undefined) return r; const e = this.eatN(); if (k === 'core' || k === 'shell') return -1; if (k === 'cheese' && !(this.larder.corn > e)) return -1; const u = { food: e * 8, potato: -1, wheat: -1, wood: this.capR('wood') * .3, steel: this.capR('steel') * .5, med: 30, fuel: -1 }[k]; if (u !== undefined) return u < 0 ? -1 : Math.ceil(u / BUY[k].n) * BUY[k].n; return Math.max(10, Math.round(e * ({ meat: 1.5, spice: 1.2 }[k] || .75) / 10) * 10); },
   tradeAuto(kg) {
     const M = this.mk, bk = { sell: {}, buy: {} }, own = Math.max(0, this.res.part * .25);
     for (let go = 1; go;) {
@@ -117,6 +126,7 @@ export const Trade = {
     const M = this.mk, e = this.eatN(), K = Object.keys(SELL).filter(k => k !== 'meat' && k !== 'spice' && this.tHave(k) >= SELL[k][0]), one = L => L[rand() * L.length | 0] || '', r = v => Math.max(1, Math.round(v * rr(.7, 1.3) / 10));
     M.nx = this.cyc + 4; M.hot = rand() < .8 ? one(K) : ''; M.cold = rand() < .6 ? one(K.filter(k => k !== M.hot)) : '';
     M.st = { meat: r(e * 1.1), spice: r(e * .9), core: rand() < .8 ? 1 + (rand() < .35) : 0, shell: r(clamp(this.capR('shell') * .03, 10, 60)) }; M.st[rand() < .5 ? 'fish' : 'cheese'] = r(e * .7); if (rand() < .45) M.st.fish ||= r(e * .5), M.st.cheese ||= r(e * .5);
+    if (MAPID !== 'bay') { const lot = (k, v) => M.st[k] ??= Math.max(1, Math.round(v * rr(.7, 1.3) / BUY[k].n)), Q = { food: e * 7, potato: e * 5, wheat: e * 5, wood: this.capR('wood') * .3, steel: this.capR('steel') * .22, med: 45, fuel: 40 }; for (const k in BUY) if (Q[k]) lot(k, Q[k]); for (const k in M.st) if (!BUY[k]) delete M.st[k]; }
     M.it = rand() < .32 ? this.tradeItem() : null;
   },
   // 特别货。超前的没有卖的：落后了才有当前这一级的图纸，别的是稀有轻武器的图纸，或者一件早就会造的重武器

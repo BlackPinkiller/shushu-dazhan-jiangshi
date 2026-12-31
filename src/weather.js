@@ -1,9 +1,11 @@
 // 四季和天气（12-26 她要的：“加入天气和季节系统,有雨天,暴风雨,雷暴,雪天.分为四季”）。挂在 Sim 上用；画面在 sky.js、gl.js，应对的装备在 build.js
 // 一季 8 夜，从秋天开始轮。天气一夜一变，白天到夜里是同一个天气。对两边都有影响，不单单让守夜更难
 import { LANES, SHX, rand, rr, clamp, REST } from './base.js';
-import { bossAt } from './boss.js'; import { LAST } from './stage.js';
+import { bossAt } from './boss.js'; import { MAPID } from './realm.js'; import { LAST } from './stage.js';
 export const SLEN = 8, SPR = 0, SUM = 1, AUT = 2, WIN = 3;
-export const seasonOf = n => [AUT, WIN, SPR, SUM][((n - 1) / SLEN | 0) % 4], sdayOf = n => (n - 1) % SLEN + 1;
+// 白水坝在山里，雪季占两季，没有夏天
+const YR = MAPID === 'dam' ? [AUT, WIN, WIN, SPR] : [AUT, WIN, SPR, SUM];
+export const seasonOf = n => YR[((n - 1) / SLEN | 0) % 4], sdayOf = n => (n - 1) % SLEN + 1;
 // w 各种天气来的机会；fx 给界面看的
 export const SEASON = [
   { n: '春', d: '雨多，菜长得快', w: { sun: 36, rain: 44, bolt: 12, storm: 8 }, fx: [['菜地', '生长速度 +25%'], ['菜地', '胡萝卜、豌豆、草莓丰收']] },

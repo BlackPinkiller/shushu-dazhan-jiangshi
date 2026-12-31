@@ -1,19 +1,20 @@
 import { clueHint } from './scout.js';
 // 存档。12-26 大改以后另起一份，旧档不读（她说“存档不用适配, 这波是大改”）。只存后勤和进度，战场不存：回来从白天开始
-import { GUN } from './arms.js'; import { SUP } from './support.js'; import { atOf, shellGun, twOk, RL } from './goods.js'; import { BLD } from './site.js'; import { nightLen } from './stage.js'; import { partNight } from './sim.js';
+import { GUN } from './arms.js'; import { SUP } from './support.js'; import { atOf, shellGun, twOk, RL, RKEY } from './goods.js'; import { BLD } from './site.js'; import { nightLen } from './stage.js'; import { partNight } from './sim.js';
 import { SLEN } from './weather.js';
 import { dietGrade } from './meals.js';
 import { existingLand } from './placement.js';
 import { CLEAR } from './lot.js';
-const KEYS = ['posts', 'loads', 'relays', 'deviceStock', 'deviceTarget', 'volley', 'plans', 'landLevel', 'night', 'best', 'adv', 'lose2', 'lostAt', 'wall', 'playT', 'kills', 'gunK', 'losses', 'res', 'got', 'inv', 'iuid', 'amk', 'frag', 'auto', 'made', 'madeN', 'usedAvg', 'jobs', 'jid', 'duty', 'cur', 'cur2', 'pts', 'lackB', 'b', 'at_', 'lotXY', 'ups', 'plots', 'hens', 'larder', 'dishW', 'dishW2', 'dishes', 'diet', 'hungry', 'rawN', 'rats', 'ruid', 'guests', 'visitProgress', 'visitMiss', 'welcomed', 'hiredN', 'oldMap', 'mods', 'guideV', 'milestones', 'folk', 'folkQ', 'folkT', 'townN', 'me', 'sqs', 'kn', 'stk', 'exp', 'luckSpentAt', 'fieldCases', 'clue', 'lostR', 'tripN', 'cyc', 'cycT', 'guardDelay', 'known1', 'newP', 'supW', 'deck', 'cd0', 'bossN', 'bossQ', 'bossK', 'foe', 'gdone', 'opd', 'truck', 'truckT', 'truckL', 'truckExit', 'cropN', 'wx', 'autoSh', 'myAuto', 'autoSk', 'autoP', 'noSci', 'bigN', 'mk', 'core', 'spk', 'tip'];
+import { MAPID } from './realm.js';
+const KEYS = ['posts', 'loads', 'relays', 'deviceStock', 'deviceTarget', 'volley', 'plans', 'landLevel', 'night', 'best', 'adv', 'lose2', 'lostAt', 'wall', 'playT', 'kills', 'gunK', 'losses', 'res', 'got', 'inv', 'iuid', 'amk', 'frag', 'auto', 'made', 'madeN', 'usedAvg', 'jobs', 'jid', 'duty', 'cur', 'cur2', 'pts', 'lackB', 'b', 'at_', 'lotXY', 'ups', 'plots', 'hens', 'larder', 'dishW', 'dishW2', 'dishes', 'diet', 'hungry', 'rawN', 'rats', 'ruid', 'guests', 'visitProgress', 'visitMiss', 'welcomed', 'hiredN', 'oldMap', 'mods', 'guideV', 'milestones', 'folk', 'folkQ', 'folkT', 'townN', 'me', 'sqs', 'kn', 'stk', 'exp', 'luckSpentAt', 'fieldCases', 'clue', 'lostR', 'tripN', 'cyc', 'cycT', 'guardDelay', 'known1', 'newP', 'supW', 'deck', 'cd0', 'bossN', 'bossQ', 'bossK', 'foe', 'gdone', 'opd', 'truck', 'truckT', 'truckL', 'truckExit', 'cropN', 'wx', 'autoSh', 'myAuto', 'autoSk', 'autoP', 'noSci', 'bigN', 'mk', 'core', 'spk', 'tip', 'train', 'bases', 'far', 'ship', 'bill', 'slag', 'kiln', 'autoPour', 'water', 'pw', 'autoFlood'];
 export const Save = {
-  save() { const o = { v: 27, at: Date.now(), done: [...this.done], f: this.fslots.map(s => [s.type, s.lv]), sk: this.slots.map(s => Math.round(s.kills)), si: this.rats.filter(r => r.si !== undefined).map(r => [r.id, r.si]) }; for (const k of KEYS) if (this[k] !== undefined) o[k] = this[k];
+  save() { const o = { v: 27, map: MAPID, at: Date.now(), done: [...this.done], f: this.fslots.map(s => [s.type, s.lv]), sk: this.slots.map(s => Math.round(s.kills)), si: this.rats.filter(r => r.si !== undefined).map(r => [r.id, r.si]) }; for (const k of KEYS) if (this[k] !== undefined) o[k] = this[k];
     // 胜负已定、过场还没播完时关页，读档时补上这一次天亮结算。
     if (this.phase === 'dawn' || this.phase === 'lost') o.pendingDay = {
       watch:this.watchBook, won: this.phase === 'dawn', downs: this.downs, enF: this.enF, enN: this.enN };
     return o; },
   load(d) {
-    for (const k of KEYS) if (d[k] !== undefined && k !== 'wx') this[k] = d[k]; this.done = new Set(d.done); if (this.truck) this.done.add('vickers');        /* 12-27 有几个钟头卡车上不带图纸，那时候存的补上 */ d.f?.forEach((q, i) => { if (this.fslots[i]) { this.fslots[i].type = q[0]; this.fslots[i].lv = q[1]; } }); d.sk?.forEach((v, i) => { if (this.slots[i]) this.slots[i].kills = v; }); this._c = null; this.inv = this.inv.filter(q => GUN[q.g] || SUP[q.g]); for (const u of this.ups) if (!BLD[u.k] && u.k !== 'wall' && u.k !== 'land') this.ups = this.ups.filter(q => q !== u);
+    for (const k of KEYS) if (d[k] !== undefined && k !== 'wx') this[k] = d[k]; for (const k of RKEY) if (!(this.res[k] >= 0)) this.res[k] = 0; this.done = new Set(d.done); if (this.truck) this.done.add('vickers');        /* 12-27 有几个钟头卡车上不带图纸，那时候存的补上 */ d.f?.forEach((q, i) => { if (this.fslots[i]) { this.fslots[i].type = q[0]; this.fslots[i].lv = q[1]; } }); d.sk?.forEach((v, i) => { if (this.slots[i]) this.slots[i].kills = v; }); this._c = null; this.inv = this.inv.filter(q => GUN[q.g] || SUP[q.g]); for (const u of this.ups) if (!BLD[u.k] && u.k !== 'wall' && u.k !== 'land') this.ups = this.ups.filter(q => q !== u);
     // 老存档的器械退回常驻栏，指挥技能仍按原顺序装备。
     this.deck = this.deck.filter(k => k !== 'log' && k !== 'drum');
     // 旧卡车机枪维修单撤掉除锈加时，保留原下单时的工匠加成和已经完成的工时。
@@ -69,6 +70,7 @@ export const Save = {
       const id = this.clue && clueHint(this);
       this.clue = id ? { pl: this.clue, id, u: this.iuid } : null;
     }
+    if (d.fresh) this.settleIn();
     this.watchBook = d.pendingDay?.watch || null;
     if (d.pendingDay) {
       const { won, downs, enF, enN } = d.pendingDay;

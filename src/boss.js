@@ -1,4 +1,7 @@
 // 阶段 Boss：每一大段收尾一个，难的几段中间也有（stage.js 里写着）。没打死，天亮就撤，隔一夜满血再来，打死了才往下一夜走。打死给零件、建材、资料，加一只老手
+import { deepTime } from './foe5.js';
+import { cableY } from './foe3.js';
+export { bossReheat } from './foe3.js';
 import { subOf, SUB, BAYSUB, HOURS } from './stage.js'; import { of } from './realm.js'; import { LANES, SHX, SHY, GU, HEAD, ARM, LEG, LEGF, HALF, TYPES, rand, rr, clamp } from './base.js';
 // ty 是地上走的那几个在 TYPES 里的号；秃鹫王在天上，算鸟。hp 是血（千），照那个钟点该有的家当量的：跟得上的一夜打得死，差一大截的打不死
 export const BOSS = [
@@ -13,12 +16,18 @@ export const BOSS = [
   { k: 'wail', ty: 11, name: '哭丧者', hp: 680, hold: 420, tip: '哭声会熄灭探照灯，震伤城墙上的鼠鼠，并唤醒周围的尸体。备好照明弹' },
   { k: 'lord', ty: 12, name: '尸王', hp: 1250, hold: 520, tip: '指挥尸潮分批进攻：先是盾队，再是尸潮，最后全体狂暴。先用火炮和反坦克武器击碎装甲' },
   // 红烟囱钢厂
-  { k: 'furn', ty: 13, name: '炉膛', hp: 1500, hold: 430, tip: '肚子里烧着火。炉门关着时伤害大幅降低，开炉喷火的几秒内集中所有火力' },
-  { k: 'magn', ty: 12, name: '磁铁', hp: 2100, hold: 470, tip: '胸口的电磁吸盘会把打掉的铁甲吸回身上。吸的时候打断它' },
-  { k: 'cast', ty: 10, name: '铁人', hp: 2900, tip: '刚从铸造坑爬出来，浑身通红，凉下来以后极难击穿。趁热打' },
+  { k: 'furn', ty: 13, name: '炉膛', hp: 1500, hp1: 750, hold: 430, tip: '肚子里烧着火。炉门关着时伤害大幅降低，开炉喷火的几秒内集中所有火力' },
+  { k: 'magn', ty: 12, name: '磁铁', hp: 1900, hold: 470, tip: '胸口的电磁吸盘会把打掉的铁甲吸回身上。吸的时候打断它' },
+  { k: 'cast', ty: 10, name: '铁人', hp: 4200, tip: '刚从铸造坑爬出来，浑身通红，凉下来以后极难击穿。趁热打' },
+  { k: 'haul', ty: 10, name: '拖锚的', hp: 1800, hp1: 210, hold: 123, tip: '退潮时拖锚上岸。趁它抡锚时集中开火，让铁锚砸回尸群。' },
+  { k: 'whale', ty: 10, name: '鲸', hp: 3000, hp1: 2100, hold: 213, tip: '涨潮时被尸群扛上岸。打破气包冲倒丧尸，当心鲸腹裂开。' },
+  { k: 'ghost', ty: 10, name: '鬼船', hp: 4800, hold: 390, tip: '靠岸前用火炮、深弹和支援攻击。打掉水线和驾驶台，阻止尸群上岸。' },
 ];
+BOSS[16] = { k: 'glac', ty: 10, name: '冰川', hp: 4600, hp1: 720, hold: 101, tip: '冰层崩落时会掉下冰壳尸。用火和爆炸融冰，打断冲撞后瞄准裂缝' };
+BOSS[17] = { k: 'pylon', ty: 10, name: '铁塔', hp: 9600, hold: 360, tip: '断线会切断局部供电。塔身发亮时集中火力，打断电弧' };
+BOSS[18] = { k: 'deep', ty: 10, name: '库底的', hp: 13000, hold: 107, tip: '水位越低，现身越早。开闸冲掉闸门盾，集中攻击潜水钟' };
 // 守过最后一夜以后轮着来的
-const RING = of({ bay: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], mill: [10, 7, 11, 5, 12, 9, 10, 6, 11, 8, 12, 3] });
+const RING = of({ port: [13, 7, 14, 5, 15, 9, 13, 6, 14, 8, 15, 3], dam: [16, 7, 17, 5, 18, 9, 16, 6, 17, 8, 18, 3], bay: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], mill: [10, 7, 11, 5, 12, 9, 10, 6, 11, 8, 12, 3] });
 const NB = n => { const s = subOf(n); return s.boss && n === s.n1 ? BOSS.findIndex(b => b.name === s.boss) : -1; };
 export const bossAt = n => { if (n > SUB.at(-1).n1) return n % 12 ? null : { k: RING[(n / 12) % RING.length], t: 1 }; const k = NB(n); return k < 0 ? null : { k, t: 0 }; };
 const BH = BOSS.map(b => ([...SUB, ...BAYSUB].find(s => s.boss === b.name) || {}).t1 || HOURS);
@@ -29,17 +38,19 @@ const HAND = 1.5, HOLD13 = 470, QU = [1, .8, .65];
 export const Boss = {
   bossNight() { const n = this.night, q = bossAt(n); if (q && this.bossK !== n) { this.bossK = n; this.bossQ.push({ ...q, n, hp: 1 }); } this.boss = null; this.bossUp = false; },
   // 一百小时以后轮着再来的，血跟着钟点涨
-  bossHP(q) { return Math.round(BOSS[q.k].hp * 1000 * (q.t ? (this.hourN / BH[q.k]) ** 1.5 : 1)); },
+  // hp1：到了新据点头一个 Boss，墙上才架起几门炮，头一回来的时候按这个算
+  bossHP(q) { const B = BOSS[q.k]; return Math.round((q.t ? B.hp * (this.hourN / BH[q.k]) ** 1.5 : B.hp1 || B.hp) * 1000); },
   // 再过几夜来 Boss（三夜以内才有动静）；0 是今晚，-1 没有
   get omen() { for (let d = 0; d < 4; d++) if (bossAt(this.night + d)) return d; return -1; },
   // 情报：两夜以内要来的 Boss 是谁、怕什么
   get intelB() { if (this.tk1 !== this.night || this.tkR !== this.rats.length + (this.pt | 0)) { this.tk1 = this.night; this.tkR = this.rats.length + (this.pt | 0); this.tkB = null; if (this.rats.some(r => !r.hurt && this.has(r, 'intel'))) for (let d = 0; d < 3 && !this.tkB; d++) { const q = bossAt(this.night + d); if (q) { const B = BOSS[q.k]; this.tkB = { d, name: B.name, tip: B.tip, k: B.k }; } } } return this.tkB; },
   bossStep(dt) {
-    if (this.phase !== 'night') return; if (!this.bossUp && this.bossQ.length && this.pt >= this.plan.tH - 9) { this.bossUp = true; this.spawnBoss(this.bossQ[0]); }
+    if (this.phase !== 'night') return; if (!this.bossUp && this.bossQ.length && this.pt >= (this.bossQ[0].k === 18 ? deepTime(this.water, this.plan.tH - 9) : this.plan.tH - 9)) { this.bossUp = true; this.spawnBoss(this.bossQ[0]); }
     this.hurlStep(dt);
     const b = this.boss; if (!b) return; if (b.bird) { b.hp = Math.max(0, b.bird.hp); if (b.hp > 0) this.bossCore(-1, b, dt); return; } const i = this.el.find(j => this.id[j] === b.id && !this.st[j]); if (i === undefined) return;
     this.fl[i] = this.tum[i] = 0;
     if (b.ram) this.bossRam(i, b);
+    if (b.k >= 10 && this.mapTick(i, b, dt) && b.k === 15) return;
     if (b.hearth && this.bossHeat(i,b,dt)) return;
     b.hp = Math.max(0,this.hp[i]);
     if (b.k === 9 && b.ph > 0 && !b.bare) { b.bare = 1; this.emit('gbreak', { x: this.x[i], y: this.y[i], z: this.z[i] }); }
@@ -50,7 +61,7 @@ export const Boss = {
     const B = BOSS[q.k], mhp = this.bossHP(q), hp = Math.max(1, Math.round(mhp * q.hp)), b = this.boss = { ...q, name: bossName(q), mhp, hp, id: 0, bird: null, hold: B.hold || 0, id2: q.k > 4 ? B.k : '', ph: 0, bigT: 3, roar: 0, sta: 0, ch: null, rush: 0 };
     if (!B.ty) { b.bird = { x: this.spawnX + 160, y: this.wallH + 230, z: .5, vx: -200, vy: 0, st: 0, t: 0, cd: 3, a: 0, dir: -1, hit: 0, v: 2, king: 1, hp, sp: 170, load: 0, n: 0 }; this.birds.push(b.bird); this.foeSee('king'); }
     else { const l = 4 + ((rand() * 2) | 0), i = this.add(B.ty, this.spawnX + 80, l); if (i < 0) { this.bossUp = false; this.boss = null; return; } this.zo[i] = 0; this.z[i] = (l + .5) / LANES; this.hp[i] = hp; this.mhp[i] = mhp; this.et[i] = 5; this.vr[i] = q.k > 4 ? 100 + q.k : q.hp < .6 ? 1 : 0;        // 12 号（铁甲巨尸）的 1 是甲碎了；100 往上是后来的五个，照这个认样子
-      b.id = this.id[i]; this.foeSee(B.k); }
+      b.id = this.id[i]; if (q.k >= 10) this.mapInit(b, mhp, i); this.foeSee(B.k); }
     this.emit('boss', { k: q.k, name: b.name, back: q.hp < 1 });
   },
   // 半空中的丧尸：arc 是抛上去多高，0 就是从天上往下掉。x、y、vx、vy 每步算好，防空炮、防空机枪、塔顶那挺照着打
@@ -58,8 +69,8 @@ export const Boss = {
   // 落到墙头上：已经站着好几只了，后来的直接摔碎，砸着旁边的
   hurlStep(dt) {
     for (let k = this.hurl.length - 1; k >= 0; k--) {
-      const h = this.hurl[k]; if (h.st) { this.hurl.splice(k, 1); continue; } h.t += dt; if (h.hit > 0) h.hit -= dt * 5; const u = Math.min(1, h.t / h.T), y1 = this.wallH + 14, x = h.x0 + (h.x1 - h.x0) * u, y = h.arc ? h.y0 + (y1 - h.y0) * u + 4 * h.arc * u * (1 - u) : h.y0 + (y1 - h.y0) * u * u; h.vx = (x - h.x) / dt; h.vy = (y - h.y) / dt; h.x = x; h.y = y; if (u < 1) continue;
-      this.hurl.splice(k, 1); const j = this.hurlOut(h); if (j < 0) continue; this.y[j] = this.ay[j] = this.wallH + 12; this.vx[j] = -50; this.vy[j] = 0; this.fl[j] = .2; this.tp[j] = 1; let up = 0; for (let q = 0; q < this.n; q++) if (this.tp[q] && !this.st[q]) up++; if (up > 3 + (this.boss?.ph || 0)) { const s = this.slots.filter(s => s.r && s.row === 'front').sort((a, b) => Math.abs(a.z - h.z) - Math.abs(b.z - h.z))[0]; if (s && Math.abs(s.z - h.z) < .22) this.wound(s, rr(9, 16), rr(.8, 1.4)); this.shed(j, 0, 1, 200); this.mi[j] = 255; this.kill(j, 'log'); } this.emit('thud', { x: h.x1, y: this.wallH, z: h.z, p: 160 });
+      const h = this.hurl[k]; if (h.st) { this.hurl.splice(k, 1); continue; } h.t += dt; if (h.hit > 0) h.hit -= dt * 5; const u = Math.min(1, h.t / h.T), y1 = this.wallH + 14, x = h.line ? h.line.x * (1 - u) - 6 * u : h.x0 + (h.x1 - h.x0) * u, y = h.line ? cableY(h.line, u) : h.arc ? h.y0 + (y1 - h.y0) * u + 4 * h.arc * u * (1 - u) : h.y0 + (y1 - h.y0) * u * u; h.vx = (x - h.x) / dt; h.vy = (y - h.y) / dt; h.x = x; h.y = y; if (u < 1) continue;
+      this.hurl.splice(k, 1); const j = this.hurlOut(h); if (j < 0) continue; if (h.line) this.hp[j] = h.hp; this.y[j] = this.ay[j] = this.wallH + 12; this.vx[j] = -50; this.vy[j] = 0; this.fl[j] = .2; this.tp[j] = 1; let up = 0; for (let q = 0; q < this.n; q++) if (this.tp[q] && !this.st[q]) up++; if (up > 3 + (this.boss?.ph || 0)) { const s = this.slots.filter(s => s.r && s.row === 'front').sort((a, b) => Math.abs(a.z - h.z) - Math.abs(b.z - h.z))[0]; if (s && Math.abs(s.z - h.z) < .22) this.wound(s, rr(9, 16), rr(.8, 1.4)); this.shed(j, 0, 1, 200); this.mi[j] = 255; this.kill(j, 'log'); } this.emit('thud', { x: h.x1, y: this.wallH, z: h.z, p: 160 });
     }
   },
   hurlOut(h) { const j = this.add(0, h.x, clamp((h.z * LANES) | 0, 0, LANES - 1)); if (j < 0) return j; this.vr[j] = h.v; this.z[j] = h.z; this.ax[j] = h.x; this.y[j] = this.ay[j] = h.y; return j; },
@@ -96,7 +107,7 @@ export const Boss = {
   // 天亮了、墙丢了：没打死的走了
   bossGone(why) { const b = this.boss; this.boss = null; if (!b || !this.bossQ.length) return; const u = clamp(b.hp / b.mhp, .02, 1); this.emit('bossgone', { name: b.name, u, why }); },
   bossDown(x, y, z) {
-    const b = this.boss; if (!b) return; this.boss = null; this.bossQ.shift(); this.bossN = (this.bossN || 0) + 1; if (!b.bird) this.bossFall(x, z);
+    const b = this.boss; if (!b) return; this.boss = null; this.bossQ.shift(); this.bossN = (this.bossN || 0) + 1; if (!b.bird && b.k!==14 && b.k!==15) this.bossFall(x, z);
     const w = bossPay(this.hourN); for (const k in w) this.add1(k, w[k]); this.labGift(2); const r = this.invite({}, '幸存者');
     this.emit('bossdown', { name: b.name, got: w, rat: r?.id || 0, x, y, z, k: b.k });
   },

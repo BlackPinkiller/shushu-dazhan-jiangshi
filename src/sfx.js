@@ -962,6 +962,296 @@ export function whoosh(sr) {
   rub(d, sr, .155, .665, 223, 1070, 2.97, .12); rain(d, sr, .203, .744, 51, .164, 419, 1950);
   return finish(d, sr, 114, 3950, .21);
 }
+// 浪头、炉火和泄压都有一阵阵的起伏。两层涡流只在这一股气或水经过时响，高处的细流先退。
+function* surge(d, sr, at, T, lo, hi, v, rise, flutter = 7) {
+  const start = at * sr | 0, n = Math.min(T * sr | 0, d.length - start), h = pole(lo, sr), k = pole(hi, sr);
+  const step = Math.ceil(sr / flutter);
+  let a = 0, b = 0, c = 0, u = 1, w = 1;
+  for (let i = 0; i < n; i++) {
+    if (!(i & 8191)) yield;
+    if (i % step === 0) { u = w; w = rr(.52, 1.44); }
+    const t = i / n, e = t < rise ? t / rise : (1 - t) / (1 - rise);
+    const f = k * (.65 + .35 * e);
+    a += (N() - a) * f; b += (a - b) * f; c += (b - c) * h;
+    d[start + i] += (b - c) * v * e * (2 - e) * (u + (w - u) * (i % step) / step);
+  }
+}
+// 水打碎时成团卷进空气。大泡的空腔留得久，小泡随压力升高很快破掉。
+function* foam(d, sr, at, T, count, low, high, v) {
+  for (let j = 0; j < count; j++) {
+    if (!(j & 127)) yield;
+    const u = (R() + R()) * .5, o = (at + T * u) * sr | 0, f = low * (high / low) ** R();
+    const tau = rr(3.5, 8) / (f + 90), decay = Math.exp(-1 / (sr * tau)), b = rr(.025, .108) / (sr * tau);
+    let p = 0, g = v * (.15 + R() ** 3) * (1 - u * .6) * Math.sqrt(f / low);
+    for (let i = 0, n = Math.min(d.length - o, sr * tau * 5 | 0); i < n; i++) {
+      p += TAU * f / sr * (1 + b * i); d[o + i] += g * Math.sin(p) * cl(i / (sr * .0012)); g *= decay;
+    }
+  }
+}
+// 踏面越过钢梁接缝，轮缘随后碰一下。梁和链环振动的时间差很多。
+function wheel(d, sr, t, v) {
+  impact(d, sr, t, .0014, 1.6 * v);
+  rub(d, sr, t, .082, 140, 1180, 2.2 * v, .016);
+  modes(d, sr, t, rr(172, 187), v, [[1, .057, .3], [1.71, .042, .42], [3.91, .032, .22], [6.4, .014, .13]]);
+  metal(d, sr, t + rr(.009, .019), rr(630, 750), .024, .16 * v, 3);
+}
+export function crane(sr) { return whole(craneSteps(sr)); }
+function* craneSteps(sr) {
+  const d = blank(sr, 1.6);
+  let p = 0;
+  for (let i = 0; i < d.length; i++) {
+    if (!(i & 4095)) yield;
+    const t = i / sr, speed = (1 - Math.exp(-t * 7)) * cl((1.28 - t) / .43);
+    p += TAU * (39 + 37 * speed + .24 * Math.sin(35 * t)) / sr;
+    d[i] = speed * (.087 * Math.sin(2 * p) + .064 * Math.sin(4 * p) + .048 * Math.sin(7 * p + .6 * Math.sin(p)));
+  }
+  wheel(d, sr, .026, .41);
+  for (let t = .11; t < 1.15; t += rr(.018, .034)) {
+    rub(d, sr, t, .17, 100, rr(410, 880), rr(.34, .89), .24);
+  }
+  for (const t of [.32, .45, .76, .878, 1.19]) wheel(d, sr, t, rr(.26, .48));
+  for (const t of [.07, .57, 1.08, 1.34]) for (let j = 0; j < 4; j++)
+    metal(d, sr, t + j * rr(.013, .032), rr(880, 1610), rr(.026, .081), rr(.029, .094), 4);
+  return finish(d, sr, 57, 3280, .16);
+}
+function* meltSteps(sr) {
+  const d = blank(sr, 3.2);
+  // 钢水分股砸下，先拍实再铺开。后半截只剩滚沸和飞溅的渣粒。
+  for (const t of [.008, .067, .16, .274, .46]) {
+    const g = 1 - .98 * t;
+    impact(d, sr, t, .004, g * 1.3);
+    rub(d, sr, t, .59, 49, 306, g * 6.4, .029);
+    rub(d, sr, t + .014, .32, 171, 910, g * 2.18, .057);
+  }
+  yield* foam(d, sr, 0, .56, 260, 155, 880, .14);
+  yield* surge(d, sr, .07, 2.29, 65, 326, 3.28, .19, 5);
+  yield* surge(d, sr, .18, 2.36, 218, 940, 1.36, .24, 13);
+  yield* surge(d, sr, .32, 2.55, 790, 2990, .42, .26, 3);
+  for (let t = .39; t < 2.91; t += rr(.07, .21)) {
+    const g = rr(.17, .46) * (1 - t / 4);
+    rub(d, sr, t, .24, 900, 3300, g, .06);
+    for (let j = 0; j < 4; j++) {
+      const a = t + rr(0, .065);
+      impact(d, sr, a, rr(.00014, .00051), g * 2);
+      rub(d, sr, a, rr(.009, .041), 430, rr(1350, 2900), g * 1.9, .04);
+    }
+  }
+  for (const t of [2.39, 2.67, 2.73, 2.98]) {
+    const a = t + rr(-.046, .047);
+    impact(d, sr, a, .00047, .63); rub(d, sr, a, .061, 330, 2130, .65, .012);
+    mode(d, sr, a, rr(650, 1240), .005, .18);
+  }
+  return finish(d, sr, 54, 3620, .06);
+}
+export function melt(sr) { return whole(meltSteps(sr)); }
+function* coldSteps(sr) {
+  const d = blank(sr, 2.5);
+  wheel(d, sr, .04, .37);
+  yield* surge(d, sr, 0, 1.83, 88, 470, 1.8, .071, 2);
+  yield* surge(d, sr, .045, 1.94, 470, 2290, .82, .092, 3);
+  for (const t of [.74, 1.41, 1.53, 2.08]) {
+    const g = rr(.34, .59);
+    rub(d, sr, t, .047, 180, 2350, g * 1.65, .022);
+    modes(d, sr, t, rr(278, 410), g, [[1, .081, .41], [1.48, .049, .31], [2.72, .032, .44], [4.15, .016, .21]]);
+    metal(d, sr, t + .018, rr(610, 950), .028, g * .29);
+  }
+  return finish(d, sr, 75, 3100);
+}
+export function cold(sr) { return whole(coldSteps(sr)); }
+
+// 排汽哨的几根哨管先后吃足压力，船笛的两片簧更沉、迟一点才振起来。
+function* signal(d, sr, boat) {
+  const pipes = boat ? [[96.6, 1], [128.1, .77]] : [[312, 1], [371.4, .73], [461, .56], [537.6, .32]];
+  const weights = boat ? [.7, .84, 1, .67, .47, .36, .22, .15, .08] : [1, .47, .31, .14, .085, .027];
+  for (const [f, v] of pipes) {
+    const at = rr(.085, .18), T = (boat ? 2.27 : 1.82) + rr(-.08, .09), h = rr(13, 21);
+    let p = R() * TAU, flutter = 0;
+    for (let i = 0; i < T * sr; i++) {
+      if (!(i & 4095)) yield;
+      const t = i / sr, e = cl(Math.min(t / (boat ? .21 : .14), (T - t) / .32));
+      flutter += (N() - flutter) * .008;
+      const pressure = e * (.92 + .041 * Math.sin(h * t) + .36 * flutter);
+      p += TAU * f / sr * (1 - (boat ? .021 : .054) * (1 - pressure) ** 2 + .0019 * Math.sin(t * 25) + .017 * flutter);
+      d[(at * sr | 0) + i] += pressure * v * airPulse(p, pressure, weights);
+    }
+  }
+}
+// 压缩冲程靠起动机拖，着火以后气缸才轮流发力。车队各车换挡错开，船上转速低而匀。
+function* diesel(d, sr, start, boat, v) {
+  const f = boat ? 84 : rr(105, 126);
+  let j = 0;
+  for (let t = start; t < 3.96;) {
+    if (!(j & 31)) yield;
+    const u = t - start, crank = !boat && u < .41, speed = boat ? 12 + 6 * cl(u / 2.8) :
+      crank ? 6.6 + 5 * u : 21 + 25 * cl((u - .51) / 1.12) - 15 * cl((u - 1.7) / .15) + 16 * cl((u - 1.86) / 1.1);
+    const g = v * rr(.86, 1.1) * (++j % 4 ? 1 : 1.25) * (crank ? .55 : 1);
+    impact(d, sr, t, .0023, .58 * g);
+    modes(d, sr, t, f * rr(.97, 1.03), g, [[1, .021, .41], [1.52, .017, .5], [2.65, .013, .76], [3.61, .01, .44], [5.16, .006, .17]]);
+    rub(d, sr, t + .004, .036, 160, crank ? 1760 : 780, g * (crank ? 2.2 : 1.12), .06);
+    t += rr(.98, 1.02) / speed;
+  }
+}
+function* departSteps(sr, kind) {
+  const d = blank(sr, 4);
+  if (kind === 'mill') {
+    yield* signal(d, sr, false);
+    yield* surge(d, sr, 0, 2.1, 620, 3020, 1.42, .094, 4);
+    yield* surge(d, sr, .74, 3.24, 91, 620, 2.51, .68);
+    for (let t = .52; t < 3.98; t += .77 / (1 + t * .89)) {
+      const gap = .186 / (1 + t * .58);
+      wheel(d, sr, t, .87); wheel(d, sr, t + gap, .63);
+      rub(d, sr, t + .01, gap * 4, 243, 1680, 2.6, .17);
+    }
+  } else if (kind === 'port') {
+    yield* signal(d, sr, true);
+    yield* diesel(d, sr, .02, true, .99);
+    yield* surge(d, sr, .37, 3.62, 110, 630, 2.4, .68, 3);
+    for (const t of [.28, 1.34, 2.39, 2.92]) yield* foam(d, sr, t, 1.14, 660, 244, 1730, .096);
+  } else {
+    for (const t of [.023, .48, 1.02]) {
+      wheel(d, sr, t, .46);
+      yield* diesel(d, sr, t + .061, false, .71 - .24 * t);
+      yield* surge(d, sr, t + .75, 2.45, 85, 530, 1.8, .46);
+      for (let j = 0; j < 15; j++) {
+        const a = t + .81 + rr(0, 2.1);
+        rain(d, sr, a, a + .13, 32, .43, 450, 2100);
+        wood(d, sr, a, rr(420, 820), rr(.09, .27));
+      }
+    }
+  }
+  return finish(d, sr, 54, 3650, .22);
+}
+export function depart(sr, kind) { return whole(departSteps(sr, kind)); }
+
+// 从水面探出头时先破水，再听到几只不同的嗓子。深弹先有压缩和气腔回弹，水柱晚半拍落下。
+function* surfaceSteps(sr) {
+  const d = blank(sr, .9);
+  yield* surge(d, sr, 0, .46, 132, 926, 2.6, .13, 12);
+  yield* foam(d, sr, 0, .32, 342, 235, 2010, .123);
+  yield* foam(d, sr, .07, .74, 267, 410, 2780, .076);
+  for (let j = 0; j < 3; j++) {
+    const q = yield* groanSteps(sr, rr(.31, .46)), o = (.115 + j * .137 + rr(0, .043)) * sr | 0;
+    for (let i = 0; i < q.length; i++) d[o + i] += q[i] * (.42 - .077 * j);
+  }
+  return finish(d, sr, 103, 3100);
+}
+export function surface(sr) { return whole(surfaceSteps(sr)); }
+function* depthSteps(sr) {
+  const d = blank(sr, 1.4);
+  for (const [t, g] of [[.001, 1], [.098, .54], [.174, .23]]) {
+    impact(d, sr, t, .0048, g * 3.3);
+    rub(d, sr, t, .54, 36, 243, g * 7.4, .013);
+    rub(d, sr, t, .31, 143, 610, g * 3.8, .012);
+  }
+  yield* surge(d, sr, .14, .72, 80, 426, 2.2, .19);
+  yield* surge(d, sr, .37, .99, 172, 1100, 1.21, .29, 13);
+  yield* foam(d, sr, .3, .65, 620, 225, 1220, .104);
+  yield* foam(d, sr, .52, .87, 812, 475, 2210, .079);
+  return finish(d, sr, 43, 2390, .17);
+}
+export function depth(sr) { return whole(depthSteps(sr)); }
+
+// 手摇警报器一圈里有两处发力，松手后转子靠惯性慢下来。两排气孔共轴，号筒在中频共鸣。
+export function floodgate(sr) { return whole(floodgateSteps(sr)); }
+function* floodgateSteps(sr) {
+  const d = blank(sr, 1.5), weights = [.42, .77, 1, .77, .39, .24, .1, .054];
+  let p = 0, wobble = 0;
+  for (let i = 0; i < d.length; i++) {
+    if (!(i & 2047)) yield;
+    const t = i / sr, speed = (1 - Math.exp(-4.3 * t)) * Math.exp(-1.52 * Math.max(0, t - .846));
+    wobble += (N() - wobble) * .009;
+    const load = speed * (1 + .011 * Math.sin(23 * t) + .018 * Math.sin(11 * t + .8) + .052 * wobble);
+    p += TAU * (74 + 288 * load) / sr;
+    const g = load * cl((1.5 - t) / .37) * (1 + .071 * Math.sin(p / 6) + .36 * wobble);
+    d[i] = g * (airPulse(p, .71 + .27 * load, weights) + .52 * airPulse(p * 5 / 6, .66 + .29 * load, weights));
+  }
+  return finish(d, sr, 127, 2820, .12);
+}
+function* floodSteps(sr) {
+  const d = blank(sr, 6);
+  yield* surge(d, sr, 0, 6, 45, 211, 3.72, .34, 2.1);
+  yield* surge(d, sr, .16, 5.23, 154, 607, 2.5, .35, 4);
+  yield* surge(d, sr, .54, 4.12, 467, 1640, .92, .39, 9);
+  for (const t of [.05, .83, 1.32, 1.86, 2.47, 3.4]) {
+    yield* foam(d, sr, t, 1.68, 870, 238, 1520, .073);
+    yield* surge(d, sr, t, 1.6, 86, 415, 2.3, .25);
+  }
+  for (let t = .8; t < 4.87; t += rr(.19, .48)) {
+    const g = rr(.54, .96) * cl((5.1 - t) / 2);
+    wood(d, sr, t, rr(180, 396), g * 1.36);
+    wood(d, sr, t + rr(.036, .134), rr(350, 680), g * .61);
+    rain(d, sr, t, t + .19, 34, .39 * g, 340, 1650);
+  }
+  return finish(d, sr, 48, 2950, .2);
+}
+export function flood(sr) { return whole(floodSteps(sr)); }
+export function zap(sr) {
+  const d = blank(sr, .18);
+  // 电弧击穿后会熄灭、重燃；分叉的几下短促，电网本身只颤一下。
+  for (let t = .001; t < .121; t += rr(.007, .033)) {
+    const v = rr(.76, 1.24) * Math.exp(-t * 19);
+    impact(d, sr, t, rr(.0001, .00033), 1.8 * v);
+    rub(d, sr, t, rr(.009, .027), 670, rr(2300, 4600), 1.96 * v, .017);
+    rub(d, sr, t + .001, .058, 173, 923, 1.29 * v, .044);
+  }
+  mode(d, sr, .004, rr(262, 345), .014, .16);
+  return finish(d, sr, 146, 4300, .23);
+}
+export function railgun(sr) {
+  const d = blank(sr, 1.2);
+  // 弹头和弹尾两道激波扫过，再从墙垛、坡面反回来。尾部是空气湍流，没有炮膛的长鸣。
+  for (const [t, g] of [[.001, 1], [.014, .62], [.044, .39], [.093, .26], [.163, .15]]) {
+    const a = t * rr(.92, 1.08);
+    impact(d, sr, a, .00054, 2.4 * g); impact(d, sr, a + .0019, .00041, -1.77 * g);
+    rub(d, sr, a, .066, 500, 5130, 2.47 * g, .007);
+    rub(d, sr, a, .239, 92, 949, 3.8 * g, .027);
+  }
+  rub(d, sr, .026, .68, 246, 2230, 1.83, .064);
+  rub(d, sr, .038, 1.14, 81, 529, 2.61, .057);
+  return finish(d, sr, 72, 5320, .27);
+}
+
+// 长放的声源留两秒重叠。炉膛慢慢换气，只留低处的闷响；浪分拍岸和回抽。坝上平时没有底声，一直流水听着就是噪音，开闸才有水声。
+function* landscapeSteps(sr, kind) {
+  const d = blank(sr, 18);
+  if (kind === 'mill') {
+    for (const t of [0, 3.61, 8.4, 12.8]) {
+      yield* surge(d, sr, t, 7.3, 46, 150, 3.2, .47, .91);
+    }
+  } else if (kind === 'port') {
+    for (const t of [0, 4.36, 9.43, 13.71]) {
+      yield* surge(d, sr, t, 5.63, 83, 394, 2.56, .24, 2);
+      yield* surge(d, sr, t + .63, 3.86, 355, 1520, .93, .28, 4);
+      yield* foam(d, sr, t + .15, 3.74, 2300, 277, 1700, .078);
+      yield* foam(d, sr, t + 1.62, 3.66, 1400, 487, 2430, .053);
+    }
+  }
+  yield;
+  const loop = seam(cut(d, 52, sr), sr * 2);
+  let sum = 0, peak = 0;
+  for (let i = 0; i < loop.length; i++) {
+    if (!(i & 16383)) yield;
+    sum += loop[i] ** 2; peak = Math.max(peak, Math.abs(loop[i]));
+  }
+  // 个别浪尖特别高，只整体退一点，不把水花削平。
+  const g = Math.min(.98 / peak, .16 / Math.sqrt(sum / loop.length));
+  for (let i = 0; i < loop.length; i++) loop[i] *= g;
+  return loop;
+}
+export function landscape(sr, kind) { return whole(landscapeSteps(sr, kind)); }
+// 电源铁芯与散热风机各有自己的转速，轻微拍频。整圈都是整数周期，接缝处振幅和速度都连续。
+export function laser(sr) { return whole(laserSteps(sr)); }
+function* laserSteps(sr) {
+  const d = blank(sr, 5);
+  for (let i = 0; i < d.length; i++) {
+    if (!(i & 4095)) yield;
+    const t = TAU * i / d.length, p = 500 * t + .23 * Math.sin(3 * t), q = 413 * t + .6 * Math.sin(2 * t);
+    d[i] = (.63 * Math.sin(p) + .37 * Math.sin(2 * p) + .25 * Math.sin(3 * p) + .12 * Math.sin(5 * p)) *
+      (1 + .056 * Math.sin(11 * t)) + .35 * Math.sin(q) + .28 * Math.sin(3 * q) + .13 * Math.sin(4 * q);
+  }
+  return even(d);
+}
+
 // 线程里一口算完，主线程逐段续算。滤波器、振动相位和随机取样顺序都保存在迭代器里
 export function whole(it) {
   let part;
@@ -969,6 +1259,8 @@ export function whole(it) {
   return part.value;
 }
 const pieces = {
+  crane: craneSteps, melt: meltSteps, cold: coldSteps, depart: departSteps, surface: surfaceSteps, depth: depthSteps,
+  floodgate: floodgateSteps, flood: floodSteps, landscape: landscapeSteps, laser: laserSteps,
   blast: blastSteps, groan: groanSteps, yard: yardSteps, herd: herdSteps, downpour: downpourSteps, gust: gustSteps, blaze: blazeSteps,
   done: (sr, kind) => kind === 'goal' ? goalSteps(sr) : kind === 'win' ? winSteps(sr) : doneOnce(sr, kind), bell: bellSteps, dawn: dawnSteps, lost: lostSteps, dusk: duskSteps, glare: glareSteps,
   radio: radioSteps, engine: engineSteps, plane: planeSteps, siren: sirenSteps, water: waterSteps
@@ -980,6 +1272,7 @@ export function* steps(name, ...args) {
 }
 // 开机时那一批放到另一个线程算（audio.js），这里是它要的单子和它从哪儿读这个文件
 export const JOB = { blast, flesh, dirt, groan, yard, blaze, downpour, gust, herd,
+  crane, melt, cold, depart, surface, floodgate, flood, zap, laser, railgun, depth, landscape,
   click, lever, page, shut, buy, no, done, build, plant, lift, drop, dusk, dawn, lost,
   bird, gate, whistle, bell, horn, heart, radio, engine, water, plane, siren, glare, whoosh
 }, HERE = import.meta.url;

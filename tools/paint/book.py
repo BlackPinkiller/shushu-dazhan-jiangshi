@@ -27,17 +27,93 @@ TALL = dict(walk=.74, run=.70, brute=.92, gas=.76, armor=.80, howl=.80, climb=.6
 def var(n, k): F2.KN = F2.KB = 8; return F2.one((n, k))   # 变种：foe2.py 那一格画大
 def cap(L):
     p = Z.pose(1); cv = Canvas(BX, 8 * UP, 3); Z.draw(cv, V[6], p, Z.BODY, 442); F2.hat(cv, F2.fr(p)[5], F2.fr(p)[4]); return down(cv, cv.W // UP, cv.H // UP)
-def b2(nm): # 后来的五个 Boss：拿 art/boss2.webp 的零件摆成站着的样子
-    A_ = os.path.join(HERE, '..', '..', 'art', 'boss2'); J = json.load(open(A_ + '.json')); I = np.asarray(Image.open(A_ + '.webp').convert('RGBA')); K = 3.; w, h = 900, 900; o = np.zeros((h, w, 4), np.float32); y = 0
-    for n in (('s0', 's1', 's2', 's3') if nm == 'tower' else ('ua1', 'fa1', 'sh1', 'th1', 'sh0', 'th0', 'body', 'head', 'ua0', 'fa0')):
+def b2(nm, mill=False): # 后来的五个 Boss：拿 art/boss2.webp 的零件摆成站着的样子
+    A_ = os.path.join(HERE, '..', '..', 'art', 'boss5' if mill=='dam' else 'boss3' if mill else 'boss2'); J = json.load(open(A_ + '.json')); I = np.asarray(Image.open(A_ + '.webp').convert('RGBA')); K = 3.; w, h = (1120, 1130) if mill=='dam' else (900, 900); o = np.zeros((h, w, 4), np.float32); y = 0
+    order = (('s0', 's1', 's2', 's3') if nm == 'tower' else ('ua1', 'fa1', 'sh1', 'th1', 'sh0', 'th0', 'body', 'head', 'ua0', 'fa0'))
+    if mill:
+        order=['ua1','fa1','shin1','foot1','th1','shin0','foot0','th0','body','head','ua0','fa0']
+        order=[p for n in order for p in (n,'door' if n=='body' else 'plate'+n) if nm+'.'+p in J]
+        if mill=='dam':
+            order=[p for p in ('mast','bell','ua1','fa1','shin1','foot1','th1','shin0','foot0','th0','body','head','ua0','fa0','links','gate') if nm+'.'+p in J]
+    for n in order:
         d = J[nm + '.' + n]; a = Image.fromarray(I[d['y']:d['y'] + d['ph'], d['x']:d['x'] + d['pw']]).resize((round(d['w'] * K), round(d['h'] * K)), Image.LANCZOS); q = np.asarray(a, np.float32) / 255; cx, cy = (d['c'][0], d['c'][1] + y) if nm == 'tower' else (d['p'][0] + d['c'][0], d['p'][1] + d['c'][1]); y += d['j'][1]
         X, Y = round(w * .5 + cx * K - q.shape[1] / 2), round(h - 50 - cy * K - q.shape[0] / 2); y0, x0 = max(0, -Y), max(0, -X); q = q[y0:, x0:][:h - max(0, Y), :w - max(0, X)]; t = o[max(0, Y):max(0, Y) + q.shape[0], max(0, X):max(0, X) + q.shape[1]]; al = q[..., 3:]; t[..., :3] = t[..., :3] * (1 - al) + q[..., :3] * al; t[..., 3:] = t[..., 3:] * (1 - al) + al
     al = o[..., 3:]; return (np.clip(np.dstack([o[..., :3] / np.maximum(al, 1e-4), al]), 0, 1) * 255 + .5).astype(np.uint8)
 VK = dict(fireman=1, split=1, shield=1, bomb=1, ram=11, dig=12, fog=33, jump=10, armor2=11, queen=33, guard=1, dog=11); JOBS['helm'] = cap; JOBS['float'] = lambda L: (setattr(F2, 'KN', 8), F2.floaty())[1]; JOBS.update({n: (lambda L, n=n: var(n, VK[n])) for n in VK}); JOBS.update({n: (lambda L, n=n: b2(n)) for n in ('tower', 'digm', 'hurl', 'wail', 'lord')})
 TALL.update(float=.86, helm=.76, fireman=.92, split=.9, shield=.8, bomb=.76, ram=.92, dig=.66, fog=.78, jump=.8, armor2=.94, queen=.86, guard=.86, dog=.5, tower=1., digm=.98, hurl=.98, wail=.94, lord=.98)
+def port_book(ball):
+    import base64, io, foe4, boss4
+    TALL.update(wet=.75,barn=.85,net=.76,haul=1.,whale=.97,ghost=.96)
+    out={}
+    for j,n in enumerate(('wet','barn','net','haul','whale','ghost')):
+        a=foe4.draw(j,1,K=8) if j<2 else ball if j==2 else boss4.stand(n)
+        p=pic(a,n)
+        buf=io.BytesIO()
+        p.save(buf,'WEBP',quality=82,method=6,alpha_quality=88)
+        out[n]=[p.width,p.height,base64.b64encode(buf.getvalue()).decode('ascii')]
+    return out
+
+def dam_book():
+    import base64, io, foe5
+    TALL.update(ice=.78,under=.79,volt=.87,glac=.83,pylon=1.,deep=.98)
+    out={}
+    for i,n in enumerate(('ice','under','volt','glac','pylon','deep')):
+        p=pic(foe5.draw(i,1,K=8) if i<3 else b2(n,'dam'),n)
+        buf=io.BytesIO()
+        p.save(buf,'WEBP',quality=82,method=6,alpha_quality=88)
+        out[n]=[p.width,p.height,base64.b64encode(buf.getvalue()).decode('ascii')]
+    return out
+
+def mill_book():
+    # 钢厂图鉴随变种清单按地图加载，河湾的 UI 清单不用带上这六张。
+    import base64, io, foe3
+    TALL.update(slag=.75,weld=.91,cable=.89,furn=.83,magn=.94,cast=1.)
+    out={}
+    for j,n in enumerate(('slag','weld','cable','furn','magn','cast')):
+        a=foe3.draw(j,1,K=8) if j<3 else hot_cast() if n=='cast' else b2(n,True)
+        p=pic(a,n)
+        buf=io.BytesIO()
+        p.save(buf,'WEBP',quality=82,method=6,alpha_quality=88)
+        out[n]=[p.width,p.height,base64.b64encode(buf.getvalue()).decode('ascii')]
+    return out
+
+def hot_cast():
+    # 图鉴直接取游戏里同一张热纹，黑皮和浇口的位置不会随缩图改变。
+    import subprocess
+    from foe3 import ART
+    im=Image.open(ART/'boss3.webp').convert('RGBA')
+    data=json.loads((ART/'boss3.json').read_text())
+    order=['ua1','fa1','shin1','foot1','th1','shin0','foot0','th0','body','head','ua0','fa0']
+    parts=[data['cast.'+k] for k in order]
+    cells=[im.crop((b['x'],b['y'],b['x']+b['pw'],b['y']+b['ph'])) for b in parts]
+    script="""import {castSkin} from './src/boss3.js';
+import {readFileSync} from 'node:fs';
+let p=0; const data=readFileSync(0);
+for(const [k,b] of %s) {
+  const size=b.pw*b.ph*4;
+  process.stdout.write(Buffer.from(castSkin(b,k,data.subarray(p,p+size))[2]));
+  p+=size;
+}""" % json.dumps(list(zip(order,parts)))
+    rgb=subprocess.check_output(['node','--input-type=module','-e',script],cwd=ART.parent,input=b''.join(a.tobytes() for a in cells))
+    o=Image.new('RGBA',(900,900)); start=0
+    for a,b in zip(cells,parts):
+        end=start+a.width*a.height*4
+        a.alpha_composite(Image.frombytes('RGBA',a.size,rgb[start:end]))
+        a=a.resize((round(b['w']*3),round(b['h']*3)),Image.LANCZOS)
+        o.alpha_composite(a,(round(450+(b['p'][0]+b['c'][0])*3-a.width/2),round(850-(b['p'][1]+b['c'][1])*3-a.height/2)))
+        start=end
+    return np.asarray(o)
+
 def job(q): n, L = q; return n, JOBS[n](L)
 def pic(a, n): ys, xs = np.nonzero(a[..., 3] > 10); p = a[ys.min():ys.max() + 1, xs.min():xs.max() + 1].astype(np.float32); k = min(W * .97 / p.shape[1], H * TALL[n] / p.shape[0]) * .5; al = p[..., 3:] / 255; p[..., :3] *= al; q = np.asarray(Image.fromarray(np.clip(p + .5, 0, 255).astype(np.uint8), 'RGBA').resize((round(p.shape[1] * k), round(p.shape[0] * k)), Image.LANCZOS)).astype(np.float32); q[..., :3] = np.clip(q[..., :3] / np.maximum(q[..., 3:] / 255, 1e-3), 0, 255); return Image.fromarray(q.astype(np.uint8), 'RGBA')
 if __name__ == '__main__':
+    if '--mill' in sys.argv:
+        from foe3 import ART
+        path=ART/'foe3.json'
+        J=json.loads(path.read_text(encoding='utf8'))
+        J['book']=mill_book()
+        path.write_text(json.dumps(J,separators=(',',':')),encoding='utf8')
+        sys.exit()
     sys.stdout.reconfigure(encoding='utf8'); t = time.time(); N = sys.argv[2].split(',') if len(sys.argv) > 2 else list(JOBS)
     with Pool(int(os.environ.get('NP', 10))) as P: BIG = ('ball', 'giant', 'iron', 'brood', 'butch', 'king'); L = P.map(lib, [(a, b, n_, (D.COUNT[n_] - 1 if j < 0 else j) if n_ else j) for a, b, n_, j in LQ]) if set(N) & set(BIG) else None; R = dict(P.imap_unordered(job, [(n, L if n in BIG else None) for n in reversed(N)]))
     I = {n.strip('_'): pic(R[n], n) for n in N}

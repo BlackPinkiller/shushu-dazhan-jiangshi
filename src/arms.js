@@ -6,6 +6,10 @@
 //   W 装药折成 TNT 几公斤            N 有杀伤的破片几块  up 离人堆多高炸（画面单位，22 是一米）   at 破甲，正中的那只扛不住
 //   fire 落地烧一片：[多大, 几秒]     lum 照明弹：几秒     shot 一发几颗钢珠（cone 大炮的，从跟前一路扫过去）  air 打鸟准几倍   slow 装得慢几倍   rng 换了它只能打多远
 // 图纸武器写在 bp 里：不花研发点，图纸要小分队带回来，拼齐了花零件造，bp 是最多能造几件
+import { tankLine } from './arms/tank.js';
+import { reach } from './realm.js';
+import { navyLines } from './arms/navy.js';
+import { electricLines } from './arms/power.js';
 const B = (dep, pen, o) => ({ dep, pen, ...o }), H = (W, N, o) => ({ W, N, ...o }), a = (name, desc, fx) => ({ name, desc, ...fx });
 const T = {
   b303: [a('Mk VII 普通弹', '命中后翻滚，单体伤害高', B(1900, 2)), a('W Mk I 穿甲弹', '穿透更多目标，单体伤害较低', B(1250, 4))],
@@ -145,6 +149,9 @@ export const LINES = [
     g('m2_107', 'm2_107', 3, 'M2 式 107 毫米迫击炮', 1943, '107 毫米（弹重 11 公斤）', '5 发/分（最大 20 发/分）', '单发，炮口装填', '线膛化学迫击炮，白磷弹威力大', 'mortar', D(9.5, 1, 0, 1, 0, 1, { k: 1.3 }), [a('M3 高爆弹', '装药 3.6 公斤，范围大', H(3.6, 1700)), a('M2 白磷弹', '落地后形成燃烧区域', H(.1, 0, { fire: [92, 15] }))]),
     g('amos', 'amos', 5, 'AMOS 双管自动迫击炮', 2007, '120 毫米 × 2', '最大 16 发/分', '双管，自动装填', '双管 120 毫米自动迫击炮，多发同时弹着', 'clip', D(70, 2, 4.6, 1, 0, 1, { k: 1.5, bp: 1 }), [a('高爆弹', '近炸引信，空中起爆', H(4.4, 3600, { up: 40 })), a('“斯特里克斯”制导炮弹', '自动寻找重型目标', H(3.6, 1500, { at: 1 }))])] },
 ];
+if (reach('mill')) { LINES.push(tankLine(g,D,a,H,B)); ROWN.tank = '炮塔位'; }
+if(reach('port'))LINES.push(...navyLines(g,D,a,H,B));
+if(reach('dam'))LINES.push(...electricLines(g,D,a,B));
 // 科技树的先后和级别，跟战争雷霆一样不看年代，看打起来怎么样：从左到右越来越强，数字是第几级。照 node tools/power.mjs 量出来的排，排反了它会打 ✗；差不到一成的算打平，每分钟打得多的往后放
 const TREE = {
   pistol: { c96: 1 },
@@ -159,6 +166,9 @@ const TREE = {
   aamg: { lewis2: 1, qjg02: 2, t93: 3, zpu2: 4, max4m: 5, vz53: 6, zpu4: 8 },
   ig: { m1916: 1, t92: 2, leig18: 3, zis3: 5, m40rr: 7 },
   mortar: { stokes: 1, grw34: 2, m252: 4, pm38: 4, m2_107: 5, m120: 6, vasilek: 8 },
+  tank: { panther: 6, t54: 7, kv2: 8, m1a2: 8 },
+  navy:{b57:6,oto76:7,mk45:8,ak130:8}, depth:{hedge:7,rbu:8},
+  laser:{laws:7,beam:8}, coil:{rgun:8},
 };
 // 图纸武器不排先后，数字只管造一件多少零件、要几张图纸碎片
 const BPR = { fg42: 5, an94: 7, aa12: 7, ks23: 5, bar: 5, m45: 6, carlg: 7, livens: 5, lahti: 6, pj11: 8, nap12: 4, ontos: 7, amos: 8 };
@@ -169,6 +179,9 @@ const { PART = [0, 150, 2600, 8000, 28000, 75000, 190000, 480000, 1000000], RP =
 for (const l of LINES) l.guns.forEach((q, i) => { q.line = l.id; q.i = i; q.L = l; q.prev = q.bp ? null : l.guns[i - 1] || null; q.next = q.bp || l.guns[i + 1]?.bp ? null : l.guns[i + 1] || null; q.hat = [0, 1, 2, 2, 2, 3][q.era]; q.x = q.x || l.x; q.cost = Math.round(PART[q.rank] * l.w * (1 + .3 * q.nth) / 5) * 5; q.rp = q.bp || !i ? 0 : Math.round(RP[q.rank] * (.6 + .4 * l.w) * (1 + .2 * q.nth) / 10) * 10; for (const A of q.ammo) A.ap = /穿甲/.test(A.name) || A.dep >= 4000 ? 1 : 0; GUN[q.id] = q; });       // ap：打得穿铁皮
 // 几个装填手、手里拿什么：照真的炮组配。重机枪、81 毫米迫击炮一名；四联 20 毫米、博福斯、ZU-23、厄利空左右各一名；120 毫米的弹重，两名。没配齐装填慢，一个都没有慢一半
 const CREW = { pdr2: [1, 'box'], flak38: [2, 'mag'], bofors: [2, 'clip'], zu23: [2, 'box'], gdf: [2, 'box'], cram: [1, 'box'], stokes: [1, 'shell'], grw34: [1, 'shell'], pm38: [2, 'shell'], vasilek: [2, 'shell'], m252: [1, 'shell'], m120: [2, 'shell'], m2_107: [2, 'shell'], amos: [2, 'shell'], flak36: [2, 'shell'], s60: [2, 'clip'], pj11: [1, 'box'], m45: [2, 'box'], lewis2: [1, 'box'], max4m: [2, 'box'], t93: [2, 'mag'], qjg02: [1, 'box'], zpu2: [2, 'box'], vz53: [2, 'box'], zpu4: [2, 'box'], m1916: [1, 'shell'], t92: [1, 'shell'], leig18: [1, 'shell'], zis3: [2, 'shell'], m40rr: [1, 'shell'], nap12: [2, 'shell'], ontos: [2, 'shell'] };
+if (reach('mill')) for (const g of LINE.tank.guns) CREW[g.id] = [g.id === 'kv2' ? 2 : 1, 'shell'];
+if(reach('port'))Object.assign(CREW,{b57:[1,'clip'],oto76:[1,'clip'],mk45:[2,'shell'],ak130:[2,'shell'],hedge:[1,'shell'],rbu:[1,'shell']});
+if(reach('dam'))CREW.rgun=[1,'shell'];
 for (const id in GUN) { const c = CREW[id] || (GUN[id].kind === 'hmg' ? [1, 'belt'] : [0, '']); GUN[id].ld = c[0]; GUN[id].hold = c[1]; }
 // 天黑了没照着的时候能看清多远：后来的有红外、夜视
 export const SEE = [0, 560, 600, 640, 860, 1500];
@@ -176,6 +189,17 @@ export const SEE = [0, 560, 600, 640, 860, 1500];
 // 墙头二十七个位置：前排十四、中排六、后排五、哨塔二。only、who：谁的岗位；night：第几夜开。先开中间的，两头的慢慢加
 const F = [80, 58, 36, 25, 16, 6, 1, 9, 1, 3, 1, 12, 4, 20].map((night, i) => ({ z: +(-1.24 + .16 * i).toFixed(2), row: 'front', night }));
 export const SLOTS = [...F, ...[[-1.02, 68], [-.65, 30], [-.28, 14], [.09, 1], [.46, 5], [.83, 22]].map(([z, night]) => ({ z, y: 21, row: 'mid', night })), ...[[-1.08, 92], [-.62, 42], [-.16, 10], [.30, 1], [.76, 18]].map(([z, night]) => ({ z, row: 'back', night })), ...[[1.0, 8], [1.27, 50]].map(([z, night]) => ({ z, y: 98, row: 'tower', night })), ...Array.from({ length: 12 }, (_, i) => ({ z: +(-1.0 + .16 * i).toFixed(2), row: 'front', night: 1, mil: 1 }))];        // 末尾十二个是集结铃叫上来的站的，在前排后头（bell.js）
+if (reach('mill')) {
+  // 旧位置只调钢厂的纵深，留出三个炮座。集结铃的临时射手也要绕开炮座。
+  const front = [-1.26,-1.1,-.94,-.78,-.62,-.46,-.32,-.15,.1,.25,.37,.53,.68,.84];
+  // 长枪分两列错开，外列留出三段完整炮口。内列从机枪手肩后射击。
+  front.forEach((z,i)=>SLOTS[i].z=z);
+  for(const [i,z] of [[3,-1.22],[5,-1.055],[8,-.9],[9,-.31],[12,-.145],[13,.45]])Object.assign(SLOTS[i],{z,inset:-86});
+  [-1.12,-.82,-.29,.02,.39,.76].forEach((z,i)=>SLOTS[14+i].z=z);
+  const clear = [-1.26,-1.1,-.94,-.33,-.16,.36,.53];
+  for (let i=27;i<39;i++) SLOTS[i].z=clear[(i-27)%clear.length]+(i<34?-.035:.035);
+  for (const z of [.10,-.62,.80]) SLOTS.push({z,y:0,row:'tank',night:1});
+}
 
 export const START = { 6: 'gew98', 8: 'vickers', 10: 'gew98', 17: 'pdr2', 23: 'stokes' };
 // 以前十八个位置的序号换成现在的
