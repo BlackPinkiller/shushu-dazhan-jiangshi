@@ -56,6 +56,8 @@ export function rollTalents(grade) {
   const b = pickOf(TALENTS[second].filter(t => t !== a && !conflicts.some(pair => pair.includes(t) && pair.includes(a))));
   return [a,b];
 }
+// 某一档里挑一样，跟留着的那样不冲突
+export const moreTalent = (tier, keep) => pickOf(TALENTS[tier].filter(t => t !== keep && !conflicts.some(pair => pair.includes(t) && pair.includes(keep))));
 // 点点和奶油：头两只来的。样子是照他们自己画的，岗位、职业跟别的鼠鼠一样由她安排
 export const CORE = { dd: { n: '点点', px: { 重机枪: .2 }, tr: ['bold', 'keen'] }, ny: { n: '奶油', px: { 火炮: .2 }, tr: ['glut', 'pal'] } };
 export const K0 = { sniper: 0, rl: 0, rof: 0, acc: 0, spr: 0, rng: 0, dark: 0, mov: 0, elite: 0, air: 0, save: 0, on: 0, wide: 0, mob: 0, pile: 0, slow: 0, calm: 0, first: 0, tough: 0, hs: 0, nerve: 5, pen: 0, jam: 1, heat: 0, cool: 0, side: 0, ldk: 1, gap: 0 };
@@ -90,7 +92,7 @@ export const Rats = {
   get guestLimit() { return this.guestLimitOf(); },
   get visitWait() { return this.visitWaitOf(); },
   ratOf(id) { return id === -1 ? this.me : this.rats.find(r => r.id === id) || null; },
-  name1() { const u = new Set([...this.rats, ...this.guests].map(r => r.n)), L = NAMES.filter(n => !u.has(n)); return L.length ? pickOf(L) : pickOf(NAMES) + ((rand() * 90 + 10) | 0); },
+  name1() { const u = new Set([...this.rats, ...this.guests, ...this.lostL.map(q => q.r)].map(r => r.n)), L = NAMES.filter(n => !u.has(n)); return L.length ? pickOf(L) : pickOf(NAMES) + ((rand() * 90 + 10) | 0); },
   // 来一只：job、h 以前干过什么、干了几个小时
   ratNew(job = '', h = 0, o = {}) {
     const grade = o.core || o.mil ? 0 : (o.grade ?? rollGrade());

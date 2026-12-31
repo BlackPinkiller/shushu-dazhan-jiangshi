@@ -247,7 +247,7 @@ export function menuFor(s,g = {},title) {
   hot('bulk','贸易站来一张大单',() => { D.market(s); s.mk.big = null; s.bigNew(); });
   add('bond','贸易站交情',[choices('据点',keys(WHO).map(k=>[k,WHO[k].n])),num('级',1,0,4)],(k,n) => { D.market(s); s.mk.rel[k] = D.bond(n); });
   add('core','钢芯弹',[num('几夜',9,0,99)],n => { s.core = n; });
-  add('missing','鼠鼠失踪',[member,places],(id,k) => D.missing(s,D.rat(s,id),k));
+  add('missing','鼠鼠失踪',[member,places,num('已失踪几夜',0,0,999)],(id,k,w) => D.missing(s,D.rat(s,id),k,w));
   hot('back','找回失踪鼠鼠',() => D.recover(s));
   hot('map','全图精通',() => { for (const pl in PLACE) { D.discover(s,pl); s.kn[pl] = Math.max(6,s.kn[pl] || 0); } });
 

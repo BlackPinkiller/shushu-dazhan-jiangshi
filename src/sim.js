@@ -3,7 +3,7 @@
 import { KDK, KD } from './foe2.js'; import { body, hot, F32, U8, I32, AT } from './phys.js'; import { pace, nightAt, LANES, SHX, SHY, DT, MAX, NX, NY, NC, COLW, NCOL, GRAV, GU, WD, TYPES, rand, rr, clamp, wallHOf } from './base.js';
 import { GUN, SLOTS } from './arms.js';
 import { SKILLS, SUP, Support } from './support.js';
-import { Rats } from './rats.js'; import { Stock } from './stock.js'; import { Shop } from './shop.js'; import { Lab } from './lab.js'; import { Site } from './site.js'; import { Scout } from './scout.js'; import { Patrol } from './patrol.js'; import { Trade } from './trade.js'; import { Rail } from './rail.js'; import { Pour, ON as POUR } from './pour.js'; import { Tide, TON, tideAt, tideK } from './tide.js'; import { Dam, DON } from './dam.js'; import { Acts } from './acts.js'; import { Goal } from './goal.js'; import { Bell } from './bell.js'; import { Save } from './save.js';
+import { Rats } from './rats.js'; import { Stock } from './stock.js'; import { Shop } from './shop.js'; import { Lab } from './lab.js'; import { Site } from './site.js'; import { Scout } from './scout.js'; import { Patrol } from './patrol.js'; import { Stray } from './stray.js'; import { Trade } from './trade.js'; import { Rail } from './rail.js'; import { Pour, ON as POUR } from './pour.js'; import { Tide, TON, tideAt, tideK } from './tide.js'; import { Dam, DON } from './dam.js'; import { Acts } from './acts.js'; import { Goal } from './goal.js'; import { Bell } from './bell.js'; import { Save } from './save.js';
 import { Elite, elitePlan, FN, tough } from './elite.js';
 import { Meals } from './meals.js';
 import { Fire } from './fire.js';
@@ -396,7 +396,7 @@ if (localFire !== Fire) {
   for (const key of ['Init', 'Tick', 'Attack', 'Damage', 'Big'])
     localFire['map' + key] = localFire[DON && key === 'Init' ? 'damInitBoss' : MAPID + key];
 }
-for (const M of [localFire, Support, Deeds, Rats, Stock, Shop, Lab, Site, Meals, Scout, Patrol, Trade, Rail, Pour, TON ? portTide(Tide) : Tide, DON ? damPower(Dam) : Dam, Acts, Goal, Bell, Save, Elite, Boss,
+for (const M of [localFire, Support, Deeds, Rats, Stock, Shop, Lab, Site, Meals, Scout, Patrol, Stray, Trade, Rail, Pour, TON ? portTide(Tide) : Tide, DON ? damPower(Dam) : Dam, Acts, Goal, Bell, Save, Elite, Boss,
   BossAct, Mobs, Hold, Foot, MAPID === 'mill' ? millGun(MyGun) : TON ? portGun(MyGun) : MyGun, Foes, Weather, Intro])
   for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(M))) {
     if (k in Sim.prototype) throw Error('重名：' + k);

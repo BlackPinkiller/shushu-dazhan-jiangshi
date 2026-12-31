@@ -4,7 +4,7 @@ import { nightLen } from './stage.js';
 import { XPH } from './rats.js';
 import { safe } from './guard.js';
 
-const weight = { boss:6, last:5, save:4, back:4, find:3, make:3, rec:2, hurt:1 };
+const weight = { boss:6, last:5, wild:5, save:4, back:4, find:3, make:3, rec:2, hurt:1 };
 // 型号常以字母、数字开头或收尾，夹在汉字中间要空一格
 export const spaced = (n, end) => (/^[A-Za-z0-9]/.test(n) ? ' ' : '') + n + (end && /[A-Za-z0-9]$/.test(n) ? ' ' : '');
 export function deedText(d) {
@@ -13,6 +13,7 @@ export function deedText(d) {
     case 'last': return '独守城墙到天亮';
     case 'save': return '从' + d.place + '救回' + d.name;
     case 'back': return '走散后从' + d.place + '归队';
+    case 'wild': return '在' + d.place + '流浪 ' + d.count + ' 夜';
     case 'find': return '从' + d.place + '带回' + spaced(d.name);
     case 'make': return '造出杰作' + spaced(d.name);
     case 'rec': return '一夜击杀 ' + d.count;
@@ -45,18 +46,19 @@ export const Deeds = {
     if (this.intro || this.openingDawn) return;
     let lead, level = -1;
     for (const m of team) {
-      const r = this.ratOf(m.id) || (this.lostR?.r.id === m.id ? this.lostR.r : null);
+      const gone = this.lostL.find(q => q.r.id === m.id)?.r, r = this.ratOf(m.id) || gone;
       if (!r) continue;
       tally(r).trips++;
       const sc = m.sc ?? this.lvOf(r, '侦察');
-      if (r !== this.lostR?.r && sc > level) { lead = r; level = sc; }
+      if (r !== gone && sc > level) { lead = r; level = sc; }
     }
-    for (const [id,name,type] of who) {
+    for (const [id,name,type,count] of who) {
       if (type === 'back') {
         const r = this.ratOf(id);
         this.woundMark(r);
         this.engrave(r, 'back', { place });
-      } else this.engrave(lead, 'save', { place, name, id });
+      } else if (type === 'wild') this.engrave(this.ratOf(id), 'wild', { place, count });
+      else this.engrave(lead, 'save', { place, name, id });
     }
     const best = hv.filter(([,id]) => heavy(id)).sort((a,b) => atOf(b[1]) - atOf(a[1]))[0];
     if (best) this.engrave(lead, 'find', { place, name:nameOf(best[1]), bp:best[0] === 'bp' });

@@ -16,6 +16,7 @@ import { PLANS } from './defense.js';
 import { INDUSTRY } from './industry.js';
 import { POSTS, ONLINE } from './outposts.js';
 import { PLACE } from './scout.js';
+import { strayed } from './stray.js';
 import { REL } from './trade.js';
 import { TUT, FREE } from './goal.js';
 
@@ -466,8 +467,7 @@ export function arrive(s,i) {
   q.c0 = s.cyc - Math.max(a.outbound,a.now);
   return '已赶路 ' + s.sqNow(q) + ' 夜';
 }
-export function missing(s,r,pl) {
-  check(!s.lostR,'还有鼠鼠失踪');
+export function missing(s,r,pl,w = 0) {
   check(!r.sub && !r.bk && !r.hurt && r.at !== '工地' && !s.musL.some(q => q.r === r),'请先让鼠鼠休息');
   discover(s,pl);
   for (const q of s.sqs) if (q.ids.includes(r.id)) {
@@ -475,12 +475,15 @@ export function missing(s,r,pl) {
   }
   s.free(r); r.gun = r.side = r.am = 0;
   s.rats.splice(s.rats.indexOf(r),1);
-  s.lostR = {r,pl,c:s.cyc + 7};
+  const q = strayed(r,pl,s.cyc); q.t -= w; q.c -= w; s.lostL.push(q);
 }
 export function recover(s) {
-  check(s.lostR,'没有失踪的鼠鼠');
-  const {r,pl} = s.lostR; s.recoverRat(r); s.lostR = null;
-  s.engrave(r,'back',{place:PLACE[pl].n});
+  check(s.lostL.length,'没有失踪的鼠鼠');
+  for (const q of [...s.lostL]) {
+    const w = s.cyc > q.c ? s.cyc - q.t : 0;
+    s.strayBack(q,w);
+    s.engrave(q.r,w ? 'wild' : 'back',{place:PLACE[q.pl].n,count:w});
+  }
 }
 export function goals(s,n) {
   s.guideV = 4; s.gdone = {};
