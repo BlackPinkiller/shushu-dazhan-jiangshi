@@ -1,4 +1,4 @@
-import { $, el, S, G, R, st, face, cur, bdOn, menuOn, scr, clamp, VW, VH, PG } from './uikit.js';
+import { $, el, S, G, R, st, face, cur, bdOn, menuOn, scr, clamp, VW, VH, LO, PG } from './uikit.js';
 import { SHX, SHY } from './base.js';
 import { chapter, chatter, talkRoll } from './dialogue.js';
 import { KIND, kindOf, bark, banter } from './barks.js';
@@ -6,7 +6,7 @@ import { KIND, kindOf, bark, banter } from './barks.js';
 let box, stumble, current, pending, gap = 6, turn = 0, still = 9, downs = 0;
 const recent = [], said = [], next = {};          // said、next：打仗时说过的、每一类最早几时能再喊
 const available = r => r && !r.hurt && !r.out && !r.rt;
-const safe = ([x,y]) => x>145 && x<VW-145 && y>(x<415 ? 300 : 208) && y<VH-145;
+const safe = ([x,y]) => x>145 && x<VW-145 && y>(LO ? x<300 ? 215 : 130 : x<415 ? 300 : 208) && y<VH-(LO ? 105 : 145);
 // 跨场景按地图方向，同场景按镜头投影。只有气泡能完整放下时才跟随头顶。
 // 头顶放不下、说话的在另一边：剧情照样从画面边上递过来，闲聊和道别不递（12-30 她要的），道别等看得见那只了再说
 function locate(r) {

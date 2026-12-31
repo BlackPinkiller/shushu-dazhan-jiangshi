@@ -5,7 +5,7 @@ import { engineIcon } from './uirelays.js';
 import { DEVICES, PLANS } from './defense.js';
 // 研究页：绘图桌上一张张蓝图，一条线一张长卷，八件一页，左右滑着看；枪画完了才研究它自己的特殊弹药。图纸要去哪儿找，也画在蓝图上
 import { bindWorker } from './uistaff.js';
-import { VW, VH, $, $$, el, S, SZ, im, warm, face, page, PG, go, cur, pop, toast, hintOff, rc, clamp, tim, pmTx, num, row, tipOf, lvOf, hooks, fly, shakeE, bgx } from './uikit.js';
+import { VW, VH, LO, K, $, $$, el, S, SZ, im, warm, face, page, PG, go, cur, pop, toast, hintOff, rc, clamp, tim, pmTx, num, row, tipOf, lvOf, hooks, fly, shakeE, bgx } from './uikit.js';
 import { GUN } from './arms.js'; import { nameOf, atOf, clsOf, RL, RARE, lineOf, CL, lockTx } from './goods.js'; import { LAB, HIGH } from './lab.js'; import { PLACE } from './scout.js'; import { here } from './places.js'; import { amSvg, amShort } from './uiam.js'; import { snd } from './audio.js';
 const PER = 8;
 export const initLab = () => {
@@ -205,8 +205,8 @@ export const initLab = () => {
     if (!b) return card.classList.remove('on');
     const r = rc(b), q = card.offsetHeight;
     const right = r.x + r.w - 6;
-    card.style.left = clamp(right + card.offsetWidth > $('.sci', P.e).offsetLeft ? r.x - 292 : right, 60, VW - 310) + 'px';
-    card.style.top = clamp(r.y - 20, 60, VH - 70 - q) + 'px';
+    card.style.left = clamp(right + card.offsetWidth > $('.sci', P.e).offsetLeft ? r.x - 292 : right, LO ? 96 : 60, VW - 310) + 'px';
+    card.style.top = clamp(r.y - 20, LO ? 12 : 60, VH - (LO ? 12 : 70) - q) + 'px';
   };
   const put_ = (b, h, f) => {
     const attr = b.dataset.plan ? 'plan' : b.dataset.g ? 'g' : 'k';
@@ -217,7 +217,9 @@ export const initLab = () => {
     $$('button', card).forEach(k => k.onclick = () => { card.classList.remove('on'); f(k); });
   };
   const marks = () => { const { q, i } = PAGES[now], act = keyL(S.cur), n = PAGES.filter(p => p.q === q).length; $('.lines', P.e).innerHTML = LN.map((l, k) => { if (k>=defense) return `<button data-i="${k}" class="${k===q?'on':''} ${k===act?'act':''}">${l.n}</button>`; const a = atL(k), g = !l.rare && l.G[a]; return `<button data-i="${k}" class="${k === q ? 'on' : ''} ${k === act ? 'act' : ''}" data-t="txt:${l.n}${l.fit ? '|适合：' + l.fit : ''}|${l.G.filter(g => S.know(g)).length} / ${l.G.length} 已解锁${g ? `|${nameOf(g)}：${l.out ? '需要图纸' : pct(g) + '%'}` : ''}">${l.n}${l.out && g ? im('c_lock') : ''}</button>`; }).join(''); $$('.lines button', P.e).forEach(b => b.onclick = () => show(pageAt(+b.dataset.i))); $('.pgd', P.e).innerHTML = n > 1 ? `<button data-d="-1" class="${i ? '' : 'off'}">‹</button><span class="n">${i + 1} / ${n}</span><button data-d="1" class="${i < n - 1 ? '' : 'off'}">›</button>` : ''; $$('.pgd button', P.e).forEach(b => b.onclick = () => { if (!b.classList.contains('off')) show(now + +b.dataset.d); }); };
-  const show = w => { const d = w - now, old = box; if (old && !d) { marks(); return draw(box, w); } card.classList.remove('on'); now = w; marks(); box = el('div', 'bpw', '<div class="draft"></div>'); W.append(box); draw(box, w); if (old) { $$('.bpw', W).forEach(e => { if (e !== old && e !== box) e.remove(); }); const o = { duration: 520, easing: 'cubic-bezier(.45,.05,.2,1)', fill: 'both' }, s = Math.sign(d) * 100; old.style.pointerEvents = 'none'; old.animate([{ transform: 'none' }, { transform: `translateX(${-s}%)` }], o).onfinish = () => old.remove(); setTimeout(() => old.remove(), 700); box.animate([{ transform: `translateX(${s}%)` }, { transform: 'none' }], { ...o, fill: 'backwards' }); } };
+  // 图纸比屏幕宽的时候，先滑到正在研究的那一件
+  const look = () => { const b = $('.nd.go_', box); if (!b) return; const z = parseFloat(W.style.getPropertyValue('--z')); box.scrollLeft = b.offsetLeft * z - (VW - 330) / 2 + 40; box.scrollTop = b.offsetTop * z - VH / 2 + 60; };
+  const show = w => { const d = w - now, old = box; if (old && !d) { marks(); return draw(box, w); } card.classList.remove('on'); now = w; marks(); box = el('div', 'bpw', '<div class="draft"></div>'); W.append(box); draw(box, w); if (LO) look(); if (old) { $$('.bpw', W).forEach(e => { if (e !== old && e !== box) e.remove(); }); const o = { duration: 520, easing: 'cubic-bezier(.45,.05,.2,1)', fill: 'both' }, s = Math.sign(d) * 100; old.style.pointerEvents = 'none'; old.animate([{ transform: 'none' }, { transform: `translateX(${-s}%)` }], o).onfinish = () => old.remove(); setTimeout(() => old.remove(), 700); box.animate([{ transform: `translateX(${s}%)` }, { transform: 'none' }], { ...o, fill: 'backwards' }); } };
   let wt = 0; P.e.onwheel = e => { if (e.target.closest('.sci,.ncard') || Date.now() - wt < 420) return; wt = Date.now(); show(clamp(now + Math.sign(e.deltaY || e.deltaX), 0, PAGES.length - 1)); };
   // 进度走着：百分数和剩余时间当场改，换了项目、画完一件才整张重画
   const sigOf = () => [S.cur,S.cur2,Object.keys(S.plans).length,S.bLv('shop'), S.done.size, Object.values(S.amk).flat().length, DESK().map(r => r.id + ':' + r.lv).join(), S.bLv('lab'),JSON.stringify(S.relays.pending)].join('|'), upd = () => { sci(); marks(); draw(box, now); }, tick = () => { if (sigOf() !== sig) return upd(); if (PAGES[now].q >= defense) {
@@ -239,7 +241,8 @@ export const initLab = () => {
     if (at >= 0) show(at);
   };
   // 图纸上的东西照 1130×700 画，按空出来的地方整张放大，摆正中
-  P.fit = () => { const w = VW - 470, h = VH - 200, z = Math.min(w / 1130, h / 700); W.style.setProperty('--z', z); W.style.setProperty('--x', 100 + (w - 1130 * z) / 2 + 'px'); W.style.setProperty('--y', 104 + (h - 700 * z) / 2 + 'px'); }; P.fit(); P.sized = () => {
+  // 手机上整张缩进去字就看不清了：最小缩到图上的字有十像素，放不下的在图纸里滑着看（small.css）
+  P.fit = () => { const w = VW - (LO ? 330 : 470), h = VH - (LO ? 118 : 200), z = Math.max(Math.min(w / 1130, h / 700), LO ? Math.min(.95, 9.4 / 17 / K) : 0); W.style.setProperty('--z', z); W.style.setProperty('--x', 100 + Math.max(0, w - 1130 * z) / 2 + 'px'); W.style.setProperty('--y', (LO ? 54 : 104) + Math.max(0, h - 700 * z) / 2 + 'px'); }; P.fit(); P.sized = () => {
     if (box) box.getAnimations().forEach(a => a.finish());
     positionCard();
   };

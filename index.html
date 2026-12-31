@@ -1,9 +1,10 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>鼠鼠大战僵尸</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="src/ui.css"><style>#load{background:#2a1d12 url(art/ui/draftb.webp) center/cover}#load .kp{background:url(art/ui/kraft.webp) center/100% 100%}#load em{background:url(art/ui/tape.webp) center/100% 100%}#load .tc{background:url(art/ui/c_tapec.webp) center/100% 100%}#load .tk i{background:url(art/ui/tapes.webp) 100% 0/auto 100%}</style></head><body>
+<link rel="stylesheet" href="src/ui.css"><link rel="stylesheet" href="src/small.css"><style>#load{background:#2a1d12 url(art/ui/draftb.webp) center/cover}#load .kp{background:url(art/ui/kraft.webp) center/100% 100%}#load em{background:url(art/ui/tape.webp) center/100% 100%}#load .tc{background:url(art/ui/c_tapec.webp) center/100% 100%}#load .tk i{background:url(art/ui/tapes.webp) 100% 0/auto 100%}</style></head><body>
 <canvas id="c"></canvas><div id="st"></div><div id="road" title="A / D、方向键、滚轮或拖动地面"><canvas></canvas></div>
 <div id="title"><h1>鼠鼠大战僵尸</h1><p>天亮之前，别让它们爬上来。</p><button id="go">开始游戏</button><button id="again" hidden>重新开始</button></div>
+<div id="turn"><svg viewBox="0 0 120 120"><rect x="41" y="24" width="38" height="72" rx="7"/><path d="M54 88h12"/></svg><b>请将手机横过来</b><p>画面没有转动时，请关闭手机的竖排方向锁定。</p><button class="btn" hidden>横屏全屏</button></div>
 <div id="load"><div class="ldk"><span class="kp"></span><em></em><em></em><h2>鼠鼠大战僵尸</h2><div class="tw"><div class="tk"><i></i></div><span class="tc"></span></div><p><span role="status">读取文件</span><b>0%</b><button hidden type="button">重试</button></p></div></div>
 <noscript><p style="position:fixed;inset:0;z-index:99999;padding:12vh 8vw;background:#2a1d12;color:#fff">当前预览无法运行游戏，请用浏览器打开<a style="color:#ffcf77" href="https://blackpinkiller.github.io/shushu-dazhan-jiangshi/">鼠鼠大战僵尸在线版</a>。</p></noscript>
 <script>

@@ -1,6 +1,6 @@
 // 装车：去别的据点（规矩在 rail.js）。上头停着一列车，点加号加挂；底下三样，谁去、带哪几门、带多少东西，挑中的当场上车。
 // 从探索地图西边的车站进来。顺河那一程是驳船，进山是卡车，图换一套（art/ui 的 tr_、bo_、tk_）
-import { setTip, S, G, PG, $, $$, el, im, page, bgx, go, pop, toast, shakeE, hintOff, num, row, face, fly, picOf, PIC, GN, VW, hooks, cur, clamp, costs, R, rewardText } from './uikit.js';
+import { setTip, S, G, PG, $, $$, el, im, page, bgx, go, pop, toast, shakeE, hintOff, num, row, face, fly, picOf, PIC, GN, VW, hooks, cur, clamp, costs, R, rewardText, LO } from './uikit.js';
 import { MAPS, MAPID } from './realm.js';
 import { CARS, CARN, SEATN, GUNN, TONS, KG, LAR, LEGK, weigh, carName, legOf } from './rail.js';
 import { nameOf, atOf, clsOf } from './goods.js';
@@ -44,7 +44,7 @@ export const initTrain = () => {
   const drawCars = () => {
     const seat = [...rats], gun = [...guns], kg = { v: weigh(res) }, T = S.train;
     cars.innerHTML = `<div class="car c-loco">${im(veh('loco'), 'b')}</div>` + T.map((k, i) => carH(k, i, seat, gun, kg)).join('') + (T.length < CARN ? '<button class="plus" data-t="txt:加挂|最多 ' + CARN + ' 节"><svg viewBox="0 0 40 40"><path d="M20 6V34M6 20H34"/></svg></button>' : '');
-    const n = T.length + 1, w = 268, k = Math.min(1.1, (VW - 150) / (n * w + (T.length < CARN ? 110 : 20))); cars.style.setProperty('--k', k); cars.style.width = n * w + 110 + 'px';
+    const n = T.length + 1, w = 268, k = Math.min(LO ? .66 : 1.1, (VW - (LO ? 60 : 150)) / (n * w + (T.length < CARN ? 110 : 20))); cars.style.setProperty('--k', k); cars.style.width = n * w + 110 + 'px';
     const b = $('.plus', cars); if (b) b.onclick = () => openAdd(b);
   };
   pop(adds, () => adds.classList.remove('on'), t => t.closest('.plus'));

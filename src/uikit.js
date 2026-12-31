@@ -10,7 +10,7 @@ export function namePlate(r) {
 // 界面底子（照 设计/界面.html 那套拟物的样子）：取图、鼠鼠上毛色、悬停信息、弹窗、飞过去的动画、左边那条、换页、挑鼠鼠、挑岗位、换枪。各页在 uihud uirats uishop uilab uimap uicamp uimenu
 import { GUN } from './arms.js'; import { SUP } from './support.js'; import { COATS } from './coats.js'; import { mealText, shortMeal } from './meals.js'; import { SEAT, moraleOf, moraleNeed, moraleGap, MOR_CAP } from './rats.js'; import { JOBS, SKD, SLV, STN, WAR } from './jobs.js'; import { fmt } from './base.js';
 import { RES, CL, clsOf, jobOf, needLv, heavy, heatOf, nameOf, QN, twOk } from './goods.js'; import { WX, SEASON, seasonOf } from './weather.js'; import { snd } from './audio.js'; import { cue, own } from './uisound.js'; import { safe } from './guard.js';
-import { rangeBands } from './range.js'; import { BLD, baseOf } from './site.js';
+import { SET, onPref } from './prefs.js'; import { rangeBands } from './range.js'; import { BLD, baseOf } from './site.js';
 // 同一种盖了好几座的时候，名字后面带上第几座
 export const siteName = k => { const b = baseOf(k); return BLD[k].n + (S.kin(b).length > 1 ? ' ' + (k.split('_')[1] || 1) : ''); };
 // 一行放不下就把字缩小一点，最多缩到七成
@@ -18,7 +18,7 @@ export const siteName = k => { const b = baseOf(k); return BLD[k].n + (S.kin(b).
 export const fitTx = e => { const Y = e.style; Y.fontSize = Y.whiteSpace = Y.lineHeight = ''; const w = e.clientWidth, n = e.scrollWidth; if (!w || n <= w + 1) return; const k = w / n, z = parseFloat(getComputedStyle(e).fontSize); Y.fontSize = (k < .8 ? z * .92 : k * z - .2).toFixed(1) + 'px'; if (k < .8) { Y.whiteSpace = 'normal'; Y.lineHeight = 1.15; } };
 export const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)], el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h !== undefined) e.innerHTML = h; return e; };
 export const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[(Math.random() * a.length) | 0], clamp = (v, a, b) => Math.max(a, Math.min(b, v)), CN = '零一二三四五六七八九十';
-export let S = null, G = null, K = 1, VW = 1600, VH = 900, st = null;
+export let S = null, G = null, K = 1, VW = 1600, VH = 900, st = null, LO = false;
 // ---- 图：名字 → 地址。打包以后图是塞在页里的，先换成 blob 地址，免得一遍遍往页面里写几十 KB 的长串 ----
 export const SZ = {}; const URLS = {}, PX = {}, SKIN = new Map(), HEADS = new Map();
 // 图鉴和工坊共用战场零件，整车只在入场时拼一次。
@@ -155,11 +155,21 @@ const keep = (m, k, q, n) => {
 };
 const skin = (t, coat) => { const k = 'body:' + t + coat, u = keep(SKIN, k, SKIN.get(k) || flat(paint(t, coat)), desktop ? 72 : 30); return readUI(k, u, desktop); };
 const headOf = (t, coat) => { const k = 'head:' + t + coat; let u = HEADS.get(k); if (!u) { const [, , , , hx, hy, hs] = SZ['k_' + t], c = el('canvas'); c.width = c.height = 104; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; if (PX[t]) g.drawImage(paint(t, coat), hx, hy, hs, hs, 0, 0, 104, 104); else { const q = sources.get('k_' + t); if (!q?.complete || !q.naturalWidth) return AS['k_' + t]; g.drawImage(q, hx, hy, hs, hs, 0, 0, 104, 104); } u = flat(c); } return readUI(k, keep(HEADS, k, u, 240), true); };
-// ---- 底板就是整个窗口：最窄 1600、最矮 900 单位，按窗口整个缩放，宽出来、高出来的都算进 VW、VH ----
-// 每一页照 VW、VH（样式里是 --W、--H）自己排，不写死坐标；要按大小重算的页自己带一个 fit()
+// ---- 底板是窗口里不被刘海、圆角、底部横条挡住的那一块，按窗口整个缩放：大窗口最窄 1600、最矮 900 单位，宽出来、高出来的都算进 VW、VH ----
+// 手机上照这个缩，字只剩六七像素，所以小窗口反过来：先保证一单位有 LOOK 像素（正文十一像素），底板就只有一千来乘五百来单位，页面换成矮屏的排法（small.css）。设置里的界面缩放乘在这上面
+// 每一页照 VW、VH（样式里是 --W、--H）自己排，不写死坐标；要按大小重算的页自己带一个 fit()。铺满屏幕的底往四边多铺 --iw --in --ie --is（让出来的宽度）
+const LOOK = .69, MIN = [1000, 500], LEAST = [900, 450];
+let rim, IX = 0, IY = 0, zoomMax = 1.5; export const zoomTop = () => zoomMax;
+// 全屏。手机上顺便锁成横屏（锁不了的浏览器照旧）
+export const wide = async () => { await document.documentElement.requestFullscreen(); if (matchMedia('(pointer:coarse)').matches) try { await screen.orientation.lock('landscape'); } catch { /* 不让锁 */ } };
+// 四边让多少问浏览器（#rim 的内边距是 env(safe-area-inset-*)）。苹果手机横过来，不管刘海在哪边左右都报一样宽，两边都空一条：看手机往哪边转的，只让刘海那边，另一边留 EDGE 像素躲开屏幕圆角。安卓哪边有孔报哪边，照用
+const EDGE = 14, turned = () => { const a = window.orientation ?? screen.orientation?.angle; return a === 90 ? 1 : a === -90 || a === 270 ? -1 : 0; };
+const insets = () => { if (!rim) { rim = el('div'); rim.id = 'rim'; document.body.append(rim); new ResizeObserver(() => { if (G) resized(); }).observe(rim); } const s = getComputedStyle(rim); const q = ['Left', 'Top', 'Right', 'Bottom'].map(k => parseFloat(s['padding' + k]) || 0), d = turned(); if (d && q[0] > EDGE && Math.abs(q[0] - q[2]) < 1) q[d > 0 ? 2 : 0] = EDGE; return q; };
 export const fit = () => {
-  const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), m = w < 1000 || h < 540; K = Math.min(w / 1600, h / 900); VW = w / K; VH = h / K;
-  st.style.setProperty('--W', VW + 'px'); st.style.setProperty('--H', VH + 'px'); st.style.setProperty('--f', VH / 900); st.style.transform = `scale(${K})`; document.body.style.setProperty('--k', K); document.body.classList.toggle('ph', m);
+  const [l, t, r, b] = insets(), w = Math.max(1, innerWidth - l - r), h = Math.max(1, innerHeight - t - b), auto = Math.max(Math.min(w / 1600, h / 900), Math.min(LOOK, w / MIN[0], h / MIN[1])), top = Math.max(auto, Math.min(w / LEAST[0], h / LEAST[1]));
+  zoomMax = clamp(Math.floor(top / auto * 20) / 20, 1, 1.5); K = auto * Math.min(SET.uz, zoomMax); VW = w / K; VH = h / K; IX = l; IY = t;
+  const Y = st.style; Y.setProperty('--W', VW + 'px'); Y.setProperty('--H', VH + 'px'); [['--iw', l], ['--in', t], ['--ie', r], ['--is', b]].forEach(([k, v]) => Y.setProperty(k, v / K + 'px')); Y.left = l + 'px'; Y.top = t + 'px'; Y.transform = `scale(${K})`; const B = document.body.style; B.setProperty('--k', K); B.setProperty('--sr', r + 'px'); B.setProperty('--sn', t + 'px');
+  LO = VH < 820; st.classList.toggle('lo', LO); st.classList.toggle('na', VW < 1500);
   for (const k in PG) PG[k].fit?.();
 };
 const resized = () => {
@@ -174,7 +184,7 @@ const resized = () => {
 };
 export const pt = e => { const r = st.getBoundingClientRect(); return [(e.clientX - r.left) / K, (e.clientY - r.top) / K]; }, rc = e => { const a = e.getBoundingClientRect(), r = st.getBoundingClientRect(); return { x: (a.left - r.left) / K, y: (a.top - r.top) / K, w: a.width / K, h: a.height / K }; };
 // 场景里的一点落在舞台的哪儿
-export const scr = (x, y) => { const [a, b] = G.toScreen(x, y); return [a / K, b / K]; };
+export const toSt = (a, b) => [(a - IX) / K, (b - IY) / K], scr = (x, y) => toSt(...G.toScreen(x, y));
 export const bgx = n => `<div class="bgx">${im(n, 'w')}</div>`;        // 铺满屏幕的底：桌面、墙，上头不带东西，按窗口的高缩放
 // ---- 材料 ----
 export const PIC = { meat: 'f_meat', spice: 'f_spice', fish: 'f_fish', cheese: 'f_cheese', core: 'i_core',
@@ -649,7 +659,7 @@ function prepareControl(e) {
   if (b.dataset.t?.startsWith('gun:')) warm(picOf(b.dataset.t.slice(4).split(',')[0]));
 }
 export const initKit = game => {
-  G = game; S = game.sim; st = $('#st'); fit(); addEventListener('resize', resized); st.innerHTML = '<div id="pages"></div>'; hint = el('div', 'hint'); veil = el('div', 'veil'); pkr = el('div', 'pkr'); rail = el('nav', 'rail');
+  G = game; S = game.sim; st = $('#st'); fit(); addEventListener('resize', resized); addEventListener('orientationchange', resized); screen.orientation?.addEventListener?.('change', resized); { let z = SET.uz; onPref(() => { if (z !== SET.uz) { z = SET.uz; resized(); } }); } st.innerHTML = '<div id="pages"></div>'; hint = el('div', 'hint'); veil = el('div', 'veil'); pkr = el('div', 'pkr'); rail = el('nav', 'rail');
   rail.innerHTML = `<button class="back" data-t="txt:返回" data-s="r"><svg viewBox="0 0 34 34"><path d="M21 6 10 17l11 11" fill="none" stroke="#f0eadb" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` + DOCK.map(d => `<button data-p="${d[0]}" data-t="txt:${d[1]}" data-s="r">${im(d[2])}</button>`).join('');
   addEventListener('pointerdown', e => { press = e.target.closest?.('.pg:not(.hud)') ? 1 : 0; }, true); ['pointerup', 'pointercancel', 'blur'].forEach(k => addEventListener(k, freed, true));
   addEventListener('pointerover', prepareControl, true);

@@ -24,7 +24,7 @@ import { snd } from './audio.js'; import { initUiSound } from './uisound.js'; im
 import { BP } from './support.js';
 import { openBases } from './walltop.js';
 import { queueBase } from './riggame.js';
-import { tankPictures, AS, loadKit, initKit, fit, go, cur, menu, menuOn, toast, refresh, PG as PAGE, DOCK, back, DG, POP, tim, rewardText, dockOn, wallOf, bdOn } from './uikit.js';
+import { tankPictures, AS, loadKit, initKit, fit, go, cur, menu, menuOn, toast, refresh, PG as PAGE, DOCK, back, DG, POP, tim, rewardText, dockOn, wallOf, bdOn, wide } from './uikit.js';
 import { Hud, initHud, aim, pressedRat } from './uihud.js'; import { Talk } from './uitalk.js'; import { initRats } from './uirats.js'; import { initShop } from './uishop.js'; import { initLab } from './uilab.js'; import { initMap } from './uimap.js'; import { initCamp } from './uicamp.js'; import { initMenu } from './uimenu.js';
 import { nameOf, QN, heavy } from './goods.js'; import { Marks } from './marks.js'; import { SUB } from './stage.js'; import { WHO } from './trade.js'; import { tradeName } from './uitrade.js'; import { FOES } from './foe.js'; import { seasonOf } from './weather.js';
 const Q = new URLSearchParams(location.search), $ = s => document.querySelector(s), rr = (a, b) => a + (b - a) * Math.random();
@@ -244,8 +244,10 @@ function resume() {
 document.addEventListener('visibilitychange', () => document.hidden ? suspend() : resume());
 addEventListener('pagehide', suspend);
 addEventListener('pageshow', resume);
+// 竖着拿的时候那层提示上的按钮：能锁横屏的浏览器才有
+if (document.fullscreenEnabled && screen.orientation?.lock) { const b = $('#turn .btn'); b.hidden = false; b.onclick = () => wide().catch(() => { }); }
 const on = m => { const s = sim.slots[m.i]; return s.g && m.rat(s); }, onW = m => sim.slots[m.i].g || m.act !== 'gone';      // 这只在岗
-function start() { if (game.started) return; game.started = true; sim.twin = new Twin(sim.B); if (touch) { sim.capM = sim.cap = 4200; if (innerWidth < 1100) document.documentElement.requestFullscreen?.()?.catch(() => { }); } snd.start(); const fresh = !game.saved && !Q.has('play'); if (fresh) Title.hand(); else { if (!game.saved) sim.introSkip(); Title.go(); } if (!off) res0 = { ...sim.res, food: sim.amountOf('food') }; if (game.saved) { const b = gone(offAt); if (off && b) { off.t += b.t; off.rats += b.rats; off.aid += b.aid; off.done.push(...b.done); off.made = [...new Set([...off.made, ...b.made])]; for (const k in b.got) off.got[k] = (off.got[k] || 0) + b.got[k]; } setTimeout(() => away(0, off || b), Title.on ? 420 : 60); } document.body.classList.add('play'); $('#title').classList.add('off'); fit(); for (const m of game.all) if (on(m)) m.day(sim, game.mates); setInterval(() => { if (!document.hidden) save(); }, 5000);
+function start() { if (game.started) return; game.started = true; sim.twin = new Twin(sim.B); if (touch) { sim.capM = sim.cap = 4200; if (innerWidth < 1100 && document.fullscreenEnabled) wide().catch(() => { }); } snd.start(); const fresh = !game.saved && !Q.has('play'); if (fresh) Title.hand(); else { if (!game.saved) sim.introSkip(); Title.go(); } if (!off) res0 = { ...sim.res, food: sim.amountOf('food') }; if (game.saved) { const b = gone(offAt); if (off && b) { off.t += b.t; off.rats += b.rats; off.aid += b.aid; off.done.push(...b.done); off.made = [...new Set([...off.made, ...b.made])]; for (const k in b.got) off.got[k] = (off.got[k] || 0) + b.got[k]; } setTimeout(() => away(0, off || b), Title.on ? 420 : 60); } document.body.classList.add('play'); $('#title').classList.add('off'); fit(); for (const m of game.all) if (on(m)) m.day(sim, game.mates); setInterval(() => { if (!document.hidden) save(); }, 5000);
 }
 
 // ---------- 事件 → 声音和特效 ----------

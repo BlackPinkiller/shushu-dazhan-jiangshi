@@ -1,6 +1,6 @@
 import { MODES } from './outposts.js';
 // 右上角的菜单：图鉴、携带技能、天气季节、自动规则、仓库、统计、设置。都开在正中那块木板上，点外面就收
-import { DISH, GRADES, GRADE, dishName, dishPoints } from './meals.js'; import { $, $$, el, S, G, im, R, GN, PIC, have, num, row, tim, wxPic, pk, PG, toast, hintOff, shakeE } from './uikit.js';
+import { DISH, GRADES, GRADE, dishName, dishPoints } from './meals.js'; import { $, $$, el, S, G, im, R, GN, PIC, have, num, row, tim, wxPic, pk, PG, toast, hintOff, shakeE, zoomTop, wide } from './uikit.js';
 import { FOE, KINDS, FOES } from './foe.js'; import { SKILLS, SUP, SK_MAX } from './support.js'; import { WX, SEASON, SLEN, AUT, sdayOf } from './weather.js'; import { rankOf } from './mobs.js'; import { BKEY } from './bossact.js'; import { nameOf } from './goods.js'; import { ingN } from './site.js'; import { GUN } from './arms.js'; import { FPIC, SZK } from './uihud.js'; import { snd } from './audio.js'; import { cue } from './uisound.js'; import { SET, setPref, resetPref, onPref } from './prefs.js'; import { gunBook, gunsN } from './uiarms.js';
 export const initMenu = act => {
   const M = $('.menu'), pkr = $('.pkr'), open = (c, h) => { if (/^mbk/.test(c) && !pkr.classList.contains('on')) cue('page', 'book'); pkr.className = 'pkr ' + c; pkr.onclick = null; pkr.innerHTML = h; pk(1); return pkr; }, hd = (t, s = '') => `<header><b>${t}</b><small>${s}</small></header>`;
@@ -34,23 +34,23 @@ export const initMenu = act => {
   const stat = () => { const top = [...S.rats].sort((a, b) => (b.kills || 0) - (a.kills || 0))[0], made = Object.values(S.made).reduce((a, b) => a + (+b || 0), 0), trip = S.tripN || 0; open('mta', `${hd('统计')}<div class="ta">${[['当前阶段', `${S.sub.big}　${S.sub.n}`], ['夜晚', `第 ${S.night} 夜`], ['最高纪录', `第 ${Math.max(S.best, 0)} 夜`], ['防守失败', S.losses + ' 次'], ['游戏时间', tim(S.playT)], ['击杀丧尸', num(S.kills)], ['鼠鼠', S.rats.length + ' 只'], ['小营地', `${S.townLv} 级，人口 ${num(S.people)}`], ['击杀最多', top && top.kills ? `${top.n}　${num(top.kills)}` : '—'], ['制造武器', made + ' 件'], ['探索', trip + ' 次'], ['收获作物', (S.cropN || 0) + ' 次'], ['怪物图鉴', `${FOE.filter(f => S.foe[f.k]).length} / ${FOE.length}`], ['武器图鉴', gunsN()]].map(q => row(...q)).join('')}</div>`); };
   /* ---------- 设置 ---------- */
   // 滑杆：[存的名字, 叫什么, 最小, 最大]，显示的都是百分之几；拨杆一行一个；帧数是三选一
-  const SND = [['all', '主音量'], ['war', '战斗'], ['env', '环境'], ['ui', '界面']], PIC_ = [['lum', '亮度', 70, 130], ['shake', '画面震动'], ['pan', '镜头滚动速度', 50, 200]], FPS = [[30, '30'], [60, '60'], [0, '不限']];
+  const SND = [['all', '主音量'], ['war', '战斗'], ['env', '环境'], ['ui', '界面']], PIC_ = [['lum', '亮度', 70, 130], ['shake', '画面震动'], ['pan', '镜头滚动速度', 50, 200], ['uz', '界面缩放', 70, 150]], FPS = [[30, '30'], [60, '60'], [0, '不限']];
   let sure = 0;
   const bar = ([k, n, a = 0, b = 100]) => `<label class="sld" data-k="${k}"><b>${n}</b><span><i class="tape"></i><input type="range" min="${a}" max="${b}" step="${b > 100 ? 5 : 1}" aria-label="${n}"></span><em class="n"></em></label>`;
   const lever = (k, n, t) => `<button class="lv_" data-k="${k}"${t ? ` data-t="txt:${n}|${t}"` : ''}><span class="sw_">${im('sw1', 'a')}${im('sw0', 'z')}</span><b>${n}</b><em></em></button>`;
   const set = () => {
-    const e = open('mse', `${hd('设置')}<div class="sets"><section>${lever('snd', '声音')}<div class="vols">${SND.map(bar).join('')}</div>${lever('away', '切换窗口时静音', '点到别的窗口时静音，切回来恢复')}</section><section>${lever('full', '全屏')}${PIC_.map(bar).join('')}<div class="sld fps"><b>帧数上限</b><span>${FPS.map(([v, n]) => `<button data-fps="${v}">${n}</button>`).join('')}</span></div></section></div><footer><button class="btn" data-do="save">保存进度</button><button class="b2" data-do="def">恢复默认设置</button><button class="b2" data-do="dbg">调试</button><button class="b2" data-do="new">重新开始</button></footer>`);
+    const e = open('mse', `${hd('设置')}<div class="sets"><section>${lever('snd', '声音')}<div class="vols">${SND.map(bar).join('')}</div>${lever('away', '切换窗口时静音', '点到别的窗口时静音，切回来恢复')}</section><section>${document.fullscreenEnabled ? lever('full', '全屏') : ''}${PIC_.map(bar).join('')}<div class="sld fps"><b>帧数上限</b><span>${FPS.map(([v, n]) => `<button data-fps="${v}">${n}</button>`).join('')}</span></div></section></div><footer><button class="btn" data-do="save">保存进度</button><button class="b2" data-do="def">恢复默认设置</button><button class="b2" data-do="dbg">调试</button><button class="b2" data-do="new">重新开始</button></footer>`);
     $$('.sld[data-k]', e).forEach(q => {
       const k = q.dataset.k, r = $('input', q), vol = SND.some(v => v[0] === k);
-      r.oninput = () => { if (vol && !SET.snd) setPref('snd', 1); setPref(k, r.value / 100); if (k === 'lum') document.body.classList.add('lumi'); };        // 调亮度时背后不压暗
-      r.onchange = () => { if (vol) snd.taste(k); else if (k === 'shake') G.cam.sh = 7; };
+      r.oninput = () => { if (k === 'uz') return tell(q, +r.value); if (vol && !SET.snd) setPref('snd', 1); setPref(k, r.value / 100); if (k === 'lum') document.body.classList.add('lumi'); };        // 调亮度时背后不压暗
+      r.onchange = () => { if (k === 'uz') setPref(k, r.value / 100); else if (vol) snd.taste(k);        /* 界面缩放松手才变，不然滑杆会从手底下跑开 */ else if (k === 'shake') G.cam.sh = 7; };
       r.onpointerup = r.onpointercancel = r.onblur = () => { document.body.classList.remove('lumi'); setTimeout(() => r.blur()); };        // 松了手键盘还给镜头
     });
     e.onclick = async ev => {
       const b = ev.target.closest('button'); if (!b) return; const { k, fps, do: d } = b.dataset;
       if (d !== 'new' && sure) { sure = 0; show(); }
       if (fps) setPref('fps', fps);
-      else if (k === 'full') { try { document.fullscreenElement ? await document.exitFullscreen() : await document.documentElement.requestFullscreen(); } catch { toast('当前浏览器无法全屏'); } }
+      else if (k === 'full') { try { document.fullscreenElement ? await document.exitFullscreen() : await wide(); } catch { toast('当前浏览器无法全屏'); } }
       else if (k) setPref(k, SET[k] ? 0 : 1);
       else if (d === 'save') toast(act.save() ? '进度已保存' : '当前无法保存进度');
       else if (d === 'def') { resetPref(); toast('已恢复默认设置'); }
@@ -60,16 +60,17 @@ export const initMenu = act => {
     };
     show();
   };
+  const tell = (q, v) => { const r = $('input', q); q.style.setProperty('--v', (v - r.min) / (r.max - r.min)); $('em', q).textContent = v + '%'; };
   // 开着的时候只改数，不重画，拖着的滑杆才不会断
   const show = () => {
     if (!pkr.classList.contains('mse')) return;
-    $$('.sld[data-k]', pkr).forEach(q => { const r = $('input', q), v = Math.round(SET[q.dataset.k] * 100); if (+r.value !== v) r.value = v; q.style.setProperty('--v', (v - r.min) / (r.max - r.min)); $('em', q).textContent = v + '%'; });
+    $$('.sld[data-k]', pkr).forEach(q => { const r = $('input', q), uz = q.dataset.k === 'uz', v = Math.round((uz ? Math.min(SET.uz, zoomTop()) : SET[q.dataset.k]) * 100); if (uz) r.max = Math.round(zoomTop() * 100); if (+r.value !== v) r.value = v; tell(q, v); });
     $$('.lv_', pkr).forEach(q => { const k = q.dataset.k, on = k === 'full' ? !!document.fullscreenElement : !!SET[k]; q.classList.toggle('off', !on); q.setAttribute('aria-pressed', on); $('em', q).textContent = on ? '开启' : '关闭'; });
     $$('[data-fps]', pkr).forEach(q => q.classList.toggle('on', +q.dataset.fps === SET.fps));
     $('.vols', pkr).classList.toggle('off_', !SET.snd);
     const n = $('[data-do="new"]', pkr); n.classList.toggle('w', !!sure); n.textContent = sure ? '确认删除存档并重新开始' : '重新开始';
   };
-  onPref(show); document.addEventListener('fullscreenchange', show);
+  onPref(show); document.addEventListener('fullscreenchange', show); addEventListener('resize', show);
   const IT = [['武器图鉴', gunsN, () => gunBook(open, hd)], ['怪物图鉴', () => `${FOE.filter(f => S.foe[f.k]).length} / ${FOE.length}`, book], ['携带技能', () => `${S.deck.length} / ${SK_MAX}`, skd], ['天气季节', () => `明天 ${WX[S.wxOf(S.night + 1)].n}`, wx], ['自动规则', () => `${RULE.filter(q => S.auto[q[0]]).length} / ${RULE.length}`, rule], ['仓库', () => '', store], ['统计', () => '', stat], ['设置', () => '', set]];
   M.innerHTML = IT.map((m, i) => `<button style="--s:${(i + 6) % 7}"><b>${m[0]}</b><small></small></button>`).join(''); $$('button', M).forEach((b, i) => b.onclick = () => { sure = 0; M.classList.remove('on'); IT[i][2](); }); PG.menu_ = () => $$('small', M).forEach((e, i) => { e.textContent = IT[i][1](); }); PG.deck_ = skd; PG.book_ = k => { sel = k; kind = FOES[k].c; book(); };
 };

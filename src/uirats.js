@@ -4,7 +4,7 @@ import { deedText } from './deeds.js';
 import { dragRat } from './jobdrag.js';
 import { can1, menuOn, namePlate } from './uikit.js';
 import { mealText, shortMeal } from './meals.js'; import { moraleNeed, fullLevel } from './rats.js';
-import { moraleTip, moraleGrid, pk, $, $$, el, S, G, K, VW, VH, SZ, AS, im, R, NM, ME, face, bodyOf, tallOf, byGun, attOf, vitOf, area, where, page, PG, go, cur, pop, toast, hintOff, rc, fly, clamp, picOf, gidOf, sidOf, lvOf, NEED, whyNot, pickSide, pickJob, swap, refresh, hooks, fitTx } from './uikit.js';
+import { moraleTip, moraleGrid, pk, $, $$, el, S, G, K, VW, VH, LO, SZ, AS, im, R, NM, ME, face, bodyOf, tallOf, byGun, attOf, vitOf, area, where, page, PG, go, cur, pop, toast, hintOff, rc, fly, clamp, picOf, gidOf, sidOf, lvOf, NEED, whyNot, pickSide, pickJob, swap, refresh, hooks, fitTx } from './uikit.js';
 import { SEAT, XPH, TEMP, talentName, talentTier } from './rats.js'; import { JOBS, SKD, SLV, STN } from './jobs.js'; import { nameOf, heavy } from './goods.js'; import { snd } from './audio.js'; import { cue } from './uisound.js';
 // 等级下面那行状态的颜色：干活、休息、养伤、在外
 const stOf = r => r.hurt ? 'h' : r.out ? 'o' : !r.me && r.at === '休息' ? 'z' : '';
@@ -12,7 +12,7 @@ export const initRats = () => {
   const P = page('rats', `<div class="skyr">${im('sky', 'bg')}</div><div class="row"><div class="in"></div></div><div class="shade t"></div><h1 class="ttl">鼠鼠</h1><nav class="tabs"></nav><div class="hs"></div><nav class="ord"><span>排序</span><button class="on">专精</button><button>等级</button></nav><aside class="tag">${im('bigtag')}<i class="chain"></i><div class="in2"></div></aside><div class="skr"></div><div class="tre"></div><div class="acts"><button></button><button></button><button class="sd"></button></div>`);
   const box = $('.row', P.e), inn = $('.in', P.e), GAP = 224; const NO = -99; let x = 0, sel = NO, W = 0, f = '全部', ord = 0, L = [], M = {}, D = null; const SPO = '指挥官 步兵 重机枪 装填 爆破 喷火 狙击 防空 火炮 侦察 工匠 伐木 研究 医疗 烹饪 种植'.split(' '), ALL = () => [S.me, ...S.rats].map(r => r.id);
   // 这一排鼠跟着窗口的高放大：z 是放大几倍，下面的 x、W 都是没放大的数
-  let z = 1; const mid = () => (VW - (tre.classList.contains('on') ? 966 : 290)) / 2 / z - 95, seat = i => mid() - parseFloat(M[i]?.style.left || 0), centre = k => VW / 2 / z - 100 - GAP * k - 128;
+  let z = 1; const mid = () => (VW - (LO ? tre.classList.contains('on') ? 614 : 370 : tre.classList.contains('on') ? 966 : 290)) / 2 / z - 95, seat = i => mid() - parseFloat(M[i]?.style.left || 0), centre = k => VW / 2 / z - 100 - GAP * k - 128;
   const win = () => $$('.hs button', P.e).forEach((b, k) => { const q = (128 + GAP * k + x) * z; b.classList.toggle('v', q > -60 * z && q < VW - 100); b.classList.toggle('on', L[k] === sel); });
   const mv = (d, set) => { x = set ? d : x + d; const lo = sel !== NO ? Math.min(0, mid() - 128 - GAP * (L.length - 1)) : Math.min(0, VW / z - W); x = clamp(x, lo, sel !== NO ? mid() - 120 : 0); inn.style.transform = `scale(${z}) translateX(${x}px)`; win(); }, ease = () => { inn.style.transition = 'transform .3s'; setTimeout(() => inn.style.transition = '', 320); };
   const signs = i => { const r = R(i); return [S.canLearn(r) ? 'c_learn' : '', r.hurt ? 'c_hurt' : S.tired(r) ? 'c_zz' : ''].filter(Boolean); };
@@ -220,7 +220,7 @@ export const initRats = () => {
   addEventListener('pointercancel', release);
   addEventListener('blur', () => dn = null);
   box.onwheel = e => { hintOff(); mv(-(e.deltaY || e.deltaX) / z); e.preventDefault(); };
-  P.fit = () => { z = clamp(VH / 900, 1, 1.6); }; P.fit(); P.sized = () => { dn = null; inn.style.transition = ''; lay(); if (sel !== NO && M[sel]) mv(seat(sel), 1); };
+  P.fit = () => { z = LO ? clamp(VH / 680, .7, 1) : clamp(VH / 900, 1, 1.6); inn.style.setProperty('--z', z); }; P.fit(); P.sized = () => { dn = null; inn.style.transition = ''; lay(); if (sel !== NO && M[sel]) mv(seat(sel), 1); };
   box.onclick = e => { if (tShut && performance.now() - tShut < 500) { tShut = 0; return; } if (!moved && sel !== NO && !e.target.closest('.ms')) show(sel); };
   $$('.ord button', P.e).forEach((b, i) => b.onclick = () => { ord = i; $$('.ord button', P.e).forEach((q, k) => q.classList.toggle('on', k === i)); lay(); mv(0, 1); });
   $$('.acts button', P.e).forEach((b, k) => b.onclick = () => { const i = sel; if (!R(i)) return; if (k === 2) pickSide(i, () => { sel = NO; show(i); }); else if (k === 0) swap(i, () => { go('rats'); show(i); flash(i); }); else pickJob(i, () => { sel = NO; lay(); show(i); }); });

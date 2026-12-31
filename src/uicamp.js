@@ -2,7 +2,7 @@ import { Road } from './road.js';
 import { bindWorker, allWorkers } from './uistaff.js';
 import { buildingName, modLink, improvements, visitorCard, visitors, visitorKey, arrivals } from './uifacilities.js';
 // 营地页：镜头挪到后院，直接在实景上点房子、点地；上面的目标、天色条、路牌跟城墙那边是同一套（uihud.js 的 Hud.top）；架子上拖一样下来摆到空地上，选谁去盖；工地随时点开换工人
-import { moraleOverview, $, $$, el, S, G, K, SZ, im, ME, face, page, PG, cur, pop, toast, hintAt, hintOff, pt, scr, clamp, num, tim, eatTx, row, costs, resBar, menuOn, lackOf, lackTx, PIC, rewardText, have, crewBox, put, bdAt, bdOff, bdOn, lvOf, can1, R, go, refresh, hooks, shakeE, VW, VH, SW } from './uikit.js';
+import { moraleOverview, $, $$, el, S, G, K, SZ, im, ME, face, page, PG, cur, pop, toast, hintAt, hintOff, pt, scr, clamp, num, tim, eatTx, LO, row, costs, resBar, menuOn, lackOf, lackTx, PIC, rewardText, have, crewBox, put, bdAt, bdOff, bdOn, lvOf, can1, R, go, refresh, hooks, shakeE, VW, VH, SW } from './uikit.js';
 import { GRADE, GRADES, dietGrade, TASTE, DISH, STAPLES, DRY_YIELD, dishName, dishPoints } from './meals.js';
 import { workLabel, freeByMoving, blocksAnother } from './placement.js';
 import { BLD, ZK, KIN, CROP, FORD, OPEN, baseOf, mixOf, ingN } from './site.js'; import { SEAT, moraleNeed } from './rats.js'; import { at, plotAt, toW, PLOTS, CAMV, PXU, KIT, COOP, inR, CLEAR, spotRadius } from './lot.js'; import { Hud, holdRat } from './uihud.js'; import { dragRat } from './jobdrag.js'; import { snd } from './audio.js'; import { cue } from './uisound.js'; import { Marks } from './marks.js'; import { SUB } from './stage.js';
@@ -583,7 +583,7 @@ export const initCamp = () => {
       const [x,y] = P.at('fire');
       badge.hidden = x < 0 || x > VW;
 
-      badge.style.top = clamp(y, x < 410 ? 258 : 185, VH - 10) + 'px';
+      badge.style.top = clamp(y, x < 410 ? LO ? 200 : 258 : LO ? 130 : 185, VH - 10) + 'px';
       if (badge.dataset.list !== visitorKey()) {
         badge.dataset.list = visitorKey();
         badge.innerHTML = '<b>' + S.guests.length + ' 名访客</b>';
@@ -617,7 +617,7 @@ export const initCamp = () => {
     const labels = [];
     let wn = 0; A.forEach((u, i) => { const e = tms.children[i]; let x, y; if (u.k === 'land') { [x,y]=scr(...toW(u.pos.x,u.pos.y-65)); } else if (u.k === 'wall') { x = VW - 160; y = 196 + 96 * wn++; } else if (u.k === 'farm') { const N = G.yard.workPlots(); [x, y] = scr(...at(PLOTS[N[0]][0], PLOTS[N[0]][1] + 40)); } else { const p = workLabel(S, u.k, (BLD[u.k].S === 'L' ? u.lv > 1 ? 150 : 102 : 70) * PXU); [x, y] = scr(...toW(p.x, p.y)); } e.hidden = x < 0 || x > VW;
       if (e.hidden) return;
-      x = clamp(x, 125, VW - 125); const minY = x < 440 ? 325 : x < VW - 390 ? 261 : 202;
+      x = clamp(x, 125, VW - 125); const minY = LO ? x < 360 ? 270 : x < VW - 330 ? 180 : 195 : x < 440 ? 325 : x < VW - 390 ? 261 : 202;
       y = Math.max(y, minY);
       for (const other of labels.slice().sort((a,b)=>a.y-b.y)) {
         if (Math.abs(x-other.x)<246 && Math.abs(y-other.y)<115) y = other.y+115;

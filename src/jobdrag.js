@@ -1,5 +1,5 @@
 // 拎着鼠鼠换岗位：真的提在鼠标上，放到哪个工位、哪座房子就去哪儿。从鼠鼠页拎起来的，原来的筛选、横向位置和战场镜头都保留
-import { $, $$, G, K, SZ, S, R, VW, VH, st, pt, scr, el, hintOff, can1, jobGroup, postJob, refresh, cur } from './uikit.js'; import { snd } from './audio.js';
+import { $, $$, G, K, SZ, S, R, VW, VH, st, pt, toSt, scr, el, hintOff, can1, jobGroup, postJob, refresh, cur } from './uikit.js'; import { snd } from './audio.js';
 import { SEAT, ORD, LOAD_ORDER } from './rats.js';
 import { sgnH } from './uihud.js';
 import { wheelDelta } from './road.js';
@@ -99,7 +99,7 @@ export function dragRat(i, start, done, { px = 0, from = null } = {}) {
   const was = q => aim && aim.key === q.key && (camp() ? !aim.hb || aim.hb === q.b : aim.si === q.i && aim.j === q.j), mine = q => q.key === r.at && q.i === seatOf(r) && (q.j==null || S.slots[q.i].lds[q.j]===r), seatOf = r => S.slots.find(s => s.r === r || s.lds.includes(r))?.i;
   // 圈和圈隔多远，就按多远来判：g 是前排相邻两个的间距
   const onSeat = () => {
-    const [fx, fy] = lift.feet().map(v => v / K), g = Math.abs(S.slots[0].z0 - S.slots[1].z0) * SHY / (G.cam.u * K); let best = null, d = 1;
+    const [fx, fy] = toSt(...lift.feet()), g = Math.abs(S.slots[0].z0 - S.slots[1].z0) * SHY / (G.cam.u * K); let best = null, d = 1;
     for (const q of L) { const [a, c] = scr(q.x, q.y), e = Math.hypot((fx - a) / (g * 1.6), (fy - c) / (g * 1.15)) * (was(q) ? .68 : 1); q.far = e; if (e < d) { d = e; best = q; } }
     return best;
   };
@@ -136,7 +136,7 @@ export function dragRat(i, start, done, { px = 0, from = null } = {}) {
   const spread = q => clamp(Math.min(...L.filter(p => p !== q).map(p => Math.max(Math.abs(p.y - q.y) * .98, Math.abs(p.x - q.x - (p.y - q.y) * SHX / SHY) * .5))), 13, 23);
   const tick = () => {
     frame = requestAnimationFrame(tick); lay();
-    const X = lift.x / K, Y = lift.y / K, below = Y < 150; const inset = Math.max(40, tape.offsetWidth / 2 + 6); ghost.style.transform = `translate(${clamp(X, inset, VW - inset).toFixed(1)}px,${Y.toFixed(1)}px)`; ghost.classList.toggle('below', below); ghost.style.setProperty('--l', lift.len / K + 'px');
+    const [X, Y] = toSt(lift.x, lift.y), below = Y < 150; const inset = Math.max(40, tape.offsetWidth / 2 + 6); ghost.style.transform = `translate(${clamp(X, inset, VW - inset).toFixed(1)}px,${Y.toFixed(1)}px)`; ghost.classList.toggle('below', below); ghost.style.setProperty('--l', lift.len / K + 'px');
     lift.snap = !landing && aim?.x != null && !over ? G.toScreen(aim.x, aim.y + (aim.o ? 9 : 0)) : null;
     if (landing) return Marks.off();
     // 拎着的时候他受了伤、被别的安排换了岗：不能再照原来的放
