@@ -40,7 +40,7 @@ const special = skills(career), command = skills(['指挥官']);
 const speeds = [.25,.5,1,2,5,10];
 const fields = pairs(FIELD).flatMap(([k,q]) => q.lv.map((v,i) => [k+'/'+(i+1),q.name+' '+(i+1)+' 级']));
 const mods = pairs(PLANS).flatMap(([k,rows]) => rows.flatMap(p => p.options.map(o => [k+'/'+o.id,BLD[k].n+'　'+o.n])));
-const chapters = ['篝火','卡车','机匣','架枪','地图','电台','接应','墙根','补给','第一次守夜'];
+const chapters = ['篝火','卡车','机匣','架枪','地图','专精','电台','接应','墙根','补给','第一次守夜'];
 const rail = ['船坞编号','机车试运转','发现列车炮','炮艇机降落'];
 const all = keys(BLD).filter(k => !BLD[k].of);
 const multi = all.filter(k => KIN[k].length > 1 && !['fire','table'].includes(k));

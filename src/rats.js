@@ -121,7 +121,7 @@ export const Rats = {
   // 空字符串恢复按经验自动选择。专精与岗位、武器独立。
   setSpecialty(r, job) {
     if (!r || r.me || r.out || r.rt || (job !== '' && (!Object.hasOwn(JOBS, job) || job === '指挥官'))) return false;
-    r.main = job;
+    r.main = job; if (job) this.milestones.spec = 1;
     this.regrade(r);
     r.mor = r.meal ? moraleScore(r, r.meal) : moraleNeed(r);
     if (this.auto.learn) this.autoPick(r, false);

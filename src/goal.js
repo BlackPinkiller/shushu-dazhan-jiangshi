@@ -1,5 +1,5 @@
 // 左上角那张单子。做到了自己打勾，没有惩罚，做完给点材料。挂在 Sim 上用
-import { GUN } from './arms.js'; import { clsOf, atOf, heavy, nameOf } from './goods.js'; import { BLD } from './site.js'; import { PLACE } from './scout.js'; import { bossName } from './boss.js'; import { WK } from './base.js';
+import { GUN } from './arms.js'; import { clsOf, atOf, heavy, nameOf } from './goods.js'; import { BLD } from './site.js'; import { PLACE } from './scout.js'; import { bossName } from './boss.js'; import { WK } from './base.js'; import { SEAT } from './rats.js';
 const G = (t, now, need, go = '', gv = null) => ({ t, now, need, go, gv }), bl = (k, l = 1) => ({ ...G(l > 1 ? `${BLD[k].n}升到 ${l} 级` : `建造${BLD[k].n}`, s => s.bLv(k), l, 'camp'), bk: k }), rats = n => G('拥有鼠鼠', s => s.rats.length, n, 'rats'), wall = l => ({ ...G(l > 1 ? `城墙升到 ${l} 级` : '升级城墙', s => s.wall, l, 'camp'), bk: 'wall' }), gun = (n, t, f, go = 'shop') => G(t, s => s.inv.filter(q => q.hp > 0 && f(q.g)).length, n, go), seat = (k, n = 1) => ({ ...G(`${k}安排鼠鼠`, s => s.seated(k).length, n, k === '林地' || k === '伙房' ? 'camp' : k === '研究所' ? 'lab' : 'rats'), sk: k }), trip = n => G('完成探索', s => s.sqs[0].won + s.sqs[1].won, n, 'map'), cl = c => id => clsOf(id) === c, at = h => id => atOf(id) >= h && !heavy(id), lv = (l, n) => G(`${l} 级鼠鼠`, s => s.rats.filter(r => r.lv >= l).length, n, 'rats'), hv = (n, t, h) => gun(n, t, id => heavy(id) && atOf(id) >= h, 'map');
 // 前期以实际完成的动作推进。岗位、制作和装备的记录不会因调岗或损坏被抹掉。
 const action = (name, test, target) => ({ ...G(name, test, 1, 'camp'), target });
@@ -17,6 +17,9 @@ export const TUT = [
   [step('3.1',{ ...staffed('机枪位'), t:'架起重机枪', now:s => +!!s.milestones.manned }),
     step('4.1',staffed('伙房')), step('5.0',bl('lab'))],
   [step('5.1',staffed('研究所')), step('5.2',bl('radio')), step('4.2',action('收获第一茬菜', s => s.cropN, 'farm'))],
+  // 专精：岗位对上他的本行，再给一只定下主职
+  [step('10.0',{ ...G('安排对口岗位', s => s.rats.filter(r => r.job && SEAT[r.at]?.[1] === r.job).length, 3, 'rats'), fit:1 }),
+    step('10.1',{ ...G('选定一只鼠鼠的专精', s => +!!s.milestones.spec, 1, 'rats'), spec:1 })],
   [step('7.2',action('改造一座建筑', s => +!!s.milestones.refit, 'refit')),
     step('6.0',G('派出探索小队', s => s.tripN || 0, 1, 'map')), step('7.0',bl('med'))],
   [step('6.1',bl('depot')), step('8.0',{ ...G('取得步枪图纸', s => +(rifle(s) || [...s.done].some(id => clsOf(id) === 'rifle')),1,'lab'), study:'gew98' }),
@@ -62,16 +65,19 @@ export const Goal = {
   // 单子里后来加进来的：那一组早走过了，就算做完，不把人拉回去
   goalOld() {
     const D = this.gdone ||= {};
-    if (this.guideV >= 3) return;
+    if (this.guideV >= 4) return;
+    // 12-31 加的专精那组：已经走过去的不拉回来
+    if (this.guideV === 3) { this.guideV = 4; if (['t7.2','t6.0','t7.0'].some(k => D[k]) || TUT.slice(7).some(L => L.some(g => D[g.id]))) D['t10.0'] = D['t10.1'] = 1; return; }
     if (this.guideV === 2) {
-      this.guideV = 3;
+      this.guideV = 4;
+      D['t10.0'] = D['t10.1'] = 1;
       if (D['t9.0'] || D['t9.1'] || D['t9.2']) D['t9.3'] = 1;
       if (D['t3.0']) D['t3.2'] = 1;
       return;
     }
     const passed = this.night > 30 || Object.keys(D).some(k => /^f/.test(k)) || D['t6.2'];
     for (const k of Object.keys(D)) if (/^t/.test(k)) delete D[k];
-    this.guideV = 3;
+    this.guideV = 4;
     TUT.forEach((L, k) => L.forEach(g => {
       if (passed || g.now(this) >= g.need || this.oldMap && (g.bk === 'radio' || k < 4 && g.bk !== 'fire'))
         D[g.id] = 1;

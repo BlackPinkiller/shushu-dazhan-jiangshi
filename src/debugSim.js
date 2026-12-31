@@ -483,7 +483,7 @@ export function recover(s) {
   s.engrave(r,'back',{place:PLACE[pl].n});
 }
 export function goals(s,n) {
-  s.guideV = 3; s.gdone = {};
+  s.guideV = 4; s.gdone = {};
   TUT.slice(0,n).forEach(group => group.forEach(g => { s.gdone[g.id] = 1; }));
   for (let i = 0; i < n - TUT.length && i < FREE.length; i++) s.gdone['f' + i] = 1;
   if (n && n < TUT.length) s.emit('chapter',{stage:n});

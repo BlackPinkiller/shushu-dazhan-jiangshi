@@ -103,11 +103,12 @@ export function chapter(s, stage) {
     case 3: return s.milestones.hmg ? [] : say(role('工坊'),'机匣锈死了。',dd,'别扔。上回那把，泡了两天油就好了。');
     case 4: return s.milestones.manned ? [] : say(role('工坊'),'听，咔嗒！这回顺了。',dd,'来，搭把手，抬上墙。');
     case 5: return s.bLv('radio') ? [] : say(role('研究所'),'车里那张地图，背面还有一串数。',dd,'像电台的频率。');
-    case 6: return s.tripN ? [] : say(role('研究所'),'听见了！有人在报村名。',dd,'回他一声。我们这就出发。');
-    case 7: return s.sick().length ? say(role('医务室'),'轻点，把伤员先抬进去。') : s.sqs.some(q=>q.st==='out') ? say(dd,'等他们回来，这堆东西往哪儿搁？',ny,'得腾出块干燥的地方。') : [];
-    case 8: return say(role('机枪位'),'贴着墙的我够不着！',role('前排'),'你看远处，墙根交给我。');
-    case 9: return s.res.ammo<200 ? say(role('工坊'),'弹带快空了，再赶一批。') : say(dd,'谁教教新来的？',role('前排'),'我来。先学怎么换弹。');
-    case 10: return say(role('前排'),'还记得第一次守夜吗？',ny,'记得。天亮了，手还在抖。');
+    case 6: return say(role('工坊'),'锉刀往手里一搁，就知道该修哪儿。',dd,'那你专管这个，别的活不喊你。');
+    case 7: return s.tripN ? [] : say(role('研究所'),'听见了！有人在报村名。',dd,'回他一声。我们这就出发。');
+    case 8: return s.sick().length ? say(role('医务室'),'轻点，把伤员先抬进去。') : s.sqs.some(q=>q.st==='out') ? say(dd,'等他们回来，这堆东西往哪儿搁？',ny,'得腾出块干燥的地方。') : [];
+    case 9: return say(role('机枪位'),'贴着墙的我够不着！',role('前排'),'你看远处，墙根交给我。');
+    case 10: return s.res.ammo<200 ? say(role('工坊'),'弹带快空了，再赶一批。') : say(dd,'谁教教新来的？',role('前排'),'我来。先学怎么换弹。');
+    case 11: return say(role('前排'),'还记得第一次守夜吗？',ny,'记得。天亮了，手还在抖。');
     default: return [];
   }
 }

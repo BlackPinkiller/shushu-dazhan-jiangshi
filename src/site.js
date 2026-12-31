@@ -74,7 +74,7 @@ const CARE_RANGE = 650;
 const TOWN = [4, 40, 100, 150];
 export const Site = {
   ...Retrofit,
-  siteInit() { this.landLevel = 0; this.mods = {}; this.guideV = 3; this.milestones = {}; this.b = {}; this.at_ = {}; this.lotXY = {}; this.ups = []; this.plots = Array.from({ length: 14 }, () => ({ c: '', g: 0 })); this.hens = 0; this.mealsInit(); this.forest = 1; this.mlog = {}; this.folk = this.folkQ = this.folkT = this.townN = 0; },
+  siteInit() { this.landLevel = 0; this.mods = {}; this.guideV = 4; this.milestones = {}; this.b = {}; this.at_ = {}; this.lotXY = {}; this.ups = []; this.plots = Array.from({ length: 14 }, () => ({ c: '', g: 0 })); this.hens = 0; this.mealsInit(); this.forest = 1; this.mlog = {}; this.folk = this.folkQ = this.folkT = this.townN = 0; },
   bLv(k) { return this.b?.[k] || 0; }, upOf(k) { return this.ups.find(u => u.k === k) || null; }, spotOf(k) { const i = this.at_[k]; return this.lotXY[i] || SITE[i] || null; },
   settleCamp(legacy) { settleCamp(this,legacy); },
   get campWest() { return landEdge(this.landLevel); },

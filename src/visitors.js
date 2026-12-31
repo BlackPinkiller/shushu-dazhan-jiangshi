@@ -1,6 +1,7 @@
 import { nightLen, hourOf } from './stage.js';
 import { clamp, rand } from './base.js';
 import { JOBS } from './jobs.js';
+import { XPH } from './rats.js';
 
 export const GRADES = ['普通', '优秀', '稀有', '卓越'];
 export const rollGrade = (p = rand()) => p < .54 ? 0 : p < .84 ? 1 : p < .97 ? 2 : 3;
@@ -34,7 +35,30 @@ export function visitSeconds(h, n) {
   return clamp(wait, 88, 5400);
 }
 export const visitChance = (exposure,missed,lit=false) => Math.min(lit ? .97 : .9, exposure * (.83 + .17 * Math.min(1,exposure) + .32 * Math.min(3,missed)));
+// 新手指引里盖一座房子，就来一只干这行的（12-31 她定的：建工坊来个工匠，建研究所来个研究员）。动工没多久就走到篝火旁，盖好正好上岗。
+// 伐木不赶当天（头一个林地的班是奶油顶的），天亮那次来访先紧着他。
+const CALL = [['shop','工匠'], ['farm','种植'], ['cook','烹饪'], ['lab','研究'], ['radio','侦察'], ['med','医疗'], ['board','步兵'], ['saw','伐木',1]];
 export const Visitors = {
+  // 现在该来谁：房子有了或者正在盖，营地和篝火旁还没有干这行的
+  callOf(late) {
+    if (this.tutN < 0) return null;
+    const all = [...this.rats, ...this.guests], M = this.milestones;
+    for (const c of CALL) {
+      const [k, job, slow] = c;
+      if (M['call_' + k] || slow && !late || !(k === 'cook' ? this.seatCap('伙房') && this.tutN > 3 : this.bLv(k) || this.upOf(k))) continue;
+      if (!all.some(r => r.job === job)) return c;
+      M['call_' + k] = 1;
+    }
+    return null;
+  },
+  callIn(c) {
+    const r = this.invite({ job: c[1] });
+    if (!r) return null;
+    if (r.job === c[1]) this.milestones['call_' + c[0]] = 1;
+    if (r.lv < 2 && r.job === c[1]) { r.px[c[1]] = XPH[2] * 1.15; this.regrade(r); }
+    this.visitProgress = this.visitMiss = 0;
+    return r;
+  },
   ratWantOf() { return Math.round(targetAt(this.hourN)); },
   guestLimitOf() { return Math.min(4, 3 + this.modCount('awning')); },
   visitWaitOf() { return visitSeconds(this.hourN, this.rats.length) / (1 + .15 * this.modCount('stove')); },
@@ -46,7 +70,9 @@ export const Visitors = {
     if (this.guests.length >= 5) return null;
     const list = [...this.rats, ...this.guests], jobs = Object.keys(JOBS).filter(k => k !== '指挥官');
     const lack = jobs.filter(k => !list.some(r => r.job === k));
-    const pool = lack.length && ((road && this.modCount('hiring')) || roll() < .64) ? lack : jobs;
+    // 指引没走完，后面的房子会叫来的那几行先留着，路过的只来守墙的
+    const wait = this.tutN >= 0 ? CALL.filter(c => !this.milestones['call_' + c[0]]).map(c => c[1]) : [], free = L => { const q = L.filter(k => !wait.includes(k)); return q.length ? q : L; };
+    const pool = free(lack.length && ((road && this.modCount('hiring')) || roll() < .64) ? lack : jobs);
     const oldFriend = road && !list.some(r => r.core === 'ny');
     const { job, ...initial } = o;
     const r = oldFriend ? this.coreNew('ny') : this.arrival(job || (o.sci ? '研究' : pool[Math.floor(roll() * pool.length)]), initial, source === '幸存者');
@@ -60,6 +86,9 @@ export const Visitors = {
   comeStep(dt) {
     if (!this.bMax('fire') || this.guests.length >= this.guestLimit) return;
     this.visitProgress += dt / this.visitWait;
+    const c = this.phase === 'day' && !this.intro && this.callOf();
+    if (!c) this.callT = 0;
+    else if ((this.callT = (this.callT || 0) + dt) >= 4) { this.callT = 0; this.callIn(c); }
   },
   visitorDay(roll = rand) {
     // 守同一夜也会过日子。道别后留一个完整的在线周期，离线不能跳过最后一次招募机会。
@@ -77,7 +106,8 @@ export const Visitors = {
     const exposure = this.visitProgress;
     this.visitProgress = 0;
     if (full || !this.bMax('fire') || this.guests.length >= this.guestLimit || !(exposure>0)) return;
-    if (roll() < visitChance(exposure,this.visitMiss,this.modCount('stove')) && this.invite()) this.visitMiss = 0;
+    const call = this.callOf(1);
+    if (roll() < visitChance(exposure,this.visitMiss,this.modCount('stove')) && (call ? this.callIn(call) : this.invite())) this.visitMiss = 0;
     else this.visitMiss = Math.min(3,this.visitMiss + exposure);
   },
   // 从下次天亮开始按实际来访概率推算，只显示大致等待感受。
