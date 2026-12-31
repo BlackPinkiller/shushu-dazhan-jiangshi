@@ -1,7 +1,6 @@
 import { nightLen, hourOf } from './stage.js';
 import { clamp, rand } from './base.js';
-import { JOBS } from './jobs.js';
-import { XPH } from './rats.js';
+import { JOBS, XPH } from './jobs.js';
 
 export const GRADES = ['普通', '优秀', '稀有', '卓越'];
 export const rollGrade = (p = rand()) => p < .54 ? 0 : p < .84 ? 1 : p < .97 ? 2 : 3;

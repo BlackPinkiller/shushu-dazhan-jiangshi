@@ -1,8 +1,12 @@
 // 高级丧尸：重甲、尖啸者、攀爬者、喷酸者、唤尸者、尸球、巨尸。普通丧尸管数量，难在这几种。挂在 Sim 上用。
 // 什么时候来看 EL：first 第几夜头一回来，p0 从哪一步起越来越多，n 头一回几只，g 每走一步多几只，max 最多
-import { SUB } from './stage.js'; import { eliteOf, eliteN, TU } from './sim.js'; import { hourOf, subOf } from './stage.js'; import { KDN } from './foe2.js'; import { pace, LANES, SHX, SHY, WD, TYPES, GU, LEG, LEGF, rand, rr, clamp } from './base.js';
+import { SUB, BAYSUB } from './stage.js'; import { eliteOf, eliteN, TU } from './sim.js'; import { hourOf, subOf } from './stage.js'; import { KDN } from './foe2.js'; import { pace, paceH, LANES, SHX, SHY, WD, TYPES, GU, LEG, LEGF, rand, rr, clamp } from './base.js';
 // 每种丧尸第几夜头一回来：照 stage.js 里二十七小段排的
-export const FN = {}; for (const q of SUB) for (const [k] of q.foe) FN[k] = q.n0; FN.giant = SUB[10].n1; Object.assign(FN, { bird: FN.crow });
+export const FN = {}; for (const q of SUB) for (const [k] of q.foe) FN[k] = q.n0;
+// 前一个据点见过的，头一夜就都有。P0 是它头一回露面走到第几步，往后越来越多从那儿算起
+const P0 = {}; for (const q of BAYSUB) for (const [k] of q.foe) { P0[k] = paceH(q.t0 + q.h * .5 / q.k); FN[k] ??= -99; }
+if (SUB === BAYSUB) FN.giant = SUB[10].n1; else FN.giant = -99; Object.assign(FN, { bird: FN.crow });
+export const since = k => FN[k] > 0 ? pace(FN[k]) : P0[k] || 1;
 export const EL = {
   4: { id: 'armor', name: '重甲丧尸', first: FN.armor, n: 2, g: 3.4, max: 34, tip: '普通弹无法击穿，使用穿甲弹、反器材步枪或火炮' },
   5: { id: 'howl', name: '尖啸者', first: FN.howl, n: 1, g: 1.3, max: 10, tip: '尖啸使附近丧尸加速，勇气低的鼠鼠会停止射击，狙击手会优先攻击' },
@@ -10,17 +14,17 @@ export const EL = {
   7: { id: 'spit', name: '喷酸者', first: FN.spit, n: 2, g: 1.8, max: 16, tip: '在远处向城墙喷射酸液，鼠鼠会受伤，使用狙击手或迫击炮' },
   8: { id: 'raise', name: '唤尸者', first: FN.raise, n: 1, g: 1.1, max: 9, tip: '唤醒附近完整的尸体，被炸碎或烧毁的尸体无法唤醒' },
   9: { id: 'ball', name: '尸球', first: FN.ball, n: 1, g: 1.1, max: 9, tip: '滚向城墙，撞散后形成一片尸墙，在途中用火炮击散' },
-  10: { id: 'giant', name: '巨尸', first: SUB[13].n1 + 8, n: 1, g: .45, max: 4, tip: '会用手扒城墙，打断双腿后仍会爬行，使用重炮和反坦克武器' },
+  10: { id: 'giant', name: '巨尸', first: SUB === BAYSUB ? SUB[13].n1 + 8 : -99, n: 1, g: .45, max: 4, tip: '会用手扒城墙，打断双腿后仍会爬行，使用重炮和反坦克武器' },
 };
 const hash = (n, k) => { const v = Math.sin(n * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
 // 这一夜来哪几种：头一回来的那种一定有；别的每夜挑两三种
 // 变种精英：几只起、每走一步多几只、最多几只
 const EV = { shield: [4, 2, 1.6, 14], bomb: [1, 2, 2, 12], ram: [2, 1, 1, 7], dig: [6, 3, 2.2, 16], fog: [7, 1, 1, 6], jump: [6, 3, 2.4, 18], armor2: [4, 1, .8, 5], queen: [5, 1, .7, 4], guard: [4, 4, 2, 14] };
 export const elitePlan = (N, tH, T, more = 1) => {
-  const o = [], p = pace(N), pool = [], add = (k, first) => { if (N < first) return; if (N === first) o.push(k); else pool.push([hash(N, k.length ? k.charCodeAt(0) + k.length * 7 : +k) + (N < first + 3 ? .5 : 0), k]); }; for (const k in EL) add(k, EL[k].first); for (const k in EV) add(k, FN[k]);
+  const o = [], p = pace(N), pool = [], add = (k, first) => { if (first === undefined || N < first) return; if (N === first) o.push(k); else pool.push([hash(N, k.length ? k.charCodeAt(0) + k.length * 7 : +k) + (N < first + 3 ? .5 : 0), k]); }; for (const k in EL) add(k, EL[k].first); for (const k in EV) add(k, FN[k]);
   pool.sort((a, b) => b[0] - a[0]); const m = Math.min(pool.length, p < 2.6 ? 1 : p < 3.6 ? 2 : p < 5.4 ? 3 : p < 7.5 ? 4 : 5) - (o.length ? 1 : 0); for (let i = 0; i < m; i++) o.push(pool[i][1]);
   const L = [], NK = eliteN(hourOf(N)) * more * (N > 1 && subOf(N).boss && N === subOf(N).n1 ? .7 : 1);        // Boss 夜别的少三成
-  for (const k of o) { const E = EL[k] || EV[k], [ty, n0, g, max, first] = EL[k] ? [+k, E.n, E.g, E.max, E.first] : [...E, FN[k]], n = Math.max(1, Math.round(Math.min(max * more, (n0 + g * (p - pace(first))) * (p < 3 ? .6 : 1)) * (ty === 7 || ty === 8 ? 1 : ty === 10 || ty === 5 ? Math.sqrt(NK) : NK)));        // 站在远处吐酸、唤尸的只长血不加倍数量，不然一夜把整面墙的鼠都放倒
+  for (const k of o) { const E = EL[k] || EV[k], [ty, n0, g, max, first] = EL[k] ? [+k, E.n, E.g, E.max, E.first] : [...E, FN[k]], n = Math.max(1, Math.round(Math.min(max * more, (n0 + g * (p - (first > 0 ? pace(first) : since(EL[k]?.id || k)))) * (p < 3 ? .6 : 1)) * (ty === 7 || ty === 8 ? 1 : ty === 10 || ty === 5 ? Math.sqrt(NK) : NK)));        // 站在远处吐酸、唤尸的只长血不加倍数量，不然一夜把整面墙的鼠都放倒
     for (let i = 0; i < n; i++) { const a = ty === 10 ? tH + 3 + i * 7 : ty === 9 ? tH - 4 + (T - tH) * .7 * (i + .5) / n : tH * .45 + (T * .84 - tH * .45) * (i + rr(.1, .9)) / n; L.push({ t: a, ty, kd: EL[k] ? 0 : KDN[k] }); } }
   for (const [k, q, w] of [['pack', 2, 1], ['pack2', 3, 2], ['pack3', 4, 3]]) if (N >= FN[k] && (N === FN[k] || hash(N, 77 + w) < .55)) for (let i = 0; i < w; i++) L.push({ t: tH * .7 + i * 14 + rr(0, 5), ty: 0, pk: q });
   if (N >= FN.fog2 && (N === FN.fog2 || hash(N, 91) < .4)) { const t = tH + 6 + rr(0, 8); for (let i = 0; i < 9; i++) L.push(i < 2 ? { t: t + i, ty: 7, kd: KDN.fog } : { t: t + 1 + i * .4, ty: 6, kd: 0 }); }        // 雾里的攀爬者：起雾，一串跟着上墙

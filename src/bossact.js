@@ -121,4 +121,4 @@ export const BossAct = {
   // 倒下来压着的一片
   bossFall(x, z) { for (let j = 0; j < this.n; j++) { if (this.st[j] || this.type[j] > 8) continue; const dx = this.x[j] - x, dz = Math.abs(this.z[j] - z); if (Math.abs(dx) > 190 || dz > .5) continue; const u = 1 - Math.abs(dx) / 190; this.fl[j] = .4; this.tum[j] = GU + rr(.8, 1.8); this.vx[j] += (dx < 0 ? -1 : 1) * 210 * u; this.vy[j] += 150 * u; if (Math.abs(dx) < 90 && dz < .28) this.hurt(j, 420, 'log', 0, 0); } },
 };
-export const BKEY = ['butch', 'giant', 'iron', 'brood', 'king', 'tower', 'digm', 'hurl', 'wail', 'lord'];
+export const BKEY = ['butch', 'giant', 'iron', 'brood', 'king', 'tower', 'digm', 'hurl', 'wail', 'lord', 'furn', 'magn', 'cast'];

@@ -1,5 +1,5 @@
 // 阶段 Boss：每一大段收尾一个，难的几段中间也有（stage.js 里写着）。没打死，天亮就撤，隔一夜满血再来，打死了才往下一夜走。打死给零件、建材、资料，加一只老手
-import { subOf, SUB, HOURS } from './stage.js'; import { LANES, SHX, SHY, GU, HEAD, ARM, LEG, LEGF, HALF, TYPES, rand, rr, clamp } from './base.js';
+import { subOf, SUB, BAYSUB, HOURS } from './stage.js'; import { of } from './realm.js'; import { LANES, SHX, SHY, GU, HEAD, ARM, LEG, LEGF, HALF, TYPES, rand, rr, clamp } from './base.js';
 // ty 是地上走的那几个在 TYPES 里的号；秃鹫王在天上，算鸟。hp 是血（千），照那个钟点该有的家当量的：跟得上的一夜打得死，差一大截的打不死
 export const BOSS = [
   { k: 'butch', ty: 11, name: '屠夫', hp: 20, tip: '会把丧尸扔上城墙，靠近后劈砍城墙。使用火炮和重机枪集中攻击' },
@@ -12,10 +12,16 @@ export const BOSS = [
   { k: 'hurl', ty: 10, name: '投石巨尸', hp: 1300, hold: 880, tip: '站在最远处投掷汽车，优先砸中排和后排。使用射程最远的火炮和支援' },
   { k: 'wail', ty: 11, name: '哭丧者', hp: 680, hold: 420, tip: '哭声会熄灭探照灯，震伤城墙上的鼠鼠，并唤醒周围的尸体。备好照明弹' },
   { k: 'lord', ty: 12, name: '尸王', hp: 1250, hold: 520, tip: '指挥尸潮分批进攻：先是盾队，再是尸潮，最后全体狂暴。先用火炮和反坦克武器击碎装甲' },
+  // 红烟囱钢厂
+  { k: 'furn', ty: 13, name: '炉膛', hp: 1500, hold: 430, tip: '肚子里烧着火。炉门关着时伤害大幅降低，开炉喷火的几秒内集中所有火力' },
+  { k: 'magn', ty: 12, name: '磁铁', hp: 2100, hold: 470, tip: '胸口的电磁吸盘会把打掉的铁甲吸回身上。吸的时候打断它' },
+  { k: 'cast', ty: 10, name: '铁人', hp: 2900, tip: '刚从铸造坑爬出来，浑身通红，凉下来以后极难击穿。趁热打' },
 ];
+// 守过最后一夜以后轮着来的
+const RING = of({ bay: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], mill: [10, 7, 11, 5, 12, 9, 10, 6, 11, 8, 12, 3] });
 const NB = n => { const s = subOf(n); return s.boss && n === s.n1 ? BOSS.findIndex(b => b.name === s.boss) : -1; };
-export const bossAt = n => { if (n > SUB.at(-1).n1) return n % 12 ? null : { k: (n / 12) % BOSS.length, t: 1 }; const k = NB(n); return k < 0 ? null : { k, t: 0 }; };
-const BH = BOSS.map(b => (SUB.find(s => s.boss === b.name) || {}).t1 || HOURS);
+export const bossAt = n => { if (n > SUB.at(-1).n1) return n % 12 ? null : { k: RING[(n / 12) % RING.length], t: 1 }; const k = NB(n); return k < 0 ? null : { k, t: 0 }; };
+const BH = BOSS.map(b => ([...SUB, ...BAYSUB].find(s => s.boss === b.name) || {}).t1 || HOURS);
 export const bossName = q => BOSS[q.k].name;
 // 头一回打死给多少，跟着钟点涨；回来当小头目、硬怪的给几成在 mobs.js 的 CUT
 export const bossPay = h => ({ part: Math.round(26 + 34 * h ** .85), wood: Math.round(40 + 22 * h ** .8), build: Math.round(h > 9 ? 6 + h * .9 : 0), book: 1 + (h / 14 | 0) });

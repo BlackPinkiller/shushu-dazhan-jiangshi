@@ -11,13 +11,17 @@ import { Deeds } from './deeds.js';
 import { safe } from './guard.js';
 import { Boss, bossAt } from './boss.js'; import { BossAct, BKEY } from './bossact.js'; import { Mobs, backPlan, FAR } from './mobs.js'; import { Hold, CLB } from './hold.js'; import { Foot } from './foot.js';
 import { MyGun } from './mygun.js';
-import { Intro } from './intro.js'; import { Foes, TYK } from './foe.js'; import { Weather } from './weather.js'; import { partNight, hourOf, subOf, SUB, nightLen } from './stage.js';
+import { Intro } from './intro.js'; import { Foes, TYK } from './foe.js'; import { Weather } from './weather.js'; import { partNight, hourOf, subOf, SUB, nightLen } from './stage.js'; import { MAPID, of } from './realm.js';
 export { SUB } from './stage.js'; export * from './base.js'; export { FIELD, WIREW } from './fire.js'; export { LINES, LINE, GUN, SLOTS } from './arms.js'; export { SKILLS, SUP, SK_MAX } from './support.js'; export { EL } from './elite.js'; export { BOSS, bossAt, bossName } from './boss.js';
 const DAZE = 2.4; export const GRAV_R = 520;
 
 // ---------- 数值 ----------
 // 难度：HH 是第几小时，H 是那时候一夜尸潮多少只（tools/tune.mjs 拿“那时候该有的家当”打出来的，尸墙堆多高照设计稿的曲线），中间按对数插。ba 疾行者、巨汉砸一下墙掉多少，墙越高越不怕（按级数平方算，五级以后拳头基本砸不动，后头的难处是重甲那些）；run 尸潮跑多快、dur 多少秒涌完、tough 从走到哪一步起难死多少、往前挤得多使劲、sm 前些夜尸潮之前那几拨 [至少多少只, 走得快多少, 远处那段再快多少, 头一拨天黑前几秒上路, 一拨跟一拨少隔几秒]
-export const TU = Object.assign({ HH: [0, .1, .25, .5, .75, 1.2, 2, 3, 4.5, 6.5, 9, 13, 18, 25, 34, 45, 60, 78, 98, 130], H: [8, 14, 26, 90, 330, 540, 640, 720, 800, 950, 1250, 1900, 3000, 4400, 9200, 13800, 16600, 19000, 27500, 34000], Hk: 1, E: [1, 1, 1, 1, 1, 1, 1.3, 1.6, 1, .85, 1.3, 1.9, 2.1, 1.4, 1.45, 1.9, 1.8, 1.9, 1.7, 2], EN: [1, 1, 1, 1, 1, 1, 1.3, 1.6, 1, .85, 1.15, 1.6, 2.1, 1.3, 1.4, 1.9, 1.6, 1.6, 1.4, 1.7], Ek: 1, En: 1, run: 1.9, rung: .3, far: 1.2, late: .9, nearN: 2500, ba: [.0032, .015, .15], hold: 8, holdX: 520, sm: [6, .5, 1, 4.5, 2], dur: 9, br: [.005, .06], rn: [.06, .7], tough: [8, .1, .15] }, globalThis.TUNE || {});
+// 别的据点各有一份 HH、H、E、EN，写在 TUM
+const TUM = {
+  mill: { HH: [100, 101, 102.6, 105, 108, 111, 115.2, 120, 125.2, 130, 134.4, 140, 170], H: [2600, 3400, 5200, 8000, 11500, 14500, 18000, 22000, 27000, 31000, 34500, 38500, 46000], E: [.5, .6, .8, 1, 1.25, 1.5, 1.7, 1.85, 2, 2.1, 2.2, 2.3, 2.9], EN: [.25, .3, .45, .65, .85, 1, 1.15, 1.3, 1.45, 1.55, 1.65, 1.75, 2.2] },
+};
+export const TU = Object.assign({ HH: [0, .1, .25, .5, .75, 1.2, 2, 3, 4.5, 6.5, 9, 13, 18, 25, 34, 45, 60, 78, 98, 130], H: [8, 14, 26, 90, 330, 540, 640, 720, 800, 950, 1250, 1900, 3000, 4400, 9200, 13800, 16600, 19000, 27500, 34000], Hk: 1, E: [1, 1, 1, 1, 1, 1, 1.3, 1.6, 1, .85, 1.3, 1.9, 2.1, 1.4, 1.45, 1.9, 1.8, 1.9, 1.7, 2], EN: [1, 1, 1, 1, 1, 1, 1.3, 1.6, 1, .85, 1.15, 1.6, 2.1, 1.3, 1.4, 1.9, 1.6, 1.6, 1.4, 1.7], Ek: 1, En: 1, run: 1.9, rung: .3, far: 1.2, late: .9, nearN: 2500, ba: [.0032, .015, .15], hold: 8, holdX: 520, sm: [6, .5, 1, 4.5, 2], dur: 9, br: [.005, .06], rn: [.06, .7], tough: [8, .1, .15] }, TUM[MAPID] || {}, globalThis.TUNE || {});
 // 空着、还没架过武器的位置在哪一排
 const ROWX = { front: -40, mid: -158, back: -250, tower: -50 };
 export const WALLMAX = 12;
@@ -35,7 +39,7 @@ export { partNight };
 const CAP0 = 8200; export const capOf = (N, k = 1) => Math.round(CAP0 + (Math.min(MAX, CAP0 + 550 * Math.max(0, (pace(N) - 4.6) * 180)) - CAP0) * k);
 const young = p => clamp(1 - (p - 1) / 3);
 // 机枪修好前，先让越来越多的普通丧尸抵近。之后逐夜并回原曲线，不根据玩家是否拿到武器调难度。
-const openingWave = [0,0,0,5,16,30,36,34,28,24,20,12,5,2];
+const openingWave = of({ bay: [0,0,0,5,16,30,36,34,28,24,20,12,5,2], mill: [] });
 // 血月（weather.js）：1 是一年一回的，2 是通关以后的。尸潮、高级丧尸各乘多少；越往后本来就越多，还有两个小头目压着，乘得就少（跑 tools/moon.mjs 量：平常家当、塔顶不动手，大约一半守得住）
 const moonK = (m, h) => { const u = clamp((h - 18) / 14); return !m ? [1, 1] : m > 1 ? [1.6, 1.4] : [1.45 - .27 * u, 1.35 - .3 * u]; };
 export const nightPlan = (N, moon = 0) => {
@@ -78,7 +82,7 @@ export class Sim {
   // 换了夜：第几小时、哪一小段、走到哪一步，都在这儿算一次
   setNight() { this.hourN = hourOf(this.night); this.lvN = pace(this.night); this.siN = SUB.indexOf(subOf(this.night)); this.partK = 0; }
   get sub() { return SUB[this.siN]; }
-  dayOf() { return Math.max(24, nightLen(this.hourN) - nightPlan(this.night).T - 7) + (this.night === 2 ? 20 : 0); }        // 头一个白天长一点，头一回进营地
+  dayOf() { return Math.max(24, nightLen(this.hourN) - nightPlan(this.night).T - 7) + (this.night === 2 && MAPID === 'bay' ? 20 : 0); }        // 头一个白天长一点，头一回进营地
   // 打得比计划慢就追一把：同一夜丢了两次，研究、练级快四分之一
   // 敲守夜钟：提前入夜
   ring() { if (this.truckT > 0 || this.phase !== 'day' || this.pt > this.dayLen - 6) return false; this.pt = this.dayLen - 5; this.emit('ring', {}); return true; }

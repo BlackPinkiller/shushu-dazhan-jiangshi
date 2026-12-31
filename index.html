@@ -7,6 +7,8 @@
 <div id="load"><div class="ldk"><span class="kp"></span><em></em><em></em><h2>鼠鼠大战僵尸</h2><div class="tw"><div class="tk"><i></i></div><span class="tc"></span></div><p><span role="status">读取文件</span><b>0%</b><button hidden type="button">重试</button></p></div></div>
 <noscript><p style="position:fixed;inset:0;z-index:99999;padding:12vh 8vw;background:#2a1d12;color:#fff">当前预览无法运行游戏，请用浏览器打开<a style="color:#ffcf77" href="https://blackpinkiller.github.io/shushu-dazhan-jiangshi/">鼠鼠大战僵尸在线版</a>。</p></noscript>
 <script>
+// 现在守的是哪个据点（src/realm.js）：装游戏之前就得定下来
+try { MAPID = (/[?&]map=(\w+)/.exec(location.search) || !/[?&]new\b/.test(location.search) && /"map":"(\w+)"/.exec(localStorage.getItem('shuda-2')) || [])[1]; } catch { }
 { const q = s => document.querySelector('#load ' + s), bar = q('.tk i'), say = q('p span'), num = q('b'), retry = q('button'); let P = 0, at = 0, T = say.textContent, N = '', stuck = 0;
   const draw = () => { say.textContent = stuck || !N ? stuck ? N : T : T + '　' + N; num.hidden = !!stuck; retry.hidden = !stuck; }, reload = () => location.reload();
   window.LD = { set(p, t) { if (p > P) { P = p; bar.style.transform = `translateX(${p * 100 - 100}%)`; num.textContent = Math.round(p * 100) + '%'; } if (t) T = t; if (stuck !== 2) draw(); if (p === 1) try { sessionStorage.removeItem('shuda-r'); } catch { } },

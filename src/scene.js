@@ -1,7 +1,7 @@
 // 背景：城外、对岸的村子、河、墙后的营地、城墙。图是 tools/scene 用 Blender 搭好渲出来的（art/scene/），这里管一户一户沦陷、漂在河里的、对岸的尸潮和逃过来的人。
 import { clamp, lerp, sstep, rnd, TAU } from './core.js';
 import { ANIM, HOR } from './art.js';
-import { pace, WK, SHX, SHY } from './base.js';
+import { stepOf, WK, SHX, SHY } from './base.js';
 const rr = (a, b) => a + (b - a) * Math.random(), AX = 90 / 230, BY = 190 / 230;
 const depY = Y => Y <= 230 ? BY * Y : 190 + (HOR - 190) * (1 - Math.exp(-(Y - 230) * BY / (HOR - 190)));
 export const depS = y => y <= 190 ? 1 : Math.max(.03, 1 - (y - 190) / (HOR - 190));     // 画面上这么高的地方，东西缩成多大
@@ -20,7 +20,7 @@ export class Scene {
   step(dt, sim, view, fx) {
     if (this.was && (this.was.k += dt / 1.5) >= 1) { this.was.del(); this.was = null; }
     if (this.wasTop && (this.wasTop.k += dt / 1.1) >= 1) { this.wasTop.del(); this.wasTop = null; }
-    const ph = sim.phase, now = pace(sim.night + (ph === 'night' ? clamp(sim.pt / sim.plan.T) : ph === 'dawn' ? 1 : 0)) - 1; if (ph !== 'lost') sim.prog = Math.max(sim.prog || 0, now); const tp = sim.prog || 0;
+    const ph = sim.phase, now = stepOf(sim.night + (ph === 'night' ? clamp(sim.pt / sim.plan.T) : ph === 'dawn' ? 1 : 0)) - 1; if (ph !== 'lost') sim.prog = Math.max(sim.prog || 0, now); const tp = sim.prog || 0;
     if (this.first) { this.p = tp; this.first = false; this.blown = tp > (this.m.fall.bridge ?? 99); } else this.p += clamp(tp - this.p, 0, dt * .25); this.drift += dt;
     const right = view.right;
     for (const q of this.parts) { const s = q.s = this.st(q); if (s.smoke < .02 || q.r[0] > right + 200 || !q.fire.length) continue; if (this.smoke.length < 420 && Math.random() < dt * (1 + 5 * s.smoke) * (q.n[0] === 't' ? .5 : 1)) { const f = q.fire[(Math.random() * q.fire.length) | 0], c = depS(q.r[1] + 10); this.smoke.push({ l: f[3], x: f[0] + rr(-6, 6), y: f[1] + rr(4, 12), s: rr(13, 24) * c + 6, g: rr(6, 11), vx: rr(-12, -4), vy: rr(11, 20), t: 0, life: rr(7, 12), a: .3 + .42 * s.smoke, f: (Math.random() * 4) | 0, b: s.burn }); } }

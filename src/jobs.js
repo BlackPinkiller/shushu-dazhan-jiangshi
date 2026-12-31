@@ -104,3 +104,5 @@ export const OLDSK = { 烹饪: { 节省柴火: '物尽其用' }, 装填: { 搬�
 export const SLV = [3, 6, 9, 10], STN = ['初级', '中级', '高级', '绝活'], WAR = new Set(['步兵', '重机枪', '装填', '爆破', '喷火', '狙击', '防空', '火炮', '指挥官']);
 export const SKD = Object.fromEntries(Object.entries(JOBS).flatMap(([j, J]) => J.T.flatMap((T, k) => T.map(q => [j + '.' + q[0], { n: q[0], ic: q[1], d: q[2], k: q[3], job: j, t: k }]))));
 export const skOf = (job, n) => SKD[job + '.' + n];
+// 升到第几级要多少小时的经验（rats.js 转出去，visitors.js 要是从 rats.js 拿就绕成圈了）
+export const XPH = [0, .02, .16, .5, 1.3, 2.8, 5.4, 9.5, 15.5, 24.5, 38];

@@ -1,5 +1,6 @@
 // 一张地图的家底：背景里谁在第几夜没了。p = 过了几夜（第 1 夜天黑是 0，第 2 夜天黑是 1，夜里跟着往前走）。以后加别的地图照这个写一份。
 const turn = x => { const t = Math.max(0, Math.min(1, (x - 40) / 290)); return 140 * (1 - t * t * (3 - 2 * t)); };       // 河在城墙那头往后拐（跟 tools/scene/land.py 一样）
+import { of } from './realm.js';
 export const VILLAGE = {
   dir: 'art/scene/', river: 7,
   // 什么时候倒：v0～v9 对岸的房子（左到右），clock 钟楼，bridge 桥，farm 河这边的农场，t0～t6 河这边的树
@@ -14,3 +15,4 @@ export const VILLAGE = {
   // 白天说一句（几：过了几步，见 base.js 的 pace）
   news: { 5: '大桥已被炸毁', 6: '对岸村庄沦陷，仅剩钟楼', 7: '对岸全部沦陷', 8: '河道已被尸体填满' },
 };
+export const GROUND = of({ bay: VILLAGE });

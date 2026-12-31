@@ -24,6 +24,8 @@ export const TYPES = [
 // 断了哪几样，一位一样：头、近的胳膊、远的胳膊、近的腿、远的腿、拦腰断
 export const HEAD = 1, ARM = 2, ARMF = 4, LEG = 8, LEGF = 16, HALF = 32;
 // 所有跟着进度变的（天多黑、背景沦陷到哪、丧尸多结实）都看“走到哪了”：第 1 夜是 1，4 小时 3.1，17 小时 5，50 小时 7.6，100 小时 10。夜数对应第几小时在 stage.js
-import { hourOf, SUB } from './stage.js';
-export const paceH = h => 1 + 9 * Math.pow(Math.max(0, h) / 100, .45), pace = n => n <= 1 ? 1 : paceH(hourOf(n)), LASTN = SUB.at(-1).n1;
+import { hourOf, SUB } from './stage.js'; import { MAP } from './realm.js';
+export const paceH = h => 1 + 9 * Math.pow(Math.max(0, h) / 100, .45), pace = n => n <= 1 ? paceH(MAP.h0) : paceH(hourOf(n)), LASTN = SUB.at(-1).n1;
+// 在这个据点里走到哪了：头一夜是 1，最后一夜是 10（背景沦陷到哪看它）
+export const stepOf = n => { const a = SUB[0].t0, b = SUB.at(-1).t1; return n <= 1 ? 1 : 1 + 9 * Math.pow(Math.max(0, hourOf(n) - a) / (b - a), .45); };
 export const nightAt = p => { let a = 1, b = LASTN * 3; while (a < b) { const m = (a + b) >> 1; if (pace(m) >= p - 1e-9) b = m; else a = m + 1; } return a; };

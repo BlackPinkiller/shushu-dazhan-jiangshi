@@ -10,7 +10,7 @@ import { Mate, Hand, ME_, LADDER, NEST, BOWL } from './crew.js';
 import { Twin } from './twin.js'; import { makeShots, shellArt, isStick, wants, dep } from './shots.js';
 import { BOSS, bossAt } from './boss.js'; import { Bodies, NP } from './body.js'; import { Rags } from './rag.js'; import { Horde, scSz } from './horde.js';
 import { Title } from './title.js'; import { Scene } from './scene.js'; import { Top, layout, compose, top as topLv } from './walltop.js'; import { Sky } from './sky.js'; import { WX } from './weather.js'; import { Yard } from './yard.js'; import { EDGE, CAMV, PXU } from './lot.js';
-import { VILLAGE } from './map.js';
+import { GROUND } from './map.js';
 import { snd } from './audio.js'; import { initUiSound } from './uisound.js'; import { SET } from './prefs.js'; import { safe, note } from './guard.js';
 import { AS, loadKit, initKit, fit, go, cur, menu, menuOn, toast, refresh, PG as PAGE, DOCK, back, DG, POP, tim, rewardText, dockOn, wallOf, bdOn } from './uikit.js';
 import { Hud, initHud, aim, pressedRat } from './uihud.js'; import { Talk } from './uitalk.js'; import { initRats } from './uirats.js'; import { initShop } from './uishop.js'; import { initLab } from './uilab.js'; import { initMap } from './uimap.js'; import { initCamp } from './uicamp.js'; import { initMenu } from './uimenu.js';
@@ -33,7 +33,7 @@ const chutes = [], flares = []; let chG = 0, brT0 = 0, bellT = 9, danger = 0, au
 const sxy = (x, y, z) => { dep.z = z; return [x + z * SHX, y + z * SHY]; };
 
 async function boot() {
-  const tm = game.tm = [], mark = n => tm.push([n, Math.round(performance.now())]); mark('开始'); const D = VILLAGE.dir, SN = ['land', 'land_n', 'land_c', 'land_h', 'land_w', 'land_v', 'land_p', 'land_e', 'fore', 'wall_top_e', 'wall_face', 'wall_face_n', 'trench', 'land_ns', 'land_ps', 'wall_face_s', 'west', 'west_n', 'west_e', 'west_s', 'west_m', 'yard', 'yard_n', 'yard_e', 'yard_s', 'yard_g', 'yard_g_n', 'yard_g_s', 'land_m', 'land_v_m', 'land_h_m', 'land_p_m', 'fore_m', 'wall_face_m', 'yard_m', 'yard_g_m']; const kit = preload(loadKit(async (u,panel) => PK || panel || u.startsWith('art/ui/k_') ? URL.createObjectURL(await blobOf(u)) : urlOf(u), json, !touch)); await LD.step(.2, '读取图像');
+  const tm = game.tm = [], mark = n => tm.push([n, Math.round(performance.now())]); mark('开始'); const D = GROUND.dir, SN = ['land', 'land_n', 'land_c', 'land_h', 'land_w', 'land_v', 'land_p', 'land_e', 'fore', 'wall_top_e', 'wall_face', 'wall_face_n', 'trench', 'land_ns', 'land_ps', 'wall_face_s', 'west', 'west_n', 'west_e', 'west_s', 'west_m', 'yard', 'yard_n', 'yard_e', 'yard_s', 'yard_g', 'yard_g_n', 'yard_g_s', 'land_m', 'land_v_m', 'land_h_m', 'land_p_m', 'fore_m', 'wall_face_m', 'yard_m', 'yard_g_m']; const kit = preload(loadKit(async (u,panel) => PK || panel || u.startsWith('art/ui/k_') ? URL.createObjectURL(await blobOf(u)) : urlOf(u), json, !touch)); await LD.step(.2, '读取图像');
   addEventListener('pointerup', () => snd.on ? snd.wake() : snd.start(), true); if (!touch) snd.start();        // 手机上等头一回点屏幕再创建音频上下文
  
   R = makeGL(canvas);
@@ -77,7 +77,7 @@ async function boot() {
   brutes = new Brutes(parts, (t,e) => sim.emit(t,e));
   sim.bruteHit = (id,d,c,dir,zone) => brutes.hit(id,d,c,dir,zone,sim.wp);
   mark('高级'); await LD.step(.5, '准备场景');
-  for (let i = 0; i < SN.length; i++) { ST[SN[i]] = upload(await sc[i](), /_n$/.test(SN[i])); if (/_n?s$|_ps$/.test(SN[i])) R.shade(ST[SN[i]]); if (i % 2) await LD.step(.55 + .1 * i / SN.length); } for (const n of SN) if (/_m$/.test(n)) { const a = n.slice(0, -2); R.mask(ST[a], ST[n], a === 'land', a === 'wall_face' ? .8 : 1); } mark('场景'); scene = game.scene = new Scene(R, VILLAGE, sj, ST); bodies = new Bodies(zj, ej, kj); rags = new Rags(bodies); horde = new Horde(R, Z, ZE, KZ, X, bodies, rags, sim); tS0 = skyTexture(false); tS1 = skyTexture(true); await LD.step(.67, '准备鼠鼠');
+  for (let i = 0; i < SN.length; i++) { ST[SN[i]] = upload(await sc[i](), /_n$/.test(SN[i])); if (/_n?s$|_ps$/.test(SN[i])) R.shade(ST[SN[i]]); if (i % 2) await LD.step(.55 + .1 * i / SN.length); } for (const n of SN) if (/_m$/.test(n)) { const a = n.slice(0, -2); R.mask(ST[a], ST[n], a === 'land', a === 'wall_face' ? .8 : 1); } mark('场景'); scene = game.scene = new Scene(R, GROUND, sj, ST); bodies = new Bodies(zj, ej, kj); rags = new Rags(bodies); horde = new Horde(R, Z, ZE, KZ, X, bodies, rags, sim); tS0 = skyTexture(false); tS1 = skyTexture(true); await LD.step(.67, '准备鼠鼠');
   rigs=game.rigs=await loadActors(R,touch ? .5 : 1,part,
     fresh=>!fresh?rigData():PK?json('art/rig.json'):resource('art/rig.json','json',true),
     async fresh=>!fresh?rigImage():img('art/rig.webp',true,PK?null:await resource('art/rig.webp','blob',true)),release);
@@ -131,7 +131,7 @@ const tick = () => new Promise(r => setTimeout(r, 0));
 // 墙头：城墙升了一级就把新开的工位拼上去，旧的那张慢慢化过去
 const TOPS = ['', '_n', '_s', '_m'], beat = () => new Promise(r => requestAnimationFrame(r)); let topN = '', topW = -1;
 const topArt = async (w, soft) => {
-  w = topLv(w); if (topW === w) return; topW = w; const key = layout(w).join(), D = VILLAGE.dir; if (topN === key) return Top.set(w); topN = key; let L = [], N = [];
+  w = topLv(w); if (topW === w) return; topW = w; const key = layout(w).join(), D = GROUND.dir; if (topN === key) return Top.set(w); topN = key; let L = [], N = [];
   try {
     const [J, B, K] = await Promise.all([json(D + 'walltop.json'), ...['wall_top', 'walltop'].map(n => Promise.all(TOPS.map(q => img(D + n + q + '.webp', q === '_n'))))]); L = [...B, ...K];
     for (let i = 0; i < 4 && topN === key; i++) { if (soft) await beat(); const c = compose(B, K, J, scene.J.box.wall_top, w, i); if (soft) await beat(); N.push(upload(touch ? c.getContext('2d').getImageData(0, 0, c.width, c.height) : c, i === 1)); }        // 玩着的时候一帧只做一样，不顿
@@ -140,7 +140,7 @@ const topArt = async (w, soft) => {
   TOPS.forEach((q, i) => { const k = 'wall_top' + q; old[k] = ST[k]; ST[k] = N[i]; }); R.shade(ST.wall_top_s); R.mask(ST.wall_top, ST.wall_top_m, false, .62); Top.set(w);
   if (soft && old.wall_top) { scene.wasTop?.del(); scene.wasTop = { t: old, k: 0, del }; } else del();
 };
-let campN = -1; const campArt = async (k, soft) => { if (campN === k) return; campN = k; const L = ['', '_n', '_e', '_s', '_m'], I = await Promise.all(L.map(q => img(`${VILLAGE.dir}camp${k}${q}.webp`, q === '_n'))); if (campN !== k) return I.forEach(release); const old = {}, del = () => { for (const q of L) if (old[q]) R.gl.deleteTexture(old[q]); }; L.forEach((q, i) => { old[q] = ST['camp' + q]; ST['camp' + q] = upload(I[i], q === '_n'); }); if (soft && old['']) { scene.was?.del(); scene.was = { t: old, k: 0, del }; } else del(); R.shade(ST.camp_s); R.mask(ST.camp, ST.camp_m); };
+let campN = -1; const campArt = async (k, soft) => { if (campN === k) return; campN = k; const L = ['', '_n', '_e', '_s', '_m'], I = await Promise.all(L.map(q => img(`${GROUND.dir}camp${k}${q}.webp`, q === '_n'))); if (campN !== k) return I.forEach(release); const old = {}, del = () => { for (const q of L) if (old[q]) R.gl.deleteTexture(old[q]); }; L.forEach((q, i) => { old[q] = ST['camp' + q]; ST['camp' + q] = upload(I[i], q === '_n'); }); if (soft && old['']) { scene.was?.del(); scene.was = { t: old, k: 0, del }; } else del(); R.shade(ST.camp_s); R.mask(ST.camp, ST.camp_m); };
 const solidOf = im => { const w = im.width >> 3, h = im.height >> 3, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, w, h); const q = g.getImageData(0, 0, w, h).data, d = new Uint8Array(w * h); for (let i = 0; i < d.length; i++) d[i] = q[i * 4 + 3]; c.width = 1; return { w, h, d }; };
 const cutS = (J, T) => { for (const k in J.f) { const [x, y, w, h, ox, oy] = J.f[k], q = [x / J.w, y / J.h, (x + w) / J.w, (y + h) / J.h], u = RK / J.q; q.o = [ox * u, oy * u, w * u, h * u]; q.t = T; gearArt.f[k] = q; } };
 function resize() { const d = Math.min(devicePixelRatio || 1, touch ? 1.5 : 2), w = innerWidth, h = innerHeight, k = Math.min(1, 2560 / (w * d)); R.size(Math.max(2, Math.round(w * d * k)), Math.max(2, Math.round(h * d * k))); }

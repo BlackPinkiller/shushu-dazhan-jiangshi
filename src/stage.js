@@ -1,5 +1,6 @@
+import { MAPID, MAP } from './realm.js';
 // 一百小时怎么排（12-26 她定的七大段二十七小段）：七个大阶段，每个里头几个小阶段。h 几小时，n 守几夜；foe 头一回来的，el 是不是精英；boss 这一段末尾的。只管敌人，系统解锁不跟它走（12-27 她定的，见 goal.js、site.js）
-export const STAGE = [
+const BAY = [
   ['一堵墙', '木料', [
     ['零零散散', .1, 3, [['walk', '普通丧尸']], ''],
     ['跑得快的', .15, 4, [['run', '疾行者']], ''],
@@ -35,7 +36,24 @@ export const STAGE = [
     ['城门口', 5.8, 30, [['pack3', '三队精英', 1]], ''],
     ['尸王', 9.7, 48, [['guard', '尸王卫队', 1]], '尸王']]]
 ];
-export const SUB = []; { let t = 0, nn = 1; STAGE.forEach(([n, lack, L], i) => L.forEach(([m, h, k, foe, boss], j) => { SUB.push({ i, j, id: `${i + 1}-${j + 1}`, big: n, lack, n: m, h, k, foe, boss, t0: t, t1: t + h, n0: nn, n1: nn + k - 1 }); t += h; nn += k; })); }
+// 红烟囱钢厂：约四十小时，接在河湾后头
+const MILL = [
+  ['点火', '木料', [
+    ['铁渣滩', 2.6, 14, [['slag', '炉渣尸']], ''],
+    ['头一炉', 3.6, 18, [['weld', '焊工', 1]], ''],
+    ['炉门开了', 4.8, 24, [], '炉膛']]],
+  ['出钢', '钢材', [
+    ['钩子响', 4.2, 21, [['cable', '钢缆尸', 1]], ''],
+    ['夜班', 4.6, 23, [], ''],
+    ['吸上来的', 5.4, 27, [], '磁铁']]],
+  ['铸造坑', '炮塔', [
+    ['铁水沟', 4.8, 24, [], ''],
+    ['地面发烫', 4.4, 22, [], ''],
+    ['铁人', 5.6, 28, [], '铁人']]]
+];
+export const STAGES = { bay: BAY, mill: MILL }, STAGE = STAGES[MAPID];
+const lay = (S, t) => { const L = []; let nn = 1; S.forEach(([n, lack, Q], i) => Q.forEach(([m, h, k, foe, boss], j) => { L.push({ i, j, id: `${i + 1}-${j + 1}`, big: n, lack, n: m, h, k, foe, boss, t0: t, t1: t + h, n0: nn, n1: nn + k - 1 }); t += h; nn += k; })); return L; };
+export const SUB = lay(STAGE, MAP.h0), BAYSUB = MAPID === 'bay' ? SUB : lay(BAY, 0);
 export const HOURS = SUB.at(-1).t1, LAST = SUB[SUB.length - 1].n1;
 export const subAt = t => SUB.find(s => t < s.t1 - 1e-6) || SUB.at(-1);
 // 重武器和支援一共十二级，隔多久一级不一样长
