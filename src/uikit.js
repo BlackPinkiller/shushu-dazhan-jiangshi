@@ -187,10 +187,10 @@ export const rewardQty = (n, sign = '×') => n < .005 ? '不足 0.01' : sign + (
 export const rewardText = items => rewardEntries(items).filter(([k]) => GN[k]).map(([k, n]) => k === 'core' ? `${GN[k]} ${n} 夜` : `${GN[k]} ${rewardQty(n, '+')}`).join('　');
 const WHENCE = { meat: '来源：探索、交易', spice: '来源：探索、交易', fish: '来源：交易', cheese: '来源：交易', core: '来源：交易',
   wood: '来源：伐木、探索', food: '来源：伙房、探索', part: '来源：击杀丧尸、探索', ammo: '来源：工坊、探索', shell: '来源：工坊、探索',
-  med: '来源：探索', seed: '来源：探索', book: '来源：探索', fuel: '来源：探索', build: '来源：探索' };
+  med: '来源：探索', seed: '来源：探索', book: '来源：探索', fuel: '来源：探索', build: '来源：探索', steel: `来源：${{ mill: '铲渣', port: '拆船', dam: '拆旧闸门' }[MAPID] || '后勤'}、探索、交易` };
 const WHITHER = { meat: '用途：做菜', spice: '用途：做菜', fish: '用途：做菜', cheese: '用途：做菜', core: '用途：步枪和机枪多穿一只，每夜自动使用',
   wood: '用途：建造、制造', food: '用途：伙食、探索补给', part: '用途：制造、维修、升级建筑', ammo: '用途：所有枪械（手枪除外）、探索补给', shell: '用途：防空炮、火炮、支援',
-  med: '用途：治疗、探索补给', seed: '用途：播种，产量 +15%', book: '用途：研究高级项目', fuel: '用途：卡车、燃烧桶、飞机支援', build: '用途：升级建筑、重武器' };
+  med: '用途：治疗、探索补给', seed: '用途：播种，产量 +15%', book: '用途：研究高级项目', fuel: '用途：卡车、燃烧桶、飞机支援', build: '用途：升级建筑、重武器', steel: '用途：升级城墙、制造炮塔和特种武器' };
 // 弹药：墙上这些武器打一夜用多少、够打几夜。食物：在家的鼠鼠一天做多少、吃多少，现有成菜和干粮够吃几天
 export const eatTx = () => { const v = S.eatN(); return v % 1 > .05 && v < 100 ? v.toFixed(1) : num(v); };
 const useN = k => { if (k === 'food') {
@@ -230,7 +230,8 @@ function still(r) {
   }
   keep(STILL, key, q, desktop ? 72 : 30); readUI(key, q.u, desktop); return q;
 }
-export const face = (i, c = '', attrs = '') => { const r = R(i); return `<span class="fc ${c}" ${attrs}><img src="${!r ? '' : r.me ? warm('hy') : still(r)?.head || headOf(poseOf(r), r.coat)}" decoding="sync" alt="" draggable="false"></span>`; };
+// i：编号，或者就是那只鼠（失踪的不在名册里，按编号找不到）
+export const face = (i, c = '', attrs = '') => { const r = i?.coat === undefined ? R(i) : i; if (!r) return ''; return `<span class="fc ${c}" ${attrs}><img src="${r.me ? warm('hy') : still(r)?.head || headOf(poseOf(r), r.coat)}" decoding="sync" alt="" draggable="false"></span>`; };
 // 整只：k 多大，脚踩在 (x, y)；bottom 从下往上量
 export const bodyOf = (i, k, x, y, c = '', bottom) => { const r = R(i), p = still(r); let u, z = k, q; if (p) { u = p.u; q = [p.w, p.h, p.ox, p.oy]; } else { q = SZ['k_' + poseOf(r)]; u = portrait(r); z = k / .8; } const [w, h, ox, oy] = q; return `<img class="${c}" src="${u}" alt="" draggable="false" decoding="sync" style="width:${w * z}px;left:${x - ox * z}px;${bottom ? `bottom:${y - (h - oy) * z}px` : `top:${y - oy * z}px`}">`; }, tallOf = r => still(r)?.h ?? SZ['k_' + poseOf(r)][3] / .8;
 // 旁边单画一件家伙的：拿重武器的，还有在干活、枪没在手上的点点和奶油
@@ -348,7 +349,9 @@ export function hudTick(dt) {
   }
 }
 export const hintOff = () => { activeHint = null; hintHTML = null; clearTimeout(hT); clearTimeout(hO); hE = null; hint.classList.remove('on'); };
-export const tipOf = e => { const t = e.dataset.t, i = t.indexOf(':'), a = t.slice(i + 1); return TIPS[t.slice(0, i)](...(t.startsWith('gun:') ? a.split(',') : [a])); };
+// 说明写在 data-t 上：“哪一种:内容”。没有说明的东西不留空的 data-t，用 setTip 写就不会错；鼠标停着的时候东西没了、换了，当作没有说明
+export const setTip = (e, t) => { if (!t) delete e.dataset.t; else if (e.dataset.t !== t) e.dataset.t = t; };
+export const tipOf = e => { const t = e.dataset.t || '', i = t.indexOf(':'), f = TIPS[t.slice(0, Math.max(i, 0))]; if (!f) return ''; const a = t.slice(i + 1); return f(...(t.startsWith('gun:') ? a.split(',') : [a])); };
 const over = e => { const t = e.target.closest && e.target.closest('[data-t]'); clearTimeout(hO); if (t === hE) return; if (document.body.classList.contains('dragging')) return hintOff(); if (!t) { if (hE) hO = setTimeout(hintOff, 90); return; } clearTimeout(hT); activeHint = null; hE = t; hT = setTimeout(() => hintAt(() => t === hE && t.isConnected && { r:rc(t), h:tipOf(t), side:t.dataset.s }), hint.classList.contains('on') ? 30 : 130); };
 // ---- 弹出来的都一样：点外面就收 ----
 export const POP = [], pop = (e, close, keep) => POP.push([e, close, keep]);

@@ -109,7 +109,9 @@ export class Life {
   // 病床：帐篷里头和门前几张担架
   beds(site) { return this.sim.kin('med').filter(k=>(!site || site===k) && this.sim.spotOf(k)).flatMap(m => [[[-28, -26]], [[-66, -34], [62, -34]], [[-98, -44], [24, -44], [78, -44]], [[-126, -48], [-10, -48], [44, -48], [100, -48]]][this.sim.bLv(m) - 1].map(([a, b]) => { const q = this.by(m, a + 5, b); return [q[0], q[1] + 10]; })); }
   who() { const S = this.sim, W = []; for (const r of S.rats) { if (r.out || r.at === '前哨' || this.yard.crossing.has(r.id) || this.yard.cooks.some(c=>c.id===r.id)) continue; const wall = S.slots.some(s => s.r === r || s.lds.includes(r)); if (r.hurt) { W.push([r, 'sick']); continue; } if (wall) continue; W.push([r, r.at]); } if (S.bLv('fire')) for (const r of S.guests) W.unshift([r,'访客']);
-    return W.sort((a,b)=>+(a[1]==='休息')-+(b[1]==='休息')).slice(0,44); }
+    // 画不下的时候先画有活的，再画已经在外面的：刚干完活的不会一下没影
+    const here = new Set(this.L.map(f => f.id)), n = q => (q[1] === '休息') * 2 + !here.has(q[0].id);
+    return W.sort((a,b) => n(a) - n(b)).slice(0,44); }
   // 访客围坐火边。名字和命中区域都跟着角色的实际位置移动。
   byFire(f, r, now) {
     const i = this.sim.guests.indexOf(r);
@@ -209,31 +211,53 @@ export class Life {
       const f = this.L[i];
       if (!ids.includes(f.id)) continue;
       this.L.splice(i,1);
-      if (f.hide || !f.walk && f.act === 'in') continue;
-      const q = route(f.x,f.y,...WALLGATE);
-      let length = 0, x = f.x, y = f.y;
-      for (const [a,b] of q) { length += Math.hypot(a-x,b-y); x = a; y = b; }
-      Object.assign(f,{q,walk:1,up:0,on:0,box:0,uniform:null,sp:null,u:null,pace:Math.max(115,length/8)});
-      this.departing.push(f);
+      this.depart(f);
     }
+  }
+  // 离开营地的人从他站的地方走去城门，最多走八秒（夜里四秒）。wall：回墙上岗位的
+  depart(f, wall = 0) {
+    if (f.hide || !f.walk && f.act === 'in') return;
+    const q = route(f.x,f.y,...WALLGATE);
+    let length = 0, x = f.x, y = f.y;
+    for (const [a,b] of q) { length += Math.hypot(a-x,b-y); x = a; y = b; }
+    const pace = Math.max(115,length/(wall && this.sim.phase !== 'day' ? 4 : 8));
+    Object.assign(f,{q,walk:1,up:0,on:0,box:0,uniform:null,sp:null,u:null,pace,wall,due:this.time+length/pace});
+    this.departing.push(f);
+  }
+  onWall(r) { return !r.hurt && !r.out && this.sim.slots.some(s => s.r === r || s.lds.includes(r)); }
+  // 上墙的人在营地里还要走多久：墙上那边等他走到城门再爬梯子
+  toWall(r) {
+    let f = this.departing.find(f => f.id === r.id);
+    if (!f && !this.off) {
+      const i = this.L.findIndex(f => f.id === r.id);
+      if (i >= 0 && this.yard.held !== r.id) this.depart(f = this.L.splice(i,1)[0], 1);
+    }
+    return f?.due > this.time ? f.due - this.time : 0;
   }
   step(dt, on) {
     this.time+=dt;
     for (let i = this.departing.length - 1; i >= 0; i--) {
       const f = this.departing[i];
       this.walk(f,dt);
-      if (!f.q.length || !f.r.out && !this.yard.cooks.some(c=>c.id===f.id)) this.departing.splice(i,1);
+      if (!f.q.length) this.departing.splice(i,1);
     }
+    // 半路又派回营地的，从他走到的地方接着走
+    const stale = this.departing.filter(f => f.wall ? !this.onWall(f.r) : !f.r.out && !this.yard.cooks.some(c => c.id === f.id));
+    if (stale.length) this.departing = this.departing.filter(f => !stale.includes(f));
     if (!on) { this.off = 1; return; } const W = this.who(), M = new Map(W.map(q => [q[0].id, q])), first = this.off || !this.started, night = this.sim.phase !== 'day'; if (this.off) this.L = this.L.filter(f => f.id === this.yard.held); this.off = 0; this.started = true; if (night !== this.nt) { this.nt = night; for (const f of this.L) if (!f.q.length && f.role !== '工地') f.t = Math.min(f.t, rr(.5, 9)); }
     const rescan = (this.scan=(this.scan||0)-dt)<=0;
     if(rescan) this.scan=.45;
-    for (let i=this.L.length-1;i>=0;i--) if (!M.has(this.L[i].id)) this.L.splice(i,1);
+    for (let i=this.L.length-1;i>=0;i--) if (!M.has(this.L[i].id)) {
+      const [f] = this.L.splice(i,1);
+      if (f.id !== this.yard.held && this.onWall(f.r) && !this.yard.crossing.has(f.id)) this.depart(f,1);
+    }
     for (const [r,role] of W) {
       let f=this.L.find(q=>q.id===r.id);
       if (!f) {
         f={id:r.id,r,role,sd:R(),dir:1,q:[],wk:0,act:'idle',up:0};
         const on=this.yard.landedNow();
-        if (!first) [f.x,f.y]=on?.id===r.id ? on.at : toW(1590,330);
+        const half=stale.find(q=>q.id===r.id);
+        if (!first) [f.x,f.y]=on?.id===r.id ? on.at : half ? [half.x,half.y] : toW(1590,330);
         this.next(f,r,first || role==='访客');
         if (first) f.t*=R();
         this.L.push(f);

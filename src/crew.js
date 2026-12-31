@@ -92,6 +92,18 @@ export class Mate {
   takePost(sim, all, wait, sp) {
     const s = sim.slots[this.i], r = this.rat(s);
     if (!r) return;
+    // 刚下岗又回到原岗位：人还在墙上就转身走回去，在梯子上就掉头爬上来
+    if (this.actorId === r.id && this.act !== 'gone' && s.row !== 'tower') {
+      const dy = this.dy;
+      this.old = this.cy = this.more = this.joy = 0;
+      this.seat(s);
+      this.who = this.kin(s);
+      this.q = [];
+      if (dy < 0) this.q.push({climb:1});
+      this.q.push({sp});
+      this.go(...this.post(s),{do:'post',t:1e9});
+      return;
+    }
     const from = all.find(m => m !== this && m.actorId === r.id && m.act !== 'gone' && !m.rat(sim.slots[m.i]));
     if (!from) return this.climbUp(s,wait,sp,'post');
     from.act = 'gone';

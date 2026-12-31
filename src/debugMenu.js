@@ -1,4 +1,5 @@
 // 菜单定义和执行入口共用，Node 也从这张表逐项执行。
+import { MAPID } from './realm.js';
 import { Sim, GUN, SUP, SUB, BOSS, SKILLS, SK_MAX, FIELD, WALLMAX } from './sim.js';
 import { SKW } from './support.js';
 import { POSTS } from './outposts.js';
@@ -40,7 +41,7 @@ const skills = jobs => choices('技能',jobs.flatMap(k => JOBS[k].T.flatMap((row
 const special = skills(career), command = skills(['指挥官']);
 const speeds = [.25,.5,1,2,5,10];
 const fields = pairs(FIELD).flatMap(([k,q]) => q.lv.map((v,i) => [k+'/'+(i+1),q.name+' '+(i+1)+' 级']));
-const mods = pairs(PLANS).flatMap(([k,rows]) => rows.flatMap(p => p.options.map(o => [k+'/'+o.id,BLD[k].n+'　'+o.n])));
+const mods = pairs(PLANS).filter(([k]) => !BLD[k].no).flatMap(([k,rows]) => rows.flatMap(p => p.options.map(o => [k+'/'+o.id,BLD[k].n+'　'+o.n])));
 const chapters = ['篝火','卡车','机匣','架枪','地图','专精','电台','接应','墙根','补给','第一次守夜'];
 const rail = ['船坞编号','机车试运转','发现列车炮','炮艇机降落'];
 const all = keys(BLD).filter(k => !BLD[k].of && !BLD[k].no);
@@ -257,7 +258,7 @@ export function menuFor(s,g = {},title) {
   const goals = TUT.map((a,i)=>'引导 '+(i+1)+'　'+a[0].t).concat(FREE.map(q=>'自由目标　'+q.t));
   add('goals','目标单子',[pick('目标',goals)],n => D.goals(s,n),'跳转');
   hot('goal','勾完当前目标',() => { for (const q of s.goals) s.gdone[q.id] = 1; });
-  hot('tutorial','新手引导从头来',() => D.restart(s));
+  if (MAPID === 'bay') hot('tutorial','新手引导从头来',() => D.restart(s));
   hot('intro','开局剧情重放',() => { D.check(title,'无法重放开局'); D.restart(s,title); });
   hot('adv','推进',() => { s.adv = +!s.adv; },!!s.adv);
   add('offline','离线结算',[num('分钟',60,2,480)],n => { s.offline(n*60); });

@@ -359,13 +359,13 @@ function onEvents() { const ld = yard.landedNow();
     else if (e.t === 'man' && ld && sim.slots[e.i].r?.id === ld.id) game.mates[e.i].land(sim.slots[e.i], ld);
     else if (e.t === 'manld' && ld && sim.slots[e.i].lds[e.j]?.id === ld.id) game.hands[e.i * 2 + e.j].land(sim.slots[e.i], ld);
     else if ((e.t === 'unman' || e.t === 'unmanld') && ld && (e.t === 'unman' ? game.mates[e.i] : game.hands[e.i * 2 + e.j]).actorId === ld.id) (e.t === 'unman' ? game.mates[e.i] : game.hands[e.i * 2 + e.j]).vanish();
-    else if (e.t === 'man') game.mates[e.i].takePost(sim, game.all, .1 + (e.d || 0), e.sw ? 260 : 150); else if (e.t === 'shift') game.mates[e.i].shift(game.hands[e.f * 2], sim.slots[e.i], e.w);
+    else if (e.t === 'man') { const r = sim.slots[e.i].r; game.mates[e.i].takePost(sim, game.all, Math.max(.1 + (e.d || 0), r ? yard.life.toWall(r) : 0), e.sw ? 260 : 150); } else if (e.t === 'shift') game.mates[e.i].shift(game.hands[e.f * 2], sim.slots[e.i], e.w);
     else if (e.t === 'bash') { const m = game.mates[e.i], [x, y] = sxy(e.x, e.y + 8, e.z); if (m.act === 'post') m.x += 9; snd.thud(e.a ? 420 : 300); for (let i = 0; i < 7; i++) part({ k: 'bl', x, y, vx: rr(40, 190), vy: rr(-10, 130), g: 620, life: rr(.25, .5), s: rr(1.2, 2.8) }); for (let i = 0; i < 2; i++) part({ k: 'sm', x: x + rr(-5, 5), y: y + rr(-5, 5), vx: rr(20, 60), vy: rr(4, 24), life: rr(.3, .6), s: rr(7, 12), gr: 16, a: .26, f: i, dirt: 1 }); }
     else if (e.t === 'crater') { snd.boom(2); cam.sh = Math.max(cam.sh, 8); for (let i = 0; i < 4; i++) decal(X.scorch[i % 3], e.x + rr(-34, 34), clamp(e.z + rr(-.16, .16), .05, .98), rr(150, 230), .7, 70); }
     else if (e.t === 'serve') yard.serve(game.mates, 1); else if (e.t === 'warn') { snd.caw(1); toast(`飞行丧尸接近：${e.n} 秒`); } else if (e.t === 'lead') { const [x, y] = sxy(sim.my.x, sim.wallH + sim.my.y, sim.my.z); Hud.up(x, y + 80, '以身作则'); snd.horn(); }
     else if (e.t === 'unman') game.mates[e.i].leave(sim.slots[e.i], (e.d || 0) * 1.45);
     else if (e.t === 'hurt') { if (!e.tk) game.mates[e.i].flee(sim.slots[e.i]); const r = sim.ratOf(e.id); if (r) toast(`${r.n}${r.sev ? '重伤' : '受伤'}，${e.tk ? '装填手接替射击' : '撤离城墙'}`); }
-    else if (e.t === 'manld') game.hands[e.i * 2 + e.j].takePost(sim, game.all, .1, 150);
+    else if (e.t === 'manld') { const r = sim.slots[e.i].lds[e.j]; game.hands[e.i * 2 + e.j].takePost(sim, game.all, Math.max(.1, r ? yard.life.toWall(r) : 0), 150); }
     else if (e.t === 'unmanld') game.hands[e.i * 2 + e.j].leave(sim.slots[e.i]);
     else if (e.t === 'hurtld') { game.hands[e.i * 2 + e.j].flee(sim.slots[e.i]); const r = sim.ratOf(e.id); if (r) toast(`装填手 ${r.n}${r.sev ? '重伤' : '受伤'}，撤离城墙`); }
     else if (e.t === 'aid') { }

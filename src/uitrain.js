@@ -1,6 +1,6 @@
 // 装车：去别的据点（规矩在 rail.js）。上头停着一列车，点加号加挂；底下三样，谁去、带哪几门、带多少东西，挑中的当场上车。
 // 从探索地图西边的车站进来。顺河那一程是驳船，进山是卡车，图换一套（art/ui 的 tr_、bo_、tk_）
-import { S, G, PG, $, $$, el, im, page, bgx, go, pop, toast, shakeE, hintOff, num, row, face, fly, picOf, PIC, GN, VW, hooks, cur, clamp, costs, R, rewardText } from './uikit.js';
+import { setTip, S, G, PG, $, $$, el, im, page, bgx, go, pop, toast, shakeE, hintOff, num, row, face, fly, picOf, PIC, GN, VW, hooks, cur, clamp, costs, R, rewardText } from './uikit.js';
 import { MAPS, MAPID } from './realm.js';
 import { CARS, CARN, SEATN, GUNN, TONS, KG, LAR, LEGK, weigh, carName, legOf } from './rail.js';
 import { nameOf, atOf, clsOf } from './goods.js';
@@ -68,7 +68,7 @@ export const initTrain = () => {
   const drawT = () => {
     const M = room(), why = S.railWhy(to, cargo()), stay = S.rats.filter(r => !r.core && !rats.has(r.id)).length, dest = S.bases[to]; $('h3', tk).textContent = MAPS[to].n;
     $('.t_in', tk).innerHTML = `<div class="core_" data-t="txt:随行|指挥官、点点、奶油不占座位">${S.rats.filter(r => r.core).map(r => face(r.id)).join('')}</div>` + row('交通', HOW[leg().id]) + row('随行', `${rats.size} 只鼠鼠`) + row('留守', `${stay} 只鼠鼠`) + (dest ? row('当地', `${dest.rats.length} 只鼠鼠，城墙 ${dest.wall} 级`) : row('当地', '首次前往')) + (S.bases && Object.keys(S.bases).length ? row('留守补给', `${S.shipIn} 夜后到`) : '');
-    const b = $('.btn', tk); b.disabled = false; b.classList.toggle('no', !!why); b.dataset.t = why ? 'txt:' + why : ''; if (!why) delete b.dataset.t;
+    const b = $('.btn', tk); b.disabled = false; b.classList.toggle('no', !!why); setTip(b, why && 'txt:' + why);
   };
   const tabs = () => { const L = S.railTo(), N = $('.tabs', P.e); N.innerHTML = L.map(k => `<button data-k="${k}" class="${k === to ? 'on' : ''}">${MAPS[k].n}</button>`).join(''); $$('button', N).forEach(b => b.onclick = () => { if (to === b.dataset.k) return; to = b.dataset.k; cue('click'); tabs(); if (own) draw(); else auto(); }); };
   let bk = 'trainb'; const back = () => { const n = BACK[leg().id] || 'trainb'; if (n === bk) return; const w = $('.bk_', P.e); w.insertAdjacentHTML('beforeend', bgx(bk = n)); const [a, ...b] = [...w.children].reverse(); a.animate({ opacity: [0, 1] }, 260).onfinish = () => b.forEach(e => e.remove()); };      // 换一程，底图跟着换
