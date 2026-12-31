@@ -1,15 +1,15 @@
-// 走散的鼠鼠：12 夜里到那儿开始搜，搜上几处准能找到；过了就在外头自己流浪，去那一带搜还有机会碰上，在外头越久越能干。
+// 走散的鼠鼠：12 夜里到那儿开始搜，搜上几处准能找到；过了就在外头自己流浪，去那一带搜还有机会碰上，在外头越久越能干（碰上的机会不跟着涨）。
 // 流浪以后界面上一个字都不提（12-31 她：“没有UI提示, 只有后期去了失踪地点才行, 像是一个惊喜”）；没过期的也只写“失踪”，不写剩几夜
 // lostL 里一只一条：r 本人、pl 走散的地方、t 哪一夜得到的消息、c 到哪一夜算流浪、need 要搜几处、got 搜到第几处了、miss 流浪以后扑空几趟
-import { rand, clamp } from './base.js';
+import { rand } from './base.js';
 import { XPH } from './jobs.js';
 import { talentTier, moreTalent } from './rats.js';
 export const NEAR = 12;
 // 流浪几夜涨一品
 const STEPS = [30, 70, 130];
 export const grownBy = w => STEPS.filter(n => w >= n).length;
-// 搜一处碰上的机会：刚开始流浪很低，在那一带待熟了才高；扑空一趟加两个点
-export const odds = (w, miss = 0) => Math.min(.3, clamp(.015 + (w - NEAR) * .00072, .015, .1) + .02 * miss);
+// 搜一处碰上的机会，一趟下来一成半左右；扑空一趟加一点。不跟流浪几夜走：越久越强已经是好处了，再越久越容易碰上，就成了放着不找最划算（12-31 她指出来的）
+export const odds = (miss = 0) => Math.min(.12, .045 + .008 * miss);
 export const strayed = (r, pl, cyc) => ({ r, pl, t: cyc, c: cyc + NEAR, need: 1 + (rand() * 4 | 0), got: 0, miss: 0 });
 // 出发时带上：那儿还有谁没找着。别的小队已经碰上的不再找
 export const seekers = (s, pl) => s.lostL.filter(q => q.pl === pl && !s.sqs.some(S => S.st === 'out' && S.G?.met?.some(m => m.f && m.id === q.r.id)))
@@ -36,7 +36,7 @@ export function seek(g, P) {
   if (P.auto || g.met.some(m => m.w)) return;
   const wild = left.filter(q => !q.near);
   for (const q of wild) if (!q.tried) { q.tried = 1; g.met.push({ night: g.nights, id: q.id, m: 1 }); }
-  const hit = wild.find(q => rand() < odds(at - q.t, q.miss));
+  const hit = wild.find(q => rand() < odds(q.miss));
   if (hit) { hit.done = 1; g.met.push({ night: g.nights, id: hit.id, f: 1, w: at - hit.t }); g.log.push({ k: 'reunion', night: g.nights, L: [hit.n], w: at - hit.t }); }
 }
 export const Stray = {
