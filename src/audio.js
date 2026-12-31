@@ -177,8 +177,8 @@ export const snd = {
   },
   gun(G, x) { if (!ac || G.rpm > 1100) return; if (G.line === 'gren') return this.toss(1, x); const k = prop(G), sn = G.kind === 'snipe', one = G.rpm < 100, bolt = /^(gew98|ntw|leef|mosin|awm)/.test(G.id); if (!ok(one ? .035 : .045, G.L.id)) return; put(bake('g' + G.id, 4, r => F.shot(r, k, !bolt)), VOL.gun * k ** .5 * (sn ? 1.7 : one ? 1.3 : 1), { x, wet: sn || k > 2 ? 2 : one ? 1 : 0, rate: rr(.96, 1.04) });
     if (bolt && ok(.3, 'bolt')) put(bake('bolt', 3, r => F.clack(r, [[.03, 1900, .5], [.13, 1500, .9], [.38, 1650, .8], [.47, 2100, .5]])), .035, { x, at: .45 }); else if (k < 2 && R() < .35 && ok(.14, 'br')) put(bake('br', 4, F.brass), .014, { x, at: rr(.35, .7), rate: rr(.8, 1.2) }); },
-  // 换弹匣、上弹链；加兰德打空了漏夹弹出来，叮一声
-  reload(G, hand) { if (!ac || !G) return; if (G.L.id === 'aa' && G.rpm < 200 || G.kind === 'fire') { if (hand) this.drop(); return; } if (G.id === 'm1' && ok(.25, 'pg')) tone('sine', 2780, 2760, ac.currentTime, .4, .035, .001); if (ok(.5, 'rl')) put(bake('rl', 4, r => F.clack(r, [[.04, 1500, .5], [rr(.34, .46), 1250, .9], [rr(.62, .7), 1900, .6], [.76, 1600, .8]])), .042, { at: .1 }); },
+  // 换弹匣、上弹链
+  reload(G, hand) { if (!ac || !G) return; if (G.L.id === 'aa' && G.rpm < 200 || G.kind === 'fire') { if (hand) this.drop(); return; } if (ok(.5, 'rl')) put(bake('rl', 4, r => F.clack(r, [[.04, 1500, .5], [rr(.34, .46), 1250, .9], [rr(.62, .7), 1900, .6], [.76, 1600, .8]])), .042, { at: .1 }); },
   // 爆炸照装药：小的脆、短，大的沉、长，后面拖着土块落地
   boom(W = 1, x) { if (!ok(W < .1 ? .05 : .035, 'b')) return; const q = Math.log(W); let c = BLAST[0]; for (const b of BLAST) if (Math.abs(Math.log(b) - q) < Math.abs(Math.log(c) - q)) c = b; put(bake('b' + c, 2, r => F.blast(r, c)), Math.min(1, VOL.boom * W ** .2), { x, wet: W > 2 ? 3 : 2, rate: Math.min(1.25, Math.max(.8, (c / W) ** .22)) * rr(.93, 1.07) }); },
   pop(x) { if (ok(.055, 'pp')) put(bake('b' + BLAST[0], 2, r => F.blast(r, BLAST[0])), VOL.boom * .16, { x, wet: 1, rate: rr(.95, 1.25) }); },
