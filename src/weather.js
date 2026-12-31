@@ -4,7 +4,7 @@ import { LANES, SHX, rand, rr, clamp, REST } from './base.js';
 import { bossAt } from './boss.js'; import { MAPID } from './realm.js'; import { LAST } from './stage.js';
 export const SLEN = 8, SPR = 0, SUM = 1, AUT = 2, WIN = 3;
 // 白水坝在山里，雪季占两季，没有夏天
-const YR = MAPID === 'dam' ? [AUT, WIN, WIN, SPR] : [AUT, WIN, SPR, SUM];
+export const YR = MAPID === 'dam' ? [AUT, WIN, WIN, SPR] : [AUT, WIN, SPR, SUM];
 export const seasonOf = n => YR[((n - 1) / SLEN | 0) % 4], sdayOf = n => (n - 1) % SLEN + 1;
 // w 各种天气来的机会；fx 给界面看的
 export const SEASON = [

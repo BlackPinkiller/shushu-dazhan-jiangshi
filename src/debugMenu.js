@@ -6,7 +6,7 @@ import { POSTS } from './outposts.js';
 import { POINTS } from './industry.js';
 import { DEVICES } from './defense.js';
 import { FOE, FOES } from './foe.js'; import { BKEY } from './bossact.js';
-import { WX, SEASON, seasonOf } from './weather.js';
+import { WX, SEASON, YR, seasonOf } from './weather.js';
 import { RES, QN, nameOf, twOk, heavy } from './goods.js';
 import { BLD, KIN, CROP, ingN } from './site.js';
 import { PLANS } from './retrofit.js';
@@ -104,7 +104,7 @@ export function menuFor(s,g = {},title) {
   hot('moon','血月',() => D.weather(s,'blood'),s.wxId === 'blood');
 
   tab = '天候';
-  choose('season','季节',SEASON.map((q,i) => [i,q.n]),i => {
+  choose('season','季节',SEASON.map((q,i) => [i,q.n]).filter(([i]) => YR.includes(i)),i => {
     let n = s.night; while (seasonOf(n) !== i) n++;
     D.jump(s,n);
   },'跳转');
