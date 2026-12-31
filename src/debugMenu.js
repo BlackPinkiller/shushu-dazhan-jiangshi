@@ -223,8 +223,8 @@ export function menuFor(s,g = {},title) {
   const team = pick('小队',['小队 1','小队 2']);
   add('send','派小队出发',[team,places],(i,k) => D.send(s,i,k));
   add('arrive','立即到达',[team],i => D.arrive(s,i));
-  add('return','立即返回',[team],i => { const q = D.out(s,i); q.c0 = s.cyc - q.G.nights; s.home(q); });
-  hot('allHome','全部返回',() => { for (const q of s.sqs) if (q.st === 'out') { q.c0 = s.cyc - q.G.nights; s.home(q); } });
+  add('return','立即返回',[team],i => D.back(s,i));
+  hot('allHome','全部返回',() => { for (const q of s.sqs) if (q.st === 'out') D.back(s,q.i); });
   add('report','战报',[team],i => {
     const q = s.sqs[i];
     D.check(q.res || q.G,'还没有战报'); return {report:i};

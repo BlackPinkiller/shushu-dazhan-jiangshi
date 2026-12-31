@@ -102,11 +102,9 @@ export function departSite(g,P,q){
 export function fieldStop(g,P){
   const f=P.offer;
   if(!f||g.find||!g.spots||!['ok','early'].includes(g.end)||f.id==='ac47')return;
-  // 返程已经走完才知道哪次战斗用了这辆车。普通遭遇插在折返处。
-  let i=g.log.findIndex(e=>e.night>g.turn);
-  if(i<0)i=g.log.length;
-  // 东西是在那儿发现的，写在“往回走”前面
-  if(g.log[i-1]?.k==='leave')i--;
+  // 火箭车、飞机要走完才知道有没有在哪次战斗里用上，没用上的到家前碰见。别的是在那儿发现的，写在“往回走”前面
+  let i=g.log.length;
+  if(g.v?.ph!=='end'&&g.log[i-1]?.k==='leave')i--;
   g.find=f;
   const text=!f.again?FINDS[f.id][0]:f.id==='a10'?'收音机里又听见了攻击机的呼号。':
     '看编号就认出来了，和上次遇到的'+SUP[f.id].btn.replace('<br>',' ')+'是同一批。';

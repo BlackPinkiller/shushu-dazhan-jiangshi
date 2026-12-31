@@ -15,7 +15,7 @@ export const Patrol = {
   setAuto(i, on) {
     const S = this.sqs[i], w = on && S ? this.autoBar(S) : '';
     if (!S || w) return w || '小队未解锁';
-    S.auto = on ? 1 : 0; S.halt = ''; if (on) S.run = null;
+    S.auto = on ? 1 : 0; S.halt = ''; S.chk = null; if (on) S.run = null;
     return '';
   },
   autoStop(S, why) { if (!S.auto) return; S.auto = 0; S.halt = why; this.emit('sqstop', { i: S.i, why }); },
@@ -37,14 +37,11 @@ export const Patrol = {
     if (this.res.ammo - (c.ammo || 0) < this.supplyNeed().ammo) return '弹药低于留存';
     return this.leaveWhy(o);
   },
-  // 每天天亮看一遍。回来那天歇一夜再走
-  autoScout() {
-    for (const S of this.sqs) {
-      if (!S.auto || S.st !== 'home' || S.i >= this.sqMax) continue;
-      if (!this.autoTeam(S)) { this.autoStop(S, '队员变动'); continue; }
-      S.wait = this.autoWait(S);        // 底栏的悬停照这个说，不用每帧重算
-      if (S.back !== this.cyc && !S.wait) this.leave({ ...this.lastTrip(S), kit: { ...S.kit }, auto: 1 });
-    }
+  // 歇满一昼夜看一回能不能走，走不了的过一昼夜再看（scout.js 的 sqRun 叫的）
+  autoGo(S) {
+    if (!this.autoTeam(S)) return this.autoStop(S, '队员变动');
+    S.wait = this.autoWait(S);        // 底栏的悬停照这个说，不用每帧重算
+    if (!S.wait) this.leave({ ...this.lastTrip(S), kit: { ...S.kit }, auto: 1 });
   },
   // 一趟自动的回来：不出战报，记个总数。接连两趟空手就停下
   autoHome(S, R) {

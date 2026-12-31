@@ -125,7 +125,7 @@ export class Sim {
     this.phaseStep(dt); this.spawnStep(dt); this.lightStep(dt); this.eliteStep(dt); this.bossStep(dt); this.weaponStep(dt); this.myStep(dt); this.supStep(dt); this.actStep(dt); this.foeStep(dt); this.birdStep(dt); this.truckStep(dt); if (POUR) this.pourStep(dt); if (TON) this.tideStep(dt); if (DON) this.damStep(dt);
     // 施工和拆车都按模拟帧推进。离线由 ecoStep 一次补齐，在线不能重复结算。
     if (this.ups.length) this.upStep(dt * this.workK);
-    if (this.tick % 30 === 0) { this.ecoStep(dt * 30, false); if (this.phase === 'day') this.enTo(0, Math.min(1, this.pt / this.dayLen)); else if (this.phase === 'night') this.enTo(1, Math.min(1, this.pt / this.plan.T)); } this.fieldStep(dt); if (this.gasQ.length) for (const q of this.gasQ.splice(0, 6)) this.bang(...q, .03, 0, 'gas'); this.physics(dt, last);
+    if (this.tick % 30 === 0) { this.ecoStep(dt * 30, false); this.sqRun(); if (this.phase === 'day') this.enTo(0, Math.min(1, this.pt / this.dayLen)); else if (this.phase === 'night') this.enTo(1, Math.min(1, this.pt / this.plan.T)); } this.fieldStep(dt); if (this.gasQ.length) for (const q of this.gasQ.splice(0, 6)) this.bang(...q, .03, 0, 'gas'); this.physics(dt, last);
   }
   smallWave(w) { this.queue.push({ n: w.n, rate: w.n / (3.2 - 1.4 * young(this.lv)), small: 1 }); }
   phaseStep(dt) {

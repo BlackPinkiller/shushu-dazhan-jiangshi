@@ -122,7 +122,7 @@ body:has(#p-night.on .boss.on) #st.lo .toast{top:206px}
 /* ---- 探索 ---- */
 .tray::before{background:linear-gradient(90deg,#1117 0,#1110 14%,#1110 66%,#1118),var(--cloth) 0 0/1720px 420px}
 #st.lo #p-map .ttl{left:104px;top:12px;font-size:28px}#st.lo .sqt{left:196px;top:16px;gap:18px}
-#st.lo .jr{right:14px;top:10px;bottom:10px;width:min(500px,52%);padding:16px 18px 0 42px}#st.lo .jr footer{flex-basis:56px}
+#st.lo .jr{right:14px;top:10px;bottom:10px;width:min(500px,52%);padding:12px 14px 0 38px}#st.lo .jr footer{flex-basis:56px}#st.lo .sup{padding:6px 2px 9px 0}#st.lo .sup span{font-size:16px;gap:3px}#st.lo .sup u{width:15px;height:19.5px}#st.lo .jr .tx{--x:62px;font-size:19px}#st.lo .tx>*{padding-left:88px}#st.lo .tx>.dy{padding-left:0}#st.lo .jr article time{width:42px;font-size:15px}
 #st.lo .end{left:100px;right:max(24px,calc(52% + 22px));bottom:10px;padding:14px 20px}#st.lo .ld{max-height:calc(var(--H) - 230px);gap:10px 12px;margin:10px 0;min-height:0}
 #st.lo .station-note{max-height:calc(var(--H) - 40px)}
 /* 贸易站、装车：左边那排藏起来，整页给货单 */

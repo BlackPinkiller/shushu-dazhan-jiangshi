@@ -461,10 +461,15 @@ export function send(s,i,pl) {
   const o = {i,pl,ids:[r.id],cart:'none',stay:2,spirit:'plan',kit:{food:Math.min(6,Math.floor(s.amountOf('food')))}};
   const why = s.leave(o); check(!why,why);
 }
+// 把小队拨到出门第 h 小时
+export const skip = (s,q,h) => { q.adv = (q.adv || 0) + Math.max(0, h - s.sqH(q)) / 24; s.sqH(q); };
+export function back(s,i) {
+  const q = out(s,i); s.sqGo(q, 1e5); skip(s,q,q.G.H); s.home(q);
+}
 export function arrive(s,i) {
-  const q = out(s,i), a = s.sqRoute(q);
-  check(a.outbound <= q.G.nights && q.G.end !== 'recall' && a.turn >= a.outbound,'行程已中断');
-  q.c0 = s.cyc - Math.max(a.outbound,a.now);
+  const q = out(s,i), here = () => q.G.acts.find(a => a.at === 'in');
+  let h = s.sqH(q); while (!here() && !q.G.done) s.sqGo(q, h += 4);
+  check(here(),'行程已中断'); skip(s,q,here().t);
   return '已赶路 ' + s.sqNow(q) + ' 夜';
 }
 export function missing(s,r,pl,w = 0) {

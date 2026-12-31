@@ -4,7 +4,7 @@ import { SUP } from './support.js';
 import { POINTS } from './industry.js';
 import { snd } from './audio.js';
 import { MAPID } from './realm.js';
-import { here } from './places.js';
+import { here } from './places.js'; import { roadAt } from './journey.js';
 
 // 在原纸图上沿既有路基行驶。车头、连杆、轨枕、机棚都用地图的笔色。
 const engine=`<g fill="currentColor" stroke="currentColor" stroke-linejoin="round">
@@ -91,15 +91,14 @@ function overflight(id,x,y,firing){
 function drawTrails(layer,xy,route,along,loc){
   const live=[], active=new Set(), sites={}, r=S.relays;
   for(const q of S.sqs){
-    // 整趟战报已存在存档里，尚未走到的那一夜不能在地图上泄露。
     const log=q.st==='out'?S.sqLog(q):q.res?.log;
-    const byRail=q.st==='out'?q.departure?.rail:q.res?.rail;
+    const T=q.st==='out'?q.G:q.res?.trip,byRail=q.st==='out'?q.departure?.rail:T?.rail;
     for(const e of log||[]){
       if(e.k!=='relief'&&e.k!=='trace')continue;
       const {id}=e, pl=q.res?.pl||q.pl;
       active.add(id);
       if(id==='ac47'||id==='a10'){
-        const [x,y]=along(pl,e.at??.78,byRail);
+        const [x,y]=along(pl,T?.acts?roadAt(T,e.t):e.at??.78,byRail);
         live.push(overflight(id,x+(q.st==='out'?92:0),y,!!e.hits));
       }else if(q.res?.find?.kind==='unit'){
         const track=route(pl,byRail&&(id==='gun203'||id==='karl')).reverse(),path='M'+track.map(([x,y])=>Math.round(x)+' '+Math.round(y+23)).join('L');

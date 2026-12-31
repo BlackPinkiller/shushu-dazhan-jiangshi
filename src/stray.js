@@ -43,7 +43,7 @@ export const Stray = {
   // 地图上那个地点挂谁的头像：没过期，也没被外面的小队找到
   strayAt(k) {
     if (!this.lostL.length) return [];
-    const met = new Set(this.sqs.flatMap(S => S.st === 'out' ? (S.G?.met || []).filter(m => m.f && m.night <= this.sqNow(S)).map(m => m.id) : []));
+    const met = new Set(this.sqs.flatMap(S => S.st === 'out' ? (this.sqGo(S), S.G?.met || []).filter(m => m.f && m.t <= S.hi).map(m => m.id) : []));
     return this.lostL.filter(q => q.pl === k && this.cyc <= q.c && !met.has(q.r.id)).map(q => q.r);
   },
   // 小队到家：找着的归队，没找着的记下搜到哪一步。who 是战报上要列的

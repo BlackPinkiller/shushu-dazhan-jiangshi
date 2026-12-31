@@ -47,7 +47,8 @@ export const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document)
 export const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[(Math.random() * a.length) | 0], clamp = (v, a, b) => Math.max(a, Math.min(b, v)), CN = '零一二三四五六七八九十';
 export let S = null, G = null, K = 1, VW = 1600, VH = 900, st = null, LO = false;
 // ---- 图：名字 → 地址。打包以后图是塞在页里的，先换成 blob 地址，免得一遍遍往页面里写几十 KB 的长串 ----
-export const SZ = {}; const URLS = {}, PX = {}, SKIN = new Map(), HEADS = new Map();
+export const SZ = {}, FR = {};        // FR：小画拼在 fsheet 里各在哪儿
+ const URLS = {}, PX = {}, SKIN = new Map(), HEADS = new Map();
 // 图鉴和工坊共用战场零件，整车只在入场时拼一次。
 export function tankPictures(im,J) {
   for (const [id,L] of Object.entries(J.ui)) {
@@ -135,7 +136,7 @@ const panelArt = new Set(['board','bez','bezr','bluep','sheetp','pap','bpc','dra
 const forPanel = n => panelArt.has(n) || /^[sci]_/.test(n);
 export async function loadKit(url, json, preload = true) {
   desktop = preload;
-  const J = await json('art/ui.json'); Object.assign(SZ, J.S); const pose = Object.keys(J.S).filter(n => n.startsWith('k_') && n !== 'k_dd' && n !== 'k_ny'), L = [...Object.keys(J.S), ...pose.flatMap(n => [n + '_w', n + '_t'])];
+  const J = await json('art/ui.json'); Object.assign(SZ, J.S); Object.assign(FR, J.F); const pose = Object.keys(J.S).filter(n => n.startsWith('k_') && n !== 'k_dd' && n !== 'k_ny'), L = [...Object.keys(J.S), ...pose.flatMap(n => [n + '_w', n + '_t'])];
   await Promise.all(L.map(async n => {
     const path = `art/ui/${n}.webp`;
     const panel = forPanel(n);
@@ -286,7 +287,8 @@ function still(r, soft) {
   keep(STILL, key, q, room(72)); readUI(key, q.u, desktop); readUI('head:' + key, q.head, true); return q;
 }
 // i：编号，或者就是那只鼠（失踪的不在名册里，按编号找不到）
-export const face = (i, c = '', attrs = '') => { const r = i?.coat === undefined ? R(i) : i; if (!r) return ''; return `<span class="fc ${c}" ${attrs}><img src="${r.me ? warm('hy') : still(r)?.head || headOf(poseOf(r), r.coat)}" decoding="sync" alt="" draggable="false"></span>`; };
+export const headUrl = i => { const r = i?.coat === undefined ? R(i) : i; return !r ? '' : r.me ? warm('hy') : still(r)?.head || headOf(poseOf(r), r.coat); };
+export const face = (i, c = '', attrs = '') => { const r = i?.coat === undefined ? R(i) : i; if (!r) return ''; return `<span class="fc ${c}" ${attrs}><img src="${headUrl(r)}" decoding="sync" alt="" draggable="false"></span>`; };
 // 头像、立绘不等打开页面才做：加载画面里先做完，之后谁换了枪、换了岗，后台补那一只（tend）。做好的每回都往后挪，挤掉的只会是没人用的。
 // ms：这一回最多做多久；都备好了返回 true
 export function prepLooks(ms, soft) {
@@ -696,7 +698,7 @@ export const crewBox = (put, o) => {
 // 利用移入和按下的时间恢复可能被回收的背景，不延后开窗。
 const pageArt = {
   rats: ['sky','gate','bigtag'], shop: ['bench','bn_cloth','bn_tube','cloth','paper','drawer'],
-  lab: ['draftb','bluep','bpc'], map: ['mapt',MAPID === 'bay' ? 'mapp' : 'mapp_' + MAPID,'pap','paper'], camp: ['post','shelfw','board']
+  lab: ['draftb','bluep','bpc'], map: ['mapt',MAPID === 'bay' ? 'mapp' : 'mapp_' + MAPID,'pap','paper','fsheet'], camp: ['post','shelfw','board']
 };
 // 正在造的、排下一个的。soft：读过的就不管了
 function prepareJobs(soft) {
