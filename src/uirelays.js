@@ -1,4 +1,4 @@
-import { $, $$, el, S, G, PG, im, costs, tim, go, toast, hintOff, pop, refresh, clamp, VW, VH } from './uikit.js';
+import { patch, $, $$, el, S, G, PG, im, costs, tim, go, toast, hintOff, pop, refresh, clamp, VW, VH } from './uikit.js';
 import { POSTS, ONLINE } from './outposts.js';
 import { SUP } from './support.js';
 import { POINTS } from './industry.js';
@@ -135,7 +135,7 @@ function drawTrails(layer,xy,route,along,loc){
     live.push(`<div class="field-wreck ${home?'parked':''}" style="left:${x+dx}px;top:${y+dy}px">${im('g_'+id)}</div>`);
   }
   const html=live.join('');
-  if(layer.traces!==html){layer.innerHTML=html;layer.traces=html}
+  if(layer.traces!==html){patch(layer, html);layer.traces=html}
 }
 export function mapSignals(P,xy,reset,route,along){
   const mp=$('.mp',P.e),marks=el('div','map-works'),note=el('div','station-note');
@@ -159,7 +159,7 @@ export function mapSignals(P,xy,reset,route,along){
     drawTrails(trails,xy,route,along,loc);
     if(pinned===state())return;
     pinned=state();
-    marks.innerHTML=rails()+Object.entries(POSTS).map(([k,p])=>{
+    patch(marks, rails()+Object.entries(POSTS).map(([k,p])=>{
       if(!S.posts[k]||MAPID!=='bay'&&S.posts[k]!==ONLINE)return '';
       const done=S.posts[k]===ONLINE,j=S.postOrder(k),[x,y]=loc(k),rail=k==='railgun';
       const id=k==='siege'&&!S.relays.dockFound&&!done?'':S.sup[k]||p.id;
@@ -167,7 +167,7 @@ export function mapSignals(P,xy,reset,route,along){
       const relic=k==='rocket'&&id!=='katyusha'&&!S.ownN('katyusha')&&!S.brokeN('katyusha')?im('g_katyusha','overgrown'):'';
       const body=rail?railAsset():groundwork(k,done,j)+relic+(id?im('g_'+id,flying?'yard-gun flying':'yard-gun'):'<i class="ship-crates"></i>');
       return `<button class="yard-site ${rail?'railcar':''} ${done?'ready':j?'working':'ruin'} ${k}" style="left:${x}px;top:${y}px" data-yard="${k}" aria-label="${title(k)}" data-t="txt:${title(k)}|${done?(rail?POINTS[S.railPosition()]:SUP[id].name):j?p.title:rail&&!S.relays.identified?'车轮比鼠鼠还高':p.story.replaceAll('\n',' ')}">${body}</button>`;
-    }).join('');
+    }).join(''));
     for(const b of $$('[data-yard]',marks))b.onclick=()=>show(b.dataset.yard);
     if(S.posts.railgun===ONLINE && S.phase==='night' && S.called.siege && S.sup.siege==='gustav'){
       const arm=$('.railcar .yard-gun',marks);
@@ -211,12 +211,12 @@ export function mapSignals(P,xy,reset,route,along){
     const track=S.railPosition(), options=S.plans.siding?4:3;
     const pointing=rail&&done?`<div class="switchyard">${POINTS.slice(0,options).map((n,i)=>`<button data-at="${i}" class="${(r.point||0)===i?'on':''}">${n}</button>`).join('')}</div>
       <div class="reach"><i class="${track===2?'blind':''}"></i><i></i><i class="${track===1?'blind':''}"></i></div>${S.phase==='night'?'<small>调车将在天亮后执行</small>':''}`:'';
-    note.innerHTML=`<h3>${title(k)}</h3><p>${talk}</p>
+    patch(note, `<h3>${title(k)}</h3><p>${talk}</p>
       ${rail&&S.plans.haul?'<small>铁路运力　'+S.freightKg('rail')+' 千克</small>':''}
       ${pointing}
       ${k==='air'&&done&&S.plans.aviation?'<button class="patrol">'+(r.patrol?'✓':'□')+' 升空待命　每夜 2 汽油</button>':''}
       ${j?'<div class="progress"><i></i></div><em></em>':!done&&!focus?'<div class="yard-price"></div><small>'+(why||tim(p.work/(1+S.shopFx(S.shopFor('restore',k),'fix'))/S.pwAt(S.shopFor('restore',k))))+'</small>':''}
-      <footer>${done?'<button class="b2" data-study>研究</button>':''}<button class="b2 act-yard">${action}</button></footer>`;
+      <footer>${done?'<button class="b2" data-study>研究</button>':''}<button class="b2 act-yard">${action}</button></footer>`);
     note.classList.add('on');
 
 

@@ -161,10 +161,17 @@ export function makeGL(canvas) {
     aim('sc', false); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.bindVertexArray(qv);        // 只压暗已经画上的东西，天上不落影子
     gl.useProgram(H.p); gl.bindTexture(gl.TEXTURE_2D, F.sh.t); gl.uniform1i(H.u.t, 0); gl.uniform4f(H.u.cam, ...cam); gl.uniform4fv(H.u['lt[0]'], lt); gl.uniform3f(H.u.k, ...k); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }); };
   // 单独拍一只骨骼鼠：不进场景，直接给一张预乘透明度的像素（从下往上）。自己有一套批次，画面画到一半也能拍
-  let sit = null; const shot = []; R.snap = (w, h, cam, fill) => {
+  // 当场读回像素要等显卡把排着的都画完，打着仗能停半秒。soft：先拍下，给一个 take，显卡画好了才取得到（没好给 null，take(true) 硬等）
+  let sit = null; const shot = []; R.snap = (w, h, cam, fill, soft) => {
     sit ||= R.sit(); sit.frame(cam, [0, 0, 0], 0, 0); fill(sit); sit.flush(); sit.upload();
-    const f = fbo(w, h), px = new Uint8Array(w * h * 4); aim(f, true); for (const q of shot) q(); shot.length = 0; gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(f.f); gl.deleteTexture(f.t); return px;
+    const f = fbo(w, h), px = new Uint8Array(w * h * 4); let hold, sync; aim(f, true); for (const q of shot) q(); shot.length = 0;
+    if (soft) { hold = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, hold); gl.bufferData(gl.PIXEL_PACK_BUFFER, px.length, gl.STREAM_READ); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); }
+    else gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(f.f); gl.deleteTexture(f.t); if (!soft) return px;
+    return force => {
+      if (!force && gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED) return null;
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, hold); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.deleteBuffer(hold); gl.deleteSync(sync); return px;
+    };
   };
   R.finish = (o) => { ops.push(() => end(o)); run(); }; const end = o => {
     gl.disable(gl.BLEND); gl.bindVertexArray(qv); gl.useProgram(B.p); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(B.u.t, 0);

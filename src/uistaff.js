@@ -4,8 +4,9 @@ import { SEAT } from './rats.js';
 // 建筑、工坊和研究所共用。空位只加人，已有人时只替换打开菜单时点中的那只。site 是哪一座，不写就管这个岗位所有的
 export function bindWorker(b, job, redraw, title = job, site = '') {
   const id = +(b.dataset.w || b.dataset.i || 0);
-  const other = id ? S.ratOf(id) : null;
+  const other = id ? S.ratOf(id) : null, held = b.parentNode.className === 'worker' ? b.parentNode : null;        // 刷新时留下来的，外面那层还在
   if (other && S.busyAt(other) === job) {
+    held?.replaceWith(b);
     b.setAttribute('aria-disabled','true');
     b.setAttribute('aria-label',other.n + (other.out ? '正在拆车' : other.at === '工地' ? '正在施工' : '集结中'));
     b.classList.add('on-loan');
@@ -32,12 +33,11 @@ export function bindWorker(b, job, redraw, title = job, site = '') {
       i => update(valid() && S.post(S.ratOf(i), job, other, site)), skip,
       i => gain(i, job, other, site), false, other ? rest : null);
   };
-  if (!other || !can1(other)) return;
-  const wrap = el('div', 'worker'), off = el('button', 'stand-down');
+  if (!other || !can1(other)) return void held?.replaceWith(b);
+  const wrap = held || el('div', 'worker'), off = held ? held.lastElementChild : el('button', 'stand-down');
   off.setAttribute('aria-label', '让' + NM(id) + '休息');
   off.dataset.t = 'txt:撤岗休息';
-  b.replaceWith(wrap);
-  wrap.append(b, off);
+  if (!held) { b.replaceWith(wrap); wrap.append(b, off); }
   off.onclick = rest;
 }
 

@@ -24,7 +24,7 @@ import { snd } from './audio.js'; import { initUiSound } from './uisound.js'; im
 import { BP } from './support.js';
 import { openBases } from './walltop.js';
 import { queueBase } from './riggame.js';
-import { tankPictures, AS, loadKit, initKit, fit, go, cur, menu, menuOn, toast, refresh, PG as PAGE, DOCK, back, DG, POP, tim, rewardText, dockOn, wallOf, bdOn, wide } from './uikit.js';
+import { tankPictures, AS, loadKit, initKit, fit, prepLooks, go, cur, menu, menuOn, toast, refresh, PG as PAGE, DOCK, back, DG, POP, tim, rewardText, dockOn, wallOf, bdOn, wide } from './uikit.js';
 import { Hud, initHud, aim, pressedRat } from './uihud.js'; import { Talk } from './uitalk.js'; import { initRats } from './uirats.js'; import { initShop } from './uishop.js'; import { initLab } from './uilab.js'; import { initMap } from './uimap.js'; import { initCamp } from './uicamp.js'; import { initMenu } from './uimenu.js';
 import { nameOf, QN, heavy } from './goods.js'; import { Marks } from './marks.js'; import { SUB } from './stage.js'; import { WHO } from './trade.js'; import { tradeName } from './uitrade.js'; import { FOES } from './foe.js'; import { seasonOf } from './weather.js';
 const Q = new URLSearchParams(location.search), $ = s => document.querySelector(s), rr = (a, b) => a + (b - a) * Math.random();
@@ -130,7 +130,7 @@ async function boot() {
   await campArt(sim.townLv); await LD.step(.84); await topArt(sim.wall); Sky.set(sim); await LD.step(.89); yard = game.yard = new Yard(sim); yard.gj = await json(sceneFile('yard_g.json')); yard.fed = m => { const [x, y] = sxy(m.x, sim.wallH + m.h + 56, m.z); Hud.plus(x, y); }; game.farm = farm; game.scene = scene;
   for (let i = 0; i < sim.slots.length; i++) { const m = new Mate(i); const p = m.post(sim.slots[i]); m.x = p[0]; m.z = p[1]; m.h = sim.slots[i].y; m.seat(sim.slots[i]); if (!sim.slots[i].r) { m.act = 'gone'; m.q.push({ do: 'gone', t: 1e9 }); } game.mates.push(m); }
   for (const s of sim.slots) for (const j of [0, 1]) { const m = new Hand(s.i, j), p = m.post(s); m.x = p[0]; m.z = p[1]; m.h = s.y; m.seat(s); if (!s.lds[j]) { m.act = 'gone'; m.q.push({ do: 'gone', t: 1e9 }); } game.hands.push(m); } game.all = [...game.mates, ...game.hands];
-  cam.p = clamp((sim.wallH - 112) / (27 * 12)); resize(); addEventListener('resize', resize); await LD.step(.92, '准备界面'); await kit(); initKit(game); initHud(); initRats(); await LD.step(.95); initShop(); initLab(); initMap(); initTrain(); initCamp(); initMenu({ save, reset, debug: () => Debug.toggle() }); initUiSound(); go('day'); { const a = $('#again'), b = $('#go'); b.textContent = game.saved ? '继续游戏' : '开始游戏'; a.hidden = !game.saved; b.onclick = start; a.onclick = () => { if (a.dataset.s) return reset(); a.dataset.s = 1; a.textContent = '确认删除存档并重新开始'; }; } Road.init(game, wheelScene, fromCamp => go(fromCamp ? wallOf() : 'camp')); Debug.init(game, { key: KEY, save, load: s => { localStorage.setItem(KEY, s); game.dead = 1; location.reload(); } }); ready = true; mark('好了'); if (!PK) setTimeout(sweep, 20000); await LD.step(1); setTimeout(() => $('#load').remove(), 700); document.body.classList.add('ready'); game.fade = 0;
+  cam.p = clamp((sim.wallH - 112) / (27 * 12)); resize(); addEventListener('resize', resize); await LD.step(.92, '准备界面'); await kit(); initKit(game); initHud(); initRats(); await LD.step(.95); initShop(); initLab(); initMap(); initTrain(); initCamp(); initMenu({ save, reset, debug: () => Debug.toggle() }); initUiSound(); while (!prepLooks(30)) await LD.step(.98); mark('头像'); go('day'); { const a = $('#again'), b = $('#go'); b.textContent = game.saved ? '继续游戏' : '开始游戏'; a.hidden = !game.saved; b.onclick = start; a.onclick = () => { if (a.dataset.s) return reset(); a.dataset.s = 1; a.textContent = '确认删除存档并重新开始'; }; } Road.init(game, wheelScene, fromCamp => go(fromCamp ? wallOf() : 'camp')); Debug.init(game, { key: KEY, save, load: s => { localStorage.setItem(KEY, s); game.dead = 1; location.reload(); } }); ready = true; mark('好了'); if (!PK) setTimeout(sweep, 20000); await LD.step(1); setTimeout(() => $('#load').remove(), 700); document.body.classList.add('ready'); game.fade = 0;
   view(0); Title.init(game); if (Q.has('play') || arrived()) { start(); Title.end(); } requestAnimationFrame(loop);
 }
 const PK = globalThis.PK, LD = globalThis.LD;        // PK 是打包以后拆图的（index.html）
@@ -215,7 +215,7 @@ function away(at, o = gone(at)) {
       if (on(m)) { [m.x, m.z] = m.post(s); m.h = s.y; m.seat(s); m.day(sim, game.mates); }
       else { m.act = 'gone'; m.q = [{ do: 'gone', t: 1e9 }]; }
     }
-    if (cur === 'night') go('day');
+    if (cur === 'night') go('day', 1);
   }
   dayMark(); refresh(); campArt(sim.townLv); const L = [rewardText(o.got), o.trips > 0 ? `小队完成探索 ${o.trips} 次` : '', ...(o.halts || []).map(([i, w]) => `小队 ${i + 1} 自动探索已停止：${w}`), o.aid > 0 ? '缺粮时领到了接济干粮' : '', o.visits > 0 ? `访客增加 ${o.visits} 位` : '', o.rats > 0 ? `新来 ${o.rats} 只鼠鼠` : '', o.done.length ? `研究完成：${o.done.map(k => sim.labName(k)).join('、')}` : '', o.made.length ? `制造完成：${o.made.map(nameOf).join('、')}` : ''].filter(Boolean); Hud.say(`离开 ${tim(o.t)}`, L.join('<br>'), 7, 'sun_'); save(); }
 // 贸易站的大单：来了、交齐了、过期了、回礼到了

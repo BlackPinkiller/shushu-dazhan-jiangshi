@@ -103,11 +103,14 @@ export function fieldStop(g,P){
   const f=P.offer;
   if(!f||g.find||!g.spots||!['ok','early'].includes(g.end)||f.id==='ac47')return;
   // 返程已经走完才知道哪次战斗用了这辆车。普通遭遇插在折返处。
-  const i=g.log.findIndex(e=>e.night>g.turn);
+  let i=g.log.findIndex(e=>e.night>g.turn);
+  if(i<0)i=g.log.length;
+  // 东西是在那儿发现的，写在“往回走”前面
+  if(g.log[i-1]?.k==='leave')i--;
   g.find=f;
   const text=!f.again?FINDS[f.id][0]:f.id==='a10'?'收音机里又听见了攻击机的呼号。':
     '看编号就认出来了，和上次遇到的'+SUP[f.id].btn.replace('<br>',' ')+'是同一批。';
-  g.log.splice(i<0?g.log.length:i,0,{k:'trace',id:f.id,night:g.turn,text});
+  g.log.splice(i,0,{k:'trace',id:f.id,night:g.turn,text});
 }
 const retrievers=(id,f,team,held,air)=>{
   const eng=team.repair||0, study=team.study||0, truck=+f.truck, win=+held, lift=+f.crane;

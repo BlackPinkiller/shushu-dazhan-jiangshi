@@ -2,7 +2,7 @@ import { Road } from './road.js';
 import { bindWorker, allWorkers } from './uistaff.js';
 import { buildingName, modLink, improvements, visitorCard, visitors, visitorKey, arrivals } from './uifacilities.js';
 // 营地页：镜头挪到后院，直接在实景上点房子、点地；上面的目标、天色条、路牌跟城墙那边是同一套（uihud.js 的 Hud.top）；架子上拖一样下来摆到空地上，选谁去盖；工地随时点开换工人
-import { moraleOverview, $, $$, el, S, G, K, SZ, im, ME, face, page, PG, cur, pop, toast, hintAt, hintOff, pt, scr, clamp, num, tim, eatTx, LO, row, costs, resBar, menuOn, lackOf, lackTx, PIC, rewardText, have, crewBox, put, bdAt, bdOff, bdOn, lvOf, can1, R, go, refresh, hooks, shakeE, VW, VH, SW } from './uikit.js';
+import { patch, moraleOverview, $, $$, el, S, G, K, SZ, im, ME, face, page, PG, cur, pop, toast, hintAt, hintOff, pt, scr, clamp, num, tim, eatTx, LO, row, costs, resBar, menuOn, lackOf, lackTx, PIC, rewardText, have, crewBox, put, bdAt, bdOff, bdOn, lvOf, can1, R, go, refresh, hooks, shakeE, VW, VH, SW } from './uikit.js';
 import { GRADE, GRADES, dietGrade, TASTE, DISH, STAPLES, DRY_YIELD, dishName, dishPoints } from './meals.js';
 import { workLabel, freeByMoving, blocksAnother } from './placement.js';
 import { BLD, ZK, KIN, CROP, FORD, OPEN, baseOf, mixOf, ingN } from './site.js'; import { STAKE } from './yard.js'; import { SEAT, moraleNeed } from './rats.js'; import { at, plotAt, toW, PLOTS, CAMV, PXU, KIT, COOP, inR, CLEAR, spotRadius } from './lot.js'; import { Hud, holdRat } from './uihud.js'; import { dragRat } from './jobdrag.js'; import { snd } from './audio.js'; import { cue } from './uisound.js'; import { Marks } from './marks.js'; import { SUB } from './stage.js';
@@ -198,7 +198,7 @@ export const initCamp = () => {
     }
     $('.bill-head>b', bd).textContent = next() + (plan.M.length > 1 ? '' : '菜单');
     const menu = $('.menu-plan', bd);
-    menu.innerHTML = cooked(plan);
+    patch(menu, cooked(plan));
     menu.dataset.t = `txt:${next()}做菜|${menu.textContent.split('、').join('|')}`;
     for (const row of $$('.diet-row', bd)) showDiet(row, diners);
     const reserve = $('.dry-reserve>span', bd);
@@ -208,7 +208,7 @@ export const initCamp = () => {
     }
   };
   const kitchenKey = () => JSON.stringify([S.larder, S.dishes, S.res.food, S.auto.cook, S.dryReserve, S.capR('food'), S.season, S.cookN, S.eatN(), S.phase, S.campMorale(), S.menuSize, S.rats.map(r => [r.at, r.lv, r.mor, r.out, r.hurt])]);
-  let shownMeal = '';
+  let shownMeal = ''; const felt = new WeakSet();
   const kitchen = () => {
     open_ = kitchen; shownMeal = kitchenKey();
     bdAt(() => { const q = box(...KIT); return [q.x + q.w / 2, q.y + q.h + 12]; });
@@ -260,7 +260,7 @@ export const initCamp = () => {
     // 触屏按住时不一定匹配 :active，先等这次点按结束再刷新整张卡。
     const panel = $('.kitchen', bd);
     const touch = e => panel.classList.toggle('touching', e.targetTouches.length > 0);
-    for (const type of ['touchstart', 'touchend', 'touchcancel']) panel.addEventListener(type, touch, { passive: true });
+    if (!felt.has(panel)) { felt.add(panel); for (const type of ['touchstart', 'touchend', 'touchcancel']) panel.addEventListener(type, touch, { passive: true }); }
     const update = () => { hintOff(); kitchen(); };
     for (const b of $$('[data-mode]', bd)) b.onclick = () => { S.auto.cook = +b.dataset.mode; update(); };
     const input = $('#dry-target', bd);
@@ -356,8 +356,8 @@ export const initCamp = () => {
   list.onlostpointercapture = () => { press = null; };
   const shelf = v => { if (!v !== !up) cue(v ? 'page' : 'shut', 'shop'); press = null; up = P.shelfOpen = v; shelfE.inert = !v; shelfE.classList.toggle('on', v); $('.tg', P.e).classList.toggle('off', v); if (v) { bdOff(); items(); } }; P.shelf = shelf; pop(shelfE, () => shelf(false)); $('.tg', P.e).onclick = () => shelf(true); $('.cl', P.e).onclick = () => shelf(false);
   P.up = (i, h) => { const [a, b] = scr(...at(...PLOTS[i])), t = el('span', 'fl_', h); t.style.left = a + 'px'; t.style.top = b - 14 + 'px'; P.e.append(t); setTimeout(() => t.remove(), 1500); };
-  const res = () => { const L = ['wood', 'part', 'build', 'food'].filter(k => k === 'wood' || k === 'food' || S.res[k] >= 1 || S.bLv('farm')); $('.rs', P.e).innerHTML = resBar(L); };
-  const items = () => { const A = Object.keys(BLD).filter(k => !S.bLv(k) && !S.upOf(k) && S.canMore(k)), L = A.filter(k => !S.nextOf(k).lk), X = A.filter(k => !BLD[k].of && S.nextOf(k).lk).slice(0, Math.max(1, 6 - L.length)); $('.its', P.e).innerHTML = [...L, ...X].map(k => { const n = S.nextOf(k), lk = n.lk; const K = KIN[baseOf(k)]; return `<button class="it ${lk ? 'lk_' : lackOf(n.c) ? 'lack' : ''}" data-k="${k}" data-t="txt:${BLD[k].n}|${BLD[k].d[0]}${BLD[k].of && S.nthTx(k, S.kin(baseOf(k)).length) ? `|第 ${S.kin(baseOf(k)).length + 1} 座效率：${S.nthTx(k, S.kin(baseOf(k)).length)}` : ''}${lk ? `|${lockT(n)}` : ''}">${im(BLD[k].im[0] || 'i_seeds', 'h')}<span class="nm">${BLD[k].n}${BLD[k].of ? `<i>已有 <b class="n">${K.filter(q => S.bLv(q) || S.upOf(q)).length}</b></i>` : ''}</span>${lk ? im('c_lock', 'lk') : `<span class="co">${Object.entries(n.c).map(([q, v]) => `<span class="${S.res[q] < v ? 'no' : ''}">${im(PIC[q])}<b class="n">${v}</b></span>`).join('')}<small>${tim(n.t)}</small></span>`}</button>`; }).join('') || '<p>没有可建造的建筑</p>';
+  const res = () => { const L = ['wood', 'part', 'build', 'food'].filter(k => k === 'wood' || k === 'food' || S.res[k] >= 1 || S.bLv('farm')); patch($('.rs', P.e), resBar(L)); };
+  const items = () => { const A = Object.keys(BLD).filter(k => !S.bLv(k) && !S.upOf(k) && S.canMore(k)), L = A.filter(k => !S.nextOf(k).lk), X = A.filter(k => !BLD[k].of && S.nextOf(k).lk).slice(0, Math.max(1, 6 - L.length)); patch($('.its', P.e), [...L, ...X].map(k => { const n = S.nextOf(k), lk = n.lk; const K = KIN[baseOf(k)]; return `<button class="it ${lk ? 'lk_' : lackOf(n.c) ? 'lack' : ''}" data-k="${k}" data-t="txt:${BLD[k].n}|${BLD[k].d[0]}${BLD[k].of && S.nthTx(k, S.kin(baseOf(k)).length) ? `|第 ${S.kin(baseOf(k)).length + 1} 座效率：${S.nthTx(k, S.kin(baseOf(k)).length)}` : ''}${lk ? `|${lockT(n)}` : ''}">${im(BLD[k].im[0] || 'i_seeds', 'h')}<span class="nm">${BLD[k].n}${BLD[k].of ? `<i>已有 <b class="n">${K.filter(q => S.bLv(q) || S.upOf(q)).length}</b></i>` : ''}</span>${lk ? im('c_lock', 'lk') : `<span class="co">${Object.entries(n.c).map(([q, v]) => `<span class="${S.res[q] < v ? 'no' : ''}">${im(PIC[q])}<b class="n">${v}</b></span>`).join('')}<small>${tim(n.t)}</small></span>`}</button>`; }).join('') || '<p>没有可建造的建筑</p>');
     arrows();
   };
   /* ---------- 摆放：拖过去松手，或者点一下再点空地 ---------- */
@@ -586,7 +586,7 @@ export const initCamp = () => {
       badge.style.top = clamp(y, x < 410 ? LO ? 200 : 258 : LO ? 130 : 185, VH - 10) + 'px';
       if (badge.dataset.list !== visitorKey()) {
         badge.dataset.list = visitorKey();
-        badge.innerHTML = '<b>' + S.guests.length + ' 名访客</b>';
+        patch(badge, '<b>' + S.guests.length + ' 名访客</b>');
       }
       const inset = Math.max(65, badge.offsetWidth / 2 + 6);
       badge.style.left = clamp(x, inset, VW - inset) + 'px';
@@ -613,7 +613,7 @@ export const initCamp = () => {
         } else if (open_ === kitchen && $('.bd .kitchen:not(:active, .touching)') && !$('#dry-target:focus') && kitchenKey() !== shownMeal) kitchen();
       }
       const s = ['wood', 'part', 'build', 'food'].map(have).join() + S.tripN + Object.keys(S.b).map(k => S.b[k]).join() + S.ups.map(u => u.k).join(); if (s !== sig) { sig = s; res(); if (up && !drag) items(); } }
-    const A = S.ups, key = A.map(u => u.k + u.lv + ':' + (u.mod || '') + ':' + u.cr).join(); if (tms.dataset.k !== key) { tms.dataset.k = key; tms.innerHTML = A.map(u => `<button class="tm" data-k="${u.k}"><span class="cr">${u.cr.length ? u.cr.map(i => face(i)).join('') : '<i class="e">+</i>'}</span><p><b>${u.mod ? S.modName(u.mod) : nmOf(u.k)}${!u.mod && u.k !== 'land' && u.lv > 1 ? ` ${u.lv} 级` : ''}</b><span class="n"></span></p><span class="tp">${im('c_tapec')}<i class="tape"></i></span></button>`).join(''); $$('.tm', tms).forEach(b => b.onclick = () => { hintOff(); site(b.dataset.k); }); }
+    const A = S.ups, key = A.map(u => u.k + u.lv + ':' + (u.mod || '') + ':' + u.cr).join(); if (tms.dataset.k !== key) { tms.dataset.k = key; patch(tms, A.map(u => `<button class="tm" data-k="${u.k}"><span class="cr">${u.cr.length ? u.cr.map(i => face(i)).join('') : '<i class="e">+</i>'}</span><p><b>${u.mod ? S.modName(u.mod) : nmOf(u.k)}${!u.mod && u.k !== 'land' && u.lv > 1 ? ` ${u.lv} 级` : ''}</b><span class="n"></span></p><span class="tp">${im('c_tapec')}<i class="tape"></i></span></button>`).join('')); $$('.tm', tms).forEach(b => b.onclick = () => { hintOff(); site(b.dataset.k); }); }
     const labels = [];
     let wn = 0; A.forEach((u, i) => { const e = tms.children[i]; let x, y; if (u.k === 'land') { [x,y]=scr(...toW(u.pos.x,u.pos.y-65)); } else if (u.k === 'wall') { x = VW - 160; y = 196 + 96 * wn++; } else if (u.k === 'farm') { const N = G.yard.workPlots(); [x, y] = scr(...at(PLOTS[N[0]][0], PLOTS[N[0]][1] + 40)); } else { const p = workLabel(S, u.k, (BLD[u.k].S === 'L' ? u.lv > 1 ? 150 : 102 : 70) * PXU); [x, y] = scr(...toW(p.x, p.y)); } e.hidden = x < 0 || x > VW;
       if (e.hidden) return;

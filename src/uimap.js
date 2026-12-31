@@ -4,7 +4,7 @@ import { POSTS } from './outposts.js';
 import { tradeBoard, tradeName, tradeIcon } from './uitrade.js'; import { SELL, WHO } from './trade.js';
 import { riding } from './industry.js';
 // 探索页：战术地图、选地点、编队装补给、路上走到哪了、战报。一趟按夜走，出门以后夜夜都有新的一段
-import { VW, VH, LO, $, $$, el, S, SZ, AS, im, R, NM, ME, face, bodyOf, tallOf, page, PG, go, cur, pop, toast, hintOff, rc, pt, clamp, num, rewardEntries, rewardQty, have, PIC, GN, TIPS, row, pickRat, lvOf, picOf, hooks, fly, shakeE, st, CN, bestIt, refresh, can1, bgx } from './uikit.js';
+import { patch, VW, VH, LO, $, $$, el, S, SZ, AS, im, R, NM, ME, face, bodyOf, tallOf, page, PG, go, cur, pop, toast, hintOff, rc, pt, clamp, num, rewardEntries, rewardQty, have, PIC, GN, TIPS, row, pickRat, lvOf, picOf, hooks, fly, shakeE, st, CN, bestIt, refresh, can1, bgx } from './uikit.js';
 import { dishName } from './meals.js';
 import { PLACE, SITES, KIT, SPIRIT, CART, CARTS, KITC, KNOW, SURE, RICH, sureOf, richOf, guess, load, room, legs } from './scout.js'; import { nameOf, clsOf, jobOf, heavy } from './goods.js'; import { kgOf } from './squad.js'; import { snd } from './audio.js';
 const GL = { bridge: 'M17 37h30l-4 7H21zM23 37V27h18v10M20 27l4-6h16l4 6M29 37v-5h6v5M14 48c3-2 5-2 8 0s5 2 8 0 5-2 8 0 5 2 8 0', dock: 'M32 24V45M32 24a3.500 3.500 0 1 0-.1 0M25 29h14M20 36c1 6 6 9 12 9s11-3 12-9M20 36l-2 4M44 36l2 4', range: 'M32 21a11.500 11.500 0 1 0 .1 0M32 27a5.500 5.500 0 1 0 .1 0M32 16v6M32 43v6M15 32.500h6M43 32.500h6', field: 'M32 19c2 0 2.500 2 2.500 4v5l10 7v3l-10-3v6l3.500 3v2l-6-1.500-6 1.500v-2l3.500-3v-6l-10 3v-3l10-7v-5c0-2 .5-4 2.500-4z', lab: 'M28 20h8M29.500 20v9L21 42.500c-1 2 0 3 2 3h18c2 0 3-1 2-3L34.500 29v-9M25.500 37h13', village: 'M19 42V32l7-6 7 6v10zM33 33l5-4 6 5v8h-11M24 42v-6h4v6', farm: 'M20 42V29l12-8 12 8v13zM26 42V32h12v10M26 32l12 10M38 32 26 42', gas: 'M23 43V22h12v21zM26 26h6v5h-6zM35 31h3v7a2.4 2.4 0 0 0 4.6 0V28l-4-4M21 43h16', market: 'M18 23h4.500l4 13.500h13l3.500-9.500H24.500M28.500 41.500a1.700 1.700 0 1 0 .1 0M38 41.500a1.700 1.700 0 1 0 .1 0', post: 'M27 43l2.500-14h5L37 43M28 37h8M25 29h14l-1.500-7h-11zM32 22v-5l6 2-6 2', police: 'M32 20l11 4v8c0 6-5 10-11 12-6-2-11-6-11-12v-8zM32 26l1.800 3.800 4 .5-3 2.800.8 4-3.600-2-3.600 2 .8-4-3-2.800 4-.5z', store: 'M22 43l12-13M29 25l9 9 4-4-6-3-3-6zM42 43 31 31M22 22l6 6M20 25l5-5', clinic: 'M28.500 21h7v7.500H43v7h-7.500V43h-7v-7.500H21v-7h7.500z', school: 'M32 26c-4-3-8-3.500-12-2.500V40c4-1 8-.5 12 2.500 4-3 8-3.500 12-2.500V23.500c-4-1-8-.5-12 2.500zM32 26v16.500M23.500 29c2 0 4 .3 5.500 1M23.500 34c2 0 4 .3 5.500 1M40.500 29c-2 0-4 .3-5.500 1', rail: 'M26 44l3.500-24M38 44l-3.500-24M23.500 39h17M25 32h14M27 25.500h10', quarry: 'M22 43 39 26M27 21c6-1 14 5 16 16-4-6-10-11-16-16zM36 23l6 6', depot: 'M20 28h24v14H20zM20 33h24M28 28v-5h8v5M30 33v4h4v-4' };
@@ -126,7 +126,10 @@ export function journalLines(log, team, pl, key, ride = 0) {
           uq('rf', [`${N}从${sp}钻出来，一身灰，先问有没有吃的。`, `${N}躲在高处不敢下来，腿瘸了，看见${A}才出声。`, `顺着声音找过去，${N}让倒下来的架子卡住了。几只一起抬，把架子掀开了。`, `有扇门从里头顶着。${A}报了名字，里面挪了半天桌子，${N}探出头来。`]), 'gd'); break; }
       case 'rest': add(`${typeof e.who === 'string' ? e.who : A}在帐篷里躺了一夜，能走了。`); break;
       case 'hungry': add(e.h > 1 ? uq('hu', [ride ? '又是空着肚子的一夜，都没力气说话。' : '又是空着肚子走的一夜，都没力气说话。', '挖了几把野菜煮汤。', ride ? '还是没吃的，谁也不想动。' : '还是没吃的，走一会儿歇一会儿。']) : ride ? '口粮没了，只好勒紧裤带。' : '口粮没了，勒紧裤带接着走。', 'bad'); break; case 'turn': add(e.why === 'food' ? '口粮见底，没到地方就掉头了。' : '伤了好几只，没到地方就掉头了。', 'bad'); break;
-      case 'leave': add({ hurt: '伤员走不快，不搜了，往回走。', ammo: '弹匣快空了，往回走。', food: '口粮只够回去的，走。', full: '背包都满了，回家。', hard: '里头太多，打不进去，往回走。' }[e.why] || '往回走。'); break;
+      case 'leave': { const W = { hurt: '伤员走不快，不搜了，往回走。', ammo: '弹匣快空了，往回走。', food: '口粮只够回去的，走。', full: '背包都满了，回家。', hard: '里头太多，打不进去，往回走。',
+        done: ['能搜的都搜过了，收拾东西往回走。', `${A}把背包挨个掂了掂，招呼大家回家。`, '没什么可翻的了，趁外头安静，往回走。'],
+        rout: ['不敢再待，往回撤。', '数了数剩下的弹匣，不往前走了，回家。'],
+        deal: ['货都装好了，往回走。', '跟摊主们打过招呼，动身回家。'] }[e.why] || '往回走。'; add(typeof W === 'string' ? W : uq('lv', W)); break; }
       case 'rout': {
         const part = e.drop > .45 ? '一半东西' : '些东西', escape = tr ? k > 0 ?
           uq('rot', [`铁轨让它们堵死了，放倒 ${k} 只，扔了${part}才开过去。`, `前后都是丧尸，打掉 ${k} 只才把车倒出来，背包丢了${e.drop > .45 ? '一半' : '两个'}。`, `车让它们围住了，放倒 ${k} 只才开出来，路上颠掉了${part}。`, `退路给堵了，打光两个弹匣，放倒 ${k} 只才冲出来，东西没全带上。`]) :
@@ -175,10 +178,10 @@ export const initMap = () => {
       const old = fogE; box.prepend(c); fogE = c; if (old) { old.style.opacity = 0; setTimeout(() => box.contains(old) && box.removeChild(old), 1700); } fogK = key; };
     pap.src = AS.pap; };
   const STA = { bay: [96, 783], mill: [120, 622], port: [190, 716], dam: [206, 676] }[MAPID], STN = { bay: '车站', mill: '车站', port: '码头', dam: '车场' };
-  let fogE = null; const pins = () => { fog(); $('.pins', P.e).innerHTML = Object.keys(AT).map(k => { const [x, y] = XY(AT[k]); if (k === 'camp') return `<div class="pin" style="left:${x}px;top:${y}px;pointer-events:none"><svg class="mk c" viewBox="-14 -14 92 92"><path class="w" d="M4 14 60 13V49H4.500z"/><path class="fr" d="M4 74V14L60 13V49H5"/><path class="gl" d="M19 42 32 21 45 42zM32 21v21M27 42l5-9 5 9"/></svg><b>营地</b></div>`; if (!S.placeOn(k)) return ''; const ok = known(k), lost = S.strayAt(k); return `<button class="pin ${k === pl ? 'on' : ''}" data-k="${k}" data-t="place:${k}" data-s="r" style="left:${x}px;top:${y}px">${mark(k, ok)}${ok ? `<b>${PLACE[k].n}</b>` : ''}${S.clueAt() === k ? `<i class="cl_" data-t="txt:线索|这里可能有重要装备，需手动探索">!</i>` : ''}${PLACE[k].trade && S.mk.big ? `<i class="cl_" data-t="txt:大单|${WHO[S.mk.big.w].full}|${tradeName(S.mk.big.k)}：${S.mk.big.n - S.mk.big.got}">!</i>` : ''}${lost.length ? `<span class="lo_"><span>${lost.slice(0, 3).map(r => face(r)).join('')}</span><em>失踪</em></span>` : ''}</button>`; }).join(''); if (S.railTo().length) { const [x, y] = XY(STA), L = S.railTo(), nw = L.filter(k => !S.bases[k] && k !== 'bay'); $('.pins', P.e).insertAdjacentHTML('beforeend', `<button class="pin sta" data-t="txt:${STN[MAPID]}|${L.map(k => MAPS[k].n).join('|')}" data-s="r" style="left:${x}px;top:${y}px"><svg class="mk" viewBox="-14 -14 92 92"><path class="w" d="M4 13 48 13 62 32 48 51 4 51z"/><path class="fr" d="M4 13 48 13 62 32 48 51 4 51zM14 51V74"/><path class="gl" d="M13 41V26l7-6h9v21zM29 41V31h15v10zM18 41a3.500 3.500 0 1 0 .1 0M37 41a3.500 3.500 0 1 0 .1 0M20 24h5v5h-5z"/></svg><b>${STN[MAPID]}</b>${nw.length ? '<i class="cl_">!</i>' : ''}</button>`); } $$('button.pin', P.e).forEach(b => b.onclick = () => b.dataset.k ? open(b.dataset.k) : (cue('click'), PG.train.open())); };
+  let fogE = null; const pins = () => { fog(); let h = Object.keys(AT).map(k => { const [x, y] = XY(AT[k]); if (k === 'camp') return `<div class="pin" style="left:${x}px;top:${y}px;pointer-events:none"><svg class="mk c" viewBox="-14 -14 92 92"><path class="w" d="M4 14 60 13V49H4.500z"/><path class="fr" d="M4 74V14L60 13V49H5"/><path class="gl" d="M19 42 32 21 45 42zM32 21v21M27 42l5-9 5 9"/></svg><b>营地</b></div>`; if (!S.placeOn(k)) return ''; const ok = known(k), lost = S.strayAt(k); return `<button class="pin ${k === pl ? 'on' : ''}" data-k="${k}" data-t="place:${k}" data-s="r" style="left:${x}px;top:${y}px">${mark(k, ok)}${ok ? `<b>${PLACE[k].n}</b>` : ''}${S.clueAt() === k ? `<i class="cl_" data-t="txt:线索|这里可能有重要装备，需手动探索">!</i>` : ''}${PLACE[k].trade && S.mk.big ? `<i class="cl_" data-t="txt:大单|${WHO[S.mk.big.w].full}|${tradeName(S.mk.big.k)}：${S.mk.big.n - S.mk.big.got}">!</i>` : ''}${lost.length ? `<span class="lo_"><span>${lost.slice(0, 3).map(r => face(r)).join('')}</span><em>失踪</em></span>` : ''}</button>`; }).join(''); if (S.railTo().length) { const [x, y] = XY(STA), L = S.railTo(), nw = L.filter(k => !S.bases[k] && k !== 'bay'); h += `<button class="pin sta" data-t="txt:${STN[MAPID]}|${L.map(k => MAPS[k].n).join('|')}" data-s="r" style="left:${x}px;top:${y}px"><svg class="mk" viewBox="-14 -14 92 92"><path class="w" d="M4 13 48 13 62 32 48 51 4 51z"/><path class="fr" d="M4 13 48 13 62 32 48 51 4 51zM14 51V74"/><path class="gl" d="M13 41V26l7-6h9v21zM29 41V31h15v10zM18 41a3.500 3.500 0 1 0 .1 0M37 41a3.500 3.500 0 1 0 .1 0M20 24h5v5h-5z"/></svg><b>${STN[MAPID]}</b>${nw.length ? '<i class="cl_">!</i>' : ''}</button>`; } patch($('.pins', P.e), h); $$('button.pin', P.e).forEach(b => b.onclick = () => b.dataset.k ? open(b.dataset.k) : (cue('click'), PG.train.open())); };
   const back = (L, d) => { let i = L.length - 1; for (; i > 0; i--) { const [x, y] = L[i], [a, b] = L[i - 1], s = Math.hypot(a - x, b - y); if (s >= d && s) return [x + (a - x) * d / s, y + (b - y) * d / s]; d -= s; } return L[0]; };        // 从终点往回数多远是哪儿
   const base = XY(AT.camp), rings = () => { let h = ''; const n = Q().length; if (pack && n) { const p = prm(), L = PLACE[pl], [tx, ty] = XY(AT[pl]), far = ((pack.kit.food || 0) / n - pack.stay + 1) / (legs(L, p.cart, p.know, 0, p.sk?.cut) + legs(L, p.cart, p.know, 1, p.sk?.cut)), r = clamp((Math.hypot(tx - base[0], ty - base[1]) + 26) * far, 18, 1300);        /* 口粮刚好够来回，圈就刚好过那个地点：推车慢、熟路近、坐火车快都算在里头 */ h += `<circle cx="${base[0]}" cy="${base[1]}" r="${r}" fill="#a5331f0f" stroke="#a5331f" stroke-width="3" stroke-dasharray="14 7"/>${(([x, y]) => `<text x="${x}" y="${y}" text-anchor="middle" style="fill:#a5331f;font-size:20px">补给范围</text>`)([-.5, -.75, -1, -.25, .25, .5, -1.25].map(a => [base[0] + r * Math.cos(a), base[1] + r * Math.sin(a)]).find(([x, y]) => !Object.keys(AT).some(k => { const [a, b] = XY(AT[k]); return (k === 'camp' || S.placeOn(k)) && Math.abs(x - a) < 96 && y - b > -34 && y - b < 66; }) && x > 180 && x < 1420 && Y0 + (y - lift_) * MY > 100 && Y0 + (y - lift_) * MY < VH - tray.offsetHeight - 44 && y > 0 && y < 900) || [base[0] + 60, base[1] - 60])}`; } const line = (Q, ride) => `<path d="M${Q.map(q => q.map(v => v.toFixed(0)).join(' ')).join('L')}" fill="none" stroke="#a5331f" stroke-width="${ride ? 3 : 3.4}"${ride ? '' : ' stroke-dasharray="13 8"'} stroke-linecap="round" opacity=".9"/>`, stop = ([x, y]) => `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="6" fill="#f0e4c4" stroke="#a5331f" stroke-width="3"/>`;
-    const L = [pl && !note.classList.contains('hid') ? [pl, !!S.freightKg(pl)] : 0, ...S.sqs.filter(q => q.st === 'out').map(q => [q.pl, byRail(q)])].filter(Boolean); for (const [k, rail] of L.filter((a, i) => L.findIndex(b => b[0] === a[0] && b[1] === a[1]) === i)) h += (rail ? railRoute(k).map((Q, i) => line(Q, i === 1)).join('') + railRoute(k).slice(1).map(Q => stop(Q[0])).join('') : line(WAY[k].map(XY))) + `${(L => { const e = L[L.length - 1], p = back(L, 40), a = back(L, 48), d = Math.hypot(p[0] - a[0], p[1] - a[1]), u = [(p[0] - a[0]) / d, (p[1] - a[1]) / d], z = (f, s) => `${(p[0] - u[0] * f - u[1] * s).toFixed(1)} ${(p[1] - u[1] * f + u[0] * s).toFixed(1)}`; return `<path d="M${z(0, 0)}L${z(22, 11)}L${z(15, 0)}L${z(22, -11)}z" fill="#a5331f"/>`; })(route(k, rail))}`; rg.innerHTML = h; };
+    const L = [pl && !note.classList.contains('hid') ? [pl, !!S.freightKg(pl)] : 0, ...S.sqs.filter(q => q.st === 'out').map(q => [q.pl, byRail(q)])].filter(Boolean); for (const [k, rail] of L.filter((a, i) => L.findIndex(b => b[0] === a[0] && b[1] === a[1]) === i)) h += (rail ? railRoute(k).map((Q, i) => line(Q, i === 1)).join('') + railRoute(k).slice(1).map(Q => stop(Q[0])).join('') : line(WAY[k].map(XY))) + `${(L => { const e = L[L.length - 1], p = back(L, 40), a = back(L, 48), d = Math.hypot(p[0] - a[0], p[1] - a[1]), u = [(p[0] - a[0]) / d, (p[1] - a[1]) / d], z = (f, s) => `${(p[0] - u[0] * f - u[1] * s).toFixed(1)} ${(p[1] - u[1] * f + u[0] * s).toFixed(1)}`; return `<path d="M${z(0, 0)}L${z(22, 11)}L${z(15, 0)}L${z(22, -11)}z" fill="#a5331f"/>`; })(route(k, rail))}`; patch(rg, h); };
   // 贸易站：不搜东西，说的是摊主手里有多少零件、几夜换货、谁急着要什么
   const stallRows = () => { const M = S.mk; return row('摊主零件', num(Math.floor(M.cash))) + row('换货', Math.max(1, M.nx - S.cyc) + ' 夜后') + (M.hot ? row('急缺', tradeName(M.hot)) : '') + (M.cold ? row('滞销', tradeName(M.cold)) : '') + (M.big ? row('大单', `${WHO[M.big.w].n}　${tradeName(M.big.k)} ${num(M.big.n - M.big.got)}`) : ''); };
   const stkN = k => { const v = S.stockOf(k); return v > .8 ? '充足' : v > .5 ? '较多' : v > .2 ? '较少' : '稀少'; }; // 眺望：危险在哪儿。路上按要走几夜算，室内按里头多凶算
@@ -201,7 +204,7 @@ export const initMap = () => {
     const tip = ['探索方式', ...(PLACE[q.pl]?.trade ? ['按长期买卖的设定往返铁桥贸易站'] : ['按上一趟的地点、队员和补给自动出发', '自动探索只带回普通物资，收获 −50%，罐头肉和调料 −75%']), ...(bar ? [bar] : [`目的地：${S.nameP(q.pl)}`]), ...(run ? [`已完成 ${run.n} 次`, ...L] : [])];
     return `<span class="sqa"><button class="${q.auto ? '' : 'off'} ${bar && !q.auto ? 'bar' : ''}" data-t="txt:${tip.join('|')}"><span class="sw_">${im('sw1', 'a')}${im('sw0', 'z')}</span><span>探索方式<b>${q.auto ? '自动' : '手动'}</b></span></button></span>`;
   };
-  const tabs = () => { const n = S.sqMax; $('.sqt', P.e).innerHTML = n ? S.sqs.slice(0, n).map((q, i) => `<button data-i="${i}" class="${i === si ? 'on' : ''}">${n > 1 ? `小队 ${i + 1}` : '小队'}<small>${status(q)}</small>${q.res ? '<u>!</u>' : ''}</button>`).join('') + autoH() : ''; const a = $('.sqa button', P.e); if (a) a.onclick = () => { const q = q_(), w = S.setAuto(si, !q.auto); if (w) { shakeE(a); return toast(w); } upd(); }; $$('.sqt>button', P.e).forEach(b => b.onclick = () => { si = +b.dataset.i; tabs(); const q = q_(); pack = null; tray.classList.remove('on'); note.classList.remove('on'); if (q.res) report(); else if (q.st === 'out') watch(); else { rst(); toast('选择探索地点'); } }); };
+  const tabs = () => { const n = S.sqMax; patch($('.sqt', P.e), n ? S.sqs.slice(0, n).map((q, i) => `<button data-i="${i}" class="${i === si ? 'on' : ''}">${n > 1 ? `小队 ${i + 1}` : '小队'}<small>${status(q)}</small>${q.res ? '<u>!</u>' : ''}</button>`).join('') + autoH() : ''); const a = $('.sqa button', P.e); if (a) a.onclick = () => { const q = q_(), w = S.setAuto(si, !q.auto); if (w) { shakeE(a); return toast(w); } upd(); }; $$('.sqt>button', P.e).forEach(b => b.onclick = () => { si = +b.dataset.i; tabs(); const q = q_(); pack = null; tray.classList.remove('on'); note.classList.remove('on'); if (q.res) report(); else if (q.st === 'out') watch(); else { rst(); toast('选择探索地点'); } }); };
   for (const v of ['click', 'pointerdown']) tray.addEventListener(v, e => { if (!pack) e.stopPropagation(); }, true);        // 正在收起的编队面板不接点击
   const placeNote = () => {
     const [x, y] = P.onTable(XY(AT[pl]));
@@ -269,7 +272,7 @@ export const initMap = () => {
     if (k === 'food') rings();
   };
   const tr = () => { const T = Q(), n = T.length, boss = T.filter(m => m.job === 'lead').sort((a, b) => b.sc - a.sc)[0], cap = S.sqCap(), W = Math.min(122, ((LO ? Math.max(360, VW - 570) : 520)) / (n - 1 + (n < cap ? 1 : 0) || 1));
-    $('.sq', tray).classList.toggle('den', n > 6); $('.sq', tray).innerHTML = T.map((m, k) => `<div class="mb" data-i="${m.id}" style="left:${k * W}px;width:${W}px;z-index:${20 - k};--h:${Math.round(tallOf(R(m.id)) * .5)}px">${bodyOf(m.id, .5, W / 2, 0, 'm', 1)}<div class="hd4">${JN[m.job] ? `<em>${m.job === 'lead' && m !== boss ? '侦察' : JN[m.job]}</em>` : ''}<button class="rm" data-i="${m.id}" data-t="txt:移出小队">×</button></div><button class="g" data-i="${m.id}" data-t="rat:${m.id}"><b>${m.n}</b><u>${nameOf(m.g)}</u></button></div>`).join('') + (n < cap ? `<button class="mb add" style="left:${n * W + 8}px;width:${Math.min(92, W * .8)}px" data-t="txt:添加队员">+</button>` : '');
+    $('.sq', tray).classList.toggle('den', n > 6); patch($('.sq', tray), T.map((m, k) => `<div class="mb" data-i="${m.id}" style="left:${k * W}px;width:${W}px;z-index:${20 - k};--h:${Math.round(tallOf(R(m.id)) * .5)}px">${bodyOf(m.id, .5, W / 2, 0, 'm', 1)}<div class="hd4">${JN[m.job] ? `<em>${m.job === 'lead' && m !== boss ? '侦察' : JN[m.job]}</em>` : ''}<button class="rm" data-i="${m.id}" data-t="txt:移出小队">×</button></div><button class="g" data-i="${m.id}" data-t="rat:${m.id}"><b>${m.n}</b><u>${nameOf(m.g)}</u></button></div>`).join('') + (n < cap ? `<button class="mb add" style="left:${n * W + 8}px;width:${Math.min(92, W * .8)}px" data-t="txt:添加队员">+</button>` : ''));
     const key = () => T.some(m => m.sc) ? T.some(m => m.job === 'med') ? T.some(m => m.job === 'eng') ? '步兵' : '工匠' : '医疗' : '侦察';
     $$('.rm', tray).forEach(b => b.onclick = () => out(+b.dataset.i)); $$('.mb[data-i]', tray).forEach(b => b.onpointerdown = e => lift(e, b)); $$('.g', tray).forEach((b, k) => b.onclick = () => gunPick(+b.dataset.i, 100 + k * W)); const ad = $('.add', tray); if (ad) ad.onclick = () => pickRat('添加队员', key(), i => { ids.push(i); teamChanged(); }, [...ids, ME]);
   };
@@ -369,14 +372,19 @@ export const initMap = () => {
   };
   const leave = () => { if (trading()) S.bkTrim(pack.bk); const o = { i: si, ids: [...ids], pl, stay: pack.stay, spirit: pack.spirit, cart: pack.cart, ...trading() && { bk: pack.bk }, kit: Object.fromEntries(Object.entries(pack.kit).filter(q => q[1] > 0)) }, w = S.leave(o); if (w) return toast(w); own(); toast(`小队出发，目的地：${S.nameP(pl)}`); tray.classList.remove('on'); pack = null; pl = ''; $('.mp', P.e).style.transform = ''; tabs(); refresh(); watch(); };
   const kind = { deal: '交易', camp: '过夜', escape:'突围', contact:'遭遇', screen:'接应', trace:'发现', relief:'掩护', radio:'联络', path:'应变', recall: '召回', arrive: '抵达', sneak: '潜行', road: '遭遇', search: '搜寻', push: '强攻', raid: '夜袭', rest: '休整', hungry: '断粮', turn: '折返', leave: '返程', rout: '撤退', stray: '踪迹', reunion: '重逢', store: '入库', home: '回营', find: '发现' };
-  let shown = 0, jk = '', read = [];
-  const jour = (ln, k, h, slow) => {
+  // 看到第几行记在这一趟身上（own.seen，跟着存档走）：看过的直接摆好，没看过的一条条往外写。
+  // live 是正在往外写的那一回，中途又来新内容就接在后头，不打断
+  let shown = 0, jk = '', read = [], live = null;
+  const halt = () => { clearTimeout(P.tm); live = null; };
+  const jour = (ln, k, h, own, slow, tag) => {
     const box = $('.tx', jr);
     // 同一趟接着往下写。只有前面的内容变了才重排，正在往回看的留在原处
     const stay = jk === k && box.scrollHeight - box.clientHeight - box.scrollTop >= 24 ? box.scrollTop : -1;
-    if (jk !== k || read.some((t, i) => ln[i]?.[0] !== t)) { jk = k; box.replaceChildren(); shown = 0; }
+    if (jk !== k || read.some((t, i) => ln[i]?.[0] !== t)) { jk = k; box.replaceChildren(); shown = 0; halt(); }
     $('h3', jr).innerHTML = h;
-    clearTimeout(P.tm); jr.classList.add('on');
+    jr.classList.add('on');
+    if (live && slow && live.tag === tag) { live.ln = ln; return live.p; }
+    halt();
     const put = () => {
       const [t, c, event] = ln[shown++];
       if (c === 'd') {
@@ -397,6 +405,7 @@ export const initMap = () => {
       const follow = box.scrollHeight - box.clientHeight - box.scrollTop < 24;
       while (shown < end) put();
       read = ln.slice(0, shown).map(q => q[0]);
+      if (!ln.idle && !(own.seen >= shown)) own.seen = shown;
       if (!follow) return;
       box.style.paddingBottom = '';
       const top = box.scrollHeight - box.clientHeight;
@@ -406,10 +415,16 @@ export const initMap = () => {
       }
       box.scrollTop = box.scrollHeight;
     };
-    if (!slow || shown) { append(ln.length); if (stay >= 0) box.scrollTop = stay; return Promise.resolve(); }
-    return new Promise(ok => {
+    const old = Math.min(own.seen || 0, ln.length);
+    if (!slow || ln.idle || old >= ln.length) { append(ln.length); if (stay >= 0) box.scrollTop = stay; return null; }
+    if (shown < old) append(old);
+    const me = live = { ln, tag };
+    return me.p = new Promise(ok => {
       const nx = () => {
-        if (jk !== k || !jr.classList.contains('on') || shown >= ln.length) return ok();
+        if (live !== me) return;
+        if (!jr.classList.contains('on')) return halt();
+        ln = me.ln;
+        if (shown >= ln.length) { live = null; return ok(); }
         const c = ln[shown][1];
         append(shown + 1); P.tm = setTimeout(nx, c === 'd' ? 260 : 520);
       };
@@ -423,10 +438,14 @@ export const initMap = () => {
     tabs(); watch();
     toast(`小队已掉头，还需 ${S.sqRoute(q_()).left} 夜回营`);
   };
-  const watch = () => { const q = q_(); if (q.st !== 'out') return; note.classList.remove('on'); tray.classList.remove('on'); endb.classList.remove('on'); pack = null; const { now: n, returning, left, outbound, turn } = S.sqRoute(q), ln = journalLines(S.sqLog(q), q.G.team.map(m => m.n), q.pl, q.c0 + si * 977 + 3, byRail(q) && [outbound, turn]); if (!ln.length) ln.push(['小队正在路上。', '']);
+  const watch = () => { const q = q_(); if (q.st !== 'out') return; note.classList.remove('on'); tray.classList.remove('on'); endb.classList.remove('on'); pack = null; const { now: n, returning, left, outbound, turn } = S.sqRoute(q), ln = journalLines(S.sqLog(q), q.G.team.map(m => m.n), q.pl, q.c0 + si * 977 + 3, byRail(q) && [outbound, turn]); if (!ln.length) { ln.push(['小队正在路上。', '']); ln.idle = 1; }
     recall.hidden = returning;
     const info = returning ? `返程中，还需 ${left} 夜` : `已出发 ${n || '不到 1'} 夜`;
-    jour(ln, `o${si}:${q.c0}`, `${nq(q)}<small>${info}</small>`); $('.skip', jr).textContent = '收起'; $('.skip', jr).onclick = rst; hop = null; jr.classList.remove('run'); rings(); toks(); };
+    const k = `${si}:${q.c0}`, h = `${nq(q)}<small>${info}</small>`, still_ = () => { hop = null; jr.classList.remove('run'); };
+    $('.skip', jr).textContent = '收起'; $('.skip', jr).onclick = rst; still_();
+    const p = jour(ln, k, h, q, 1, 'watch');
+    if (p) { jr.classList.add('run'); hop = () => { jour(live?.ln || ln, k, h, q); $('.tx', jr).scrollTop = 1e6; still_(); }; p.then(still_); }
+    rings(); toks(); };
   const endOf = G => G.trade && G.end === 'ok' ? '交易完成' : END[G.end];
   const END = { recall: '已召回', lost: '队员失踪', break: '撤退', early: '提前返回', ok: '探索完成' };
   // 日志一条条往外写的时候，点日志窗口里哪儿都跳过（12-30 她：“是点击日志窗口”）
@@ -453,13 +472,16 @@ export const initMap = () => {
         take.onclick=()=>{done();signals.show(signal)};
       }
     };
-    endb.classList.remove('on'); const k = G, skip = $('.skip', jr); skip.textContent = '跳过'; let d = 0; const end = () => { if (d++) return; hop = null; jr.classList.remove('run'); skip.textContent = '收起'; skip.onclick = rst; card(); }; jr.classList.add('run'); hop = skip.onclick = () => { clearTimeout(P.tm); jour(ln, k, $('h3', jr).innerHTML); $('.tx', jr).scrollTop = 1e6; end(); }; jour(ln, k, `${nq(q_())}<small>${G.nights} 夜</small>`, jk !== k).then(() => { if (jk === k && jr.classList.contains('on')) end(); }); };
+    const k = `${si}:${G.c0 ?? ''}`, skip = $('.skip', jr); if (live?.tag === 'report' && jk === k && jr.classList.contains('on')) return;
+    endb.classList.remove('on'); skip.textContent = '跳过'; let d = 0; const end = () => { if (d++) return; hop = null; jr.classList.remove('run'); skip.textContent = '收起'; skip.onclick = rst; card(); }; jr.classList.add('run');
+    const h = `${nq(q_())}<small>${G.nights} 夜</small>`; hop = skip.onclick = () => { jour(ln, k, h, G); $('.tx', jr).scrollTop = 1e6; end(); };
+    const p = jour(ln, k, h, G, 1, 'report'); if (p) p.then(end); else end(); };
   const along = (Pt, u) => { const D = [0]; for (let i = 1; i < Pt.length; i++) D.push(D[i - 1] + Math.hypot(Pt[i][0] - Pt[i - 1][0], Pt[i][1] - Pt[i - 1][1])); const d = clamp(u, 0, 1) * D[D.length - 1]; let i = D.findIndex(v => v >= d); if (i < 1) i = 1; const t = (d - D[i - 1]) / (D[i] - D[i - 1] || 1); return [Pt[i - 1][0] + (Pt[i][0] - Pt[i - 1][0]) * t, Pt[i - 1][1] + (Pt[i][1] - Pt[i - 1][1]) * t]; };
   // 地图上的小队：按夜数走到哪一段，几张脸挤在一起
   const toks = () => {
     const B = $('.sqds', P.e), L = S.sqs.filter(q => q.st === 'out');
     const h = L.map(q => `<button class="sqd" data-i="${q.i}" data-t="txt:小队${S.sqMax > 1 ? ' ' + (q.i + 1) : ''}|目的地：${nq(q)}|成员：${q.ids.length}">${q.ids.slice(0, 5).map(i => face(i)).join('')}</button>`).join('');
-    if (B.was !== h) { B.innerHTML = B.was = h; $$('.sqd', B).forEach(b => b.onclick = () => { si = +b.dataset.i; tabs(); watch(); }); }
+    if (B.was !== h) { patch(B, B.was = h); $$('.sqd', B).forEach(b => b.onclick = () => { si = +b.dataset.i; tabs(); watch(); }); }
     $$('.sqd', B).forEach((b, j) => { const q = L[j], [x, y] = along(route(q.pl, byRail(q)), clamp(S.sqAt(q), .04, 1)); b.style.left = x + 'px'; b.style.top = y - 16 + 'px'; });
   };
   const signals=mapSignals(P,Object.assign(k=>XY(AT[k]),{at:XY,has:k=>!!AT[k]}),()=>rst(),route,(k,u,rail)=>along(route(k,rail),u));
@@ -480,12 +502,12 @@ export const initMap = () => {
     changed: () => { if (!pack) return; pack.own = 1; updatePlan(); },
     auto: box => {
       const q = S.sqs.slice(0, S.sqMax).find(q => q.pl === 'bridge') , bar = q ? S.autoBar(q) : '需要先手动交易一次', key = [q?.i, q?.auto, bar, q && S.autoWait(q), q?.st].join();
-      if (box.dataset.k === key) return; box.dataset.k = key; box.innerHTML = `<button class="${q?.auto ? '' : 'off'} ${bar ? 'bar' : ''}"><span class="sw_">${im('sw1', 'a')}${im('sw0', 'z')}</span><span>${S.sqMax > 1 && q ? `小队 ${q.i + 1}　` : "小队"}自动往返<b>${bar || (q.auto ? q.st === 'out' ? '进行中' : S.autoWait(q) || '明早出发' : '已关闭')}</b></span></button>`;
+      if (box.dataset.k === key) return; box.dataset.k = key; patch(box, `<button class="${q?.auto ? '' : 'off'} ${bar ? 'bar' : ''}"><span class="sw_">${im('sw1', 'a')}${im('sw0', 'z')}</span><span>${S.sqMax > 1 && q ? `小队 ${q.i + 1}　` : "小队"}自动往返<b>${bar || (q.auto ? q.st === 'out' ? '进行中' : S.autoWait(q) || '明早出发' : '已关闭')}</b></span></button>`);
       $('button', box).onclick = e => { if (bar) { shakeE(e.currentTarget); return toast(bar); } const w = S.setAuto(q.i, !q.auto); if (w) { shakeE(e.currentTarget); return toast(w); } cue('click'); board.draw(); upd(); };
     },
   });
   P.trade = m => board.open(m);
-  const rst = () => { signals.close(); board.close(); clearTimeout(P.tm); hop = null; jr.classList.remove('run'); pl = ''; pack = null; [note, tray, jr, endb, gp].forEach(e => e.classList.remove('on')); $('.mp', P.e).style.transform = ''; $$('.pin', P.e).forEach(p => p.classList.remove('on')); rings(); toks(); };
+  const rst = () => { signals.close(); board.close(); halt(); hop = null; jr.classList.remove('run'); pl = ''; pack = null; [note, tray, jr, endb, gp].forEach(e => e.classList.remove('on')); $('.mp', P.e).style.transform = ''; $$('.pin', P.e).forEach(p => p.classList.remove('on')); rings(); toks(); };
   const sg = () => [S.freightKg(pl),Object.values(S.posts).join(),Object.keys(S.plans).join(),S.relays.identified,S.inv.length,S.sup.rocket,S.sup.air,S.jobs.filter(j=>j.k==='restore').map(j=>j.id).join(),S.cyc, S.sqs.map(q => q.st + !!q.res + q.auto + q.halt + (q.auto && q.st === 'home' ? S.autoWait(q) : '')).join(), S.placeN, S.mk.on, S.mk.big?.k, S.mk.big?.got, S.clueAt(), S.lostL.length ? Object.keys(PLACE).map(k => S.strayAt(k).map(r => r.id)).join() : ''].join('|'), upd = () => { sig = sg(); tabs(); pins(); signals.pins(); toks(); rings(); }, tick = () => { signals.update(); if(pack&&pl&&Number($('.beam',panel).dataset.rail)!==S.freightKg(pl))updatePlan(); if (sg() !== sig) { upd(); if (jr.classList.contains('on') && q_().st === 'out' && !q_().res) watch(); else if (jr.classList.contains('on') && q_().res && !endb.classList.contains('on')) report(); } else toks(); };
   P.in = () => { si = clamp(si, 0, Math.max(0, S.sqMax - 1)); const r = S.sqs.findIndex(q => q.res); if (r >= 0) si = r; $('.sqds', P.e).was = null; upd(); clearInterval(tm); tm = setInterval(tick, 1000); if (r >= 0) report(); }; P.out = () => { clearInterval(tm); rst(); }; P.spot = k => { const p = $(`.pin[data-k="${k}"]`, P.e); toast('未发现，先探索附近地点'); if (p) p.animate([{ scale: 1 }, { scale: 1.5 }, { scale: 1 }], { duration: 520, iterations: 3 }); }; P.open = open; P.prep = prep;
 };

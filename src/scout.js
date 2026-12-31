@@ -159,6 +159,8 @@ export function trip(Q, P, track = false, recall = null) {
     g.era = P.era;
   }
   if(track&&!recall)departSite(g,P,q);
+  // 掉头回家总得说一声。提前撤的、半路折返的前面写过了
+  if (!recall && !['leave', 'turn'].includes(g.log.findLast(e => e.k !== 'path' && e.k !== 'trace')?.k)) say('leave', { why: g.end === 'break' || g.end === 'lost' ? 'rout' : L.trade ? 'deal' : 'done' });
   if (recall && !recall.now) night('road'); // 出发当天掉头，下一次天亮到家
   else walk(1, recall?.steps);
   if(track && !recall)fieldStop(g,P);
@@ -461,7 +463,7 @@ export const Scout = {
     if (G.got.book && this.cur) this.labGift(G.got.book * .5);
     const find=settleFind(this,S,hv,who,got);
     safe('探索经历', () => this.tripMarks(G.team, L.n, who, hv));
-    const all = !trade ? got : (o => { for (const k in trade.got) o[k] = (o[k] || 0) + trade.got[k]; if (trade.part > 0) o.part = (o.part || 0) + trade.part; return o; })({ ...got }), R = { find, ...trade && { trade }, reports: postSuccess(G) ? this.postVisit(S.pl) : [], c0: S.c0, end: G.end, pl: S.pl, returned, got, big, hv, who, hens, lost: lost?.n || '', rail: sk.rail ? [G.outbound, G.turn] : 0, bad: G.bad, kill: G.kill, nights: G.nights, log: G.log, team: G.team.map(m => [m.id, m.n]), why: G.why || '', clue: this.clueAt() }, bad = G.end === 'break' || G.end === 'lost'; S.st = 'home'; S.back = this.cyc; S.G = null; if (G.auto) this.autoHome(S, { ...R, got: all }); if (!G.auto || bad) S.res = R; R.met = who.filter(q => q[2] === 'back' || q[2] === 'wild').map(q => q[1]); if (bad) this.autoStop(S, lost ? `${lost.n}失踪` : '小队被击退'); for (const r of this.rats) if (r.at === '探索队' && !r.out && !r.hurt && !r.gun) this.stow(r, '探索队'); this.sync(); this.emit('home', { i: S.i, end: G.end, auto: G.auto && !bad, met: R.met, got: G.auto ? all : null });
+    const all = !trade ? got : (o => { for (const k in trade.got) o[k] = (o[k] || 0) + trade.got[k]; if (trade.part > 0) o.part = (o.part || 0) + trade.part; return o; })({ ...got }), R = { find, ...trade && { trade }, reports: postSuccess(G) ? this.postVisit(S.pl) : [], c0: S.c0, seen: S.seen || 0, end: G.end, pl: S.pl, returned, got, big, hv, who, hens, lost: lost?.n || '', rail: sk.rail ? [G.outbound, G.turn] : 0, bad: G.bad, kill: G.kill, nights: G.nights, log: G.log, team: G.team.map(m => [m.id, m.n]), why: G.why || '', clue: this.clueAt() }, bad = G.end === 'break' || G.end === 'lost'; S.st = 'home'; S.back = this.cyc; S.G = null; if (G.auto) this.autoHome(S, { ...R, got: all }); if (!G.auto || bad) S.res = R; R.met = who.filter(q => q[2] === 'back' || q[2] === 'wild').map(q => q[1]); if (bad) this.autoStop(S, lost ? `${lost.n}失踪` : '小队被击退'); for (const r of this.rats) if (r.at === '探索队' && !r.out && !r.hurt && !r.gun) this.stow(r, '探索队'); this.sync(); this.emit('home', { i: S.i, end: G.end, auto: G.auto && !bad, met: R.met, got: G.auto ? all : null });
   },
   recoverRat(r) {
     // 旧档里走散的队员还记着原来的装备，这些枪可能已经被别人领走或拆解。

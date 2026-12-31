@@ -15,6 +15,33 @@ import { SET, onPref } from './prefs.js'; import { rangeBands } from './range.js
 export const siteName = k => { const b = baseOf(k); return BLD[k].n + (S.kin(b).length > 1 ? ' ' + (k.split('_')[1] || 1) : ''); };
 // 一行放不下就把字缩小一点，最多缩到七成
 // 一行放不下先缩到八成，还不够就写成两行
+// ---- 重画一块：一样的节点留着，只改真变了的 ----
+// 会自己刷新的地方一律用它，别写 innerHTML：鼠标底下的东西被换成新的，悬停的样子、说明小窗先没了再出来，看着就是闪（2027-01-01 她说的）。
+// 效果跟换成新的一样：身上挂的点击、记号都清掉，写完照旧重新绑
+let idle; const core = n => n.className === 'worker' ? n.firstElementChild : n;        // worker 是 uistaff.js 后包上去的那层
+const nameOf_ = n => { const d = n.dataset || {}, i = d.i ?? d.j ?? d.g ?? d.k ?? d.w ?? d.p ?? d.r ?? d.u ?? d.id; return i === undefined ? n.nodeName + '.' + (n.getAttribute?.('class') || '').split(' ')[0] : n.nodeName + '=' + i; };
+export const patch = (box, html) => {
+  for (const n of box.querySelectorAll('*')) { n.onclick = n.onpointerdown = n.onkeydown = n.onchange = n.onfocus = null; for (const k of Object.keys(n)) delete n[k]; }
+  idle ||= document.implementation.createHTMLDocument(''); const t = idle.importNode(box, false); t.innerHTML = html; blend(box, t);
+};
+const blend = (a, b) => {
+  const N = [...b.childNodes], names = N.map(nameOf_), left = new Set(a.childNodes), by = new Map();
+  for (const q of left) { const k = nameOf_(core(q)); by.has(k) ? by.get(k).push(q) : by.set(k, [q]); }
+  const hit = names.map(k => { const q = by.get(k)?.shift(); if (q) left.delete(q); return q; });
+  // 没有编号、换了样式名的，同一种标签也认
+  names.forEach((k, i) => { if (hit[i] || k.includes('=')) return; for (const q of left) if (q.nodeName === N[i].nodeName && !nameOf_(core(q)).includes('=')) { hit[i] = q; left.delete(q); break; } });
+  for (const q of left) q.remove();
+  let at = a.firstChild;
+  N.forEach((n, i) => { const q = hit[i]; if (!q) return a.insertBefore(n, at); if (q === at) at = at.nextSibling; else a.insertBefore(q, at); same(core(q), n); });
+};
+const same = (q, n) => {
+  if (q.nodeType !== 1) { if (q.data !== n.data) q.data = n.data; return; }
+  if (q.isEqualNode(n)) return;
+  for (const { name, value } of [...n.attributes]) if (q.getAttribute(name) !== value) q.setAttribute(name, value);
+  for (const { name } of [...q.attributes]) if (!n.hasAttribute(name)) q.removeAttribute(name);
+  if (q.nodeName === 'INPUT' && q !== document.activeElement) { q.value = n.value; q.checked = n.checked; }
+  blend(q, n);
+};
 export const fitTx = e => { const Y = e.style; Y.fontSize = Y.whiteSpace = Y.lineHeight = ''; const w = e.clientWidth, n = e.scrollWidth; if (!w || n <= w + 1) return; const k = w / n, z = parseFloat(getComputedStyle(e).fontSize); Y.fontSize = (k < .8 ? z * .92 : k * z - .2).toFixed(1) + 'px'; if (k < .8) { Y.whiteSpace = 'normal'; Y.lineHeight = 1.15; } };
 export const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)], el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h !== undefined) e.innerHTML = h; return e; };
 export const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[(Math.random() * a.length) | 0], clamp = (v, a, b) => Math.max(a, Math.min(b, v)), CN = '零一二三四五六七八九十';
@@ -94,7 +121,7 @@ export function warm(n) {
   if (n.startsWith('big_')) {
     recent.delete(n);
     recent.add(n);
-    if (recent.size > 6) {
+    if (recent.size > 12) {
       const oldest = recent.values().next().value;
       recent.delete(oldest);
       sources.delete(oldest);
@@ -138,7 +165,9 @@ export async function loadKit(url, json, preload = true) {
   warm('c_learn');
 }
 // 底图加上这只的毛色（跟 gl.js 里的算法一样），每样姿势每种毛色只算一次
-const paint = (t, coat) => { const { a, w, t: T } = PX[t], c = el('canvas'); c.width = a.width; c.height = a.height; const x = c.getContext('2d'), A = new ImageData(new Uint8ClampedArray(a.data), a.width, a.height), o = A.data, Q = COATS[coat % COATS.length]; for (let p = 0; p < o.length; p += 4) { const al = o[p + 3] / 255; if (!al) continue; const u = T[p] / 255, hi = Math.max(0, 2 * u - 1), lo = Math.max(0, 1 - 2 * u); for (let k = 0; k < 3; k++) { const q = Q[0][k] + (Q[3][k] - Q[0][k]) * hi + (Q[4][k] - Q[0][k]) * lo; o[p + k] = Math.min((o[p + k] / 255 * al + 1.6 * (w[p] * q + w[p + 1] * Q[1][k] + w[p + 2] * Q[2][k]) / 255) * 1.16, al) / al * 255; } } x.putImageData(A, 0, 0); return c; };
+const paint = (t, coat) => { const { a, w, t: T } = PX[t], A = new ImageData(new Uint8ClampedArray(a.data), a.width, a.height), o = A.data, Q = COATS[coat % COATS.length]; for (let p = 0; p < o.length; p += 4) { const al = o[p + 3] / 255; if (!al) continue; const u = T[p] / 255, hi = Math.max(0, 2 * u - 1), lo = Math.max(0, 1 - 2 * u); for (let k = 0; k < 3; k++) { const q = Q[0][k] + (Q[3][k] - Q[0][k]) * hi + (Q[4][k] - Q[0][k]) * lo; o[p + k] = Math.min((o[p + k] / 255 * al + 1.6 * (w[p] * q + w[p + 1] * Q[1][k] + w[p + 2] * Q[2][k]) / 255) * 1.16, al) / al * 255; } } return A; };
+// 要读回像素的画布放在内存里画，不然每读一回都要等显卡
+const board = (w, h = w) => { const c = el('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; return [c, g]; };
 // 现算出来的图直接包成位图：压成 webp 一张要十几到五十毫秒，一页几十张就卡住了。up：像素是从下往上排的
 const bitmap = (w, h, px, up) => {
   const b = new Uint8Array(122 + px.length), v = new DataView(b.buffer), put = (at, ...a) => a.forEach((n, i) => v.setInt32(at + i * 4, n, true));
@@ -146,15 +175,24 @@ const bitmap = (w, h, px, up) => {
   put(30, 3, px.length, 2835, 2835, 0, 0, 255, 65280, 16711680, -16777216, 0x73524742); b.set(px, 122);
   return URL.createObjectURL(new Blob([b], { type: 'image/bmp' }));
 };
-const flat = c => bitmap(c.width, c.height, c.getContext('2d').getImageData(0, 0, c.width, c.height).data);
+const flat = (g, n) => bitmap(n, n, g.getImageData(0, 0, n, n).data);
 // 最近用过的留着。挤掉的晚一会儿再收，刚放上页面的那张可能还没读完
 const keep = (m, k, q, n) => {
   m.delete(k); m.set(k, q);
-  if (m.size > n) { const [old, v] = m.entries().next().value; m.delete(old); sources.delete(old); for (const u of [v, v.u, v.head]) if (u?.startsWith?.('blob:')) setTimeout(() => URL.revokeObjectURL(u), 2e4); }
+  if (m.size > n) { const [old, v] = m.entries().next().value; m.delete(old); sources.delete(old); sources.delete('head:' + old); for (const u of [v, v.u, v.head]) if (u?.startsWith?.('blob:')) setTimeout(() => URL.revokeObjectURL(u), 2e4); }
   return q;
 };
-const skin = (t, coat) => { const k = 'body:' + t + coat, u = keep(SKIN, k, SKIN.get(k) || flat(paint(t, coat)), desktop ? 72 : 30); return readUI(k, u, desktop); };
-const headOf = (t, coat) => { const k = 'head:' + t + coat; let u = HEADS.get(k); if (!u) { const [, , , , hx, hy, hs] = SZ['k_' + t], c = el('canvas'); c.width = c.height = 104; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; if (PX[t]) g.drawImage(paint(t, coat), hx, hy, hs, hs, 0, 0, 104, 104); else { const q = sources.get('k_' + t); if (!q?.complete || !q.naturalWidth) return AS['k_' + t]; g.drawImage(q, hx, hy, hs, hs, 0, 0, 104, 104); } u = flat(c); } return readUI(k, keep(HEADS, k, u, 240), true); };
+const room = n => Math.max(n, S.rats.length + 24);        // 留几张跟着鼠鼠数走，不然鼠一多就边做边扔
+const skin = (t, coat) => { const k = 'body:' + t + coat; let u = SKIN.get(k); if (!u) { const A = paint(t, coat); u = bitmap(A.width, A.height, A.data); } return readUI(k, keep(SKIN, k, u, room(72)), desktop); };
+const headOf = (t, coat) => {
+  const k = 'head:' + t + coat; let u = HEADS.get(k);
+  if (!u) {
+    const [, , , , hx, hy, hs] = SZ['k_' + t], [, g] = board(104); let q = sources.get('k_' + t);
+    if (PX[t]) { const A = paint(t, coat), [c, x] = board(A.width, A.height); x.putImageData(A, 0, 0); q = c; } else if (!q?.complete || !q.naturalWidth) return AS['k_' + t];
+    g.drawImage(q, hx, hy, hs, hs, 0, 0, 104, 104); u = flat(g, 104);
+  }
+  return readUI(k, keep(HEADS, k, u, 240), true);
+};
 // ---- 底板是窗口里不被刘海、圆角、底部横条挡住的那一块，按窗口整个缩放：大窗口最窄 1600、最矮 900 单位，宽出来、高出来的都算进 VW、VH ----
 // 手机上照这个缩，字只剩六七像素，所以小窗口反过来：先保证一单位有 LOOK 像素（正文十一像素），底板就只有一千来乘五百来单位，页面换成矮屏的排法（small.css）。设置里的界面缩放乘在这上面
 // 每一页照 VW、VH（样式里是 --W、--H）自己排，不写死坐标；要按大小重算的页自己带一个 fit()。铺满屏幕的底往四边多铺 --iw --in --ie --is（让出来的宽度）
@@ -220,28 +258,54 @@ export const picOf = g => 'g_' + (g && g !== 'c96' ? g : 'c96'), slotOf = (i, g)
 const portrait = r => { const t = poseOf(r); return t === 'dd' || t === 'ny' ? warm('k_' + t) : skin(t, r.coat); };
 // 手里拿着轻武器的（干活、养伤、空手歇着的不算）：直接拍骨骼那只，枪、头盔、毛色跟墙上的一模一样，不另存图
 const held = r => { if (!r || r.hurt || !r.me && (AP[r.at] || r.at === '医务室' || r.at === '休息' && !r.gun)) return ''; const g = S.gid(r); return heavy(g) ? '' : g; };
-const STILL = new Map(), UNIT = 2.6;        // 一画笔单位在界面上是 2.6
-function still(r) {
+const STILL = new Map(), shots = new Map(), none = new Set(), UNIT = 2.6;        // 一画笔单位在界面上是 2.6
+const stillOf = (r, gun) => { const who = r.me ? 'y' : r.core || 'x', coat = r.core ? 0 : Math.max(0, r.coat || 0); return { who, coat, key: `still:${who}${coat}:${gun}` }; };
+// soft：后台备着用的，没拍好给 0，不等
+function still(r, soft) {
   const gun = held(r); if (!gun || !G.still) return null;
-  const who = r.me ? 'y' : r.core || 'x', coat = r.core ? 0 : Math.max(0, r.coat || 0), key = `still:${who}${coat}:${gun}`;
+  const { who, coat, key } = stillOf(r, gun); if (none.has(key)) return null;
   let q = STILL.get(key);
   if (!q) {
-    const d = clamp(UNIT * 1.1 * K * (devicePixelRatio || 1), 2, 3.4), p = G.still({ who, coat, gun }, d); if (!p) return null;
-    const { w, h, px } = p; let top = -1, sx = 0, sn = 0;        // 顺便找最高那点（耳朵、帽子），头像从那儿往下裁
+    let p = shots.get(key);
+    if (!p) {
+      const d = clamp(UNIT * 1.1 * K * (devicePixelRatio || 1), 2, 3.4); p = G.still({ who, coat, gun }, d, soft); if (!p) { none.add(key); return null; }
+      p.d = d; if (soft) { shots.set(key, p); return 0; }
+    }
+    const px = p.px.call ? p.px(!soft) : p.px; if (!px) return 0; shots.delete(key);
+    const { w, h, d } = p; let top = -1, sx = 0, sn = 0;        // 顺便找最高那点（耳朵、帽子），头像从那儿往下裁
     for (let y = 0; y < h; y++) for (let x = 0, i = (h - 1 - y) * w * 4; x < w; x++, i += 4) {
       const A = px[i + 3]; if (!A) continue;
       if (A < 255) { const m = 255 / A; px[i] = Math.min(255, px[i] * m); px[i + 1] = Math.min(255, px[i + 1] * m); px[i + 2] = Math.min(255, px[i + 2] * m); }
       if (A > 90) { if (top < 0) top = y; if (y < top + 13 * d) { sx += x; sn++; } }
     }
-    const n = Math.round(62 * d), hx = Math.round(sx / sn - 24 * d), hy = Math.round(top - 4 * d), cut = new ImageData(n, n), c = el('canvas'), f = el('canvas'), g = f.getContext('2d');
+    const n = Math.round(62 * d), hx = Math.round(sx / sn - 24 * d), hy = Math.round(top - 4 * d), cut = new ImageData(n, n), [c, x_] = board(n), [, g] = board(104);
     for (let y = Math.max(0, -hy); y < n && hy + y < h; y++) { const x0 = Math.max(0, -hx), x1 = Math.min(n, w - hx), at = (h - 1 - hy - y) * w + hx; cut.data.set(px.subarray((at + x0) * 4, (at + x1) * 4), (y * n + x0) * 4); }
-    c.width = c.height = n; f.width = f.height = 104; c.getContext('2d').putImageData(cut, 0, 0); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, 104, 104);
-    q = { u: bitmap(w, h, px, 1), head: flat(f), w: w / d * UNIT, h: h / d * UNIT, ox: p.ox / d * UNIT, oy: p.oy / d * UNIT };
+    x_.putImageData(cut, 0, 0); g.drawImage(c, 0, 0, 104, 104);
+    q = { u: bitmap(w, h, px, 1), head: flat(g, 104), w: w / d * UNIT, h: h / d * UNIT, ox: p.ox / d * UNIT, oy: p.oy / d * UNIT };
   }
-  keep(STILL, key, q, desktop ? 72 : 30); readUI(key, q.u, desktop); return q;
+  keep(STILL, key, q, room(72)); readUI(key, q.u, desktop); readUI('head:' + key, q.head, true); return q;
 }
 // i：编号，或者就是那只鼠（失踪的不在名册里，按编号找不到）
 export const face = (i, c = '', attrs = '') => { const r = i?.coat === undefined ? R(i) : i; if (!r) return ''; return `<span class="fc ${c}" ${attrs}><img src="${r.me ? warm('hy') : still(r)?.head || headOf(poseOf(r), r.coat)}" decoding="sync" alt="" draggable="false"></span>`; };
+// 头像、立绘不等打开页面才做：加载画面里先做完，之后谁换了枪、换了岗，后台补那一只（tend）。做好的每回都往后挪，挤掉的只会是没人用的。
+// ms：这一回最多做多久；都备好了返回 true
+export function prepLooks(ms, soft) {
+  const t0 = performance.now();
+  for (const r of [S.me, ...S.rats, ...S.guests, ...S.lostL.map(q => q.r)]) {
+    if (!r) continue; const gun = held(r), k = gun && G.still ? stillOf(r, gun).key : '';
+    if (k && !none.has(k)) {
+      const q = STILL.get(k), wait = shots.has(k); if (q) { STILL.delete(k); STILL.set(k, q); continue; }
+      if (still(r, soft) === 0 && wait) continue;
+    } else {
+      if (r.me) continue; const t = poseOf(r), b = 'body:' + t + r.coat, u = SKIN.get(b), bald = !HEADS.has('head:' + t + r.coat);
+      if (bald) headOf(t, r.coat);
+      if (u) { SKIN.delete(b); SKIN.set(b, u); } else if (!r.core && !(soft && bald)) skin(t, r.coat);
+      if (!bald && (u || r.core)) continue;
+    }
+    if (performance.now() - t0 >= ms) return false;
+  }
+  return true;
+}
 // 整只：k 多大，脚踩在 (x, y)；bottom 从下往上量
 export const bodyOf = (i, k, x, y, c = '', bottom) => { const r = R(i), p = still(r); let u, z = k, q; if (p) { u = p.u; q = [p.w, p.h, p.ox, p.oy]; } else { q = SZ['k_' + poseOf(r)]; u = portrait(r); z = k / .8; } const [w, h, ox, oy] = q; return `<img class="${c}" src="${u}" alt="" draggable="false" decoding="sync" style="width:${w * z}px;left:${x - ox * z}px;${bottom ? `bottom:${y - (h - oy) * z}px` : `top:${y - oy * z}px`}">`; }, tallOf = r => still(r)?.h ?? SZ['k_' + poseOf(r)][3] / .8;
 // 旁边单画一件家伙的：拿重武器的，还有在干活、枪没在手上的点点和奶油
@@ -331,7 +395,7 @@ function drawHint() {
   if (!data?.h) return hintOff();
   const {r,h,side} = data;
   if (hintHTML !== h) {
-    hint.innerHTML = hintHTML = h;
+    patch(hint, hintHTML = h);
     hintW = hint.offsetWidth;
     hintH = hint.offsetHeight;
     // 提示不接收鼠标事件，极长的内容整张缩小，不能靠滚动显示。
@@ -381,7 +445,8 @@ function syncDock() {
   for (const e of $$('.rail button[data-p],.dock button[data-p]',st)) e.classList.toggle('off_',!dockOn(e.dataset.p));
 }
 hooks.push(syncDock);
-export const go = id => { hintOff(); if (cur === id) return; preparePage(id); const a = PG[cur], b = PG[id]; if (a) { if (!b.hud || id === 'camp' || cur === 'camp') cue('page', b.hud ? 'camp' : id); else if (!a.hud) cue('shut'); } if (a && !(a.hud && b.hud)) veil.animate([{ opacity: .5 }, { opacity: 0 }], { duration: 190, easing: 'ease-out' }); if (a) { a.e.classList.remove('on'); a.out && safe('页面', () => a.out()); } cur = id; if (id==='shop' && GUN.panther)tankRack(b.e); if (b.hud) base = id === 'camp' ? id : ''; G.pageT = performance.now(); b.e.classList.add('on'); document.body.dataset.pg = id; b.in && safe('页面', () => b.in()); const sub = DOCK.some(d => d[0] === id); rail.classList.toggle('on', sub); rail.classList.toggle('cp', id === 'camp'); $$('button[data-p]', rail).forEach(e => { e.classList.toggle('on', e.dataset.p === id); }); syncDock(); menu(0); };
+// sky：天亮、天黑自己换过去的，不是玩家点的，开着的菜单、图鉴、小窗都留着
+export const go = (id, sky) => { if (!sky || !menuOn()) hintOff(); if (cur === id) return; preparePage(id); const a = PG[cur], b = PG[id]; if (a) { if (!b.hud || id === 'camp' || cur === 'camp') cue('page', b.hud ? 'camp' : id); else if (!a.hud) cue('shut'); } if (a && !(a.hud && b.hud)) veil.animate([{ opacity: .5 }, { opacity: 0 }], { duration: 190, easing: 'ease-out' }); if (a) { a.e.classList.remove('on'); a.out && safe('页面', () => a.out(sky)); } cur = id; if (id==='shop' && GUN.panther)tankRack(b.e); if (b.hud) base = id === 'camp' ? id : ''; G.pageT = performance.now(); b.e.classList.add('on'); document.body.dataset.pg = id; b.in && safe('页面', () => b.in()); const sub = DOCK.some(d => d[0] === id); rail.classList.toggle('on', sub); rail.classList.toggle('cp', id === 'camp'); $$('button[data-p]', rail).forEach(e => { e.classList.toggle('on', e.dataset.p === id); }); syncDock(); if (!sky) menu(0); };
 const mask = () => { const on = pkr.classList.contains('on') || $('.menu').classList.contains('on'); $('.mask').classList.toggle('on', on); document.body.classList.toggle('dim_', on); };
 export const pk = on => { if (!on !== !pkr.classList.contains('on')) cue(on ? 'click' : 'shut'); if (on) pkr.scrollTo(0, 0); pkr.classList.toggle('on', !!on); mask(); }, menu = on => { if (!on !== !menuOn()) cue(on ? 'click' : 'shut'); $('.menu').classList.toggle('on', !!on); if (on) PG.menu_?.(); if (!on) pkr.classList.remove('on'); mask(); }, menuOn = () => pkr.classList.contains('on') || $('.menu').classList.contains('on');
 export const wxPic = k => { const dk = k === 'storm' || k === 'bolt', cl = (y, a, b) => `<g transform="translate(0 ${y})"><path d="M13 29a8 8 0 0 1 1-16 11.500 11.500 0 0 1 21.500-2.500A9.500 9.500 0 0 1 41 29z" fill="url(#wc${k})"/><path d="M13 29a8 8 0 0 1-6-4c6 2 28 2 41-1a9.500 9.500 0 0 1-7 5z" fill="${b}" opacity=".55"/><path d="M16 14.500a9.500 9.500 0 0 1 17-3" fill="none" stroke="#fff" stroke-width="1.600" stroke-linecap="round" opacity="${a}"/></g>`, drop = (n, v) => `<g class="wd ${v}">${Array.from({ length: n }, (_, i) => `<path d="M${13 + i * 27 / (n - 1)} ${33 + i % 2 * 4}l-2.600 6.500"/>`).join('')}</g>`; return `<svg viewBox="0 0 54 54"><defs><linearGradient id="wb${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${{ sun: '#4f8fc4', snow: '#7d93a8', blood: '#170a12' }[k] || (dk ? '#20293a' : '#39485c')}"/><stop offset="1" stop-color="${{ sun: '#bfe0f0', snow: '#cfdbe4', blood: '#5a1c1c' }[k] || (dk ? '#4a5670' : '#7f909f')}"/></linearGradient><linearGradient id="wc${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${dk ? '#8d99a8' : '#f2f4f5'}"/><stop offset="1" stop-color="${dk ? '#4a5563' : '#9dabb8'}"/></linearGradient></defs><rect width="54" height="54" fill="url(#wb${k})"/>${k === 'sun' ? '<g stroke="#ffd978" stroke-width="2.600" stroke-linecap="round">' + Array.from({ length: 8 }, (_, i) => `<path d="M27 8v4.500" transform="rotate(${i * 45} 27 27)"/>`).join('') + '</g><circle cx="27" cy="27" r="10" fill="#ffc94f"/><circle cx="24" cy="24" r="5" fill="#ffe9a8" opacity=".7"/>' : k === 'blood' ? '<circle cx="27" cy="25" r="17" fill="#e0492c" opacity=".22"/><circle cx="27" cy="25" r="12.500" fill="#d9482c"/><g fill="#9c2a1c" opacity=".75"><ellipse cx="23" cy="21" rx="4.400" ry="3.200"/><ellipse cx="31" cy="27" rx="3.600" ry="4.600"/><circle cx="24" cy="31" r="2.300"/></g><path d="M16 21a12.500 12.500 0 0 1 9-8.300" fill="none" stroke="#ffb08c" stroke-width="1.500" stroke-linecap="round" opacity=".8"/><path d="M0 47c9-4 16-2 25-3s18-4 29-1v11H0z" fill="#0d060a"/>' : cl(2, dk ? .25 : .75, dk ? '#1d2430' : '#6d7d8c') + (k === 'snow' ? `<g class="wd s">${[13, 21, 29, 37].map((x, i) => `<circle cx="${x}" cy="${36 + i % 2 * 5}" r="1.900"/>`).join('')}</g>` : k === 'bolt' ? '<path d="M29 29 21 40h5.500L23 50l10.500-13H28l4-8z" fill="#ffd34d" stroke="#7a4d08" stroke-width=".7"/>' : drop(k === 'storm' ? 6 : 4, k))}</svg>`; };
@@ -599,7 +664,7 @@ function positionBoard() {
 }
 export function put(w, h) {
   bd.style.width = w + 'px';
-  bd.innerHTML = h;
+  if (bdOn()) patch(bd, h); else bd.innerHTML = h;
   if (!bdOn()) { bd.scrollTop = 0; cue('click'); }
   bd.classList.add('on');
   positionBoard();
@@ -633,12 +698,11 @@ const pageArt = {
   rats: ['sky','gate','bigtag'], shop: ['bench','bn_cloth','bn_tube','cloth','paper','drawer'],
   lab: ['draftb','bluep','bpc'], map: ['mapt',MAPID === 'bay' ? 'mapp' : 'mapp_' + MAPID,'pap','paper'], camp: ['post','shelfw','board']
 };
-function prepareJobs() {
-  for (const site of S.kin('shop')) {
-    const j = S.jobsAt(site)[0];
-    if (j && SZ['big_' + j.g]) warm('big_' + j.g);
-  }
+// 正在造的、排下一个的。soft：读过的就不管了
+function prepareJobs(soft) {
+  for (const site of S.kin('shop')) for (const j of S.jobsAt(site).slice(0, 2)) { const n = 'big_' + j.g; if (SZ[n] && !(soft && sources.has(n))) warm(n); }
 }
+const tend = () => { if (document.hidden) return; prepLooks(3, true); prepareJobs(true); };
 function preparePage(id) {
   pageArt[id]?.forEach(warm);
   if (id === 'shop') {
@@ -662,6 +726,7 @@ export const initKit = game => {
   G = game; S = game.sim; st = $('#st'); fit(); addEventListener('resize', resized); addEventListener('orientationchange', resized); screen.orientation?.addEventListener?.('change', resized); { let z = SET.uz; onPref(() => { if (z !== SET.uz) { z = SET.uz; resized(); } }); } st.innerHTML = '<div id="pages"></div>'; hint = el('div', 'hint'); veil = el('div', 'veil'); pkr = el('div', 'pkr'); rail = el('nav', 'rail');
   rail.innerHTML = `<button class="back" data-t="txt:返回" data-s="r"><svg viewBox="0 0 34 34"><path d="M21 6 10 17l11 11" fill="none" stroke="#f0eadb" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` + DOCK.map(d => `<button data-p="${d[0]}" data-t="txt:${d[1]}" data-s="r">${im(d[2])}</button>`).join('');
   addEventListener('pointerdown', e => { press = e.target.closest?.('.pg:not(.hud)') ? 1 : 0; }, true); ['pointerup', 'pointercancel', 'blur'].forEach(k => addEventListener(k, freed, true));
+  setInterval(tend, 250);
   addEventListener('pointerover', prepareControl, true);
   addEventListener('pointerdown', prepareControl, true);
   addEventListener('focusin', prepareControl, true);

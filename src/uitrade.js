@@ -1,6 +1,6 @@
 // 铁桥贸易站的买卖页：顶上是驳船和三个摊，底下左边卖、中间买、右边大单和特别货。
 // 盖在探索地图上，从地点卡片或编队盘打开。货单写在 pack.bk 里，出发时跟小队一起走（trade.js 的 tradeLoad）
-import { S, $, $$, el, im, row, rc, PIC, GN, TIPS, num, toast, shakeE, hintOff, clamp, fly, picOf } from './uikit.js';
+import { patch, S, $, $$, el, im, row, rc, PIC, GN, TIPS, num, toast, shakeE, hintOff, clamp, fly, picOf } from './uikit.js';
 import { SELL, BUY, WHO, LARDER } from './trade.js';
 import { ingN } from './site.js'; import { nameOf } from './goods.js';
 import { cue, own } from './uisound.js';
@@ -94,12 +94,12 @@ export const tradeBoard = (P, api) => {
       const k = e.dataset.sell, i = c.sell[k] || 0, [n] = SELL[k], u = $('u', e), px = S.lotPx(k, i), dn = (M.dn[k] ?? 1) * .93 ** i, [m, p] = $$('.st_ button', e);
       const tag = M.hot === k ? '急缺' : M.cold === k ? '滞销' : dn < .87 ? '跌价' : ''; tx(u, tag); u.className = tag === '急缺' ? 'up' : 'dn';
       if (mode) { const v = S.keepOf(k); e.classList.toggle('off', v < 0); tx($('small', e), `库存 ${num(S.tHave(k))} / ${num(S.tCap(k))}`); tx($('.st_ b', e), v < 0 ? '—' : num(v)); m.disabled = v <= 0; p.disabled = v < 0; }
-      else { $('small', e).innerHTML = `${im('i_part')}<b class="n">${px < 9.95 ? +px.toFixed(1) : Math.round(px)}</b>${num(n)} 份　库存 ${num(S.tHave(k) - i * n)}`; tx($('.st_ b', e), num(i * n)); m.disabled = !i; p.disabled = !bk() || !!cantAdd('sell', k); e.classList.toggle('in', i > 0); }
+      else { patch($('small', e), `${im('i_part')}<b class="n">${px < 9.95 ? +px.toFixed(1) : Math.round(px)}</b>${num(n)} 份　库存 ${num(S.tHave(k) - i * n)}`); tx($('.st_ b', e), num(i * n)); m.disabled = !i; p.disabled = !bk() || !!cantAdd('sell', k); e.classList.toggle('in', i > 0); }
     }
     for (const e of rows.buy || []) {
       const k = e.dataset.buy, i = c.buy[k] || 0, B = BUY[k], [m, p] = $$('.st_ button', e);
       if (mode) { const v = S.goalOf(k); e.classList.toggle('off', v < 0); tx($('small', e), `库存 ${num(S.tHave(k))}${unit(k) && ' ' + unit(k)}`); tx($('.st_ b', e), v < 0 ? '—' : num(v)); m.disabled = v <= B.n; p.disabled = v < 0; }
-      else { $('small', e).innerHTML = `${im('i_part')}<b class="n">${S.buyPx(k)}</b>${k === 'core' ? '一箱 3 夜' : `${B.n} 份`}　现货 ${((M.st[k] || 0) - i) * (k === 'core' ? 1 : B.n)}`; tx($('.st_ b', e), k === 'core' ? `${i} 箱` : num(i * B.n)); m.disabled = !i; p.disabled = !bk() || !!cantAdd('buy', k); e.classList.toggle('in', i > 0); }
+      else { patch($('small', e), `${im('i_part')}<b class="n">${S.buyPx(k)}</b>${k === 'core' ? '一箱 3 夜' : `${B.n} 份`}　现货 ${((M.st[k] || 0) - i) * (k === 'core' ? 1 : B.n)}`); tx($('.st_ b', e), k === 'core' ? `${i} 箱` : num(i * B.n)); m.disabled = !i; p.disabled = !bk() || !!cantAdd('buy', k); e.classList.toggle('in', i > 0); }
     }
     $$('.stalls button[data-w]', box).forEach(b => { const v = S.relLv(b.dataset.w); if ($('i', b).childElementCount !== 4 || b.dataset.v !== String(v)) { b.dataset.v = v; $('i', b).innerHTML = [1, 2, 3, 4].map(i => `<u class="${i <= v ? 'f' : ''}"></u>`).join(''); } });
     const it = $('.offer', side); if (it) it.classList.toggle('in', !!c.it);
