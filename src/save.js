@@ -18,6 +18,7 @@ export const Save = {
     for (const k of KEYS) if (d[k] !== undefined && k !== 'wx') this[k] = d[k]; for (const k of RKEY) if (!(this.res[k] >= 0)) this.res[k] = 0; this.done = new Set(d.done); if (this.truck) this.done.add('vickers');        /* 12-27 有几个钟头卡车上不带图纸，那时候存的补上 */ d.f?.forEach((q, i) => { if (this.fslots[i]) { this.fslots[i].type = q[0]; this.fslots[i].lv = q[1]; } }); d.sk?.forEach((v, i) => { if (this.slots[i]) this.slots[i].kills = v; }); this._c = null; this.inv = this.inv.filter(q => GUN[q.g] || SUP[q.g]); for (const u of this.ups) if (!BLD[u.k] && u.k !== 'wall' && u.k !== 'land') this.ups = this.ups.filter(q => q !== u);
     // 从前只记一只失踪的，七夜找不到就没了
     this.lostL = d.lostL || (d.lostR ? [{ ...strayed(d.lostR.r, d.lostR.pl, d.lostR.c - 7), need: 2 }] : []);
+    this.tradeMove();
     // 老存档的器械退回常驻栏，指挥技能仍按原顺序装备。
     this.deck = this.deck.filter(k => k !== 'log' && k !== 'drum');
     // 旧卡车机枪维修单撤掉除锈加时，保留原下单时的工匠加成和已经完成的工时。

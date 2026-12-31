@@ -10,12 +10,15 @@ export const WHO = HOMEW ? { ...N3, [HOMEW]: { n: '河湾', full: '河湾据点'
 // 收什么：[一份多少, 一个几公斤, 几个换一个零件, 哪家收]
 const RAW = w => ({ egg: [60, .15, 6, w], potato: [90, .25, 9, w], carrot: [90, .25, 9, w], wheat: [90, .25, 9, w], corn: [90, .25, 9, w], cabbage: [60, .25, 5.5, w], pea: [60, .25, 5.5, w], shroom: [60, .2, 5.5, w], tomato: [40, .25, 3.4, w], pumpkin: [40, .3, 3.4, w], berry: [40, .2, 3.4, w], food: [90, .2, 11, w], meat: [20, .35, 1.5, w], spice: [20, .1, 2, w] });
 const KNOWHOW = { med: [20, .15, 2.5, 'dam'], book: [15, .8, 1.5, 'dam'], fuel: [20, .8, 2, 'dam'] };
-export const SELL = of({
+const SELLS = {
   bay: { wood: [200, .25, 14, 'port'], build: [40, .4, 4, 'port'], ...RAW('mill'), ...KNOWHOW },
   mill: { steel: [20, .5, .9, 'port'], build: [40, .4, 4, 'port'], wood: [200, .25, 14, 'port'], ...KNOWHOW },
   port: { fish: [20, .3, 1.5, 'mill'], meat: [20, .35, 1.5, 'mill'], spice: [20, .1, 2, 'mill'], steel: [20, .5, 1.1, 'dam'], build: [40, .4, 4, 'port'], ...KNOWHOW },
   dam: { cheese: [20, .3, 1.3, 'mill'], ...RAW('mill'), wood: [200, .25, 14, 'port'], build: [40, .4, 4, 'port'], book: [15, .8, 1.5, 'dam'] },
-});
+};
+export const SELL = of(SELLS);
+// 几个换一个零件，四张图的都在里头：大单会跟着搬家，新据点不一定收那样东西
+const PERS = Object.assign({}, ...Object.values(SELLS).map(o => Object.fromEntries(Object.entries(o).map(([k, q]) => [k, q[2]]))));
 // 卖什么：一份几样、一样几公斤、一份多少零件
 const FOODS = { food: { n: 60, kg: .2, px: 11 }, potato: { n: 60, kg: .25, px: 10 }, wheat: { n: 60, kg: .25, px: 10 } }, by = (o, w) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, { ...v, w }]));
 const SEA = { meat: { n: 10, kg: .35, px: 20, w: 'port' }, spice: { n: 10, kg: .1, px: 15, w: 'port' }, fish: { n: 10, kg: .3, px: 22, w: 'port' } }, HILL = { cheese: { n: 10, kg: .3, px: 25, w: 'dam' } }, CORE = w => ({ core: { n: 3, kg: 6, px: 60, w }, shell: { n: 50, kg: .4, px: 40, w } });
@@ -77,12 +80,12 @@ export const Trade = {
   keepOf(k) { const r = this.mk.rule.sell[k]; if (r !== undefined) return r; const lot = SELL[k][0], v = k === 'food' ? this.eatN() * 15 : k === 'meat' || k === 'spice' ? this.tCap(k) * .5 : LARDER.has(k) ? this.tCap(k) * .3 : k === 'med' ? Math.max(this.tCap(k) * .3, 40) : this.tCap(k) * .6; return Math.ceil(v / lot) * lot; },
   goalOf(k) { const r = this.mk.rule.buy[k]; if (r !== undefined) return r; const e = this.eatN(); if (k === 'core' || k === 'shell') return -1; if (k === 'cheese' && !(this.larder.corn > e)) return -1; const u = { food: e * 8, potato: -1, wheat: -1, wood: this.capR('wood') * .3, steel: this.capR('steel') * .5, med: 30, fuel: -1 }[k]; if (u !== undefined) return u < 0 ? -1 : Math.ceil(u / BUY[k].n) * BUY[k].n; return Math.max(10, Math.round(e * ({ meat: 1.5, spice: 1.2 }[k] || .75) / 10) * 10); },
   tradeAuto(kg) {
-    const M = this.mk, bk = { sell: {}, buy: {} }, own = Math.max(0, this.res.part * .25);
+    const M = this.mk, bk = { sell: {}, buy: {} }, part = this.tRoom('part'), own = Math.max(0, this.res.part * .25);
     for (let go = 1; go;) {
       go = 0;
-      for (;;) {        // 一公斤换得最多的先装
+      for (;;) {        // 一公斤换得最多的先装，零件仓放不下的不卖
         const s = this.bkSum(bk); let b = null;
-        for (const k in SELL) { const [n, w] = SELL[k], i = bk.sell[k] || 0, keep = this.keepOf(k), v = this.lotPx(k, i); if (keep < 0 || (M.dn[k] ?? 1) * DOWN ** i < .5 || this.tHave(k) - (i + 1) * n < keep || s.out + n * w > kg || s.left < v) continue; const q = v / (n * w); if (!b || q > b[0]) b = [q, k]; }
+        for (const k in SELL) { const [n, w] = SELL[k], i = bk.sell[k] || 0, keep = this.keepOf(k), v = this.lotPx(k, i); if (keep < 0 || (M.dn[k] ?? 1) * DOWN ** i < .5 || this.tHave(k) - (i + 1) * n < keep || s.out + n * w > kg || s.left < v || s.net + v > part) continue; const q = v / (n * w); if (!b || q > b[0]) b = [q, k]; }
         if (!b) break; bk.sell[b[1]] = (bk.sell[b[1]] || 0) + 1; go = 1;
       }
       for (;;) {        // 最缺的先买，花的不超过卖的，外加手上零件的一小截
@@ -101,8 +104,8 @@ export const Trade = {
     for (const k in bk.sell) if (bk.sell[k] > 0) { const n = SELL[k][0] * bk.sell[k]; this.tTake(k, n); sold.push([k, n]); M.dn[k] = (M.dn[k] ?? 1) * DOWN ** bk.sell[k]; }
     for (const k in bk.buy) if (bk.buy[k] > 0) { M.st[k] -= bk.buy[k]; bought.push([k, BUY[k].n * bk.buy[k]]); }
     const it = bk.it && M.it || null; if (it) M.it = null;
-    M.cash = clamp(M.cash - s.net, 0, this.mkCap * 1.5); if (s.net < 0) this.res.part = Math.max(0, this.res.part + s.net);
-    S.bk = { sold, bought, it, gain: s.gain, spend: s.spend, kg: s.kg };
+    const cash = M.cash; M.cash = clamp(M.cash - s.net, 0, this.mkCap * 1.5); if (s.net < 0) this.res.part = Math.max(0, this.res.part + s.net);
+    S.bk = { sold, bought, it, gain: s.gain, spend: s.spend, kg: s.kg, cash: cash - M.cash };
   },
   // 回来了。没走到就掉头的，货原样带回来，摊位上当没来过；keep 是路上还剩几成
   tradeHome(S, G) {
@@ -111,7 +114,7 @@ export const Trade = {
     if (!G.deal) {
       for (const [k, n] of b.sold) { this.tPut(k, n * keep); M.dn[k] = Math.min(1, (M.dn[k] ?? 1) / DOWN ** (n / SELL[k][0])); }
       for (const [k, n] of b.bought) M.st[k] = (M.st[k] || 0) + n / BUY[k].n; if (b.it && !M.it) M.it = b.it;
-      M.cash = Math.min(this.mkCap * 1.5, M.cash + net); if (net < 0) this.add1('part', -net * keep);
+      M.cash = clamp(M.cash + (b.cash ?? net), 0, this.mkCap * 1.5); if (net < 0) this.add1('part', -net * keep);
       return { ok: 0, keep, sold: b.sold, got, part: 0 };
     }
     for (const [k, n] of b.bought) put(k, Math.round(n * keep));
@@ -121,7 +124,15 @@ export const Trade = {
     return { ok: 1, keep, sold: b.sold, got, part, gain: b.gain, spend: b.spend, it };
   },
   // ---- 每天 ----
-  tradeOpen() { const M = this.mk; if (M.on) return; M.on = 1; M.cash = this.mkCap; M.bigAt = this.cyc + 7; this.restock(); if (!this.quiet) this.emit('railStory', { text: '货运站的黑板上写着：铁桥底下收粮食、收木料，付零件。' }); },
+  // 大单没交齐就散了：交过的按市价付
+  bigOff(wait) { const M = this.mk, b = M.big; if (b.got > 0) M.due.push({ c: this.cyc + 1, w: b.w, r: { part: Math.max(1, Math.round(b.got / PERS[b.k] * .9)) } }); M.big = null; M.bigAt = this.cyc + wait; },
+  // 读档时看一眼是不是刚换了据点：这边不收的大单结掉，摊位天亮重新进货
+  tradeMove() {
+    const M = this.mk; if (M.big && !SELL[M.big.k]) this.bigOff(4);
+    if ((M.at || 'bay') === MAPID) return; M.at = MAPID; if (!M.on) return;
+    M.nx = Math.min(M.nx, this.cyc); if (!SELL[M.hot]) M.hot = ''; if (!SELL[M.cold]) M.cold = ''; for (const k in M.st) if (!BUY[k]) delete M.st[k];
+  },
+  tradeOpen() { const M = this.mk; if (M.on) return; M.on = 1; M.at = MAPID; M.cash = this.mkCap; M.bigAt = this.cyc + 7; this.restock(); if (!this.quiet) this.emit('railStory', { text: MAPID === 'bay' ? '货运站的黑板上写着：铁桥底下收粮食、收木料，付零件。' : '电台里有鼠在报价。\n铁桥底下收货，付零件。' }); },
   restock() {
     const M = this.mk, e = this.eatN(), K = Object.keys(SELL).filter(k => k !== 'meat' && k !== 'spice' && this.tHave(k) >= SELL[k][0]), one = L => L[rand() * L.length | 0] || '', r = v => Math.max(1, Math.round(v * rr(.7, 1.3) / 10));
     M.nx = this.cyc + 4; M.hot = rand() < .8 ? one(K) : ''; M.cold = rand() < .6 ? one(K.filter(k => k !== M.hot)) : '';
@@ -138,12 +149,12 @@ export const Trade = {
     const g = L[rand() * L.length | 0], q = rand() < .3 ? 3 : 2; return { id: g, t: 'whole', q, hp: 60 + rand() * 35 | 0, p: p(costOf(g).part * (q > 2 ? 1.15 : .85)) };
   },
   tradeDay() {
-    const M = this.mk; if (!M.on) { if (this.kn.rail > 0 && this.sqMax) this.tradeOpen(); return; }
+    const M = this.mk; if (!M.on) { if (this.sqMax && (MAPID !== 'bay' || this.kn.rail > 0)) this.tradeOpen(); return; }        // 河湾要去过货运站才听说；别的据点没有货运站，电台一通就知道
     const cap = this.mkCap; if (M.cash < cap) M.cash = Math.min(cap, M.cash + cap / FILL);
     for (const k in M.dn) if ((M.dn[k] += (1 - M.dn[k]) * UP) > .985) delete M.dn[k];
     if (this.cyc >= M.nx) this.restock();
     for (const d of M.due.filter(d => this.cyc >= d.c)) this.bigPay(d); M.due = M.due.filter(d => this.cyc < d.c);
-    const b = M.big; if (b && this.cyc > b.c) { if (b.got > 0) M.due.push({ c: this.cyc + 1, w: b.w, r: { part: Math.max(1, Math.round(b.got / SELL[b.k][2] * .9)) } }); M.big = null; M.bigAt = this.cyc + 5 + (rand() * 4 | 0); if (!this.quiet) this.emit('bulk', { s: 'off', w: b.w }); }
+    const b = M.big; if (b && this.cyc > b.c) { this.bigOff(5 + (rand() * 4 | 0)); if (!this.quiet) this.emit('bulk', { s: 'off', w: b.w }); }
     if (!M.big && this.cyc >= M.bigAt) this.bigNew();
   },
   // ---- 大单：隔些夜有一家要一大批货，直接从营地装船，不用派小队。专挑仓里堆得多的 ----
