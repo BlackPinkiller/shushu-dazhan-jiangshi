@@ -116,7 +116,7 @@ export const Visitors = {
   // 从下次天亮开始按实际来访概率推算，只显示大致等待感受。
   arrivalOutlook() {
     const h=this.hourN, n=this.rats.length, lit=!!this.modCount('stove');
-    const remaining=this.phase==='day' ? Math.max(0,this.dayLen-this.pt)+this.plan.T : Math.max(0,this.plan.T-this.pt);
+    const remaining=this.phase==='day' ? Math.max(0,this.dayLen-this.pt)+this.plan.T : this.phase==='night' ? Math.max(0,this.plan.T-this.pt) : 0;
     let miss=this.visitMiss, none=1;
     for (let i=0;i<6;i++) {
       const stage=this.adv ? hourOf(this.night+i) : h;

@@ -278,7 +278,7 @@ export const Scout = {
     S.foodKg = P.foodKg; S.departure = { ...P.sk }; delete S.bk; if (L.trade) { this.tradeLoad(S, o.bk); const b = S.bk; P.cargo = b.kg; P.deal = { s: b.sold, b: b.bought, g: b.gain, p: b.spend, ...b.it && { it: [b.it.t, b.it.id], ip: b.it.p }, r: ['mill', 'port', 'dam'].map(w => this.relLv(w)) }; }
     if (o.auto) P.auto = 1; else P.offer = fieldOffer(this,P,L.risk);
     P.era = cl(Math.exp((rand() + rand() + rand() - 1.5) * .6), .6, 1.75); P.m = cl(Math.exp(2.2 * (Math.min(this.exp, this.tierX()) - gt + .1)), .1, 7) * (P.sk.vault ? 1.25 : 1); P.jump = JP; P.bm = bigK(this.bigN ?? 6); P.cyc = this.cyc; P.seek = seekers(this, o.pl); const G = trip(Q, P, true); if (L.of !== 'light' && !o.auto) this.exp += Math.min(.38, .4 * Math.max(0, this.tierX() + .5 - this.exp));
-    Object.assign(S, { st: 'out', res: o.auto ? S.res : null, halt: '', ids: Q.map(m => m.id), pl: o.pl, cart: o.cart, spirit: o.spirit, stay: o.stay, kit: o.kit, c0: this.cyc, G, seen: 0, items: Q.map(m => this.ratOf(m.id).gun) }); for (const m of Q) { const r = this.ratOf(m.id); if (heavy(this.gid(r))) { r.gun = r.side; r.side = 0; } r.at = '探索队'; r.bk = ''; r.out = 1; } this.tripN++; this.sync(); this.emit('leave', { i: o.i, pl: o.pl, auto: o.auto }); return '';
+    Object.assign(S, { st: 'out', res: o.auto ? S.res : null, halt: '', ids: Q.map(m => m.id), pl: o.pl, cart: o.cart, spirit: o.spirit, stay: o.stay, kit: o.kit, c0: this.cyc, t0: this.cycK, G, seen: 0, items: Q.map(m => this.ratOf(m.id).gun) }); for (const m of Q) { const r = this.ratOf(m.id); if (heavy(this.gid(r))) { r.gun = r.side; r.side = 0; } r.at = '探索队'; r.bk = ''; r.out = 1; } this.tripN++; this.sync(); this.emit('leave', { i: o.i, pl: o.pl, auto: o.auto }); return '';
   },
   sqNow(S) { return Math.min(S.G?.nights || 0, this.cyc - S.c0); }, sqLog(S) { return S.G ? S.G.log.filter(l => l.night <= this.sqNow(S)) : []; },
   // 旧存档没有逐夜快照，按已显示的战报恢复收获和伤势。耗弹没有逐夜记录，按已走夜数折算。
@@ -307,6 +307,28 @@ export const Scout = {
     return { food, ammo, med, flare, hunger: log.filter(e => e.k === 'hungry').length, members, kill, spots, who,
       items, big: G.big?.slice(0, big), cargo: items.reduce((w, it) => w + (typeof it === 'string' || it.of === 'light' ? 5 : it.t === 'bp' ? .5 : 28), big * 31) };
   },
+  // 这一昼夜过了几成：白天占前一半，夜里占后一半，到点还没打完就越走越慢。天亮、失守那几秒 pt 从头数，得接着夜里打到的地方走完，不然地图上的小队会退回半程
+  get cycK() {
+    if (this.phase === 'day') return .5 * cl(this.pt / this.dayLen, 0, 1);
+    const over = this.phase !== 'night', x = !over ? this.pt / this.plan.T : this.nightAt == null ? 9 : (this.t - this.pt - this.nightAt) / this.plan.T;
+    const k = .5 + .5 * (x < .85 ? x : 1 - .15 * Math.exp((.85 - x) / .15));
+    return over ? k + (1 - k) * cl(this.pt / 6.5, 0, 1) : k;
+  },
+  // 小队离营地有几成路（1 是目的地）。从出发那一刻起步；半路召回的从掉头那儿往回走
+  sqAt(S) {
+    const { now, outbound, turn, returning } = this.sqRoute(S), G = S.G, t0 = S.t0 || 0, c = now + this.cycK, out = v => cl((v - t0) / Math.max(.02, outbound - t0), 0, 1);
+    if (!returning) return out(c);
+    const [from, u] = G.back || [turn, out(turn)];
+    return u * cl((G.nights - c) / Math.max(.02, G.nights - from), 0, 1);
+  },
+  // 读档、离线回来都从早上开始，当天出发、当天掉头的跟着从早上算
+  sqMorning() {
+    for (const S of this.sqs) if (S.st === 'out' && S.G) {
+      const now = this.sqNow(S);
+      if (!now) S.t0 = 0;
+      if (S.G.back) S.G.back[0] = Math.min(S.G.back[0], now);
+    }
+  },
   sqRoute(S) {
     const G = S.G, now = this.sqNow(S);
     const oldLeg = back => legs(PLACE[S.pl], S.cart, this.knowLv(S.pl), back, this.sqSk(S.ids).cut);
@@ -320,12 +342,14 @@ export const Scout = {
     if (S?.st !== 'out' || !S.G) return false;
     const { now, returning, steps } = this.sqRoute(S);
     if (returning) return false;
+    const back = [now + this.cycK, this.sqAt(S)];
     const P = this.tripP(S), log = this.sqLog(S), Q = S.ids.map(id => this.member(this.ratOf(id)));
     P.era = S.G.era ?? 1; P.auto = S.G.auto; S.auto = 0;        // 玩家叫回来的，就不自己再走了
     const state = S.G.progress?.[now] || this.oldProgress(S, log, now, P);
     const met = S.G.met?.filter(m => m.night <= now);
     S.G = trip(Q, P, false, { now, steps, log, state });
     if (met) S.G.met = met;
+    S.G.back = back;
     this.emit('recall', { i });
     return true;
   },
