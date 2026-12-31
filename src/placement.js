@@ -1,6 +1,6 @@
 // 地块是吸附位置，能否放下按贴图实际轮廓判断。所有距离都用营地舞台坐标。
 import { STEP, SHAPE } from './footprints.js';
-import { SITE, toW, fixedAt, PXU, SNAP, WEST, ground, CLEAR, landEdge } from './lot.js';
+import { SITE, toW, fixedAt, PXU, SNAP, WEST, WLANE, ground, CLEAR, landEdge } from './lot.js';
 
 const W = (1600 - WEST) / STEP, H = 900 / STEP;
 const terrain = new Uint8Array(W * H);
@@ -133,13 +133,14 @@ function cached(s, k) {
 
 // 开拓牌始终在已开放边界内。优先靠近左边，避开任务、导航和建筑轮廓。
 const signMask = Array.from({length:15},(_,i)=>[i-15,-6,6]).flat();
+// 牌子不插在木板路上：牌面和路一个颜色，插上去就看不出来了。牌高七十来，y 是牌脚下
+const onLane = (x,y) => WLANE.y.some(v => y > v-10 && y-72 < v+16) || Math.abs((WLANE.x0-x+WLANE.dx*20.5)%WLANE.dx-WLANE.dx/2)<46 && y > WLANE.y[0] && y-72 < WLANE.y[1];
 export function clearingPoint(s) {
   const c=cached(s,'land');
   if (c.sign) return c.sign;
   let best=Infinity;
-  for (const dx of [80,135,195,260]) for (const y of [680,610,745,545,380,315,460]) {
-    if (dx<120 && y>=380 && y<=545) continue;
-    const x=s.campWest+dx, hit=c.check(signMask,x,y,true);
+  for (const dx of [135,195,260,320]) for (const y of [680,610,790,545,350,315,460]) {        // 左边那排导航占到 86，让开
+    const x=s.campWest+dx, hit=c.check(signMask,x,y,true)+(onLane(x,y) ? 4 : 0);
     if (hit<best) { c.sign={x,y}; best=hit; }
     if (!hit) return c.sign;
   }

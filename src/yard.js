@@ -4,16 +4,17 @@ import { clamp, rnd } from './core.js';
 import { SHY, SHX, RK } from './base.js';
 import { BLD, ZK, FORD, OPEN, baseOf } from './site.js'; import { lay, POSTS } from './path.js';
 import { floorY, LADDER, DEEP, way } from './crew.js';
-import { at, PXU, PLOTS, STOVEAT, placedAt } from './lot.js'; import { Life } from './life.js';
+import { at, toW, PXU, PLOTS, STOVEAT, placedAt } from './lot.js'; import { Life } from './life.js';
 const R = Math.random, rr = (a, b) => a + (b - a) * R();
 const PEN = [[-1482, 0], [-1478, -44], [-1420, -58], [-1348, -54], [-1344, 0]], inPen = (u, v) => { let c = false; for (let i = 0, j = PEN.length - 1; i < PEN.length; j = i++) { const [a, b] = PEN[i], [p, q] = PEN[j]; if ((b > v) !== (q > v) && u < (p - a) * (v - b) / (q - b) + a) c = !c; } return c; };
 const SMOKE = { 0: [20, 44], 1: [-18, 96], 2: [14, 70], 3: [30, 92] };
 const SHEET = { beds: 'life', bench: 'life', saw: 'life', fire: 'life', ftop: 'life', fback: 'life', table: 'life', ammo: 'life', depot: 'life', radio: 'life', board: 'life', smoke: 'life', post: 'life', med0: 'med', med1: 'med', med2: 'med', med3: 'med' };
+export const STAKE = [60 / PXU, 75 / PXU];        // 开拓空地的木牌多大；点它的钮在 uicamp.js，看不见，照这个大小盖在上头
 const ROOF = [['fback', 42], ['ftop', 3]];        // 篝火的雨棚：背后那面在鼠身后，顶棚盖在鼠头上
 // 这张房子图上横几成、竖几成（从上往下）的地方是不是实的（A.a：main.js 装图的时候缩成八分之一留的一份透明度）
 const solid = (f, u, v) => { if (u < 0 || v < 0 || u >= 1 || v >= 1) return false; const { w, h, d } = f.A.a; return d[((f[1] + v * (f[3] - f[1])) * h | 0) * w + ((f[0] + u * (f[2] - f[0])) * w | 0)] > 120; };
 export class Yard {
-  constructor(sim) { this.sim = sim; this.hens = []; this.cooks = []; this.crossing = new Set(); this.t = 0; this.sm = 0; this.life = new Life(sim, this); this.C = {}; this.part = null; this.posts = POSTS.map(q => ({ ...q, t0: q.k ? -9 : 1e9, fl: false, on: 0, hid: false })); }
+  constructor(sim) { this.sim = sim; this.hens = []; this.cooks = []; this.crossing = new Set(); this.t = 0; this.wink = 0; this.sm = 0; this.life = new Life(sim, this); this.C = {}; this.part = null; this.posts = POSTS.map(q => ({ ...q, t0: q.k ? -9 : 1e9, fl: false, on: 0, hid: false })); }
   get folk() { return this.cooks; }
   // 一张房子图，按这个大小缩放好
   pic(farm, n, z = 1) { const k = n + z; if (this.C[k]) return this.C[k]; const A = farm[SHEET[n] || (n[1] === 'k' && n[0] === 'p' || n[0] === 'd' && n[1] === 't' ? 'life' : 'site')], f = A?.f[n]; if (!f) return null; const q = f.slice(); q.o = f.o.map(v => v * 1.2 * z); q.t = A.t; q.A = A; return this.C[k] = q; }
@@ -115,6 +116,8 @@ export class Yard {
     // 菜
     for (let i = 0; i < 14; i++) { const p = S.plots[i]; if (!p.c || !this.isO(i)) continue; const [u0, v0] = PLOTS[i], g = p.g > .74 ? 2 : p.g > .3 ? 1 : 0, nx = p.c === 'pumpkin' ? 4 : 6; for (let r = 0; r < 3; r++) for (let q = 0; q < nx; q++) { const e = rnd(i * 91 + r * 17 + q * 5), [x, y] = at(u0 - 38 + (q + .5) * 76 / nx + (e - .5) * 5, v0 + (r - 1) * 16 + (rnd(i * 7 + q * 3 + r) - .5) * 3); L.push([y, () => put(p.c + g, x, y - 1, .92 + .2 * e, e < .5, k * (.93 + .14 * e))]); } }
     { const g = this.sign(), f = g && this.pic(farm, 'farm', 1.155); if (f) L.push([g[1], () => spr(f, ...g, o.hot === 'farm' ? 1.3 : 1.04)]); }
+    // 开拓空地的木牌：还有地能开就立着，动工了收起来
+    if (S.clearingCost && !S.upOf('land')) { const p = S.clearingPoint, [x, y] = toW(p.x, p.y), [w, h] = STAKE, f = [0, 0, 1, 1], b = Math.max(0, this.wink - this.t); f.o = [w / 2, h, w, h]; f.t = farm.stake; L.push([y, () => { cast(x - 7, y + 6); spr(f, x, y, (o.hot === 'land' ? 1.45 : 1.15) + (b % .65) * 1.6); }]); }
     if (this.stoveLv >= 0) { const [x, y] = at(...STOVEAT); L.push([y, () => put('stove' + this.stoveLv, x, y)]); }
     // 小路：盖好的、正在盖的都通上。新铺的一块块冒出来
     this.lanes(farm, S2, to, L); { const f = this.pic(farm, 'post', .833); if (f) for (const p of this.posts) if (!p.bg && this.t > p.t0) L.push([p.y, () => { const s = 1 - (1 - clamp((this.t - p.t0) * 2.6)) ** 2, [ox, oy, w, h] = f.o; to(f.t); S2(f, p.x + (w / 2 - ox) * (p.fl ? -1 : 1), p.y + (oy - h / 2) * s, w, h * s, 0, k, k, k, 1, 0, p.fl); }]); }

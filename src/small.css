@@ -24,7 +24,7 @@
 [data-touch="1"] :is(.sp,.gbtn) kbd,[data-touch="1"] .cue svg{display:none}
 /* 手指比鼠标粗：小字钮、圆钮四周多让出一圈能按的地方，样子不变 */
 :where([data-touch="1"]) :where(.lnk,.sw button,.tabs button,.sqt>button,.step button,.pgd button,.st_ button,.hs button,.rel,.aut){position:relative}
-[data-touch="1"] :is(.lnk,.sw button,.tabs button,.sqt>button,.step button,.pgd button,.st_ button,.rm,.rx,.mkx,.rel,.aut)::after{content:"";position:absolute;inset:-10px -8px}
+[data-touch="1"] :is(.lnk,.sw button,.tabs button,.sqt>button,.step button,.pgd button,.st_ button,.rm,.rx,.mkx,.rel,.aut,.stake)::after{content:"";position:absolute;inset:-10px -8px}
 [data-touch="1"] .hs button::after{content:"";position:absolute;inset:-6px 0}
 
 /* ---- 白天、夜里、营地 ---- */

@@ -5,9 +5,9 @@ import { buildingName, modLink, improvements, visitorCard, visitors, visitorKey,
 import { moraleOverview, $, $$, el, S, G, K, SZ, im, ME, face, page, PG, cur, pop, toast, hintAt, hintOff, pt, scr, clamp, num, tim, eatTx, LO, row, costs, resBar, menuOn, lackOf, lackTx, PIC, rewardText, have, crewBox, put, bdAt, bdOff, bdOn, lvOf, can1, R, go, refresh, hooks, shakeE, VW, VH, SW } from './uikit.js';
 import { GRADE, GRADES, dietGrade, TASTE, DISH, STAPLES, DRY_YIELD, dishName, dishPoints } from './meals.js';
 import { workLabel, freeByMoving, blocksAnother } from './placement.js';
-import { BLD, ZK, KIN, CROP, FORD, OPEN, baseOf, mixOf, ingN } from './site.js'; import { SEAT, moraleNeed } from './rats.js'; import { at, plotAt, toW, PLOTS, CAMV, PXU, KIT, COOP, inR, CLEAR, spotRadius } from './lot.js'; import { Hud, holdRat } from './uihud.js'; import { dragRat } from './jobdrag.js'; import { snd } from './audio.js'; import { cue } from './uisound.js'; import { Marks } from './marks.js'; import { SUB } from './stage.js';
+import { BLD, ZK, KIN, CROP, FORD, OPEN, baseOf, mixOf, ingN } from './site.js'; import { STAKE } from './yard.js'; import { SEAT, moraleNeed } from './rats.js'; import { at, plotAt, toW, PLOTS, CAMV, PXU, KIT, COOP, inR, CLEAR, spotRadius } from './lot.js'; import { Hud, holdRat } from './uihud.js'; import { dragRat } from './jobdrag.js'; import { snd } from './audio.js'; import { cue } from './uisound.js'; import { Marks } from './marks.js'; import { SUB } from './stage.js';
 export const initCamp = () => {
-  const P = page('camp', `<div class="shade t"></div><svg class="ovl"></svg><div class="tms"></div><button class="visitorPin" hidden></button>${Hud.top()}<button class="stake" hidden aria-label="开拓空地" data-t="txt:开拓空地">${im('i_clear')}</button><div class="rs"></div><button class="lnk cancelLot" hidden>取消</button><button class="tg">${im('i_hammer')}<b>建造</b></button><div class="shelf" inert><button class="lnk cl">收起</button><button class="shift prev" aria-label="上一组建筑"></button><div class="its"></div><button class="shift next" aria-label="下一组建筑"></button></div>`, 1), shelfE = $('.shelf', P.e), ovl = $('.ovl', P.e), tms = $('.tms', P.e);
+  const P = page('camp', `<div class="shade t"></div><svg class="ovl"></svg><div class="tms"></div><button class="visitorPin" hidden></button>${Hud.top()}<button class="stake" hidden aria-label="开拓空地" data-t="txt:开拓空地"></button><div class="rs"></div><button class="lnk cancelLot" hidden>取消</button><button class="tg">${im('i_hammer')}<b>建造</b></button><div class="shelf" inert><button class="lnk cl">收起</button><button class="shift prev" aria-label="上一组建筑"></button><div class="its"></div><button class="shift next" aria-label="下一组建筑"></button></div>`, 1), shelfE = $('.shelf', P.e), ovl = $('.ovl', P.e), tms = $('.tms', P.e);
   const JOBOF = { shop: '工坊', lab: '研究所', med: '医务室', board: '训练场', saw: '林地' }, imOf = (k, l) => BLD[k].im[Math.max(0, l - 1)], nmOf = k => k === 'land' ? '开拓空地' : k === 'wall' ? '城墙' : BLD[k].n;
   P.nm = nmOf; let up = false, drag = null, pv = null, hot = null, hk = '', ht, sig = '', open_ = null, skip = 0, slow = 0;
   /* ---------- 画面坐标 ---------- */
@@ -400,7 +400,7 @@ export const initCamp = () => {
       shelf(false);
       pan(minPan());
       if (S.upOf('land')) return toast('西侧正在开拓');
-      stake.animate([{filter:'brightness(1.7)'},{filter:'brightness(1)'}],{duration:650,iterations:2});
+      G.yard.wink = G.yard.t + 1.3;
       return toast('西侧可开拓空地');
     }
     const hint = freeByMoving(S,k);
@@ -568,8 +568,8 @@ export const initCamp = () => {
     if (Math.abs(target-P.pan)<.5) P.pan = target;
     stake.hidden = !S.clearingCost || !!S.upOf('land') || up || !!drag || !!pv;
     if (!stake.hidden) {
-      const [x,y]=previewAt(S.clearingPoint);
-      stake.style.left=x+'px'; stake.style.top=y+'px';
+      const p=S.clearingPoint, [wx,wy]=toW(p.x,p.y), [x,y]=scr(wx,wy), [x1,y1]=scr(wx+STAKE[0],wy+STAKE[1]);
+      stake.style.left=x+'px'; stake.style.top=y+'px'; stake.style.width=x1-x+'px'; stake.style.height=y-y1+'px';
     }
     if (drag?.pointer && (P.pan !== target || drag.lastPan !== P.pan || drag.lastView !== G.cam.u || drag.lastBottom !== G.cam.bottom || drag.lastLeft !== G.cam.left || drag.lastPlan !== S.lotPlan(drag.k))) point(drag);
     const keyGuests = JSON.stringify(S.spotOf('fire')) + ':' + visitorKey();
@@ -591,7 +591,7 @@ export const initCamp = () => {
       const inset = Math.max(65, badge.offsetWidth / 2 + 6);
       badge.style.left = clamp(x, inset, VW - inset) + 'px';
     }
-    if (pv && !bdOn()) { const p = pv; pv = null; p.g.remove(); if (cur === 'camp') shelf(true); } G.yard.hot = hot && hot.t === 'b' && !drag ? hot.k : '';
+    if (pv && !bdOn()) { const p = pv; pv = null; p.g.remove(); if (cur === 'camp') shelf(true); } G.yard.hot = hot && hot.t === 'b' && !drag ? hot.k : !stake.hidden && stake.matches(':hover,:focus-visible') ? 'land' : '';
     if ((slow -= dt) <= 0) {
       slow = .4;
       if (bdOn()) {
