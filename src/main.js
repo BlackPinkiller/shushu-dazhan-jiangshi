@@ -972,6 +972,8 @@ function litUp(H) {
     const d=Math.hypot(l.dx,l.dy),a=l.tip.a;
     l.x=l.tip.x+(a==null?l.dx:d*Math.cos(a)); l.y=l.tip.y+(a==null?l.dy:d*Math.sin(a));
   } } LT.length = 0; if (!lights.length) return LT;
+  // 几发重炮同时落在一处，光不能一盏盏往上加，不然城墙照成一片白。一发的亮度不变，叠出来的只留一点
+  const G_ = lights.filter(l => l.r > 420 && !l.tip); if (G_.length > 1) { const U = G_.map(l => { let t = 0; for (const o of G_) if (Math.abs(o.x - l.x) < l.r * .7) t += o.u; return t > 6.5 ? (6.5 + (t - 6.5) * .12) / t : 1; }); G_.forEach((l, i) => { l.u *= U[i]; }); }
   const Q = lights.length > 28 ? [...lights].sort((a, b) => b.u * b.r - a.u * a.r).slice(0, 28) : lights, B = []; let crowd = 0;
   for (const m of game.all) { const s = sim.slots[m.i]; if (m.act !== 'gone' && m.dy >= 0) { const q=rigs.bodyAt(m); B.push(q?q.cx-m.z*SHX:m.x, m.z * 230, 9, q?q.cy-m.z*SHY+27:H+m.h+44); } if (m.j === undefined && s?.G && heavy(s.g)) B.push(s.x + 22, s.z * 230, 11, H + s.y + 24); }
   for (const l of Q) {
