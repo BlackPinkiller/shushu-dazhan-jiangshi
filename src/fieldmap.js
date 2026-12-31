@@ -31,7 +31,7 @@ const PERM = [[], [[0]]]; const perms = n => { if (!PERM[n]) { const o = [], f =
 const steer = (q, max, acc, dt) => { if (!dt) return; const dx = q.tx - q.x, dy = q.ty - q.y, d = Math.hypot(dx, dy), v = d < .4 ? 0 : Math.min(max, d * 3.2), wx = d ? dx / d * v : 0, wy = d ? dy / d * v : 0, ex = wx - q.vx, ey = wy - q.vy, e = Math.hypot(ex, ey), m = e ? Math.min(1, acc * dt / e) : 0; q.vx += ex * m; q.vy += ey * m; q.x += q.vx * dt; q.y += q.vy * dt; };
 const N = 7, MOST = 12;        // 一队最多九只，加上路上找回来的
 const HEAL = [[0, 6], [42, 2], [-42, -2], [-2, -38], [-46, -40], [44, -40], [-84, -20], [84, -20], [22, -76], [-24, -78], [-66, -76], [64, -76]], DEAL = [[-66, -30], [66, -28], [-34, -52], [36, -52], [0, -62], [-96, -6], [98, -4], [-74, -66], [76, -64], [0, -98], [-37, -90], [39, -90]];
-let g, NT = 0, FONT = 'KaiTi,STKaiti,serif';
+let g, NT = 0, FONT = 'SDPen,KaiTi,STKaiti,serif';
 /* ---- 画一样东西 ---- */
 const dyed = new Map(), dye = (n, nt) => { const I = ink(n), q = Math.round(nt * 8); if (!q || !I) return I; const k = n + q; if (dyed.has(k)) return dyed.get(k); const c = document.createElement('canvas'); c.width = I.width; c.height = I.height; const p = c.getContext('2d'); p.drawImage(I, 0, 0); p.globalCompositeOperation = 'source-atop'; p.fillStyle = `rgba(16,24,52,${.46 * q / 8})`; p.fillRect(0, 0, c.width, c.height); dyed.set(k, c); return c; };
 const spr = (n, x, y, w, o = {}) => { const I = o.lit ? ink(n) : dye(n, NT); if (!I) return; const h = w * I.height / I.width; g.save(); g.globalAlpha = o.a ?? 1; g.translate(x, y); if (o.r) g.rotate(o.r); if (o.sx || o.sy) g.scale(o.sx || 1, o.sy || 1); g.drawImage(I, -w * (o.ax ?? .5), -h * (o.ay ?? .5), w, h); g.restore(); };

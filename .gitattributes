@@ -1,5 +1,6 @@
 * text=auto eol=lf
 *.webp binary
+*.woff2 binary
 *.jpg binary
 *.png binary
 # 打包出来的，不看差异

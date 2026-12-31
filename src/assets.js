@@ -38,7 +38,7 @@ async function take(url, opt = {}, bits = [], n = 0, sized = 0) {
     if (!r.ok) throw Object.assign(new Error(String(r.status)), { status: r.status });
     if (n && !(r.status === 206 && r.headers.get('content-range')?.startsWith(`bytes ${n}-`))) { net.got -= sized ? n : 0; bits.length = n = 0; if (r.status === 206) throw new Error('接不上'); }
     const type = r.headers.get('content-type') || '';
-    if (/\.webp/.test(url) && type.startsWith('text/')) throw new Error('图片内容异常');
+    if (/\.(webp|woff2)/.test(url) && type.startsWith('text/')) throw new Error('图片内容异常');
     if (r.body) for (const q = r.body.getReader(); ;) { const { done, value } = await q.read(); if (done) break; alive(); bits.push(value); if (sized) net.got += value.length; show(); }
     else bits.push(new Uint8Array(await r.arrayBuffer()));
     return { data: new Blob(bits, { type: type.split(';')[0] }), cc: r.headers.get('cache-control') || '' };
@@ -60,7 +60,7 @@ globalThis.addEventListener?.('pagehide', stash); globalThis.document?.addEventL
 
 async function pull(u, fresh=false) {
   let want; for (let k = 0; want === undefined; k++) try { want = (await files())?.[u] || null; } catch { await (k < net.waits.length ? sleep(net.waits[k]) : shut()); }
-  const key = want ? u + '?v=' + want[1] : u, size = want?.[0] || 0, part = size && u.endsWith('.webp'), bits = [], c = want && await shelf();
+  const key = want ? u + '?v=' + want[1] : u, size = want?.[0] || 0, part = size && /\.(webp|woff2)$/.test(u), bits = [], c = want && await shelf();
   const old = !fresh && c && await c.match(key).then(r => r?.blob()).catch(() => null);
   if (old?.size === size && size) return old;
   if (old && part && old.size < size) bits.push(old);

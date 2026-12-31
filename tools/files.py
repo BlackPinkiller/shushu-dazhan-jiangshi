@@ -2,13 +2,13 @@
 import hashlib, json, pathlib
 R = pathlib.Path(__file__).resolve().parent.parent
 # 图放在哪几个夹子里：scene 是河湾的，后三个是别的据点各自的一整套景
-DIRS = ('art', 'art/scene', 'art/ui', 'art/mill', 'art/port', 'art/dam')
+DIRS = ('art', 'art/scene', 'art/ui', 'art/font', 'art/mill', 'art/port', 'art/dam')
 def table():
     o = {}
     for d in DIRS:
         for p in sorted((R / d).glob('*')):
-            if p.suffix not in ('.webp', '.json') or p.name == 'files.json': continue
-            b = p.read_bytes() if p.suffix == '.webp' else p.read_bytes().replace(b'\r\n', b'\n')
+            if p.suffix not in ('.webp', '.json', '.woff2') or p.name == 'files.json': continue
+            b = p.read_bytes() if p.suffix != '.json' else p.read_bytes().replace(b'\r\n', b'\n')
             o[p.relative_to(R).as_posix()] = [len(b), hashlib.sha256(b).hexdigest()[:12]]
     return o
 def main():
