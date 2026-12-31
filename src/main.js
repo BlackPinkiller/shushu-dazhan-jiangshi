@@ -14,7 +14,7 @@ import { VILLAGE } from './map.js';
 import { snd } from './audio.js'; import { initUiSound } from './uisound.js'; import { SET } from './prefs.js'; import { safe, note } from './guard.js';
 import { AS, loadKit, initKit, fit, go, cur, menu, menuOn, toast, refresh, PG as PAGE, DOCK, back, DG, POP, tim, rewardText, dockOn, wallOf, bdOn } from './uikit.js';
 import { Hud, initHud, aim, pressedRat } from './uihud.js'; import { Talk } from './uitalk.js'; import { initRats } from './uirats.js'; import { initShop } from './uishop.js'; import { initLab } from './uilab.js'; import { initMap } from './uimap.js'; import { initCamp } from './uicamp.js'; import { initMenu } from './uimenu.js';
-import { nameOf, QN, heavy } from './goods.js'; import { Marks } from './marks.js'; import { SUB } from './stage.js'; import { FOES } from './foe.js'; import { seasonOf } from './weather.js';
+import { nameOf, QN, heavy } from './goods.js'; import { Marks } from './marks.js'; import { SUB } from './stage.js'; import { WHO } from './trade.js'; import { tradeName } from './uitrade.js'; import { FOES } from './foe.js'; import { seasonOf } from './weather.js';
 const Q = new URLSearchParams(location.search), $ = s => document.querySelector(s), rr = (a, b) => a + (b - a) * Math.random();
 const touch = matchMedia('(pointer:coarse)').matches; const canvas = $('#c'), sim = new Sim(), KEY = 'shuda-2';      // 12-26 大改以后另起一份存档，以前那份（shoudaotianliang-1）留着不读
 let brutes, brutePages, rigs;
@@ -170,6 +170,14 @@ function away(at, o = gone(at)) {
     if (cur === 'night') go('day');
   }
   dayMark(); refresh(); campArt(sim.townLv); const L = [rewardText(o.got), o.trips > 0 ? `小队完成探索 ${o.trips} 次` : '', ...(o.halts || []).map(([i, w]) => `小队 ${i + 1} 自动探索已停止：${w}`), o.aid > 0 ? '缺粮时领到了接济干粮' : '', o.visits > 0 ? `访客增加 ${o.visits} 位` : '', o.rats > 0 ? `新来 ${o.rats} 只鼠鼠` : '', o.done.length ? `研究完成：${o.done.map(k => sim.labName(k)).join('、')}` : '', o.made.length ? `制造完成：${o.made.map(nameOf).join('、')}` : ''].filter(Boolean); Hud.say(`离开 ${tim(o.t)}`, L.join('<br>'), 7, 'sun_'); save(); }
+// 贸易站的大单：来了、交齐了、过期了、回礼到了
+const bulkSay = e => {
+  const who = WHO[e.w].n;
+  if (e.s === 'new') toast(`大单：${who}收购${tradeName(e.k)} ${e.n.toLocaleString()}`);
+  else if (e.s === 'done') { snd.done('goal'); toast(`大单完成，${who}的回礼两夜后到`); }
+  else if (e.s === 'off') toast(`${who}的大单已过期`);
+  else { const gun = e.got.find(q => q[0] === 'gun'); snd.done(); toast(`收到${who}回礼　${gun ? nameOf(gun[1]) : rewardText(e.got)}`); }
+};
 let res0 = null; const dayMark = () => { const now = { ...sim.res, food: sim.amountOf('food') }; if (res0) { game.inY = {}; for (const k in now) game.inY[k] = Math.max(0, now[k] - res0[k]); } res0 = now; };        // 一天多了多少，悬停在材料上看得到
 canvas.addEventListener('webglcontextlost', () => { save(); note('显卡连接中断，画面无法显示', '重新载入后恢复', 1); });
 let hid = 0;
@@ -264,6 +272,7 @@ function onEvents() { const ld = yard.landedNow();
     
     else if (e.t === 'launch') FX.launch(e,rigs.source(sim.slots[e.i] || sim.my,e.g,sim.shells));
     else if (e.t === 'railStory') Hud.relay(e.text);
+    else if (e.t === 'bulk') { bulkSay(e); refresh(); if (e.s !== 'new') save(); }
     else if (e.t === 'railShot') { snd.thud(360); Hud.relay('捂耳朵！',true); }
     else if (e.t === 'flare') { const [x, y] = sxy(e.x, 0, e.z), z = lerp(.86, 1.2, clamp((e.K.wait - 2) / 5)) * rr(.9, 1.12); flares.push({ x, y, z0: e.z, m: e.mark, t: 0, z, wd: rr(1.5, 8), gu: rr(4, 9), tw: rr(6, 15), h: [rr(0, 6), rr(0, 6), rr(0, 6)], f: [rr(.35, .8), rr(1.2, 2.2), rr(.016, .026)], vy: rr(56, 72) * z }); }
     else if (e.t === 'gunfar') snd.gunfar(e.K); else if (e.t === 'inc') snd.inc(e.K);

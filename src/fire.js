@@ -7,7 +7,7 @@ import { spreadLane } from './defense.js';
 import { Flight, pathHeight, flightPath } from './flight.js';
 import { GUN, SEE } from './arms.js';
 import { mountLimits, directAngle, lobMin, lobPath, maxRange, fireLimit, throwMin } from './range.js';
-import { CLB } from './hold.js';
+import { CLB } from './hold.js'; import { coreFit } from './trade.js';
 import { MUZ } from './muzzle.js'; import { heatOf, clsOf, heavy, fallK } from './goods.js'; import { KD } from './foe2.js';
 import { LANES, SHX, SHY, DT, MAX, M, NX, NY, NC, X0, CELL, RK, WD, GRAV, GU, rand, rr, clamp, HEAD, ARM, ARMF, LEG, LEGF, HALF } from './base.js';
 // 直着打的枪口能压多低、抬多高（往上为正）。抛着打的不看这个
@@ -549,7 +549,7 @@ export const Fire = {
   lead(Z, i, outside = false) { const j = this.fore(Z, this.x[i], this.mid(i), this.z[i], i, outside); return j < 0 ? i : j; },
   // 一发子弹打中 i（前头有挡着的就先打那只），同一条线上后面的接着穿
   pierce(s, G, A, i, fx, from) {
-    const Z = from || this.muzzle(s); if (!from) i = this.lead(Z, i, G.cl === 'aa' && !this.onDeck(i)); const k0 = this.kills, x0 = this.x[i], y0 = this.y[i], X = this.sx(i), Y = this.sy(i), dn = Math.hypot(x0 - Z.x, y0 - Z.y) || 1, ux = (x0 - Z.x) / dn, uy = (y0 - Z.y) / dn, l = this.lane[i], p = Math.min(200, A.dep / 25); let left = A.pen - 1 + (s.K.pen || 0), d = A.dep / 13 * (s.fk || 1) * (G.cl === 'snip' ? .90 + .24 * s.K.sniper : 1), ex = x0, ey = y0; const h = this.mat(i, A.ap), oy = this.up(i);
+    const Z = from || this.muzzle(s); if (!from) i = this.lead(Z, i, G.cl === 'aa' && !this.onDeck(i)); const k0 = this.kills, x0 = this.x[i], y0 = this.y[i], X = this.sx(i), Y = this.sy(i), dn = Math.hypot(x0 - Z.x, y0 - Z.y) || 1, ux = (x0 - Z.x) / dn, uy = (y0 - Z.y) / dn, l = this.lane[i], p = Math.min(200, A.dep / 25); let left = A.pen - 1 + (s.K.pen || 0) + (this.coreT && coreFit(G) ? 1 : 0), d = A.dep / 13 * (s.fk || 1) * (G.cl === 'snip' ? .90 + .24 * s.K.sniper : 1), ex = x0, ey = y0; const h = this.mat(i, A.ap), oy = this.up(i);
     this.ap = A.ap; const hit = j => { if (s.i < 0 && this.type[j] > 9) this.bossPoke(j, G); if (s.K.fx?.stop && (this.type[j] === 6 || this.kd[j] === 7 || this.kd[j] === 11) && rand() < .12 && this.brace(j, .6) > .3) { this.tum[j] = Math.max(this.tum[j], GU + .3); this.fl[j] = .2; } if (s.K.fx?.mark) { this.markT = 1; this.markX = this.x[j]; } if (s.K.fx?.eye && this.type[j] > 3) { this.eyeT = 5; this.eyeId = this.id[j]; } if (G.cl === 'hmg' && G.line === 'hmg') {
       for (let k = 0; k < 8; k++) {
         const u = k ? (rand() * this.n) | 0 : j;

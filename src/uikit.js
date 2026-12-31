@@ -153,18 +153,18 @@ export const pt = e => { const r = st.getBoundingClientRect(); return [(e.client
 export const scr = (x, y) => { const [a, b] = G.toScreen(x, y); return [a / K, b / K]; };
 export const bgx = n => `<div class="bgx">${im(n, 'w')}</div>`;        // 铺满屏幕的底：桌面、墙，上头不带东西，按窗口的高缩放
 // ---- 材料 ----
-export const PIC = { meat: 'f_meat', spice: 'f_spice',
+export const PIC = { meat: 'f_meat', spice: 'f_spice', fish: 'f_fish', cheese: 'f_cheese', core: 'i_core',
   wood: 'i_wood', food: 'i_food', part: 'i_part', ammo: 'i_ammo', shell: 'i_shell', med: 'i_med', seed: 'i_seeds',
-  fuel: 'i_fuel', book: 'i_book', build: 'i_brick' }, GN = { ...RES, meat: '罐头肉', spice: '调料' };
+  fuel: 'i_fuel', book: 'i_book', build: 'i_brick' }, GN = { ...RES, meat: '罐头肉', spice: '调料', fish: '熏鱼', cheese: '奶酪', core: '钢芯弹' };
 export const have = k => Math.floor(S.amountOf(k) + 1e-6), num = v => v >= 1e5 ? fmt(v) : Math.round(v).toLocaleString();
 // 仓库快满时可能只收得下零头。过滤空项和浮点误差，保留实际入库量。
 export const rewardEntries = items => (Array.isArray(items) ? items : Object.entries(items || {})).filter(([, n]) => n > 1e-8);
 export const rewardQty = (n, sign = '×') => n < .005 ? '不足 0.01' : sign + (n >= 1e5 ? fmt(n) : Number(n.toFixed(2)).toLocaleString());
-export const rewardText = items => rewardEntries(items).filter(([k]) => GN[k]).map(([k, n]) => `${GN[k]} ${rewardQty(n, '+')}`).join('　');
-const WHENCE = { meat: '来源：探索', spice: '来源：探索',
+export const rewardText = items => rewardEntries(items).filter(([k]) => GN[k]).map(([k, n]) => k === 'core' ? `${GN[k]} ${n} 夜` : `${GN[k]} ${rewardQty(n, '+')}`).join('　');
+const WHENCE = { meat: '来源：探索、交易', spice: '来源：探索、交易', fish: '来源：交易', cheese: '来源：交易', core: '来源：交易',
   wood: '来源：伐木、探索', food: '来源：伙房、探索', part: '来源：击杀丧尸、探索', ammo: '来源：工坊、探索', shell: '来源：工坊、探索',
   med: '来源：探索', seed: '来源：探索', book: '来源：探索', fuel: '来源：探索', build: '来源：探索' };
-const WHITHER = { meat: '用途：做菜', spice: '用途：做菜',
+const WHITHER = { meat: '用途：做菜', spice: '用途：做菜', fish: '用途：做菜', cheese: '用途：做菜', core: '用途：步枪和机枪多穿一只，每夜自动使用',
   wood: '用途：建造、制造', food: '用途：伙食、探索补给', part: '用途：制造、维修、升级建筑', ammo: '用途：所有枪械（手枪除外）、探索补给', shell: '用途：防空炮、火炮、支援',
   med: '用途：治疗、探索补给', seed: '用途：播种，产量 +15%', book: '用途：研究高级项目', fuel: '用途：卡车、燃烧桶、飞机支援', build: '用途：升级建筑、重武器' };
 // 弹药：墙上这些武器打一夜用多少、够打几夜。食物：在家的鼠鼠一天做多少、吃多少，现有成菜和干粮够吃几天
@@ -173,7 +173,7 @@ const useN = k => { if (k === 'food') {
   const v = S.eatN(), n = S.amountOf(k) / v;
   return row('成菜', +S.dishSum.toFixed(1)) + row('干粮', +S.res.food.toFixed(1)) + row('食材', +S.larSum.toFixed(1)) +
     (v > 0 ? row('预计制作', '+' + +S.cookPlan().n.toFixed(1)) + row('每日消耗', '−' + eatTx()) + row('现有熟食', n < 1 ? '不足 1 天' : `约 ${Math.floor(n + 1e-6)} 天`) : '');
-} if (k !== 'ammo' && k !== 'shell') return ''; const v = S.supplyNeed()[k], n = v > 0 ? S.res[k] / v : 0; return v > 0 ? row('每夜消耗', '约 ' + num(Math.max(1, v))) + row('可用', n < 1 ? '不足 1 夜' : n > 99 ? '99 夜以上' : `约 ${Math.floor(n)} 夜`) : ''; };
+} if (k !== 'ammo' && k !== 'shell') return ''; const v = S.supplyNeed()[k], n = v > 0 ? S.res[k] / v : 0; return v > 0 ? row('每夜消耗', '约 ' + num(Math.max(1, v))) + row('可用', n < 1 ? '不足 1 夜' : n > 99 ? '99 夜以上' : `约 ${Math.floor(n)} 夜`) + (k === 'ammo' && S.core ? row('钢芯弹', `可用 ${S.core} 夜`) : '') : ''; };
 export const lackOf = co => Object.entries(co).find(([k, v]) => S.amountOf(k) < v), costs = co => Object.entries(co).map(([k, v]) => `<span class="${S.amountOf(k) < v ? 'no' : ''}" data-t="res:${k}">${im(PIC[k])}<b class="n">${num(v)}</b></span>`).join(''), resBar = L => `<div class="res">${L.map(k => `<span data-t="res:${k}" data-s="b">${im(PIC[k])}<b class="n" data-r="${k}">${num(have(k))}</b></span>`).join('')}</div>`;
 export const lackTx = co => { const q = lackOf(co); return q && S.capLack(co) ? '仓库容量不足，需要升级仓库' : q ? `${GN[q[0]]}不足，还差 ${num(Math.ceil(q[1] - S.amountOf(q[0])))}` : ''; };
 export const tim = s => !isFinite(s) ? '—' : s >= 3600 ? `${Math.floor(s / 3600)} 小时${s % 3600 >= 60 ? ' ' + Math.floor(s % 3600 / 60) + ' 分' : ''}` : s >= 60 ? `${Math.floor(s / 60)} 分${s < 600 && Math.floor(s % 60) ? ' ' + Math.floor(s % 60) + ' 秒' : ''}` : Math.max(1, Math.ceil(s)) + ' 秒';
@@ -267,7 +267,8 @@ const gunHead = (g, owner) => { const r = owner && S.gid(owner) === g ? owner : 
 export const TIPS = {
   txt: a => { const [t, ...L] = a.split('|'); return (t ? `<h5>${t}</h5>` : '') + L.map(l => l.includes('：') && l.length < 26 ? row(...l.split('：')) : `<p>${l}</p>`).join(''); },
   res: k => {
-    const ingredient = k === 'meat' || k === 'spice';
+    if (k === 'core') return `<h5>${GN[k]}</h5>${row('库存', `${S.core} 夜`)}<p>${WHENCE[k]}</p><p>${WHITHER[k]}</p>`;
+    const ingredient = ['meat', 'spice', 'fish', 'cheese'].includes(k);
     const stock = ingredient ? +(S.larder[k] || 0).toFixed(2) : num(have(k));
     return `<h5>${GN[k]}</h5>${row('库存', stock + ' / ' + num(ingredient ? S.larCap : S.capR(k)))}`
       + (k === 'wood' && S.woodSpd ? row('每分钟', '+' + (S.woodSpd * 60).toFixed(1)) : '')

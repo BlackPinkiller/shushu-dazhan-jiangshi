@@ -23,7 +23,7 @@ export const initMenu = act => {
     const ready = food.map(([c, v]) => `<div data-t="txt:${dishName(c)}|每份士气：${dishPoints(c)} 格|库存：${amount(v)} 份">${im(DISH[c] || 'f_' + c)}<span>${dishName(c)}</span><small>${GRADE[c] ? GRADES[GRADE[c]] : ''}</small><i></i><b class="n">${amount(v)}</b></div>`).join('');
     const raw = Object.entries(S.larder).filter(([, v]) => v > 1e-7).map(([c, v]) => `<div data-t="txt:${ingN(c)}|库存：${amount(v)} / ${num(S.larCap)}|用途：做菜">${im('f_' + c)}<span>${ingN(c)}</span><i></i><b class="n">${amount(v)}</b></div>`).join('');
     const stock = (name, list, total, cls) => `<section><h4>${name}<small><b class="n">${amount(total)}</b> 份</small></h4><div class="stores ${cls}">${list}</div></section>`;
-    const K = Object.keys(GN).filter(k => k !== 'meat' && k !== 'spice');
+    const K = Object.keys(GN).filter(k => k in S.res);
     open('mst', `${hd('仓库', S.bLv('depot') ? `${S.bLv('depot')} 级` : '')}<div class="sg">${K.map(k => {
       const v = have(k), c = S.capR(k);
       return `<div data-t="res:${k}">

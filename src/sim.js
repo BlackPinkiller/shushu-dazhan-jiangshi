@@ -3,7 +3,7 @@
 import { KDK, KD } from './foe2.js'; import { body, hot, F32, U8, I32, AT } from './phys.js'; import { pace, nightAt, LANES, SHX, SHY, DT, MAX, NX, NY, NC, COLW, NCOL, GRAV, GU, WD, TYPES, rand, rr, clamp, wallHOf } from './base.js';
 import { GUN, SLOTS } from './arms.js';
 import { SKILLS, SUP, Support } from './support.js';
-import { Rats } from './rats.js'; import { Stock } from './stock.js'; import { Shop } from './shop.js'; import { Lab } from './lab.js'; import { Site } from './site.js'; import { Scout } from './scout.js'; import { Patrol } from './patrol.js'; import { Acts } from './acts.js'; import { Goal } from './goal.js'; import { Bell } from './bell.js'; import { Save } from './save.js';
+import { Rats } from './rats.js'; import { Stock } from './stock.js'; import { Shop } from './shop.js'; import { Lab } from './lab.js'; import { Site } from './site.js'; import { Scout } from './scout.js'; import { Patrol } from './patrol.js'; import { Trade } from './trade.js'; import { Acts } from './acts.js'; import { Goal } from './goal.js'; import { Bell } from './bell.js'; import { Save } from './save.js';
 import { Elite, elitePlan, FN, tough } from './elite.js';
 import { Meals } from './meals.js';
 import { Fire } from './fire.js';
@@ -11,7 +11,7 @@ import { Deeds } from './deeds.js';
 import { safe } from './guard.js';
 import { Boss, bossAt } from './boss.js'; import { BossAct, BKEY } from './bossact.js'; import { Mobs, backPlan, FAR } from './mobs.js'; import { Hold, CLB } from './hold.js'; import { Foot } from './foot.js';
 import { MyGun } from './mygun.js';
-import { Intro } from './intro.js'; import { Foes, TYK } from './foe.js'; import { Weather } from './weather.js'; import { hourOf, subOf, SUB, nightLen } from './stage.js';
+import { Intro } from './intro.js'; import { Foes, TYK } from './foe.js'; import { Weather } from './weather.js'; import { partNight, hourOf, subOf, SUB, nightLen } from './stage.js';
 export { SUB } from './stage.js'; export * from './base.js'; export { FIELD, WIREW } from './fire.js'; export { LINES, LINE, GUN, SLOTS } from './arms.js'; export { SKILLS, SUP, SK_MAX } from './support.js'; export { EL } from './elite.js'; export { BOSS, bossAt, bossName } from './boss.js';
 const DAZE = 2.4; export const GRAV_R = 520;
 
@@ -29,7 +29,7 @@ const byH = (h, B) => { const A = TU.HH; let i = 0; while (i < A.length - 2 && h
 export const eliteOf = h => byH(h, TU.E) * TU.Ek, eliteN = h => byH(h, TU.EN) * TU.En;
 export const hordeOf = h => { const A = TU.HH, B = TU.H; let i = 0; while (i < A.length - 2 && h >= A[i + 1]) i++; const u = (h - A[i]) / (A[i + 1] - A[i]); return B[i] * Math.pow(B[i + 1] / B[i], u); };
 // 打一夜大约挣多少零件
-export const partNight = h => 110 * (1 + h) ** .82 * nightLen(h) / 3600 + 3;
+export { partNight };
 // 前些夜尸潮之前那几拨要多来点、走快点、一拨挤紧点，头一拨傍晚就从路尽头上路，不然还没进画面就让枪打光了（12-26 她说的）。1 是第 1 夜，往后越来越淡，到第 21 夜就没了
 // 同屏最多多少只：前 30 夜跟原来一样，往后每夜多 550 只，50 夜 1.9 万、90 夜放到头 4.1 万（12-26 她要“同屏显示巨量的丧尸”）。k 是电脑跟不跟得上（main.js 看着帧数调），1 全放开
 const CAP0 = 8200; export const capOf = (N, k = 1) => Math.round(CAP0 + (Math.min(MAX, CAP0 + 550 * Math.max(0, (pace(N) - 4.6) * 180)) - CAP0) * k);
@@ -70,7 +70,7 @@ export class Sim {
     this.slots = SLOTS.map((q, i) => ({ y: 0, ...q, i, x: ROWX[q.row], z0: q.z, g: null, G: null, type: null, am: 0, kills: 0, r: null, lds: [null, null], ldr: null, K: null, hot: 0 })); for (const s of this.slots) this.idle(s);
     this.fslots = FSLOTS.map((s, i) => ({ ...s, i, type: null, lv: 0, cd: 0, armed: 1, on: 0 }));
     this.over = 0; this.pile = 0; this.pileMax = 0; this.surge = 0; this.surgeT = 3; this.sunX = 9999; this.losses = 0; this.alive = 0; this.inc = 0; this.incR = 0;
-    this.bellInit(); this.setNight(); this.stockInit(); this.initDefense(); this.initOutposts(); this.shopInit(); this.labInit(); this.siteInit(); this.scoutInit(); this.wallH = wallHOf(0); this.plan = nightPlan(1); this.vol = this.rain = this.trT = 0; this.autoSh = 1; this.myAuto = 1; this.foe = {}; this.foeNew = 0; this.autoSk = 1; this.autoP = 1; this.wxInit(); this.ratStart(); this.tune(); this.dayLen = this.dayOf(); this.overMax = 3;
+    this.bellInit(); this.setNight(); this.stockInit(); this.initDefense(); this.initOutposts(); this.shopInit(); this.labInit(); this.siteInit(); this.scoutInit(); this.mkInit(); this.wallH = wallHOf(0); this.plan = nightPlan(1); this.vol = this.rain = this.trT = 0; this.autoSh = 1; this.myAuto = 1; this.foe = {}; this.foeNew = 0; this.autoSk = 1; this.autoP = 1; this.wxInit(); this.ratStart(); this.tune(); this.dayLen = this.dayOf(); this.overMax = 3;
     for (const k in this) if (Object.hasOwn(this, k) && typeof Sim.prototype[k] === 'function') throw new Error('数据盖住了同名的函数：' + k);
   }
   emit(t, o) { if (this.ev.length < 900) this.ev.push(Object.assign({ t }, o)); }
@@ -154,7 +154,7 @@ export class Sim {
     this.called={}; this.linkUntil=0; this.nextDispatch=0; this.freeSup=0;
     this.burnOwners = new Map();
     this.watchBook = { solo:{}, kills:{} };
-    this.ratNight(); this.bossNight(); this.wxNight(); this.dispatchRail(); this.emit('night', { n: this.night });
+    this.ratNight(); this.bossNight(); this.wxNight(); this.dispatchRail(); this.coreNight(); this.emit('night', { n: this.night });
     if (this.plan.small[0]?.t === 0) this.smallWave(this.plan.small.shift());
   }
   // 清理战场和结算胜负分开，离线中断的夜战不算赢也不算输。
@@ -377,7 +377,7 @@ export class Sim {
     for (let l = 0; l < LANES; l++) { let h = 0; for (let c = 39; c < 43; c++) h = Math.max(h, top[l * NCOL + c]); hs.push(h); } hs.sort((a, b) => b - a); this.pile += ((hs[0] * .6 + hs[1] * .4) / wallH - this.pile) * .1; this.pileMax = Math.max(this.pileMax, this.pile);
   }
 }
-for (const M of [Fire, Support, Deeds, Rats, Stock, Shop, Lab, Site, Meals, Scout, Patrol, Acts, Goal, Bell, Save, Elite, Boss,
+for (const M of [Fire, Support, Deeds, Rats, Stock, Shop, Lab, Site, Meals, Scout, Patrol, Trade, Acts, Goal, Bell, Save, Elite, Boss,
   BossAct, Mobs, Hold, Foot, MyGun, Foes, Weather, Intro])
   for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(M))) {
     if (k in Sim.prototype) throw Error('重名：' + k);

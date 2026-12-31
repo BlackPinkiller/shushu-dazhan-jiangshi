@@ -15,6 +15,7 @@ import { GRADES, dishName } from './meals.js';
 import { JOBS, SLV } from './jobs.js';
 import { MOR_CAP } from './rats.js';
 import { KNOW, PLACE } from './scout.js';
+import { WHO } from './trade.js';
 import { FINDS } from './encounters.js';
 import { TUT, FREE } from './goal.js';
 import { chapter, chatter } from './dialogue.js';
@@ -146,7 +147,7 @@ export function menuFor(s,g = {},title) {
   });
   hot('finish','完成当前建造',() => D.finish(s));
   hot('camp','各类建筑满级',() => D.completeCamp(s));
-  add('crop','作物成熟',[list('作物',CROP),pick('菜地',s.plots.map((p,i)=>'第 '+(i+1)+' 块'))],(c,i) => D.crop(s,i,c),'收获');
+  add('crop','作物成熟',[list('作物',Object.fromEntries(Object.entries(CROP).filter(([,v]) => !v.buy))),pick('菜地',s.plots.map((p,i)=>'第 '+(i+1)+' 块'))],(c,i) => D.crop(s,i,c),'收获');
   add('hens','母鸡',[num('只数',2,0,12)],n => { if (!s.bLv('farm')) D.build(s,'farm',1); s.hens = n; });
   hot('truck','拆回卡车机枪',() => {
     if (s.truck) return '已拆回';
@@ -155,7 +156,7 @@ export function menuFor(s,g = {},title) {
   });
 
   tab = '物资';
-  add('ingredient','食材',[choices('原料',[...keys(CROP),'meat','spice','egg'].map(k=>[k,ingN(k)])),delta(20)],(k,n) => D.adjust(s.larder,k,n));
+  add('ingredient','食材',[choices('原料',[...new Set([...keys(CROP),'meat','spice','egg'])].map(k=>[k,ingN(k)])),delta(20)],(k,n) => D.adjust(s.larder,k,n));
   add('dish','成菜',[list('菜名',CROP,dishName),delta(20)],(k,n) => D.adjust(s.dishes,k,n));
   add('food','干粮（口粮）',[delta(20)],n => D.adjust(s.res,'food',n));
   add('diet','分餐伙食',[choices('分组',[['wall','前线'],['camp','后勤']]),choices('档次',[[-1,'自动'],...GRADES.map((v,i)=>[i,v])])],(k,i) => { s.diet[k] = i; });
@@ -240,6 +241,10 @@ export function menuFor(s,g = {},title) {
     D.check(!s.know(id),'已拥有图纸'); D.discover(s,pl); s.clue = {pl,id,u:s.iuid};
   });
   hot('noClue','清除线索',() => { s.clue = null; });
+  hot('market','贸易站补满货',() => { D.market(s); });
+  hot('bulk','贸易站来一张大单',() => { D.market(s); s.mk.big = null; s.bigNew(); });
+  add('bond','贸易站交情',[choices('据点',keys(WHO).map(k=>[k,WHO[k].n])),num('级',1,0,4)],(k,n) => { D.market(s); s.mk.rel[k] = D.bond(n); });
+  add('core','钢芯弹',[num('几夜',9,0,99)],n => { s.core = n; });
   add('missing','鼠鼠失踪',[member,places],(id,k) => D.missing(s,D.rat(s,id),k));
   hot('back','找回失踪鼠鼠',() => D.recover(s));
   hot('map','全图精通',() => { for (const pl in PLACE) { D.discover(s,pl); s.kn[pl] = Math.max(6,s.kn[pl] || 0); } });

@@ -242,9 +242,9 @@ export const initCamp = () => {
         <div class="ds" role="group" aria-label="${GRADES[g]}">${row.map(card).join('')}</div>
         ${g === 1 ? `<div class="ds dry-shelf">${card('dry')}</div>` : ''}</div>`;
     }).join('');
-    const supplies = ['meat', 'spice'].map(c => {
-      const few = has(c) < S.eatN() * .3, dish = Object.keys(CROP).filter(k => mixOf(k)[c]).map(dishName).join('、');
-      const tip = `${ingN(c)}|库存：${qty(has(c))} / ${num(S.larCap)}|${few ? '<span class=no>库存不足</span>|' : ''}用于${dish}|探索小镇、农场、超市可获得`;
+    const supplies = ['meat', 'spice', 'fish', 'cheese'].filter((c, i) => i < 2 || has(c) > 1e-7).map((c, i) => {
+      const few = i < 2 && has(c) < S.eatN() * .3, dish = Object.keys(CROP).filter(k => mixOf(k)[c]).map(dishName).join('、');
+      const tip = `${ingN(c)}|库存：${qty(has(c))} / ${num(S.larCap)}|${few ? '<span class=no>库存不足</span>|' : ''}用于${dish}|${[i < 2 ? '探索小镇、农场、超市可获得' : '', S.mk.on ? '铁桥贸易站有售' : ''].filter(Boolean).join('|')}`;
       return `<span class="n${few ? ' few' : ''}" data-t="txt:${tip}">${im(PIC[c])}${qty(has(c))}</span>`;
     }).join('');
     const bd = put(compact ? 614 : 736, `<div class="kitchen${compact ? ' compact' : ''}"><h3>伙房<small>食物

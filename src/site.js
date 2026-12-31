@@ -44,6 +44,8 @@ const RECIPE = {
   tomato: { tomato: .7, egg: .2, spice: .2 },
   pumpkin: { pumpkin: .8, spice: .3 },
   berry: { berry: .8, spice: .3 },
+  fish: { potato: .6, fish: .25 },
+  cheese: { corn: .6, cheese: .25 },
 };
 export const CROP = {
   potato: { n: '土豆', t: 2, y: 9, s: [1, 1, 2, 0], dish: '烤土豆', d: '生命恢复 +30%', k: { hp: .3 } },
@@ -56,7 +58,10 @@ export const CROP = {
   corn: { n: '玉米', t: 3, y: 14, s: [0, 2, 1, 0], dish: '煮玉米', d: '生命恢复 +20%，额外士气 +1 格', k: { hp: .2, mor: 1 } },
   shroom: { n: '蘑菇', t: 2, y: 7, s: [1, 0, 1, 1], dish: '蘑菇鸡汤', d: '伤势恢复 +25%', k: { heal: .25 } },
   berry: { n: '草莓', t: 3, y: 7, s: [2, 1, 0, 0], dish: '草莓酱', d: '额外士气 +2 格', k: { mor: 2 } },
-  pumpkin: { n: '南瓜', t: 4, y: 20, s: [0, 1, 2, 0], dish: '南瓜浓汤', d: '生命恢复 +50%', k: { hp: .5 } } };
+  pumpkin: { n: '南瓜', t: 4, y: 20, s: [0, 1, 2, 0], dish: '南瓜浓汤', d: '生命恢复 +50%', k: { hp: .5 } },
+  // 种不出来的两样，贸易站买（trade.js）
+  fish: { n: '熏鱼', t: 9, y: 0, s: [0, 0, 0, 0], buy: 1, dish: '熏鱼炖土豆', d: '精准 +5%，换弹速度 +5%', k: { acc: .05, rl: .05 } },
+  cheese: { n: '奶酪', t: 9, y: 0, s: [0, 0, 0, 0], buy: 1, dish: '奶酪焗玉米', d: '伤势恢复 +25%，额外士气 +2 格', k: { heal: .25, mor: 2 } } };
 // 一份菜用哪几样食材：没写的就是它自己。鸡蛋是鸡舍下的，不能种
 for (const [c, w] of Object.entries(RECIPE)) CROP[c].w = w;
 export const mixOf = c => CROP[c].w || { [c]: 1 }, ingN = c => ({ egg: '鸡蛋', meat: '罐头肉', spice: '调料' })[c] || CROP[c].n;
@@ -133,7 +138,7 @@ export const Site = {
       for (const d in this.duty) this.duty[d] = this.duty[d].map(q => q === sib ? k : q);
       for (const r of this.rats) if (r.ws === sib) r.ws = k;
       this.b[k] = this.b[sib]; if (this.at_[sib] !== undefined) this.at_[k] = this.at_[sib]; delete this.b[sib]; delete this.at_[sib]; const u = this.upOf(sib); if (u) u.k = k; }        // 拆的是头一座：别的那座顶上来，好多地方只认头一座
-    for (const s of ['工坊', '研究所', '林地', '训练场', '医务室', '伙房', '据点']) { const L = this.seated(s).sort((a, b) => !!a.ws - !!b.ws || this.lvOf(a, SEAT[s][1]) - this.lvOf(b, SEAT[s][1])); for (let n = L.length - this.seatCap(s), i = 0; i < n; i++) this.free(L[i]); } this.sync(); return g; },
+    for (const s of ['工坊', '研究所', '林地', '训练场', '医务室', '伙房', '前哨']) { const L = this.seated(s).sort((a, b) => !!a.ws - !!b.ws || this.lvOf(a, SEAT[s][1]) - this.lvOf(b, SEAT[s][1])); for (let n = L.length - this.seatCap(s), i = 0; i < n; i++) this.free(L[i]); } this.sync(); return g; },
   canBuild(r) {
     return !!r && !r.me && !r.hurt && !r.out && !r.rt && !r.lock &&
       (!(this.phase === 'night' || this.dusk) || !this.onWall(r));
@@ -231,8 +236,8 @@ export const Site = {
     return (this.woodBase + .05 * L.length * this.woodYoung + v * .0125 * (1 + this.topFx('林地', 'team')) * (1 + this.topFx('林地', 'over') * .5)) * (1 + this.topFx('林地', 'regrow'));
   },
   // 几座伐木场各是几倍，高的在前；手艺好的先占好的，一座三只
-  // 据点（第 21 小段起）：住在外头的鼠往回运东西
-  postOut(dt) { const L = this.seated('据点'); if (!L.length) return; let v = 0; for (const r of L) v += this.unit(r, '据点'); this.add1('part', v * dt * 110 * (1 + this.hourN) ** .82 / 3600 * .025); v *= dt / nightLen(this.hourN); this.add1('wood', v * 45); this.add1('build', v * 1.2); },
+  // 前哨（第 21 小段起）：住在外头的鼠往回运东西
+  postOut(dt) { const L = this.seated('前哨'); if (!L.length) return; let v = 0; for (const r of L) v += this.unit(r, '前哨'); this.add1('part', v * dt * 110 * (1 + this.hourN) ** .82 / 3600 * .025); v *= dt / nightLen(this.hourN); this.add1('wood', v * 45); this.add1('build', v * 1.2); },
   // ---- 菜地 ----
   get openN() { return OPEN[this.bLv('farm')]; }, plotOn(i) { return FORD.indexOf(i) < this.openN; }, get seedK() { return (this.kn.farm || 0) + (this.kn.village || 0) + (this.kn.market || 0); }, get seeds() { const n = this.seedK; return Object.keys(CROP).filter(c => n >= SEEDN[c]); },
   fitOf(c, n = this.night) { const v = CROP[c].s[seasonOf(n)]; return v || (this.modOn('cover') || this.topFx('菜地', 'glass') ? 1 : 0); },

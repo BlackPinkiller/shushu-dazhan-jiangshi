@@ -5,13 +5,15 @@ import { MOR_CAP, moraleScore, moraleGap, moraleNeed } from './rats.js';
 
 export const GRADES = ['干粮', '家常', '精制', '大餐'];
 export const dietGrade = v => Number.isInteger(v) && v >= 0 && v < GRADES.length ? v : -1;
-export const GRADE = { dry: 0, carrot: 1, potato: 1, corn: 1, wheat: 1, cabbage: 2, pea: 2, shroom: 2, tomato: 3, pumpkin: 3, berry: 3 };
+export const GRADE = { dry: 0, carrot: 1, potato: 1, corn: 1, wheat: 1, cabbage: 2, pea: 2, shroom: 2, tomato: 3, pumpkin: 3, berry: 3, fish: 3, cheese: 3 };
 export const TASTE = [2, 4, 8, 12];
 export const STAPLES = ['potato', 'wheat', 'corn'], DRY_YIELD = 1.5;
 export const dishPoints = c => c.startsWith('raw_') ? 0 : c === 'dry' ? TASTE[0] : TASTE[GRADE[c]] + (CROP[c].k.mor || 0);
-export const DISH = { wheat: 'f_d_bread', tomato: 'f_d_tomegg', pumpkin: 'f_s_pump', carrot: 'f_d_carrot', cabbage: 'f_d_cabbage', dry: 'i_food' };
+export const DISH = { wheat: 'f_d_bread', tomato: 'f_d_tomegg', pumpkin: 'f_s_pump', carrot: 'f_d_carrot', cabbage: 'f_d_cabbage', fish: 'f_d_fish', cheese: 'f_d_cheese', dry: 'i_food' };
+// 开罐、切块就能吃的，算不上生吃
+const READY = ['meat', 'fish', 'cheese'];
 export const dishName = c => c === 'dry' ? '干粮' :
-  c === 'raw_meat' ? ingN('meat') : c.startsWith('raw_') ? '生' + ingN(c.slice(4)) : CROP[c].dish;
+  c.startsWith('raw_') && READY.includes(c.slice(4)) ? ingN(c.slice(4)) : c.startsWith('raw_') ? '生' + ingN(c.slice(4)) : CROP[c].dish;
 export const mealText = r => {
   if (!r.meal) return '尚未用餐';
   const names = Object.keys(r.meal.items).map(dishName);
@@ -272,8 +274,8 @@ export const Meals = {
     // 指定吃干粮的先领。其余优先吃成菜或多出的干粮，缺饭可以动用储备。
     const saved = { dry: Math.min(pool.dry, this.dryReserve) };
     pool.dry -= saved.dry;
-    const ingredients = Object.keys(raw).filter(c => c !== 'spice' && c !== 'meat').sort((a, b) => raw[b] - raw[a]);
-    if (raw.meat) ingredients.push('meat');
+    const ingredients = Object.keys(raw).filter(c => c !== 'spice' && !READY.includes(c)).sort((a, b) => raw[b] - raw[a]);
+    for (const c of READY) if (raw[c]) ingredients.push(c);
     this.share(diners.filter(d => d.grade < 0 && d.left > EPS), pool, order, campPoints);
     let aid = 0;
     for (const d of diners) {

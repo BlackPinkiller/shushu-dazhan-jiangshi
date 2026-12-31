@@ -33,7 +33,7 @@ export const FREE = [
   bl('shop', 3), G('造出优秀武器', s => s.inv.filter(q => q.q > 2).length, 2, 'shop'), lv(6, 4), G('找到科学家', s => s.rats.filter(r => r.sci).length, 1, 'map'), bl('lab', 2), gun(3, '拥有防空武器', cl('aa'), 'map'), wall(8), gun(4, '拥有自动步枪', id => clsOf(id) === 'rifle' && atOf(id) >= 22), lv(7, 4), hv(1, '获得 88 毫米高射炮', 29), wall(9), trip(30),
   bl('depot', 4), bl('beds', 4), rats(45), bl('shop', 4), hv(1, '获得 PM-38 迫击炮', 38), hv(1, '获得 Mk 19 榴弹发射器', 48), wall(10), lv(9, 6), G('拥有支援武器', s => Object.keys(s.sup).length, 5, 'map'), hv(1, '获得 M134“米尼岗”', 62), wall(11), rats(70), trip(90), lv(10, 8), bl('shop', 5), hv(1, '获得“密集阵”', 87), wall(12)];
 // 有了什么就开了什么：头一回够的时候说一声
-const OPN = { 探索: s => s.sqMax > 0, 后排炮位: s => s.seatCap('后排') > 0, 防空炮位: s => s.seatCap('防空位') > 0, 第二支小队: s => s.sqMax > 1, 手推车: s => s.cartOn('hand'), 骡子: s => s.cartOn('mule'), 卡车: s => s.cartOn('truck'), 林场据点: s => s.seatCap('据点') > 0 };
+const OPN = { 探索: s => s.sqMax > 0, 后排炮位: s => s.seatCap('后排') > 0, 防空炮位: s => s.seatCap('防空位') > 0, 第二支小队: s => s.sqMax > 1, 手推车: s => s.cartOn('hand'), 骡子: s => s.cartOn('mule'), 卡车: s => s.cartOn('truck'), 林场前哨: s => s.seatCap('前哨') > 0, 铁桥贸易站: s => s.mk.on > 0 };
 export const Goal = {
   // 新手单子走到第几组，走完了是 -1
   get tutN() { const D = this.gdone ||= {}; return TUT.findIndex(L => L.some(g => !D[g.id])); },

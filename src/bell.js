@@ -6,7 +6,7 @@ export const BELL = { T: 34, cd: 120, en: 10 };
 export const Bell = {
   bellInit() { this.musT = 0; this.musC = 0; this.musL = []; },
   // 叫得动谁：没受伤、在家、不在墙上
-  get musR() { return this.rats.filter(r => !r.hurt && !r.out && !r.rt && !this.onWall(r) && r.at !== '据点' && !this.slots.some(s => s.r === r)).sort((a, b) => this.lvOf(b, '步兵') - this.lvOf(a, '步兵') || b.hp - a.hp); },
+  get musR() { return this.rats.filter(r => !r.hurt && !r.out && !r.rt && !this.onWall(r) && r.at !== '前哨' && !this.slots.some(s => s.r === r)).sort((a, b) => this.lvOf(b, '步兵') - this.lvOf(a, '步兵') || b.hp - a.hp); },
   get milN() { return Math.min(6, Math.round(this.folk / 8)); },
   musWhy() { return this.phase !== 'night' || this.intro ? '夜晚可用' : this.musT > 0 ? '集结中' : this.musC > 0 ? '冷却中' : !this.milN && !this.musR.length ? '没有可召集的鼠鼠' : ''; },
   muster() {

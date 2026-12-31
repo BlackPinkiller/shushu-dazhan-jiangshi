@@ -45,7 +45,7 @@ for (const [k, plan] of Object.entries(wings)) PLANS[k].push({...plan, expand:tr
 // 旧存档的第三项是扩建，后续通信设备按原下标追加。
 PLANS.radio.push(
   pair(1,['fastLink','直通专线','支援响应时间 −20%'],['spotNet','前沿观测','炮击与空袭散布 −25%']),
-  pair(2,['supplyNet','补给调度','支援装箱及保养零件 −20%'],['dualNet','双频联络','不同据点可同时呼叫'])
+  pair(2,['supplyNet','补给调度','支援装箱及保养零件 −20%'],['dualNet','双频联络','不同炮位可同时呼叫'])
 );
 const lookup = Object.fromEntries(Object.entries(PLANS).flatMap(([k,L]) => L.flatMap((p,i) => p.options.map(a => [a.id, { k, i, n:a.n, lv:p.lv, expand:p.expand }]))));
 // 同一种造好几座，头一座全额，往后一座比一座打折（12-29 她定的：能造多座，“强度也按多座平衡, 只是别默认玩家会造多座”）。难度只照一座算

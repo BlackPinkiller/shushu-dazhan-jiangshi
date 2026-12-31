@@ -5,7 +5,7 @@ import { SLEN } from './weather.js';
 import { dietGrade } from './meals.js';
 import { existingLand } from './placement.js';
 import { CLEAR } from './lot.js';
-const KEYS = ['posts', 'loads', 'relays', 'deviceStock', 'deviceTarget', 'volley', 'plans', 'landLevel', 'night', 'best', 'adv', 'lose2', 'lostAt', 'wall', 'playT', 'kills', 'gunK', 'losses', 'res', 'got', 'inv', 'iuid', 'amk', 'frag', 'auto', 'made', 'madeN', 'usedAvg', 'jobs', 'jid', 'duty', 'cur', 'cur2', 'pts', 'lackB', 'b', 'at_', 'lotXY', 'ups', 'plots', 'hens', 'larder', 'dishW', 'dishW2', 'dishes', 'diet', 'hungry', 'rawN', 'rats', 'ruid', 'guests', 'visitProgress', 'visitMiss', 'welcomed', 'hiredN', 'oldMap', 'mods', 'guideV', 'milestones', 'folk', 'folkQ', 'folkT', 'townN', 'me', 'sqs', 'kn', 'stk', 'exp', 'luckSpentAt', 'fieldCases', 'clue', 'lostR', 'tripN', 'cyc', 'cycT', 'guardDelay', 'known1', 'newP', 'supW', 'deck', 'cd0', 'bossN', 'bossQ', 'bossK', 'foe', 'gdone', 'opd', 'truck', 'truckT', 'truckL', 'truckExit', 'cropN', 'wx', 'autoSh', 'myAuto', 'autoSk', 'autoP', 'noSci', 'bigN', 'spk', 'tip'];
+const KEYS = ['posts', 'loads', 'relays', 'deviceStock', 'deviceTarget', 'volley', 'plans', 'landLevel', 'night', 'best', 'adv', 'lose2', 'lostAt', 'wall', 'playT', 'kills', 'gunK', 'losses', 'res', 'got', 'inv', 'iuid', 'amk', 'frag', 'auto', 'made', 'madeN', 'usedAvg', 'jobs', 'jid', 'duty', 'cur', 'cur2', 'pts', 'lackB', 'b', 'at_', 'lotXY', 'ups', 'plots', 'hens', 'larder', 'dishW', 'dishW2', 'dishes', 'diet', 'hungry', 'rawN', 'rats', 'ruid', 'guests', 'visitProgress', 'visitMiss', 'welcomed', 'hiredN', 'oldMap', 'mods', 'guideV', 'milestones', 'folk', 'folkQ', 'folkT', 'townN', 'me', 'sqs', 'kn', 'stk', 'exp', 'luckSpentAt', 'fieldCases', 'clue', 'lostR', 'tripN', 'cyc', 'cycT', 'guardDelay', 'known1', 'newP', 'supW', 'deck', 'cd0', 'bossN', 'bossQ', 'bossK', 'foe', 'gdone', 'opd', 'truck', 'truckT', 'truckL', 'truckExit', 'cropN', 'wx', 'autoSh', 'myAuto', 'autoSk', 'autoP', 'noSci', 'bigN', 'mk', 'core', 'spk', 'tip'];
 export const Save = {
   save() { const o = { v: 27, at: Date.now(), done: [...this.done], f: this.fslots.map(s => [s.type, s.lv]), sk: this.slots.map(s => Math.round(s.kills)), si: this.rats.filter(r => r.si !== undefined).map(r => [r.id, r.si]) }; for (const k of KEYS) if (this[k] !== undefined) o[k] = this[k];
     // 胜负已定、过场还没播完时关页，读档时补上这一次天亮结算。
@@ -42,6 +42,9 @@ export const Save = {
     this.welcomed = d.welcomed ?? +!!this.bMax('fire');
     this.oldMap = d.oldMap ?? +!!((d.v || 0) < 21 && (d.truck || d.tripN || this.sqs.some(q => q.st === 'out')));
     for (const r of this.rats) r.grade ??= 0;
+    // 12-31 岗位“据点”改叫“前哨”，免得跟别的据点弄混
+    for (const r of this.rats) { for (const k of ['at', 'bk', 'bk0', 'bk1']) if (r[k] === '据点') r[k] = '前哨'; if (r.desk?.job === '据点') r.desk.job = '前哨'; }
+    if (this.opd?.林场据点) this.opd.林场前哨 = 1;
     const oldLand = !Number.isInteger(d.landLevel) || d.landLevel<0 || d.landLevel>CLEAR.length;
     if (oldLand) this.landLevel=CLEAR.length;
     else if ((d.v||0)<22) this.landLevel=[0,2,3,4][d.landLevel] ?? CLEAR.length;
@@ -113,6 +116,6 @@ export const Save = {
         this.siteDay();
       }
     }
-    this.phase = 'day'; this.pt = 0; this.cyc0 = this.playT; this.adv = push; this.quiet = 0; this.ev.length = 0; const got = {}; for (const k in this.res) { const v = Math.round(this.amountOf(k) - was[k]); if (v) got[k] = v; } for (const k of ['meat', 'spice']) { const v = Math.round((this.larder[k] || 0) - (l0[k] || 0)); if (v > 0) got[k] = v; } return { t: T, trips: this.sqs.reduce((a, q, i) => a + q.n - q0[i], 0), halts: run0.filter(q => !q.auto).map(q => [q.i, q.halt]), leftBattle, got, aid, rats: this.rats.length - n0, visits: this.guests.length - v0, done: [...this.done, ...Object.keys(this.plans)].filter(k => !D.has(k)), made: Object.keys(this.made).filter(k => this.made[k] > (g0[k] || 0)) };
+    this.phase = 'day'; this.pt = 0; this.cyc0 = this.playT; this.adv = push; this.quiet = 0; this.ev.length = 0; const got = {}; for (const k in this.res) { const v = Math.round(this.amountOf(k) - was[k]); if (v) got[k] = v; } for (const k of ['meat', 'spice', 'fish', 'cheese']) { const v = Math.round((this.larder[k] || 0) - (l0[k] || 0)); if (v > 0) got[k] = v; } return { t: T, trips: this.sqs.reduce((a, q, i) => a + q.n - q0[i], 0), halts: run0.filter(q => !q.auto).map(q => [q.i, q.halt]), leftBattle, got, aid, rats: this.rats.length - n0, visits: this.guests.length - v0, done: [...this.done, ...Object.keys(this.plans)].filter(k => !D.has(k)), made: Object.keys(this.made).filter(k => this.made[k] > (g0[k] || 0)) };
   },
 };

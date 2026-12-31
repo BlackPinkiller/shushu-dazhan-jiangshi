@@ -16,6 +16,7 @@ import { PLANS } from './defense.js';
 import { INDUSTRY } from './industry.js';
 import { POSTS, ONLINE } from './outposts.js';
 import { PLACE } from './scout.js';
+import { REL } from './trade.js';
 import { TUT, FREE } from './goal.js';
 
 export function check(ok, msg) { if (!ok) throw Error(msg); }
@@ -399,6 +400,11 @@ export function discover(s,pl) {
   if (!s.bLv('radio') && !s.oldMap) build(s,'radio',1);
   if (!s.newP.includes(pl)) s.newP.push(pl);
 }
+export function market(s) {
+  if (!s.mk.on) { discover(s,'bridge'); s.tradeOpen(); }
+  s.restock(); s.mk.cash = s.mkCap; s.mk.dn = {};
+}
+export const bond = n => REL[n] || 0;
 export function post(s,k,online) {
   const p = POSTS[k];
   discover(s,p.pl);

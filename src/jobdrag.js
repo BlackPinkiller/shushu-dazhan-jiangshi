@@ -28,7 +28,7 @@ function house(key) {
   const [k, site] = key.split('@');
   if (k === '菜地') { const N = G.yard.workPlots(), A = (N.length ? N : [0]).map(i => at(...PLOTS[i])), m = q => A.reduce((a, p) => a + p[q], 0) / A.length; return { x: m(0), y: m(1), tx: m(0), ty: m(1) + 30, on: (x, y) => A.length && G.yard.workPlots().includes(plotAt(x, y)) }; }
   if (k === '伙房') return { x: (KIT[0] + KIT[2]) / 2, y: KIT[1] + 20, tx: (KIT[0] + KIT[2]) / 2, ty: KIT[1] + 96, on: (x, y) => inR(KIT, x, y) };
-  // 据点这类没有房子的只有牌子；盖了好几座的每座各算各的，牌子挂在头一座
+  // 前哨这类没有房子的只有牌子；盖了好几座的每座各算各的，牌子挂在头一座
   const all = (site ? [site] : HOUSE[k] ? S.kin(HOUSE[k]) : []).filter(b => S.spotOf(b)).map(b => { const p = S.spotOf(b), [x, y] = toW(p.x, p.y); return { x, y, b, w: halfW(b), on: (x, y) => S.occupies(b, x, y) }; });
   if (!all.length) return null;
   const l = workLabel(S, all[0].b, 116), [tx, ty] = toW(l.x, l.y);
@@ -125,7 +125,7 @@ export function dragRat(i, start, done, { px = 0, from = null } = {}) {
     const A = []; L = [];
     for (const b of tags.children) {
       const key = b.dataset.k, h = house(key); if (h) for (const p of h.all || [h]) L.push({ key, ...p, r: null });
-      const [x, y] = h ? scr(h.tx, h.ty) : key === '据点' ? [150, VH * .56] : [VW - 260, VH * .72];
+      const [x, y] = h ? scr(h.tx, h.ty) : key === '前哨' ? [150, VH * .56] : [VW - 260, VH * .72];
       A.push({ b, x: clamp(x, 116, VW - 116), y: clamp(y, 120, VH - 130) });
     }
     A.sort((a, b) => a.y - b.y);
