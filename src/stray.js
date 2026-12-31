@@ -10,7 +10,7 @@ const STEPS = [30, 70, 130];
 export const grownBy = w => STEPS.filter(n => w >= n).length;
 // 搜一处碰上的机会：刚开始流浪很低，在那一带待熟了才高；扑空一趟加两个点
 export const odds = (w, miss = 0) => Math.min(.3, clamp(.015 + (w - NEAR) * .00072, .015, .1) + .02 * miss);
-export const strayed = (r, pl, cyc) => ({ r, pl, t: cyc, c: cyc + NEAR, need: 2 + (rand() * 3 | 0), got: 0, miss: 0 });
+export const strayed = (r, pl, cyc) => ({ r, pl, t: cyc, c: cyc + NEAR, need: 1 + (rand() * 4 | 0), got: 0, miss: 0 });
 // 出发时带上：那儿还有谁没找着。别的小队已经碰上的不再找
 export const seekers = (s, pl) => s.lostL.filter(q => q.pl === pl && !s.sqs.some(S => S.st === 'out' && S.G?.met?.some(m => m.f && m.id === q.r.id)))
   .map(q => ({ id: q.r.id, n: q.r.n, t: q.t, c: q.c, need: q.need, got: q.got, miss: q.miss }));
