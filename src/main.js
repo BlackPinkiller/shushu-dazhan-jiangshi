@@ -254,7 +254,7 @@ function start() { if (game.started) return; game.started = true; sim.twin = new
 // ---------- 事件 → 声音和特效 ----------
 function onEvents() { const ld = yard.landedNow();
   for (const e of sim.ev) { dep.z = null; Talk.heard(e);
-    if (e.t === 'shot') FX.shot(e, rigs.source(sim.slots[e.i] || sim.my,e.g)); else if (e.t === 'imp') FX.impact(e.x, e.y, e.a ?? -.5, e.h, e.p, e.g, e.th || 0, e.z, e.my);
+    if (e.t === 'shot') FX.shot(e, rigs.source(sim.slots[e.i] || sim.my,e.g)); else if (e.t === 'imp') { FX.impact(e.x, e.y, e.a ?? -.5, e.h, e.p, e.g, e.th || 0, e.z, e.my); if (e.h >= 0 && e.h < 4 && Math.random() < .45) snd.hit(Math.min(e.h, 2), e.x); }
     else if (e.t === 'toss') FX.toss(e, rigs.source(sim.slots[e.i] || sim.my,e.g,sim.shells));
     else if (e.t === 'pool') FX.pool(e);
     else if (e.t === 'flares') FX.flares(e);

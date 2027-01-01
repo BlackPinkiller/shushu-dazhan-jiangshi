@@ -219,8 +219,14 @@ export const snd = {
 gunfar(K) { if (ac && !K.rocket && !K.drop && ok(.05, 'gf')) put(bake('b8', 2, r => F.blast(r, 8)), .22, { wet: 3, lp: 230, rate: rr(.95, 1.05) }); },
   inc(K) { if (!ac) return; if (K.rocket) { put(bake('ks', 3, r => F.incoming(r, 1.25, 1500, 1.6)), .07, { wet: 2, rate: rr(.9, 1.1) }); put(bake('rk', 2, r => F.jet(r)), .10, { at: .2, wet: 3, rate: rr(.8, .95) }); return; }
     const f = Math.round(1500 / Math.sqrt(K.big)); put(bake('in' + f + (K.drop ? 'd' : ''), 2, r => F.incoming(r, K.drop ? 1.7 : .85, f, K.drop ? 1 : 0)), .13 + .03 * K.big, { wet: 1, rate: rr(.94, 1.06) }); },
-  // 打中了什么：1 肉、2 3 铁、0 土
-  hit(h = 1, x, at = 0) { if (h === 1 ? ok(.05, 'h') : ok(.09, 'h' + h)) h === 1 ? put(bake('fl', 5, F.flesh), rr(.032, .055), { x, at, rate: rr(.85, 1.15) }) : h ? put(R() < .15 ? bake('rc', 3, r => F.clang(r, 1)) : bake('cl', 4, r => F.clang(r, 0)), .05, { x, at, wet: 1, rate: rr(.85, 1.2) }) : put(bake('dt', 4, F.dirt), .055, { x, at, rate: rr(.85, 1.2) }); },
+  // 打中了什么：1 肉、2 3 铁、0 土。人堆里一秒能中七十下，全响就成了一片嗒嗒声：越密放得越稀、越轻，间隔也不匀
+  hit(h = 1, x) {
+    if (!ac || asleep()) return; const t = ac.currentTime; hitN = hitN * Math.exp((hitT - t) / .6) + 1; hitT = t;
+    const k = Math.min(1, hitN / 14), v = 1 - .2 * k; if (!ok((h === 1 ? .05 : .09) * (1 + k * rr(.1, 1.5)), 'h' + h)) return;
+    if (h === 1) put(bake('fl', 5, F.flesh), rr(.032, .055) * v, { x, rate: rr(.85, 1.15) });
+    else if (h) put(R() < .15 ? bake('rc', 3, r => F.clang(r, 1)) : bake('cl', 4, r => F.clang(r, 0)), .05 * v, { x, wet: 1, rate: rr(.85, 1.2) });
+    else put(bake('dt', 4, F.dirt), .055 * v, { x, rate: rr(.85, 1.2) });
+  },
   gas(x) { if (!ok(.08, 'g')) return; put(bake('b' + BLAST[1], 2, r => F.blast(r, BLAST[1])), .22, { x, wet: 1, lp: 1500, rate: rr(.8, .95) }); if (ok(.9, 'gs')) nb(ac.currentTime + .05, 1.3, 2600, .035, 'bandpass', .1, 900); },
   // 支援：飞机从左到右掠过去、盘旋的低鸣、军号、水、推土机、收音机
   plane(id, orbit = id === 'ac47', T = orbit ? 14 : 3.4) {
@@ -502,7 +508,7 @@ function put(B, v, { x, wet: w = 0, rate = 1, lp = 0, at = 0 } = {}) {
 }
 // 雷滚过去：低频噪声，一下接一下，越来越远
 function rumble(sr) { const T = 4.6, n = sr * T | 0, d = new Float32Array(n), H = []; for (let i = 0; i < 9; i++) H.push([.05 + i * i * .035 + R() * .3, .12 + R() * .3, (.9 - i * .08) * (.5 + R() * .6)]); let a = 0, b = 0; for (let i = 0; i < n; i++) { const t = i / sr, w = R() * 2 - 1; a += (w - a) * .028; b += (a - b) * .05; let e = 0; for (const [s, l, g] of H) if (t > s) e += g * Math.exp(-(t - s) / (l * 3)) * Math.min(1, (t - s) / .02); d[i] = (b * 6 + a * 1.1) * e * Math.min(1, (T - t) / .8); } let m = 0; for (const x of d) m = Math.max(m, Math.abs(x)); for (let i = 0; i < n; i++) d[i] *= .8 / m; return d; }
-const last = {}; function ok(gap, k) { if (!ac || asleep()) return false; const t = ac.currentTime; if (t - (last[k] || -1) < gap) return false; last[k] = t; return true; }
+let hitN = 0, hitT = 0; const last = {}; function ok(gap, k) { if (!ac || asleep()) return false; const t = ac.currentTime; if (t - (last[k] || -1) < gap) return false; last[k] = t; return true; }
 function src(loop) { const s = ac.createBufferSource(); s.buffer = noiseB; s.loop = loop; s.playbackRate.value = rr(.8, 1.2); s.start(0, R() * 2); return s; }
 function nb(t, d, f, v, type, at = .002, f2) { if (asleep()) return; const s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noiseB; b.type = type; b.frequency.setValueAtTime(f, t); if (f2) b.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + at); g.gain.exponentialRampToValueAtTime(.0008, t + d); s.connect(b); b.connect(g); g.connect(out); s.start(t, R() * 2, d + .05); }
 function tone(type, f0, f1, t, d, v, at = .004) { if (asleep()) return; const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + at); g.gain.exponentialRampToValueAtTime(.0008, t + d); o.connect(g); g.connect(out); o.start(t); o.stop(t + d + .02); }

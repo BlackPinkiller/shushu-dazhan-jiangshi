@@ -61,7 +61,7 @@ export function makeShots({ part, flash, decal, cam, sim, snd, chutes }) {
       (tip.casings??=[]).push({p:casing,x:casing.x,y:casing.y}); casing.z=s.z; part(casing);
     } else if (!tip) part(casing); }
     if (big) shake(.35 + .3 * (G.k || 1)); if (G.kind === 'snipe') { smoke(e.x0, e.y0, 1, 9, { vx: 40 * Math.cos(a), vy: 40 * Math.sin(a) }); shake(.6 + .4 * (G.k || 1)); } else if (G.k >= 1.5 && Math.random() < .3) smoke(e.x0, e.y0, 1, 7, { vx: 34 * Math.cos(a), a: .2 });
-    if (e.h >= 0) late.push([fly, e, a]); if (G.cl==='tank') snd.cannon(G.k,e.x0); else snd.gun(G, e.x0); if (e.h >= 0 && e.h < 4 && Math.random() < .45) snd.hit(Math.min(e.h, 2), e.hx, fly);
+    if (e.h >= 0) late.push([fly, e, a]); if (G.cl==='tank') snd.cannon(G.k,e.x0); else snd.gun(G, e.x0);
   }
   // 扔出去、打出去：手榴弹没有火，榴弹噗一声，火箭筒往后喷一大口
   function toss(e, tip) {
@@ -108,7 +108,7 @@ export function makeShots({ part, flash, decal, cam, sim, snd, chutes }) {
   const pool = e => { const [x, y] = sxy(e.x, e.y, e.z); part({ k: 'fb', x, y: y + 16, life: .4, s: e.r * 1.7, a: rr(0, TAU) }); flash(x, y + 20, e.r * 4, [1, .55, .2], 1.6, .35); for (let i = 0; i < 14; i++) { const a = rr(.2, 2.95), v = rr(80, 260); part({ k: 'em', x, y: y + 8, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .8, g: 420, life: rr(.4, .9), s: rr(2.4, 5) }); } snd.whoosh(); };
   const flares = e => { snd.toss(1); for (let i = 0; i < e.n; i++) chutes.push({ x: e.x + (i - (e.n - 1) / 2) * 330 + rr(-30, 30), z: .5, y0: 470 + rr(-30, 40), t: -.25 * i, T: e.T, p: rr(0, 6) }); };
   // 每一帧：火箭拖的烟
-  const trail = (dt,rigs) => { bud = 0; for (let i = late.length - 1; i >= 0; i--) { const L = late[i]; if ((L[0] -= dt) > 0) continue; late[i] = late[late.length - 1]; late.pop(); const [, e, a] = L; impact(e.hx, e.hy, a, e.h, e.p, e.g, e.th & 1, e.hz, e.i < 0); if (e.h > 0 && Math.abs(e.x1 - e.hx) > 14) impact(e.x1, e.y1, a, 1, e.p * .7, e.g, e.th & 2, e.hz); } for (const s of sim.shells) { if (s.t < 0 || !s.rocket && !(s.big > 2)) continue; const u = s.t / s.T, [x, y] = sxy(lerp(s.x0, s.x1, u), sim.shellY(s, u), lerp(s.z0, s.z1, u)); if (Math.random() < dt * (s.rocket === 2 ? 46 : 60)) {const p={ k: 'sm', x: x + rr(-3, 3), y: y + rr(-3, 3), vx: rr(-8, 8), vy: rr(-4, 14), life: rr(.6, 1.3), s: s.rocket === 2 ? 10 : 6, gr: 18, a: .32, f: (Math.random() * 4) | 0 };rigs?.trail(s,p,x,y);part(p);} } };
+  const trail = (dt,rigs) => { bud = 0; for (let i = late.length - 1; i >= 0; i--) { const L = late[i]; if ((L[0] -= dt) > 0) continue; late[i] = late[late.length - 1]; late.pop(); const [, e, a] = L; impact(e.hx, e.hy, a, e.h, e.p, e.g, e.th & 1, e.hz, e.i < 0); if (e.h < 4 && Math.random() < .45) snd.hit(Math.min(e.h, 2), e.hx); if (e.h > 0 && Math.abs(e.x1 - e.hx) > 14) impact(e.x1, e.y1, a, 1, e.p * .7, e.g, e.th & 2, e.hz); } for (const s of sim.shells) { if (s.t < 0 || !s.rocket && !(s.big > 2)) continue; const u = s.t / s.T, [x, y] = sxy(lerp(s.x0, s.x1, u), sim.shellY(s, u), lerp(s.z0, s.z1, u)); if (Math.random() < dt * (s.rocket === 2 ? 46 : 60)) {const p={ k: 'sm', x: x + rr(-3, 3), y: y + rr(-3, 3), vx: rr(-8, 8), vy: rr(-4, 14), life: rr(.6, 1.3), s: s.rocket === 2 ? 10 : 6, gr: 18, a: .32, f: (Math.random() * 4) | 0 };rigs?.trail(s,p,x,y);part(p);} } };
   let lit=false,depthT=-1;
   function weaponEvent(e){
     if(e.t==='broadside'){
