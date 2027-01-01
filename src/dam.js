@@ -1,6 +1,7 @@
 // 白水坝的守法：管水和电（设计稿“白水坝”）。水库的水发电，电分给四处；撑不住就开闸，洪水把路上的丧尸整片冲走，水位也跟着掉，后面几夜电就不够用。
 // 冬天来水少，春天雪化了涨水。挂在 Sim 上用，别的据点里全是空转；水库、洪水画在 damart.js
 import { MAPID } from './realm.js';
+import { here } from './stage.js';
 import { rand, rr, clamp } from './base.js';
 import { clsOf } from './goods.js';
 export const DON = MAPID === 'dam';
@@ -14,7 +15,7 @@ export const Dam = {
   pwCls() { return true; },
   pwNeed(k) { const n = this.pwHas(k); return n ? PWR[k][2] * this.pw[k] / 2 * (k === 'gun' || k === 'laser' ? .55 + .45 * n : 1) : 0; },
   get pwGen() { return GEN * (.34 + .66 * Math.sqrt(this.water)) * (this.water > .02 ? 1 : 0) * (this.plans.turbine ? 1.3 : 1) * (1 + .05 * this.units('机房')); },
-  gateStep(dt) { if (!DON) return; const v = this.units('检修'); if (v) this.add1('steel', v * dt * .0058 * (1 + .012 * Math.max(0, this.hourN - 100))); },
+  gateStep(dt) { if (!DON) return; const v = this.units('检修'); if (v) this.add1('steel', v * dt * .0058 * (1 + .012 * here(this.hourN))); },
   get pwUse() { return Object.keys(PWR).reduce((a, k) => a + this.pwNeed(k), 0); },
   // 这一路吃到几成电，0～1
   pwK(k) { if (!DON) return 1; const u = this.pwUse; return this.pw[k] / 2 * (this.pwHas(k) ? Math.min(1, this.pwGen / Math.max(1, u)) : 1); },

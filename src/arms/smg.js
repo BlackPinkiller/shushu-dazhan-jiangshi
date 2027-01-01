@@ -1,5 +1,29 @@
 const base={q:1.18,range:[-.56,.88,10],hat:1}
+const box={...base,motion:'long',hat:2,fire:'auto',reload:'drum',boltBody:true,
+  times:[.065,.131,.219,.33,.39,.54,.59,.662,.757,.842,.899,.982],shots:[.152,.467,.621,.838],
+  labels:['抽匣','取新匣','推入','拉柄']}
+const heel={...box,q:1.34,grip:[0,5],labels:['按柄底卡榫','提匣','插入握把','拉顶柄']}
+const pump={...base,fire:'pump',reload:'tube',item:'shotShell',hold:[-1.5,0],shots:[.15,.446,.751,.897]}
 export default {
+  vector:{...box,title:'Vector',q:1.35,hat:3,grip:[0,5],support:[16,5],stock:[-22,1],muzzle:[25,.51],sight:[5,-9.6],port:[13.4,9.86],eject:[10,-1.5],
+    reload:'bottom',capacity:30,item:'vector_mag',hold:[-.8,5.4],travel:[-1.4,10],button:[16,3.8],slap:[-1.3,9.3],boltRelease:[11,-3.7],action:[14.7,-5,5.4],
+    boltAxis:[0,1],times:[.084,.152,.223,.311,.37,.55,.595,.657,.842,.869,.917,.99],shots:[.12,.5,.648,.755],labels:['按扣','提匣','插入前座','拍底']},
+  saiga12:{...box,title:'赛加-12',q:1.21,hat:3,fire:'semi',grip:[0,5],support:[21,2],stock:[-22,1],muzzle:[45,-2.43],sight:[10.5,-9.2],port:[15.6,1],eject:[11,-4],
+    capacity:8,item:'saiga12_mag',hold:[-1.8,8.3],travel:[4.8,11.4],rock:-.55,button:[7.6,2.2],action:[11.8,-3.42,8.1],labels:['向前扳','取匣','挂前唇','拉柄']},
+  mp7:{...heel,title:'MP7A1',q:1.39,hat:3,support:[12.6,6],stock:[-21,1],muzzle:[23.6,-3],sight:[6,-8.7],port:[-1.29,9.44],eject:[4,-4.6],
+    capacity:40,item:'mp7_mag',hold:[-1,6],travel:[-1.75,10],button:[2.6,2],action:[-9.4,-6,5.7],labels:['拨卡榫','取长匣','插入握把','拉尾柄']},
+  sten:{...box,title:'司登 Mk II',q:1.22,grip:[-1,3],support:[18,-.2],stock:[-27,2],muzzle:[33.3,-2.65],sight:[8,-5.5],port:[11.6,-2.5],eject:[7,-3],
+    reload:'side',capacity:32,item:'sten_mag',hold:[-7,3.8],travel:[-7,3.5],button:[8.66,-4.6],action:[3,-2.2,6],labels:['左抽','翻腕','横推','拉柄']},
+  uzi:{...heel,title:'乌兹',support:[11,1.8],stock:[-23,1],muzzle:[23.6,-3.5],sight:[3,-8.2],port:[-.35,9.1],eject:[4,-4.5],
+    capacity:32,item:'uzi_mag',hold:[0,4.1],travel:[-.6,9],button:[-3.2,8.7],action:[2,-8.4,6.7]},
+  i37:{...pump,title:'伊萨卡 M37',hat:2,grip:[-5,3],support:[22,3],stock:[-24,3],muzzle:[47,-3.5],sight:[10,-8.2],port:[7,2],eject:[7,2.5],
+    capacity:5,caseVelocity:[42,128],pump:'i37Pump',action:[8.7,1.35,7.7]},
+  pps43:{...box,title:'PPS-43',q:1.22,grip:[0,5],support:[18,1],stock:[-24,1],muzzle:[38,-2.85],sight:[1,-7.7],port:[11.8,3.3],eject:[10,-3.5],
+    capacity:35,item:'pps43_mag',hold:[1.8,8.9],travel:[1.4,11],button:[8,2.6],action:[8.8,-2.8,7.4]},
+  mac10:{...heel,title:'MAC-10',q:1.42,grip:[0,4.8],support:[9,5],stock:[-22.5,1],muzzle:[13.8,-3],sight:[2,-7.3],port:[0,8.46],eject:[4,-3.5],
+    capacity:30,item:'mac10_mag',hold:[0,5],travel:[0,9.6],button:[-3,7.3],action:[2.2,-7.3,5]},
+  spas12:{...pump,title:'SPAS-12',hat:3,grip:[0,5],support:[25,3],stock:[-23,1],muzzle:[49.8,-3.42],sight:[6,-7.6],port:[9,2.6],eject:[11,-4],
+    capacity:9,pump:'spas12Pump',action:[12,-4,8],shots:[.147,.389,.697,.897]},
   w1897:{...base,title:'温彻斯特 1897',grip:[-6,2.4],support:[26,3.4],stock:[-21,2.5],muzzle:[53,-3.4],sight:[24,-7],port:[7,2.5],eject:[10,-4],
     fire:'pump',reload:'tube',capacity:5,item:'shotShell',hold:[-1.5,0],pump:'forest',action:[10,-3.6,7.6],shots:[.195,.33,.483,.898]},
   mp18:{...base,title:'MP18',grip:[-5,4],support:[12.4,2.8],stock:[-21.8,3],muzzle:[40,-2.6],sight:[4,-8],port:[12.6,-2.4],eject:[4,-5],

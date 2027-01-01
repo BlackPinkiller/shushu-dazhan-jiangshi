@@ -35,7 +35,7 @@ const types = (c,more = []) => choices('种类',FOE.filter(f => f.c === c).map(f
 const tier = (label,n,value = 1) => choices(label,Array.from({length:n},(_,i) => [i+1,'第 ' + (i+1) + ' 座']),value);
 const building = k => BLD[k].n + (BLD[k].of ? ' ' + k.split('_')[1] : '');
 const models = {...GUN,...SUP}, guns = list('型号',models,nameOf);
-const places = list('地点',PLACE), supports = list('支援装备',SUP,nameOf);
+const places = list('地点',PLACE), supports = choices('支援装备',keys(SUP).filter(k => k !== 'gustav' || POSTS.railgun).map(k => [k,nameOf(k)]));        // 古斯塔夫得有钢厂那条隧道才叫得动
 const career = keys(JOBS).filter(k => k !== '指挥官');
 const skills = jobs => choices('技能',jobs.flatMap(k => JOBS[k].T.flatMap((row,t) =>
   row.map(([n],j) => [[k,t,j].join('/'),k + ' ' + SLV[t] + ' 级　' + n]))));
@@ -63,7 +63,7 @@ function relay(i) {
   // 让原事件代码生成台词。副本中生成的奖励和标记不会进入本局。
   const q = new Sim();
   if (i === 0) { q.posts.siege = 1; q.plans.hoist = 1; }
-  if (i === 1 || i === 2) { q.posts.railgun = 1; q.plans.haul = 1; if (i === 2) q.relays.tug = q.plans.hoist = 1; }
+  if (i === 1 || i === 2) { q.posts.railgun = 1; if (i === 2) q.relays.tug = q.plans.hoist = 1; }
   if (i === 3) { q.posts.air = 1; q.relays.finds = {ac47:{waiting:true}}; q.restoreDone('air'); }
   else q.checkRail();
   return q.ev.find(e => e.t === 'railStory').text;
@@ -215,8 +215,9 @@ export function menuFor(s,g = {},title) {
   tab = '支援';
   add('support','支援装备',[supports,choices('操作',[['give','获得并携带'],['break','损坏'],['fix','修好']])],(id,m) => D.support(s,id,m));
   add('supply','支援补给',[supports,delta(5)],(id,n) => D.adjust(s.loadFor(id),'stock',n));
-  add('post','支援阵地',[list('阵地',POSTS,k=>POSTS[k].name),pick('状态',['发现','修复'])],(k,n) => D.post(s,k,n));
-  add('rail','列车炮调车',[pick('位置',POINTS)],i => {
+  const near = Object.fromEntries(Object.entries(POSTS).filter(q => q[1].m === MAPID));        // 别的图的阵地不在这张图上
+  if (keys(near).length) add('post','支援阵地',[list('阵地',near,k=>POSTS[k].name),pick('状态',['发现','修复'])],(k,n) => D.post(s,k,n));
+  if (near.railgun) add('rail','列车炮调车',[pick('位置',POINTS)],i => {
     D.post(s,'railgun',true);
     if (i === 3) D.research(s,'siding');
     s.relays.point = i; s.relays.track = i || (s.plans.siding ? 3 : 1);

@@ -3,7 +3,24 @@ import combat
 from brush import Canvas
 
 
+# 子画笔包含同件的高光和槽口，拆件时一起带走。
+joints={
+    'vector':((13.4,9.86),(14.7,-5),(9.5,.4)),
+    'saiga12':((15.6,1),(11.8,-3.42),(14,-4)),
+    'mp7':((-1.29,9.44),(-9.4,-6),(5.36,-4.6)),
+    'sten':((11.6,-2.5),(3,-2.2),(8,-2.9)),
+    'uzi':((-.35,9.1),(2,-8.4),(7,-4.5)),
+    'pps43':((11.8,3.3),(8.8,-2.8),(11.4,-3.3)),
+    'mac10':((0,8.46),(2.2,-7.3),(5.19,-3.5)),
+}
+pumps={'i37':(22,1),'spas12':(25,1)}
+def mechanism(key,a):
+    if pumps.get(key)==a:return key+'Pump'
+    for pt,part in zip(joints.get(key,()),('_mag','_handle','_bolt')):
+        if a==pt:return key+part
+
 def split(key,m,a,kw):
+    if m=='sub' and (key in joints or key in pumps):return mechanism(key,a)
     if key=='w1897' and m=='cyl' and a[0]>=24 and kw.get('mat')=='walnut':return 'forest'
     if key=='mp18':
         if m=='plate' and tuple(a[0][0])==(10.6,-2.4):return 'snail'
@@ -77,4 +94,6 @@ def extras(g,save):
     g.rod([(-1.1,0),(1.2,0)],.79,'poly')
     g.ball(-.7,0,.84,mat='steel')
     save('p90Bolt')
+    from rig_guns.rifle import closed_layers
+    closed_layers(g,save,joints)
     parts(g,save,('mp40','m1928','mp5','ppsh','p90','aa12','m1014','ks23'),moving)

@@ -1,3 +1,4 @@
+import {kneel} from '../arms/throw.js'
 import {reserves} from './reserves.js'
 // 三类动作共享的采样器。工作区只缓存网格和临时零件，绝不记录上一次动作或时钟。
 import {createRig,seconds} from '../rig.js'
@@ -393,7 +394,7 @@ function cast(s,p,t,egg){
   s.castA=angle;s.swing=swing;s.shift=w;s.back=back;s.forward=forward;s.lean=lean
 }
 function grenade(s,p,o){
-  const g=p.config,egg=p.gun==='mills',r=g.release,fire=s.act==='fire',t=fire?s.t:0
+  const g=p.config,egg=!!g.pin||p.gun==='mills',r=g.release,fire=s.act==='fire',t=fire?s.t:0
   const J=p.joints,walk=s.moving,move=walk||p.turning,aim=s.act==='aim'||s.act==='hold'
   const jam=s.jam,load=s.load,draw=load?s.t:fire?t:0
   // 上一投结束、持弹等待和下一投起手都在袋口，跨周期不再抬腕两次。
@@ -422,14 +423,15 @@ function grenade(s,p,o){
   y=mix(mix(y,p.waistY+2,pick),reserves[p.gun][1],box)
   x=mix(x,s.castX,s.swing);y=mix(y,s.castY,s.swing)
   if(jam){x+=13*jam;y-=jam*(13+2*sin(s.t*35))}
-  const ang=key(t,egg?eggAngle:windAngle)+.11*bob-.24*jam*sin(s.t*34)+.55*pick
+  if(g.plain&&!move){x+=15*(1-s.swing);y+=5*(1-s.swing)}
+  const ang=(g.plain?.83*(1-s.swing):0)+key(t,egg?eggAngle:windAngle)+.11*bob-.24*jam*sin(s.t*34)+.55*pick
   const show=(!fire||p.progress<p.release.at||t>.926)&&(!load||s.t<.27||s.t>.38)
   const main=s.mount(x,y,ang,1,show)
   x=p.ox;y=p.oy
   const grip=show?(egg?'mag':'shell'):'rest'
   s.hand(false,x,y,grip,move?turn(-.4,p.e,p.turning?.raise||0):turn(-.26,s.castA,s.swing),main)
   const F0=p.hx+35+7*s.back+2*bob,F1=p.hy-32-12*s.back+6*inspect-bob
-  s.hand(true,F0,F1,'rest',.16)
+  s.hand(true,F0,F1-(g.plain?9:0),'rest',.16)
   if(main){
     if(pick>.62||load&&s.t>.38&&s.t<.5){
       const edge=load?mix(-27,22,step(.38,.5,s.t)):
@@ -442,8 +444,9 @@ function grenade(s,p,o){
     const on=step(.055,start,t)*step(end+.071,end,t)
     const u=Math.max(on,jam)
     const d=egg?pull:twist
-    if(t<end+.05||t>r){
-      const part=s.part(egg?'millsPin':'stickCap',h,k,v[0],v[1],p.e+(egg?.43:1.42)*d)
+    if(g.spoon)s.local(g.spoon)
+    if(!g.plain&&(t<end+.05||t>r)){
+      const part=s.part(egg?(g.pin||'millsPin'):'stickCap',h,k,v[0],v[1],p.e+(egg?.43:1.42)*d)
       if(main.clip)part.clip=main.clip
       if(t>end&&t<r)part.alpha=step(end+.05,end,t)
       if(!egg&&pull>0&&t<=end){
@@ -453,6 +456,10 @@ function grenade(s,p,o){
       s.reach(true,u,h,k,egg?'ball':'handle',-.1+.72*d,part)
     }
     if(p.turning)s.reach(true,p.turning.raise,p.gx(5,0),p.gy(5,0),'stock',p.e)
+  }
+  if(g.spoon&&fire&&t>=r&&t<r+.141){
+    const a=t-r,ev=p.release
+    s.part(g.spoon,ev.localX*p.yaw+120*a,-ev.localY-14*Math.min(1,a*40)-300*a+700*a*a,9.8,-1.7,ev.rotation-24*a).effect=true
   }
   if(o.preview&&fire&&t>=r&&t<r+.141){
     const a=t-r,ev=p.release
@@ -500,7 +507,7 @@ function rifle(s,p,o){
     s.reach(false,jam,bolt.x,bolt.y,'handle',e,bolt)
   }
 }
-export const throwing={group:'throw',solve(s,p,o){if(p.gun==='rg')rifle(s,p,o);else grenade(s,p,o)}}
+export const throwing={group:'throw',solve(s,p,o){if(p.gun==='t89gd')kneel(s,p);else if(p.gun==='rg')rifle(s,p,o);else grenade(s,p,o)}}
 export const createPose=r=>family(r,throwing)
 export function pose(r,o){return createPose(r).frame(o)}
 export default pose

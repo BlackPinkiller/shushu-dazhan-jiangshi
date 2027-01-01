@@ -416,7 +416,7 @@ export function post(s,k,online) {
   if (!online) return;
   if (k === 'railgun') {
     s.relays.identified = s.relays.tug = 1;
-    research(s,'haul'); research(s,'foundry');
+    research(s,'hoist'); research(s,'foundry');
   }
   const j = s.postOrder(k);
   if (j) orderDone(s,j);

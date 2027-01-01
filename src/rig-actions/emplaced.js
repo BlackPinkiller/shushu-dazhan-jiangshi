@@ -31,6 +31,7 @@ function spades(p,o){
   link(J.near,...J.H);link(J.far,...J.F)
   p.pressure=fire?.74+.26*cos(tau*c):idle?0:.18
   p.thumb=true
+  if(g.charge)return g.charge(p,o,tool,grip)
   if(!load)return
   const solo=p.act!=='jam'&&!(o.hasLoader??o.lds?.some(Boolean))
   if(solo){
@@ -266,8 +267,9 @@ export function emplaced(r,o={},out){
     case 'console': consoleBox(p,o);break
     case 'mort': drop(p);break
     case 'amos': if(act==='mort')drop(p);else breech(p,o);break
-    default: breech(p,o)
+    default: if(g.cycle)g.cycle(p,o,breech);else breech(p,o)
   }
+  g.parts?.(p,o,tool,grip)
   // 卡住时停下供弹、探身排障，握轮和扳机在两端仍回到原点。
   if(act==='jam'&&g.kind!=='hmg'){
     const w=pulse(t,0,.24,.78,1),[x,y]=p.joints.H

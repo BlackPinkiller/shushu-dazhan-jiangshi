@@ -143,7 +143,114 @@ def truck():
             m.oval(x,y,7.5,11,black,1)
     m.stamp(-121,-129,'M142',17)
     m.result('himars')
+optics7=dict(silent=(24,96,62),dragon=(25,104,80),helios=(25,106,84))
+rails7=dict(blitz=(66,78,250,-34,124,-92,50),gmr10=(69,80,286,-35,128,-96,51))
+def pedestal(n,x,y,c,j):
+    m=Metal((-144,-165,155,26),734+j)
+    stand(m,c)
+    m.oval(18,-58,50,14,deck,4,1);m.oval(18,-64,52,13,c,4,1.3)
+    cabinet(m,52,-69,42,59,tone(c,.86))
+    for i in range(3):
+        cable(m,[(x,-y),(49,-80-i*6),(85+i*5,-86),(106+i*5,-61),(101+i*5,-30),(88,-24)],4)
+    if n=='helios':
+        m.oval(x,-y+14,57,52,ice,7,4,fade=.3)
+        m.rect(-32,-y+16,114,32,ice,4,roundness=.85)
+        m.rect(-31,-y+39,112,6,deck);m.rivets(-25,-y+42,10,11)
+    else:
+        m.poly([(-13,-58),(-10,-y-19),(x+13,-y-25),(x+29,-y-8),(61,-53),(42,-40)],c,5,1.3,fade=.22)
+        m.rect(3,-81,44,28,tone(c,.82),3);m.rivets(9,-58,5,8)
+    m.oval(x,-y,28,28,deck,4);m.oval(x,-y,22,22,c,4,1)
+    m.rect(-79,-83,33,20,blue,2);m.rect(-75,-80,25,12,black)
+    for i in range(3):m.line(-73,-78+i*4,-58+i*3,-78+i*4,1.1,(103,167,133))
+    m.result(n+'b')
+def glasshead(n,x,y,L):
+    j=list(optics7).index(n);c=[(129,133,92),(161,161,140),ice][j]
+    pedestal(n,x,y,c,j)
+    m=Metal((-93,-82,133,81),764+j)
+    if n=='silent':
+        m.rect(-49,-26,83,54,c,4,roundness=.55,fade=.3)
+        m.poly([(-49,-25),(-35,-35),(34,-35),(51,-25)],tone(c,1.21),2)
+        m.rect(-45,-21,52,42,tone(c,.83),2);vent(m,-39,-15,24,6,deck)
+        m.rect(-33,-47,56,14,deck,2);m.rect(-14,-54,23,10,c);lens(m,23,-40,5)
+        m.rect(14,-25,42,50,deck,4,roundness=1.2)
+        for u in [22,31,43,50]:m.rect(u,-26,4,52,c)
+        m.rect(53,-17,9,35,black,4);lens(m,L,0,15)
+        m.line(-43,26,45,26,3.4,iron);m.stamp(-25,18,'30',8)
+    elif n=='dragon':
+        m.poly([(-59,-12),(-50,-35),(-34,-41),(19,-41),(51,-26),(56,19),(29,39),(-40,33),(-59,18)],c,5,1.4,fade=.43)
+        m.oval(-32,-1,25,34,tone(c,.82),4,1)
+        m.rect(-25,-31,78,65,c,8,roundness=1.3);plate(m,-20,-24,35,41,tone(c,.89))
+        m.rect(22,-27,49,55,deck,7,roundness=1.6)
+        for u in [29,36,43,54,65]:m.rect(u,-29,5,58,c,2)
+        m.rect(66,-23,12,46,iron,4);lens(m,L,0,20)
+        for u,v,r in [(15,-46,8),(38,-38,6),(25,35,5)]:
+            m.rect(u-19,v-r,19,r*2,bluegray,3);lens(m,u,v,r)
+        cable(m,[(-40,8),(-47,33),(-32,48),(8,47),(17,31)],4)
+        m.stamp(-1,-16,'DF',10)
+    else:
+        m.oval(-3,0,55,49,ice,8,4.2,fade=.49)
+        m.poly([(-46,-25),(-20,-42),(21,-41),(53,-28),(52,26),(20,43),(-17,43),(-44,26)],ice,7,2.6,fade=.35)
+        m.rect(20,-31,49,63,naval,7,roundness=2);m.rect(50,-33,25,66,deck,6,roundness=1.7)
+        lens(m,L,0,27);m.rect(14,-38,23,6,bluegray)
+        for v in (-19,17):lens(m,31,v,8)
+        m.oval(-23,-17,10,14,deck,2);m.oval(-22,-16,6,10,glass,2)
+        m.line(-46,16,-26,29,2.6,bluegray);m.line(-26,29,8,32,2.4,bluegray)
+        m.rivets(-17,23,4,8,1.1);m.stamp(-3,-22,'60',10)
+    for r,col in [(13,deck),(10,c),(5,iron),(2,bolt)]:m.oval(0,0,r,r,col,2)
+    m.result(n+'g')
+def accelerator(n,g):
+    x,y,L,h,v,b,t=g
+    light=n=='blitz';c=tan if light else (102,124,135)
+    m=Metal((-246,-175,123,28),812+x)
+    for i in range(1 if light else 2):
+        cabinet(m,-157-i*44,-86,42,74,c)
+        cable(m,[(-135-i*45,-36),(-125-i*44,-6),(-112,-9),(-86,-62)],6)
+    turntable(m,79,c)
+    if light:
+        m.poly([(-93,-23),(-98,-77),(-58,-116),(17,-123),(65,-91),(79,-39),(57,-19)],c,3,1.15,fade=.39)
+        m.poly([(-96,-77),(-57,-117),(17,-123),(58,-94),(1,-96)],tone(c,1.25),2)
+        plate(m,-59,-86,52,54,c);vent(m,-51,-77,30,5,iron)
+        for i in range(4):m.line(2+7*i,-86,13+7*i,-42,5,deck)
+    else:
+        m.poly([(-101,-30),(-99,-109),(-72,-127),(20,-125),(64,-104),(84,-50),(58,-20)],c,4,.83,fade=.42)
+        m.weld(-86,-106,42,-106)
+        for i in range(3):
+            a=-77+34*i
+            plate(m,a,-98,29,62,naval);vent(m,a+8,-88,13,6,blue)
+            m.rect(a+5,-54,19,5,gold,1)
+        for i in range(3):cable(m,[(-118,-58-i*6),(-94,-76-i*6),(-80,-57-i*6)],4)
+    m.stamp(-21,-28,'B1' if light else 'GA 10',9)
+    m.oval(x-9,-y,25,31,deck,4,1);m.oval(x-4,-y,23,23,c,4,1)
+    streak(m,-59,-40,15);socket(m,n,g,c)
+    m=Metal((-45,-49,323,55),901+x)
+    if light:
+        m.poly([(-27,-25),(78,-25),(136,-15),(136,16),(46,24),(-27,22)],iron,5,.6,fade=.4)
+        for d in (-1,1):
+            u=d*10
+            m.rect(-15,u-6,L+15,12,c,3,roundness=.65)
+            m.line(69,u,245,u,3,(169,106,61))
+            m.rect(12,u-5,75,10,deck);m.rivets(19,u,6,12,1.4)
+        for i in (17,52,89,137,190,236):
+            m.line(i-6,-18,i+4,18,7,blue)
+            for a in (-12,12):m.oval(i+a*.28,a,1.86,1.86,bolt)
+        m.rect(-23,-28,27,56,c,4);m.rect(244,-7,6,14,black)
+    else:
+        m.rect(-31,-24,164,48,deck,4,roundness=1.56)
+        for d in (-1,1):
+            u=d*12
+            m.rect(19,u-7,L-20,14,iron,3);m.rect(63,u-4,L-71,8,(142,96,68),1.76)
+        for i,w in [(21,67),(92,58),(154,54),(212,43)]:
+            m.poly([(i,-23),(i+w-9,-21),(i+w,-13),(i+w-4,18),(i+9,21),(i,13)],c,3,.91,fade=.37)
+            vent(m,i+9,-11,w-21,5,blue);m.rivets(i+9,15,3,(w-20)/2)
+        m.rect(-24,-30,46,60,naval,4);m.rect(-12,-33,10,66,blue,2.8)
+        for i in (26,81,142,201,250,274):
+            m.rect(i,-23,6,46,ice,2);m.oval(i+3,18,1.83,1.83,iron)
+        m.rect(L-5,-9,6,18,black)
+    m.result(n+'g')
 if __name__=='__main__':
+    for n,g in optics7.items():glasshead(n,*g)
+    for n,g in rails7.items():accelerator(n,g)
     optical('laws',0,25,99,70);optical('beam',1,24,111,94);railgun();truck()
-    atlas('beam',{'laws':unit('laws',25,99,70,0,0,0,0),'beam':unit('beam',24,111,94,0,0,0,0),
+    atlas('beam',{**{n:unit(n,*g,0,0,0,0) for n,g in optics7.items()},**{n:unit(n,*g) for n,g in rails7.items()},
+                  'laws':unit('laws',25,99,70,0,0,0,0),'beam':unit('beam',24,111,94,0,0,0,0),
                   'rgun':unit('rgun',71,82,323,-36,130,-99,52),'himars':[['himars',0,0,0]]})

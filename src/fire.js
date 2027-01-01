@@ -11,7 +11,7 @@ import { spreadLane } from './defense.js';
 // 爆炸分两样。冲击波看比例距离 Z = 离炸点几米 / 装药（公斤 TNT）的立方根，地面爆炸的超压：Z 1.25 以内上千千帕，身子当场碎；2.6 以内一百七十千帕往上，断肢、掀飞，活不了；3.6 以内八十千帕，内伤；6.5 以内还有二三十千帕，站不住，往外倒一圈。
 // 破片往四面八方飞，前面的身子替后面的挡：小炮弹的破片轻，一个身子就挡住了；大炮弹的又重又快，能穿过去。碎掉的身子不挡。
 import { Flight, pathHeight, flightPath, trajectory } from './flight.js';
-import { GUN, SEE } from './arms.js';
+import { GUN, SEE, BIGAA } from './arms.js';
 import { mountLimits, directAngle, lobMin, lobPath, maxRange, fireLimit, throwMin } from './range.js';
 import { CLB } from './hold.js'; import { coreFit } from './trade.js';
 import { MUZ } from './muzzle.js'; import { heatOf, clsOf, heavy, fallK } from './goods.js'; import { KD } from './foe2.js';
@@ -163,7 +163,7 @@ export const Fire = {
         // 大口径近炸、外围破片、穿甲直击分开结算。防空平射还要过 bossTake 的穿深判定。
         const direct=!blast || this.apA;
         if(direct) d*=pl?1.4:1.25;
-        else if(c==='aa' && !['flak36','s60'].includes(this.wp)) d*=pl ? .32 : blast==='core' ? 1.45 : .8;
+        else if(c==='aa' && !BIGAA.has(this.wp)) d*=pl ? .32 : blast==='core' ? 1.45 : .8;
         else d*=pl?(blast==='core'?1.4:.45):(blast==='core'?2.6:1.2);
       } else if (BLAST.has(c)) d *= pl ? 2 : 3; else if (pl && c !== 'at') { d *= this.ap ? .3 : .04; if (rand() < .3) this.emit('ping', { x: this.x[i], y: this.y[i] + rr(20, this.tall(i) * .8), z: this.z[i] }); } else if (!this.ap && ty !== 11) d *= .3; ix = iy = 0; } else if (ty === 9) { if (BLAST.has(c)) d *= 2; ix *= .1; iy = 0; } }
     if (ty > 9 && this.mobs.length) d *= this.mobTake(i, c);
@@ -480,7 +480,7 @@ export const Fire = {
       i = -1;
       if ((!tank||G.dual) && (this.birds.length || aa && this.hurl.length) && G.line !== 'snipe' && (aa || A.dep > 0) && !(s.nb > this.t) && (b = aa ? this.birdAA(s, this.warnT > 0 ? 1900 : 1100) : s.bn % G.bst ? null : this.birdNear(s, G.line === 'hmg' ? 260 : 380))) s.tb = b;
       else if (aa) {
-        const big=tank || G.line==='aa'&&(A.dep || G.id==='flak36' || G.id==='s60');
+        const big=tank || G.line==='aa'&&(A.dep || BIGAA.has(G.id));
         const hard=G.line==='coil'?this.railTarget(s,see):big?this.armorTarget(s,see):-1;
         if(hard>=0)s.gc={i:hard,id:this.id[hard],t:this.t};
         const g = s.gc;

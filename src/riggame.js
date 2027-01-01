@@ -653,9 +653,9 @@ export function stationParts(s,list){
   if(s.g==='hedge'){
     const n=s.rl>0?Math.floor(4*(1-s.rl/s.G.rl)):4;
     for(let j=0;j<n;j++)piece(list,'hedgeRow'+j,v[1],v[2],v[3]);
-  }else if(s.g==='ak130'){
+  }else if(turrets[s.g]?.twin){
     // 两门炮各有摇架，只有刚刚开火的那根后坐。
-    const t=turrets.ak130.p, a=v[3], near=s.bn&1;
+    const t=turrets[s.g].p, a=v[3], near=s.bn&1;
     piece(list,v[0],near?v[1]:t[0]*RK,(near?v[2]:t[1]*RK)-10*RK,a,v[4]);
     v[1]=(near?t[0]*RK:v[1])-9*RK;
     v[2]=(near?t[1]*RK:v[2])+10*RK;
@@ -673,7 +673,7 @@ export function queueGear(layer,s,q,x,y,held,worn,chief=false,parked=false){
   const active=!parked&&mounted(s.g),flip=active&&s.dir<0,d=flip?-1:1,z=chief?s.z:s.z+.002;
   if(q)q.barrel=null;
   const list=gear(active?rigs.mountState(s):s,held,worn||!!turrets[s.g],rigs.pieces);
-  if(s.g==='hedge'||s.g==='ak130')stationParts(s,list);
+  if(s.g==='hedge'||turrets[s.g]?.twin)stationParts(s,list);
   if(turrets[s.g])tankParts(s,q?.P?.emplacement||q?.P,list);
   const stock=held&&q&&!s.mv&&reserves[s.g]&&gearArt.f[s.g+'r'];
   if(stock)piece(list,s.g+'r');
@@ -682,7 +682,7 @@ export function queueGear(layer,s,q,x,y,held,worn,chief=false,parked=false){
   for(let i=0;i<list.length;i++){
     const v=list[i],name=v[0],box=stock&&name===s.g+'r';
     if(active&&name==='aaboxb'&&s.g==='pj11')continue;
-    const f=box?reserveFrame(stock):gearArt.f[name];
+    const f=box?reserveFrame(stock):active&&name===s.g+'g'&&gearArt.f[s.g+'Core']||gearArt.f[name];        // 有活动件的炮，架好以后炮身不带那几件，零件另画
     if(!f)continue;
     // 弹箱在尾巴和后腿之间。交接时炮身和两段鼠都沿用炮位的纵深。
     const at=box&&q.P.meshes[0]?.slot==='tail'?1:active&&!turrets[s.g]&&!consoles[s.g]&&name===s.g+'g'?q?.P?.partsAt:0;

@@ -143,13 +143,23 @@ def equipment():
     save(c,'case')
 
 if __name__=='__main__':
-    import subprocess,rig_guns
+    import subprocess,sys,rig_guns
     from rig_hands import hands
     data['guns']=json.loads(subprocess.check_output(['node',str(out.parents[1]/'tools/rig-data.mjs'),'--json']))
-    animal()
-    equipment()
-    from rig_views import views
-    views(canvas,save,data)
-    hands(canvas,save)
-    rig_guns.draw(data['guns'],canvas,save)
+    # 加 guns：鼠身、衣帽、手都用已经画好的，只画枪。后面跟编号就画那几把，不跟就画还没画过的
+    if 'guns' in sys.argv:
+        old=json.loads((out/'rig.json').read_text(encoding='utf8'))
+        for k in ('bind','profiles'):data[k]=old[k]
+        layers.update(old['layers'])
+    else:
+        animal()
+        equipment()
+        from rig_views import views
+        views(canvas,save,data)
+        hands(canvas,save)
+    todo=data['guns']
+    if 'guns' in sys.argv:
+        ids=sys.argv[sys.argv.index('guns')+1:] or [k for k in todo if k not in layers]
+        todo={k:todo[k] for k in ids}
+    rig_guns.draw(todo,canvas,save)
     (out/'rig.json').write_text(json.dumps(data,ensure_ascii=False,indent=1),encoding='utf8')

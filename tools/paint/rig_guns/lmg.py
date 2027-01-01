@@ -1,5 +1,7 @@
 import arms, combat
+from rig_guns.rifle import component
 def split(key,m,a,kw):
+    if 'part' in kw:return component(key,kw)
     if key=='mg42':
         if m=='belt':return 'skip'
         if m=='plate' and tuple(a[0][0]) in [(-4,-8),(12,-12)]:return 'cover'
@@ -57,3 +59,13 @@ def extras(g,save):
         save(key+'Link')
     from rig_guns.smg import parts
     parts(g,save,('zb26','lewis','m249','m60','qjy88','pkm','bar'),moving)
+
+    from rig_guns.rifle import closed_layers
+    import arms5
+    arms5._packet(g,0,0)
+    save('type11_clip')
+    leg=arms.bipod
+    try:
+        arms.bipod=lambda *a:None
+        closed_layers(g,save,['chauchat','madsen'])
+    finally:arms.bipod=leg

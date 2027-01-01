@@ -10,13 +10,25 @@ export const shade = (c, k) => k < 0 ? mixc(c, '#0a0c14', -k) : mixc(c, '#fff4dc
 // 分成几块 4096 高的画布画，传的时候再拼成一张：iPhone 的画布大了会变空白
 const PAGE = 4096;
 export class Atlas {
-  constructor(w, h, scale = 1) { this.scale = scale; this.p = []; this.w = w; this.h = h; this.x = 2; this.y = 2; this.row = 0; }
+  constructor(w, h, scale = 1) { this.scale = scale; this.p = []; this.w = w; this.h = h; this.y = 2; this.rows = []; }
   page() {
     const g = mk(this.w * this.scale, PAGE * this.scale).getContext('2d');
     g.scale(this.scale, this.scale);
     return g;
   }
-  add(w, h, fn) { w = Math.ceil(w); h = Math.ceil(h); if (this.x + w + 2 > this.w) { this.x = 2; this.y += this.row + 2; this.row = 0; } if ((this.y / PAGE | 0) !== ((this.y + h + 1) / PAGE | 0)) { this.y = (Math.floor(this.y / PAGE) + 1) * PAGE + 2; this.x = 2; this.row = 0; } if (this.y + h > this.h) throw new Error('图集满了'); const x = this.x, y = this.y; this.x += w + 2; this.row = Math.max(this.row, h); const k = y / PAGE | 0, g = (this.p[k] ||= this.page()), yp = y - k * PAGE; if (fn) { g.save(); g.beginPath(); g.rect(x, yp, w, h); g.clip(); g.translate(x, yp); fn(g, w, h); g.restore(); g.filter = 'none'; } const r = [x / this.w, y / this.h, (x + w) / this.w, (y + h) / this.h]; r.px = [x, y, w, h]; return r; }
+  // 一排一排放，每排记着还剩哪一截：先找够高、最不浪费的那排塞进去，没有才另起一排。一排不跨两块画布
+  spot(w, h) {
+    let b = null;
+    for (const r of this.rows) if (r.h >= h && r.x + w + 2 <= this.w && (!b || r.h < b.h)) b = r;
+    if (!b || b.h > h * 1.6 && this.y + h + 2 <= this.h) {
+      const end = (Math.floor(this.y / PAGE) + 1) * PAGE;
+      if (this.y + h + 1 >= end) { if (end - this.y > 12) this.rows.push({ x: 2, y: this.y, h: end - this.y - 2 }); this.y = end + 2; }
+      if (this.y + h <= this.h) { this.rows.push(b = { x: 2, y: this.y, h }); this.y += h + 2; }
+      if (!b) throw new Error('图集满了');
+    }
+    const at = [b.x, b.y]; b.x += w + 2; return at;
+  }
+  add(w, h, fn) { w = Math.ceil(w); h = Math.ceil(h); const [x, y] = this.spot(w, h); const k = y / PAGE | 0, g = (this.p[k] ||= this.page()), yp = y - k * PAGE; if (fn) { g.save(); g.beginPath(); g.rect(x, yp, w, h); g.clip(); g.translate(x, yp); fn(g, w, h); g.restore(); g.filter = 'none'; } const r = [x / this.w, y / this.h, (x + w) / this.w, (y + h) / this.h]; r.px = [x, y, w, h]; return r; }
 }
 // 一格里真有东西的只是中间一小块，四周的空白也要显卡一层层叠着算。装图的时候缩小了量一遍，记下贴身的那块：r.t = [图里的四个边, 中心偏多少, 宽高占几成]
 const snug = im => { const q = 4, c = mk(Math.ceil(im.width / q), Math.ceil(im.height / q)), g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'medium'; g.drawImage(im, 0, 0, im.width / q, im.height / q); const W = c.width, H = c.height, d = g.getImageData(0, 0, W, H).data; c.width = 1;

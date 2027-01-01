@@ -220,7 +220,9 @@ export function loader(r,o={},out){
   if(p.config.kind==='tank'||p.config.kind==='station')return passRound(p,o,approachStation)
   // 近侧弹箱放在地上，踏步去递弹时留在取弹点，不随髋部平移。
   if(o.spot?.[1]<0)tool(p,boxName(p),36,-8,0,1,0,0,'C_reserve')
-  if(o.spot&&act!=='stand'&&act!=='pour')serve(p,o,act)
+  if(p.config.provide?.(p,o,tool,grip,hands))return finish(p,o)
+  if(p.config.strip&&act==='ldbelt')p.config.pass(p,o,tool,grip)
+  else if(o.spot&&act!=='stand'&&act!=='pour')serve(p,o,act)
   else switch(act){
     case 'ldbelt':belt(p,o);break
     case 'ldshell':shell(p);break

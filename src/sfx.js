@@ -701,28 +701,44 @@ function* engineSteps(sr) {
 }
 // 飞越或盘旋。掠过时径向速度换向，排气、桨叶和涡轮同受多普勒影响，远处空气吸收高音
 export function plane(sr, id, orbit) { return whole(planeSteps(sr, id, orbit)); }
+// 喷气的记压气机叫的高低，螺旋桨的记缸、桨叶一秒过几下，直升机只记桨叶
+const JET = { a10: 1120, f4: 690 }, PROP = { ju87: [211, 79], po2: [72, 55], p47: [232, 90] }, ROTOR = { ah1: [10.8, 1], ah64: [19.3, .72] };
+function* rotor(d, sr, [hz, v]) { // 桨叶一片片拍过来，低低的“嗒嗒嗒”，中间夹着被切碎的风
+  let n = 0;
+  for (let t = .004; t < d.length / sr; t += rr(.994, 1.006) / hz) {
+    if (!(n++ & 31)) yield;
+    const o = t * sr | 0, T = .0058 * rr(.93, 1.07), m = Math.min(d.length - o, 7 * T * sr | 0), a = v * rr(.9, 1.1);
+    for (let i = 0; i < m; i++) d[o + i] += 1.5 * a * push(i / sr, T) * cl(i / (sr * T * .3));
+    rub(d, sr, t, .58 / hz, 70, 780, 3.1 * a, .16);
+  }
+}
 function* planeSteps(sr, id, orbit) {
-  const T = orbit ? 14 : 3.4, d = blank(sr, T), jet = id === 'a10';
+  const T = orbit ? 14 : 3.4, d = blank(sr, T), jet = JET[id], heli = ROTOR[id];
   const radial = t => (t - T * .47) / .44;
   const speed = t => orbit ? 1 + .057 * Math.cos(1.2 * t) : 1 / (1 + .215 * radial(t) / Math.hypot(1, radial(t)));
-  if (id === 'ac47') {
-    yield* motor(d, sr, 224, 60, .67, speed); yield* motor(d, sr, 226, 60.54, .67, speed);
-  } else if (!jet) yield* motor(d, sr, id === 'ju87' ? 211 : 181, id === 'ju87' ? 79 : 71, 1, speed);
+  if (heli) yield* rotor(d, sr, heli);
+  else if (id === 'ac47' || id === 'ac130') {
+    const [hz, blades] = id === 'ac47' ? [224, 60] : [196, 68];
+    yield* motor(d, sr, hz, blades, .67, speed); yield* motor(d, sr, hz + 2, blades * 1.009, .67, speed);
+  } else if (!jet) { const [hz, blades] = PROP[id] || [181, 71]; yield* motor(d, sr, hz, blades, 1, speed); }
+  // 波-2 快到跟前把发动机收到怠速，滑过来，只剩风吹着张线
+  if (id === 'po2') for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] *= .1 + .9 * Math.max(cl((.92 - t) / .34), cl((t - 2.25) / .5)); }
   let a = 0, b = 0, c = 0, h = 0, p = 0;
   for (let i = 0; i < d.length; i++) {
     if (!(i & 4095)) yield;
-    const t = i / sr, near = orbit ? .71 + .24 * Math.sin(1.2 * t) : 1 / Math.hypot(1, radial(t) * .65);
+    const t = i / sr, near = heli ? .9 + .08 * Math.sin(.9 * t) : orbit ? .71 + .24 * Math.sin(1.2 * t) : 1 / Math.hypot(1, radial(t) * .65);
     const k = pole(320 + (jet ? 3600 : 1960) * near * near, sr);
     a += (N() - a) * k; b += (a - b) * .083; h += (N() - h) * .006;
     let x = d[i] + b * 1.75 + a * .42;
+    if (heli) { p += TAU * 205 / sr; x = d[i] + b * .9 + a * .1 + .05 * Math.sin(p) * (1 + h); }
     if (jet) {
-      p += TAU * 1120 * speed(t) * (1 + h * .097) / sr;
-      x = 1.35 * a + 3.7 * b + (.155 + h * .46) * (Math.sin(p) + .46 * Math.sin(p * 2.012));
+      p += TAU * jet * speed(t) * (1 + h * .097) / sr;
+      x = (id === 'f4' ? 1.7 * a + 5.2 * b : 1.35 * a + 3.7 * b) + (id === 'f4' ? .045 : .155 + h * .46) * (Math.sin(p) + .46 * Math.sin(p * 2.012));
     }
     c += (x - c) * k;
     d[i] = c * near * cl(t / (orbit ? 1.95 : .94));
   }
-  return finish(d, sr, jet ? 75 : 126, jet ? 4700 : 3600, orbit ? .12 : .29);
+  return finish(d, sr, jet ? 75 : heli ? 84 : 126, jet ? 4700 : 3600, orbit ? .12 : .29);
 }
 // 斯图卡的啸叫：起落架上两个小风车，叶片把风切成一股一股，从木头腔里喊出来。总长 6.42 秒，第 4 秒掠过头顶（support.js 照这个提前叫）。
 // 12-30 换过三回：她嫌“太电子音了”，是因为音一秒多冲上去就滑下来、又几乎只剩底音。真的是慢慢爬、平着叫、掠过才往下掉，最响的是第三到第五层（1200～2200 赫兹）

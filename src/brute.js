@@ -14,8 +14,8 @@ const bump = (a,b,c,x) => ramp(a,b,x)*ramp(c,b,x);
 const tau = 2*PI;
 const EMPTY = {};
 const heavyRounds = new Set(['at','aa','ig','mortar','barrage','air','bomb','shell','rocket','art']);
-const rockets = new Set(['rpg7','pzf100','m202','rpoa']);
-const largeBore = new Set(['flak36','s60','m40rr','ontos','nap12','pm38','m120','m2_107','amos','pzf100']);
+const rockets = new Set(['bazooka','m20sb','law','smaw','carlg','rpg7','rpg29','pf98','pzf100','m202','rpoa','mro','rpom']);
+const largeBore = new Set(['flak36','s60','m51','m40rr','ontos','nap12','mt12','sig33','pm38','rt120','m120','cardom','m2_107','amos','pzf100','rpg29','pf98']);
 const recoilCurve = t => bump(0,.083,.32,t)-.15*bump(.25,.38,.53,t);
 // 触地时间，回弹结束时间，步幅系数，髋高，平时背倾角
 const style = {

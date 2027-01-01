@@ -17,11 +17,16 @@ yellow = (169, 142, 85)
 white = (205, 194, 152)
 paint = [(154,132,87), (99,109,77), (103,110,81), (161,143,103)]
 spec = dict(panther=(81,80,243,-36,127,-91,58), t54=(84,71,272,-24,117,-90,51),
-            kv2=(79,92,169,-37,171,-93,71), m1a2=(102,76,284,-24,126,-116,60))
+            kv2=(79,92,169,-37,171,-93,71), m1a2=(102,76,284,-24,126,-116,60),
+            t3485=(80,76,236,-30,122,-90,54), tiger=(88,80,246,-34,128,-104,58),
+            cent=(90,77,268,-30,126,-108,57), t72=(86,68,276,-22,114,-88,49),
+            leo2=(104,77,300,-26,128,-118,60))
+paint.extend([(97,115,75),(156,136,95),(107,111,80),(98,112,74),(94,106,80)])
 def tone(c,k):
     return np.asarray(c)*k
 
 class Metal:
+    zoom=1
     def __init__(self,box,seed=1,s=2.35):
         c=self.c=Canvas(box,s,seed)
         self.rng=c.rng
@@ -73,7 +78,7 @@ class Metal:
         val=np.asarray(m)/255*(1-self.wear)*np.clip(.8+self.noise*3,0,1)
         c.over(np.full((c.H,c.W,3),[.85,.81,.69]),val*c.a)
     def result(self,name,f=Q):
-        c=self.c
+        c=self.c;f*=self.zoom
         im=c.image().resize((round(c.W*f/c.S),round(c.H*f/c.S)),Image.Resampling.LANCZOS)
         a,b,e,d=im.getbbox()
         parts[name]=im.crop((a,b,e,d)),round(-c.x0*f-a,2),round(-c.y0*f-b,2)
@@ -129,6 +134,119 @@ def barrel(name,j,c,L):
     m.oval(L,0,1.7,r,(27,24,21))
     m.result(name+'g')
 
+def boxes(m,x,y,n,w,h,c):
+    for j in range(n):
+        u=x+j*(w+2)
+        m.rect(u,y,w,h,tone(c,.85),2,fade=.33)
+        m.rect(u-1,y-1,w+2,6,c,1.2)
+        m.rect(u+w*.44,y+2,5,8,iron);m.rivets(u+4,y+h-4,2,w-8,1.25)
+def sight(m,x,y,w,c):
+    m.rect(x,y,w,16,c,2,fade=.28);m.rect(x+3,y+3,w-6,9,dark)
+    m.rect(x+5,y+4,w-10,4,(77,111,114));m.line(x+6,y+7,x+w-7,y+4,1,(150,185,176))
+def cast85(m,c):
+    m.poly(spline([(-103,-56),(-95,-98),(-64,-114),(28,-112),(68,-96),(87,-64),(68,-31),(-45,-27),(-82,-38)],close=True),c,5,3.1,fade=.5)
+    m.poly([(-99,-79),(-89,-101),(-54,-116),(28,-113),(67,-95),(16,-100),(-71,-98)],tone(c,1.19),3,1,fade=.16)
+    m.weld(-96,-76,-83,-43);m.line(-80,-39,54,-34,2.1,iron)
+    for x in [-81,-48,19]:
+        m.line(x,-71,x+24,-71,2.6,bolt)
+        for u in [x,x+24]:m.line(u,-71,u,-65,2.4,iron)
+    m.rect(-60,-119,55,10,c);m.oval(-33,-117,29,8,tone(c,1.28))
+    for u in [12,36]:m.oval(u,-112,11,6,c,2,roundness=1)
+    m.oval(49,-86,7,7,iron);m.oval(49,-86,3,3,dark)
+    m.line(-82,-97,-90,-163,1.4,iron);m.stamp(-18,-85,'315',23)
+    m.line(-71,-53,-42,-53,3,c);m.rivets(-67,-54,4,7)
+    scars(m,[(-55,-86,3.2),(23,-49,3.5),(31,-55,2.25)])
+def tigerI(m,c):
+    m.poly([(-95,-103),(-77,-116),(62,-115),(89,-102),(91,-33),(61,-23),(-61,-24),(-92,-40)],c,4,1.45,fade=.4)
+    m.poly([(-95,-103),(-70,-117),(65,-117),(89,-102)],tone(c,1.25),2)
+    m.weld(-80,-103,61,-103);m.line(-72,-32,60,-32,2.2,iron)
+    m.rect(-117,-97,40,49,tone(c,.84),2,fade=.21);boxes(m,-119,-97,1,43,43,c)
+    m.rect(-60,-130,54,20,c,3,roundness=.7);m.oval(-33,-129,28,6,tone(c,1.26))
+    for x in range(-53,-6,11):m.rect(x,-124,7,5,dark)
+    m.oval(-57,-74,15,17,iron,3);m.oval(-57,-74,12,14,c,2)
+    m.rect(-73,-78,9,8,bolt);m.stamp(-12,-76,'231',24)
+    track(m,-47,-55,6);track(m,20,-96,3)
+    m.rect(60,-105,39,68,tone(c,.82),4,roundness=1.3)
+    m.rivets(64,-99,4,9);m.rivets(64,-42,4,9)
+    m.rect(11,-122,24,8,iron);m.oval(22,-121,12,4,c)
+    scars(m,[(42,-57,4.6),(34,-52,2.1),(-41,-91,2.7)])
+def centurion(m,c):
+    m.poly([(-106,-48),(-104,-95),(-65,-114),(27,-118),(66,-105),(91,-94),(97,-44),(52,-26),(-55,-22)],c,5,2.32,fade=.45)
+    m.poly([(-102,-94),(-64,-115),(27,-118),(66,-105),(35,-97),(-71,-91)],tone(c,1.22),2)
+    boxes(m,-116,-91,2,37,38,c)
+    m.rect(-44,-124,39,13,iron);m.oval(-24,-122,24,8,c)
+    sight(m,3,-130,26,c);m.line(-71,-105,-80,-176,1.7,iron)
+    m.oval(-4,-72,24,24,tone(c,.65),4);m.oval(-4,-72,21,21,c,4,roundness=.84)
+    m.rivets(-14,-65,3,10);m.rect(-14,-82,21,6,iron)
+    m.rect(53,-102,47,58,(96,90,66),6,roundness=1.2)
+    for x in range(56,79,5):m.line(x,-98,x+1,-49,2.5,tone(c,.84))
+    for j in range(2):
+        for i in range(3):m.line(26+i*8,-58-j*12,31+i*8,-71-j*12,6,iron)
+    m.line(-89,-44,5,-39,3,bolt);m.stamp(-55,-39,'04',14)
+    scars(m,[(-34,-79,3),(18,-48,3.6),(48,-90,2.4)])
+def dome72(m,c):
+    m.poly(spline([(-103,-45),(-87,-77),(-38,-99),(19,-100),(65,-86),(94,-62),(83,-32),(19,-24),(-77,-25)],close=True),c,8,5.4,fade=.52)
+    m.oval(-23,-103,35,10,c);m.rect(-47,-113,50,13,c,2)
+    sight(m,8,-112,25,c);m.rect(32,-105,18,12,iron)
+    m.line(-67,-86,-76,-149,1.6,iron)
+    m.oval(48,-74,17,17,iron,3);m.oval(49,-74,14,14,tone(c,1.1),2,roundness=1.1)
+    m.line(37,-70,60,-78,3,bolt)
+    m.rect(-104,-73,35,38,iron);boxes(m,-110,-76,2,25,31,c)
+    for x in [-53,-44,-35,-26,-17,-8]:
+        m.line(x,-56,x-4,-75,6.3,iron);m.oval(x-4,-75,3.6,2.4,dark)
+    m.line(-78,-34,36,-32,3,bolt);m.stamp(12,-55,'78',17)
+    for x in (56,64,72):m.line(x,-89,x+6,-48,5,(95,86,64))
+    scars(m,[(-39,-83,3.3),(37,-44,3.7)])
+def wedgeA6(m,c):
+    m.poly([(-128,-106),(-64,-119),(53,-119),(106,-89),(109,-39),(57,-22),(-97,-26),(-129,-52)],c,2,fade=.41)
+    m.poly([(-129,-106),(-61,-121),(54,-120),(102,-96),(-69,-98)],tone(c,1.25),2)
+    m.poly([(-125,-88),(-80,-97),(-50,-94),(-64,-45),(-119,-41)],tone(c,.68),2)
+    boxes(m,-128,-99,2,31,43,c)
+    m.rect(-58,-96,82,55,tone(c,.91),2);m.weld(-51,-41,22,-41)
+    for x in (-49,-39,-29,-19,-9,1):m.line(x,-60,x+4,-77,7,iron)
+    m.poly([(15,-100),(72,-109),(137,-75),(67,-23),(15,-40)],tone(c,.85),3,fade=.38)
+    m.poly([(15,-100),(58,-112),(132,-85),(137,-75),(22,-72)],tone(c,1.19),2,fade=.35)
+    m.poly([(22,-72),(137,-75),(68,-24),(17,-41)],tone(c,.72),2)
+    m.line(18,-72,135,-75,2,iron);m.line(58,-111,55,-72,2,iron);m.rivets(25,-82,4,14)
+    m.rect(32,-112,32,19,c);sight(m,36,-110,26,iron)
+    m.rect(-13,-136,17,21,iron);sight(m,-17,-145,27,c)
+    for x in (-105,-80):m.line(x,-111,x-7,-189,1.65,iron)
+    m.line(-124,-105,-124,-122,2,iron);m.line(-124,-122,-70,-122,2,iron)
+    m.stamp(-33,-86,'32',14);scars(m,[(34,-56,3.5),(77,-91,2.3)])
+def longGun(n,j,c,L):
+    m=Metal((-41,-45,320,45),678+j)
+    r=[6.8,7.3,7.5,8.6,8.2][j-4]
+    m.poly([(-24,-r-3),(L,-r*.71),(L,r*.71),(-24,r+3)],c,6,2.13,fade=.48)
+    m.rect(-21,-16,51,32,tone(c,.81),6,roundness=1.6)
+    if n=='t3485':
+        m.rect(16,-10,71,20,c,4,roundness=1.25)
+        for x in [19,25,84,89]:m.rect(x,-10.4,3,20.8,iron)
+        m.line(96,-4,L-8,-3,1,tone(c,1.41))
+    if n=='tiger':
+        m.rect(26,-11,65,22,c,4,roundness=1.24)
+        for u in (26,87,145):m.rect(u,-10,4,20,iron)
+        m.rect(L-38,-11,37,22,c,4,roundness=.94)
+        for x in (L-29,L-13):m.oval(x,0,5,6,dark,1);m.rect(x+5,-11,3,22,iron)
+    if n=='cent':
+        m.rect(18,-11,81,22,c,5,roundness=1.23)
+        m.rect(118,-17,45,26,tone(c,1.04),6,roundness=1.35)
+        for x in [118,158]:m.rect(x,-17,5,26,iron)
+        for x in [32,92,99,194]:m.rect(x,-10,3,20,iron)
+        m.line(9,-16,69,-12,4,iron)
+    if n=='t72':
+        for x,w in [(22,41),(66,48),(170,60)]:
+            m.rect(x,-11,w,22,tone(c,.92),5,roundness=1.21);m.rect(x+w-4,-11,5,22,iron)
+        m.rect(121,-15,43,30,c,6,roundness=1.81);m.rivets(128,1,5,7,1.13)
+        m.rect(167,-12,5,24,iron)
+    if n=='leo2':
+        for x,w in [(23,53),(78,48),(174,46),(222,51)]:
+            m.rect(x,-10,w,20,tone(c,.89),5,roundness=1.52)
+            m.rect(x,-11,4,22,iron);m.line(x+6,2,x+w-2,2,1,iron)
+        m.rect(131,-15,42,30,c,6,roundness=1.1)
+        m.rect(L-22,-9,20,18,iron,3);m.rect(L-18,-16,13,9,dark);m.rect(L-15,-15,7,4,bolt)
+    m.rect(L-4,-r-1,5,2*r+2,iron);m.oval(L,0,1.55,r,dark)
+    m.result(n+'g')
+
 def turret(name,j,geo):
     x,y,L,h,v,b,t=geo
     c=paint[j]
@@ -137,7 +255,9 @@ def turret(name,j,geo):
     m.rect(-83,-28,166,21,iron,4,fade=.5)
     m.oval(0,-24,86,15,tone(c,.83))
     m.rivets(-75,-12,11,15,1.8)
-    if j==0:
+    if j>=4:
+        [cast85,tigerI,centurion,dome72,wedgeA6][j-4](m,c)
+    elif j==0:
         m.poly([(-101,-57),(-77,-118),(52,-118),(84,-100),(91,-45),(68,-18),(-77,-22)],c,3,fade=.37)
         m.poly([(-77,-118),(62,-118),(82,-104),(-80,-102),(-101,-57)],tone(c,1.24),2)
         m.poly([(-97,-56),(-81,-102),(61,-103),(70,-32),(-81,-26)],c,2,fade=.4)
@@ -181,7 +301,7 @@ def turret(name,j,geo):
         track(m,-78,-53,5);m.stamp(-19,-77,'B12',15)
         scars(m,[(20,-51,2),(73,-55,3.6)])
     # 外置炮盾包住炮耳，管根回缩不露出断口。
-    m.rect(x-17,-y-26,32,54,tone(c,.8),5,roundness=1.45)
+    if name!='leo2':m.rect(x-17,-y-26,32,54,tone(c,.8),5,roundness=1.45)
     m.oval(x-8,-y,14,23,c,4,roundness=1.1)
     m.oval(x-8,-y,8,12,iron)
     m.oval(x-8,-y,4,5,bolt)
@@ -202,7 +322,25 @@ def turret(name,j,geo):
     m.rect(-7,-14,24,28,c,3);m.rect(-10,-8,5,16,iron)
     m.line(5,-8,5,6,3,bolt)
     m.result(name+'Tail')
-    barrel(name,j,c,L)
+    if j<4:barrel(name,j,c,L)
+    else:
+        longGun(name,j,c,L)
+        wreck(name,x,y,c)
+
+def wreck(n,x,y,c):
+    # 断口保留炮盾和半截下垂的炮管，仍按炮座原点落地。
+    base,ox,oy=parts[n+'b']
+    m=Metal((-146,-205,228,30),440+x)
+    m.poly([(x-18,-y-13),(x+78,-y+8),(x+69,-y+16),(x+85,-y+24),(x+62,-y+28),(x-20,-y+11)],iron,5,1.3,fade=.4)
+    m.line(x+15,-y-3,x+13,-y+15,6,rust)
+    m.poly([(-63,-101),(-43,-119),(-33,-95),(-22,-107),(13,-78),(-29,-47),(-64,-68)],(40,35,32),3)
+    scars(m,[(-42,-81,14),(-27,-69,8),(15,-58,6),(39,-72,4)])
+    m.result(n+'Wreck')
+    fg,u,v=parts[n+'Wreck']
+    dst=Image.new('RGBA',(max(base.width,round(ox-u)+fg.width),base.height))
+    dst.alpha_composite(Image.blend(base,base.convert('LA').convert('RGBA'),.61))
+    dst.alpha_composite(fg,(round(ox-u),round(oy-v)))
+    parts[n+'Wreck']=dst,ox,oy
 
 def plinth():
     m=Metal((-156,-72,133,56),27)
@@ -399,6 +537,39 @@ def pack():
     (ROOT/'art/tank.json').write_text(json.dumps(dict(w=a.width,h=a.height,q=Q,f=F,ui=ui),separators=(',',':'))+'\n',encoding='utf8')
     print(a.size,(ROOT/'art/tank.webp').stat().st_size)
 
+
+def gallery(names):
+    # 用原画分辨率合成工作台，锚点和双联炮层序仍取自战场图集。
+    import navy,beam
+    root=ROOT/'art'
+    meta=json.loads((root/'ui.json').read_text('utf8'))
+    for sheet,keys in [('tank','t3485 tiger cent t72 leo2'),('navy','mk38 creus'),('beam','silent dragon helios blitz gmr10')]:
+        m=json.loads((root/(sheet+'.json')).read_text('utf8'))
+        page=Image.open(root/(sheet+'.webp')).convert('RGBA')
+        for key in keys.split():
+            if names and key not in names:continue
+            z=2.35/Q
+            Metal.zoom=z
+            try:
+                if sheet=='tank':turret(key,list(spec).index(key),spec[key])
+                elif sheet=='navy':navy.shipgun(key,list(navy.geo).index(key),navy.geo[key])
+                elif key in beam.optics7:beam.glasshead(key,*beam.optics7[key])
+                else:beam.accelerator(key,beam.rails7[key])
+            finally:Metal.zoom=1
+            a=assemble([(k,x*z,y*z,f) for k,x,y,f in m['ui'][key]])
+            x,y,w,h=m['f']['b_'+key][:4]
+            bp=page.crop((x,y,x+w,y+h))
+            for tag,b,w,h in [('g_',a.copy(),336,300),('big_',a,900,560),('b_',bp,420,420)]:
+                b.thumbnail((w,h),Image.Resampling.LANCZOS)
+                b.save(root/'ui'/(tag+key+'.webp'),quality=90,method=6,alpha_quality=92)
+                meta['S'][tag+key]=list(b.size)
+    (root/'ui.json').write_text(json.dumps(meta,ensure_ascii=False,separators=(',',':')),'utf8')
+
 if __name__=='__main__':
+    import sys
+    if 'ui' in sys.argv:
+        import tank
+        tank.gallery(sys.argv[2:])
+        sys.exit(0)
     for j,(key,data) in enumerate(spec.items()):turret(key,j,data)
     plinth();cars();k5();pack()

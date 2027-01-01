@@ -12,6 +12,7 @@ import { loadActors, NECK, flyPart, traceLine, queueRat, queueGear, drawTop, gea
 import { makeGL } from './gl.js';
 import * as Art from './art.js';
 import { Mate, Hand, ME_, LADDER, NEST, BOWL } from './crew.js';
+import { flight } from './arms/throw.js';
 import { Twin } from './twin.js'; import { makeShots, shellArt, isStick, wants, dep } from './shots.js';
 import { BOSS, bossAt } from './boss.js'; import { Bodies, NP } from './body.js'; import { Rags } from './rag.js'; import { Horde, scSz } from './horde.js';
 import { initTrain, shipText } from './uitrain.js';
@@ -21,7 +22,8 @@ import { Title } from './title.js'; import { Scene } from './scene.js'; import {
 import { GROUND } from './map.js';
 const sceneFile = name => (GROUND.own && !GROUND.own.includes(name) ? 'art/scene/' : GROUND.dir) + name;
 import { snd } from './audio.js'; import { initUiSound } from './uisound.js'; import { SET } from './prefs.js'; import { safe, note } from './guard.js';
-import { BP } from './support.js'; import { foundName } from './outposts.js';
+import { BP } from './support.js';
+import { drawPlanes } from './planes.js'; import { foundName } from './outposts.js';
 import { openBases } from './walltop.js';
 import { queueBase } from './riggame.js';
 import { loadType } from './type.js';
@@ -29,13 +31,13 @@ import { tankPictures, AS, loadKit, initKit, fit, prepLooks, go, cur, menu, menu
 import { Hud, initHud, aim, pressedRat } from './uihud.js'; import { Talk } from './uitalk.js'; import { initRats } from './uirats.js'; import { initShop } from './uishop.js'; import { initLab } from './uilab.js'; import { initMap } from './uimap.js'; import { initCamp } from './uicamp.js'; import { initMenu } from './uimenu.js';
 import { nameOf, QN, heavy } from './goods.js'; import { Marks } from './marks.js'; import { SUB } from './stage.js'; import { WHO } from './trade.js'; import { tradeName } from './uitrade.js'; import { FOES } from './foe.js'; import { seasonOf } from './weather.js';
 const Q = new URLSearchParams(location.search), $ = s => document.querySelector(s), rr = (a, b) => a + (b - a) * Math.random();
-const touch = matchMedia('(pointer:coarse)').matches; const canvas = $('#c'), sim = new Sim(), KEY = 'shuda-2';      // 12-26 大改以后另起一份存档，以前那份（shoudaotianliang-1）留着不读
+const touch = matchMedia('(pointer:coarse)').matches; const canvas = $('#c'), sim = new Sim(), KEY = 'shuda-3';      // 大改以后另起一份存档，以前的留在浏览器里不读：shuda-2 是 2027-01-01 研发线重排以前的
 let brutes, brutePages, rigs;
 let yard, farm; let R, Z, X, G, FX, atlas, tZ, tX, tS0, tS1, gearArt, tE, tB, tB2, tF, ZE, ZB, ZB2, KZ, bodies, rags, horde, scene, ST = {}, LG = null, ready = false;
 const cam = { x: 0, y: 0, vw: 1240, vh: 700, sh: 0, kx: 0, ky: 0, zx: 0, p: 0, bottom: -110, left: -350 };
 export const game = { sim, cam, speed: 1, paused: false, started: false, T: 0, aim: null, over: null, mouse: null, mt: -99, mates: [], hands: [], all: [], auto: {}, lamp: 'auto', trig: 0, tap: 0, lk: 1, lum: 0, fade: 0, inY: null, get canvas() { return canvas; } };
 // ---------- 粒子 ----------
-const PG = { a10: { id: 'a10', cal: '30×173' }, il2: { id: 'il2', cal: '23×152' }, gun: { id: 'gun', cal: '7.62×51' } };        // 飞机上的炮，只给声音用
+const PG = { a10: { id: 'a10', cal: '30×173' }, il2: { id: 'il2', cal: '23×152' }, gun: { id: 'gun', cal: '7.62×51' }, p47: { id: 'p47', cal: '12.7×99' }, ac130: { id: 'ac130', cal: '25×137' }, ah64: { id: 'ah64', cal: '30×113' } };        // 飞机上的炮，只给声音用
 const TINY = new Set(['hit', 'jt', 'du', 'pop', 'bh', 'hs', 'em']);        // 发光层里的小东西，前头挡住了就不画
 const PMAX = 2600, ps = [], W1 = [1, 1, 1], RED = [.76, .2, .165], PALE = [.6, .4, .37], BLG = [.27, .045, .036];        // BLG：暗处的血补多少亮，刚好看得见
  const part = (o) => { if (ps.length < PMAX) { o.t ??= 0; o.z ??= dep.z; ps.push(o); } }; const lights = [];
@@ -89,8 +91,9 @@ async function boot() {
   const li = await logs(); LG = Art.bakeLogs(atlas, li, sj.logs); release(li); mark('丧尸');
   const fire = await flame(); X = Art.bakeFx(atlas, fire, fj); release(fire);
   const xi = await blast(); X.bl = Art.bakeBlast(xi, xj); tX = upload(xi);
-  const pi = await sup(); X.sup = {};
-  for (const k in pj) { const [a, b, w, h, W, H] = pj[k], r = atlas.add(w, h, g => g.drawImage(pi, a, b, w, h, 0, 0, w, h)); r.w = W; r.h = H; X.sup[k] = r; }
+  const pi = await sup(); X.sup = {}; X.hub = Object.fromEntries(Object.entries(pj.hub || {}).map(([k, [u, v]]) => { const [, , w, h, W, H] = pj[k]; return [k, [(u / w - .5) * W, (.5 - v / h) * H]]; }));        // 直升机的桨轴在图上哪儿，换算成离图中心多远
+  // 地面上的榴弹炮、火箭炮不在场景里露面，不占总图；高的先放，一排里少空着
+  for (const k of Object.keys(pj).filter(k => !['hub', 'qf45', 'bm30'].includes(k)).sort((p, q) => pj[q][3] - pj[p][3])) { const [a, b, w, h, W, H] = pj[k], r = atlas.add(w, h, g => g.drawImage(pi, a, b, w, h, 0, 0, w, h)); r.w = W; r.h = H; X.sup[k] = r; }
   release(pi); G = Art.bakeGuns(atlas); Marks.warm(R);
   const ki = await foe(); KZ = Art.bakeFoe2(atlas, ki, kj); release(ki); mark('特效');
   if (local) {
@@ -131,7 +134,7 @@ async function boot() {
   await campArt(sim.townLv); await LD.step(.84); await topArt(sim.wall); Sky.set(sim); await LD.step(.89); yard = game.yard = new Yard(sim); yard.gj = await json(sceneFile('yard_g.json')); yard.fed = m => { const [x, y] = sxy(m.x, sim.wallH + m.h + 56, m.z); Hud.plus(x, y); }; game.farm = farm; game.scene = scene;
   for (let i = 0; i < sim.slots.length; i++) { const m = new Mate(i); const p = m.post(sim.slots[i]); m.x = p[0]; m.z = p[1]; m.h = sim.slots[i].y; m.seat(sim.slots[i]); if (!sim.slots[i].r) { m.act = 'gone'; m.q.push({ do: 'gone', t: 1e9 }); } game.mates.push(m); }
   for (const s of sim.slots) for (const j of [0, 1]) { const m = new Hand(s.i, j), p = m.post(s); m.x = p[0]; m.z = p[1]; m.h = s.y; m.seat(s); if (!s.lds[j]) { m.act = 'gone'; m.q.push({ do: 'gone', t: 1e9 }); } game.hands.push(m); } game.all = [...game.mates, ...game.hands];
-  cam.p = clamp((sim.wallH - 112) / (27 * 12)); resize(); addEventListener('resize', resize); await LD.step(.92, '准备界面'); await kit(); await type(); initKit(game); initHud(); initRats(); await LD.step(.95); initShop(); initLab(); initMap(); initTrain(); initCamp(); initButts(); initMenu({ save, reset, debug: () => Debug.toggle() }); initUiSound(); while (!prepLooks(30)) await LD.step(.98); mark('头像'); go('day'); { const a = $('#again'), b = $('#go'); b.textContent = game.saved ? '继续游戏' : '开始游戏'; a.hidden = !game.saved; b.onclick = start; a.onclick = () => { if (a.dataset.s) return reset(); a.dataset.s = 1; a.textContent = '确认删除存档并重新开始'; }; } Road.init(game, wheelScene, fromCamp => { if (!game.firing) go(fromCamp ? wallOf() : 'camp'); }); Debug.init(game, { key: KEY, save, move: game.move, load: s => { localStorage.setItem(KEY, s); game.dead = 1; location.reload(); } }); ready = true; mark('好了'); if (!PK) setTimeout(sweep, 20000); await LD.step(1); setTimeout(() => $('#load').remove(), 700); document.body.classList.add('ready'); game.fade = 0;
+  cam.p = clamp((sim.wallH - 112) / (27 * 12)); resize(); addEventListener('resize', resize); await LD.step(.92, '准备界面'); await kit(); await type(); initKit(game); initHud(); initRats(); await LD.step(.95); initShop(); initLab(); initMap(); initTrain(); initCamp(); initButts(); initMenu({ save, reset, debug: () => Debug.toggle() }); initUiSound(); while (!prepLooks(30)) await LD.step(.98); mark('头像'); go('day'); { const a = $('#again'), b = $('#go'); b.textContent = game.saved ? '继续游戏' : '开始游戏'; if (!game.saved && old2()) b.insertAdjacentHTML('beforebegin', '<small>武器研发线已重排，需从新的一局开始。旧存档已保留。</small>'); a.hidden = !game.saved; b.onclick = start; a.onclick = () => { if (a.dataset.s) return reset(); a.dataset.s = 1; a.textContent = '确认删除存档并重新开始'; }; } Road.init(game, wheelScene, fromCamp => { if (!game.firing) go(fromCamp ? wallOf() : 'camp'); }); Debug.init(game, { key: KEY, save, move: game.move, load: s => { localStorage.setItem(KEY, s); game.dead = 1; location.reload(); } }); ready = true; mark('好了'); if (!PK) setTimeout(sweep, 20000); await LD.step(1); setTimeout(() => $('#load').remove(), 700); document.body.classList.add('ready'); game.fade = 0;
   view(0); Title.init(game); if (Q.has('play') || arrived()) { start(); Title.end(); } requestAnimationFrame(loop);
 }
 const PK = globalThis.PK, LD = globalThis.LD;        // PK 是打包以后拆图的（index.html）
@@ -188,6 +191,7 @@ const cutS = (J, T) => { for (const k in J.f) { const [x, y, w, h, ox, oy] = J.f
 function resize() { const d = Math.min(devicePixelRatio || 1, touch ? 1.5 : 2), w = innerWidth, h = innerHeight, k = Math.min(1, 2560 / (w * d)); R.size(Math.max(2, Math.round(w * d * k)), Math.max(2, Math.round(h * d * k))); }
 function save() { if (game.firing || !game.started || game.dead || hid || sim.intro || Q.has('new')) return false; try { localStorage.setItem(KEY, JSON.stringify({ ...sim.save(), lamp: game.lamp, skA: game.auto, inY: game.inY })); return true; } catch (e) { if (!game.nosave) { game.nosave = 1; Hud.say('无法保存进度', '当前浏览器不支持本地存档，关闭后进度会丢失', 4, 'red'); } } }
 game.save = save;
+function old2() { try { return !Q.has('new') && !!localStorage.getItem('shuda-2'); } catch { return false; } }
 // 坐车换据点：那边的存档写进去，重新开页，直接进游戏（index.html 照存档里的 map 选图）
 game.move = (o, name) => {
   if (Q.has('new')) return false;
@@ -487,7 +491,7 @@ function fx(dt) {
   for (const d of sim.doz) if (!(d.wait > 0)) { const [x, y] = sxy(d.x, 0, d.z); if (Math.random() < .5) part({ k: 'sm', x: x + rr(-60, 60), y: y + rr(0, 8), vx: rr(-30, 30), vy: rr(6, 24), life: rr(.5, 1.1), s: rr(12, 22), gr: 24, a: .3, f: (Math.random() * 4) | 0, dirt: 1 }); if (d.x > -8 && Math.random() < .4) part({ k: 'sm', x: x - 6, y: y + 82, vx: rr(-10, 4), vy: rr(30, 60), life: rr(.6, 1.2), s: 7, gr: 18, a: .4, f: 1, d: .5 }); }
   { const b = sim.boss, c = b?.ch; if (c && (chG -= dt) <= 0) { const u = c.t / c.T, i = b.bird ? -1 : sim.el.find(j => sim.id[j] === b.id && j < sim.n); chG = .3 - .16 * u; if (b.k===11) snd.magnet(); cam.sh = Math.max(cam.sh, 1 + 2.4 * u); if (b.bird) { const [x, y] = sxy(b.bird.x, b.bird.y, b.bird.z); part({ k: 'wv', x, y, life: .3, r: 70 + 60 * u, w: 1.6 + 2 * u }); } else if (i !== undefined) { const [x, y] = sxy(sim.x[i], 0, sim.z[i]); for (let q = 0; q < 4; q++) { const s = q & 1 ? 1 : -1; part({ k: 'sm', x: x + s * rr(30, 90), y: y + rr(-3, 8), vx: -s * rr(20, 70), vy: rr(20, 80), life: rr(.4, .9), s: rr(9, 18), gr: 18, a: .3, f: q, dirt: 1 }); } part({ k: 'ch', x: x + rr(-60, 60), y: y + 4, vx: rr(-30, 30), vy: rr(90, 210) * (.5 + u), g: 620, life: rr(.4, .8), s: rr(3, 6), r: rr(0, 6), vr: rr(-10, 10), fy: y - 4 }); } } }
   for (const L of sim.lures) { L.w = (L.w || 0) - dt; if (L.w <= 0) { L.w = 1.1; const [x, y] = sxy(L.x, 10, L.z); part({ k: 'wv', x, y, life: .9, r: 120, w: 1.2 }); } }
-  for (const p of sim.planes) if (p.on && p.K.rps > 30) p.rip = 1; { let v = 0, hz = 30, G = PG.a10; for (const p of sim.planes) if (p.on) { v = p.pass ? .24 : .13; hz = p.pass ? p.K.rps : 100; G = !p.pass ? PG.gun : p.K.rps > 30 ? PG.a10 : PG.il2; } snd.rip('ripP', v, hz, G); }
+  for (const p of sim.planes) if (p.on && p.K.rps > 30) p.rip = 1; { let v = 0, hz = 30, G = PG.a10; for (const p of sim.planes) if (p.on) { v = p.pass ? .24 : .13; hz = p.pass || p.hov ? p.K.rps : p.id === 'ac130' ? 30 : 100; G = PG[p.id] || PG.gun; } snd.rip('ripP', v, hz, G); }
   FX.trail(dt,rigs); { let k = chutes.length ? 0 : sim.lumT > 0 ? 1 : 0; for (const c of chutes) k = Math.max(k, burnK(c)); game.lum += (k - game.lum) * Math.min(1, dt * 1.6); } for (let i = chutes.length - 1; i >= 0; i--) { const c = chutes[i]; c.t += dt; if (sim.phase === 'day') c.T = Math.min(c.T, c.t + 3.2); const k = burnK(c); if (c.t > c.T + GONE) chutes.splice(i, 1); else if (c.t > 0 && c.t < c.T + 2.4 && Math.random() < dt * (5 + 9 * (1 - k))) { const [x, y] = chuteAt(c); part({ k: 'sm', x, y: y - 6, vx: rr(-8, 8), vy: rr(4, 18), life: rr(1, 2), s: 5, gr: 9, a: .2, f: 1 }); } }
   for (const P of sim.pools) if (Math.random() < dt * 9) { const a = rr(0, TAU), q = Math.sqrt(Math.random()) * P.r, z = clamp(P.z + Math.sin(a) * q / 170, 0, 1), [x, y] = sxy(P.x + Math.cos(a) * q, sim.topAt(clamp((z * LANES) | 0, 0, LANES - 1), P.x), z); part({ k: 'sm', x, y: y + 58, vx: rr(-4, 20), vy: rr(40, 86), life: rr(1, 2), s: rr(12, 20), gr: 30, a: .2 * Math.min(1, (P.T - P.t) / 2), f: (Math.random() * 4) | 0, d: .5 }); if (Math.random() < .7) part({ k: 'em', x, y: y + rr(4, 40), vx: rr(-14, 30), vy: rr(60, 150), g: -20, life: rr(.5, 1.2), s: rr(1.4, 2.6) }); }
   bellT += dt; for (let i = decals.length - 1; i >= 0; i--) if ((decals[i].t += dt) > decals[i].life) decals.splice(i, 1); omenStep(dt); scene.step(dt, sim, cam, { bridge: bridgeFx }); if (topLv(sim.wall) !== topW) topArt(sim.wall, 1);
@@ -876,7 +880,7 @@ function render(dt) {
   for (const i of bars) { const ty = type[i], u = sim.hp[i] / sim.mhp[i], w = ty > 9 ? 100 * sim.scOf(i) ** 1.5 : ty === 9 ? 44 : 22, h = ty > 8 ? 4 : 2.6, X0 = ax[i] + z[i] * SHX, Y0 = ay[i] + z[i] * SHY + (ty > 9 ? sim.tall(i) + 26 : ty === 9 ? 48 : 40 * scOf(i) / 1.2); S(X.px, X0, Y0, w + 1.6, h + 1.6, 0, .05, .04, .035, .85); S(X.px, X0 - w * (1 - u) / 2, Y0, w * u, h, 0, 1.15, .24, .15, 1); }
   if (sim.hoseT > 0) { const z = sim.hoseZ, [x0, y0] = sxy(0, H - 2, z), x1 = x0 + 46, y1 = z * SHY + 14, a = Math.atan2(y1 - y0, x1 - x0), l = Math.hypot(x1 - x0, y1 - y0); for (const [w, k] of [[16, .32], [8, .6]]) S(X.soft, (x0 + x1) / 2, (y0 + y1) / 2, l * 1.3, w * (1 + .15 * Math.sin(T * 60)), a, .74, .86, .98, k); S(X.soft, x1 + 14, y1 + 6, 110, 46, 0, .8, .88, .96, .5); const r = X.sup.hose; S(r, x0 - 12, y0 + 16, r.w, r.h, -.5, 1.1, 1.1, 1.1); }
   // 天上飞的支援
-  for (const p of sim.planes) { const r = X.sup[p.id], d = p.pass || p.dive ? 1 : p.dir ?? 1, far = p.pass || p.dive ? 1 : 1 - .16 * (p.dep || 0), x0 = p.x + p.z * SHX, y0 = p.y + p.z * SHY + 3 * Math.sin(p.t * 3), a = p.dive ? p.a : p.pass ? -.05 : -.06 * d * (1 + .5 * (p.dep || 0)), k = 1.05; S(X.shadow, x0 + 20, p.z * SHY, 150, 16, 0, 1, 1, 1, p.dive ? .3 : .5); S(r, x0, y0, r.w * far, r.h * far, a, k, k, k, 1, .05, d < 0); if (p.id !== 'a10') { const px = (p.id === 'ac47' ? 98 : p.id === 'ju87' ? 86 : 84) * far * d, c = Math.cos(a), q = Math.sin(a), oy = (p.id === 'ac47' ? -14 : 0) * far; S(X.soft, x0 + px * c - oy * q, y0 + px * q + oy * c, 5, 60 * far, a, .7, .72, .75, .35); } if (p.on) { const f = Math.random(); if (p.pass) S(X.glow, x0 + r.w * .5, y0 - 6, 40 + 22 * f, 26 + 14 * f, -.3, 1.6, 1.2, .6, .9); else for (let i = 0; i < 3; i++) if (Math.random() < .7) S(X.glow, x0 + (-34 + i * 16) * d, y0 - 8, 16, 12, 0, 1.6, 1.2, .6, .9); } }
+  drawPlanes(sim, S, X, X.hub, T);
   // 屠夫手里抓着的、扔在半空的、秃鹫王空投的
 for (let k = 0; k < tossed.length; k += 4) S(tossed[k], tossed[k + 1], tossed[k + 2], Art.ZS * 1.1, Art.ZS * 1.1, 1.2 + tossed[k + 3], 1.1, 1.05, 1.05);
   if (MAPID==='dam') drawDamFoes(sim,S,X,brutes,T,snd);
@@ -900,6 +904,12 @@ for (let k = 0; k < tossed.length; k += 4) S(tossed[k], tossed[k + 1], tossed[k 
     let sx=bx+bz*SHX, sy=by+bz*SHY;
     const start=rigs.shell(s,sx,sy);
     if (start) [sx,sy]=start;
+    if (isStick(s) && (s.g==='molotov'||s.g==='m67')) {
+      R.flush(tZ,C,fogc);
+      rigs.debris(mesh,flight(s,sx,sy));
+      R.flush(mesh,C,fogc);
+      continue;
+    }
     if (isStick(s)) { const r = -s.t * 13; if (s.fx.W > .5) for (const d of [-3, 3]) S(g, sx - Math.sin(r) * d, sy + Math.cos(r) * d, w, h, r); S(g, sx, sy, w, h, r); } else { S(g, sx, sy, w, h, a, 1.2, 1.2, 1.2); if (s.rocket) fly.push(sx, sy, a, s.rocket === 2 ? 1 : .55); } }
   for (const c of chutes) if (c.t > .4) { const [x, y] = chuteAt(c), k = Math.min(1, (c.t - .4) * 2.4), v = .82; S(X.chute, x, y + 14 * k, 27 * k, 29 * k, .09 * Math.sin(c.t * 1.1 + c.p), v, v, v * .94, 1 - sstep(c.T + 1.6, c.T + GONE, c.t)); }
   // 天上飞的。秃鹫爪子底下吊着一只

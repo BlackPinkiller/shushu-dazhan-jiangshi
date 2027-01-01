@@ -58,11 +58,11 @@ const LOAD = {
   flak:['炮弹接着往上递！', '别停，接着装！', ['炮弹！','来了，沉死了！']],
   tube:['都打出去了，装弹！', '管子空了，再来一轮！', ['装弹！后头别站人！','早躲开了。']]
 };
-const SHELL = ['w1897','m1014','ks23'], CLIP = ['gew98','leef','gew98s','mosin'], PAN = ['lewis','lewis2','dp27'], BOX = ['zb26','bren','bar','max4m'];
+const SHELL = ['w1897','i37','spas12','m1014','ks23'], CLIP = ['type38','gew98','m1903','leef','sks','gew98s','mosin','type11'], PAN = ['lewis','lewis2','dp27'], BOX = ['zb26','bren','bar','madsen','chauchat','max4m'];
 export function loadOf(id, crew = 1) {
   const G = GUN[id]; if (!G) return 'mag'; if (G.kind === 'fire') return 'tank';
   if (id === 'm1') return 'garand'; if (id === 'm32') return 'drum'; if (SHELL.includes(id)) return 'shell'; if (CLIP.includes(id)) return 'clip'; if (PAN.includes(id)) return 'pan'; if (BOX.includes(id)) return 'mag';
-  if (['mk19','ags17','qlz87'].includes(id)) return 'glb'; if (G.kind === 'snipe') return 'scope'; if (G.line === 'smg') return 'smg';
+  if (['mk19','mk47','ags17','qlz87'].includes(id)) return 'glb'; if (G.kind === 'snipe') return 'scope'; if (G.line === 'smg') return 'smg';
   if (G.kind === 'crew' || G.kind === 'cram') return 'flak'; if (['tube','gun','clip'].includes(G.kind)) return 'tube';
   if (G.kind === 'hmg' || G.kind === 'aa1') return crew ? 'crew' : 'self'; return G.kind === 'lmg' ? 'belt' : 'mag';
 }

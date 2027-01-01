@@ -1,6 +1,6 @@
 // 调试用的跳图（2027-01-01 她要的：“优化调试模式,可以跳图我好测试”）。换据点要重新开页，所以分两步：
 // hopTo 在这边把存档拼成那边的，开页以后 hopIn 拨到那一夜、配家当。跳之前的进度另存一份，随时回得去（debugSave.js）
-import { MAPID, MAPS, isHere } from './realm.js';
+import { MAPID, MAPS, isHere, open } from './realm.js';
 import { SUB, LAST, here } from './stage.js';
 import { GUN, SUP, clamp } from './sim.js';
 import { VOLLEY } from './power.js';
@@ -34,8 +34,8 @@ export function hopIn(s, { stop, kit }) {
 // 表里没写的钟点按两头的中间算
 const at = (T, h) => { let i = 0; while (i < T.length - 2 && h > T[i + 1][0]) i++; const [a, x] = T[i], [b, y] = T[i + 1]; return x + (y - x) * clamp((h - a) / (b - a)); };
 // 各个钟点墙几级、营地盖到几成、鼠鼠几级：照机器人老实玩出来的存档抄的
-const BAY = { wall: [[0, 0], [.5, 2], [4, 4], [16, 5], [26, 6], [38, 8], [53, 10], [72, 11], [90, 12]], camp: [[0, .05], [4, .5], [26, .75], [72, 1]], lv: [[0, 1], [4, 4], [16, 6], [38, 7], [72, 8.6], [95, 9.6]] };
-const FAR = { wall: [[0, 4], [13, 6], [27, 9], [39, 11]], camp: [[0, .5], [13, .8], [27, 1]], lv: [[0, 9], [39, 10]] };
+const BAY = { wall: [[0, 0], [.5, 2], [4, 4], [6, 5], [9, 6], [13, 8], [18, 10], [23, 11], [28, 12]], camp: [[0, .05], [4, .5], [10, .75], [23, 1]] };
+const FAR = { wall: [[0, 4], [13, 6], [27, 9], [39, 11]], camp: [[0, .5], [13, .8], [27, 1]] }, LV = [[0, 1], [4, 4], [16, 6], [38, 7], [72, 8.6], [95, 9.6]];
 export function outfit(s) {
   const bay = MAPID === 'bay', h = s.hourN, t = bay ? h : here(h), T = bay ? BAY : FAR;
   wall(s, Math.max(s.wall, Math.round(at(T.wall, t))));
@@ -48,7 +48,7 @@ export function outfit(s) {
   }
   const auto = { ...s.auto }; s.auto.learn = 1;
   // 图纸和特殊弹：这时候大概都研究完的
-  const ids = Object.keys({ ...GUN, ...SUP }).filter(isHere).filter(id => atOf(id) <= h && !GUN[id]?.bp || GUN[id]?.bp && atOf(id) <= h - 4), ev = s.ev.length;
+  const ids = Object.keys({ ...GUN, ...SUP }).filter(id => open(id) && atOf(id) <= (GUN[id]?.bp ? h - 4 : h)), ev = s.ev.length;
   for (const id of ids) if (!s.know(id)) research(s, id);
   for (const k in LAB) { const [id, am] = k.split(':'); if (am && s.know(id) && atOf(id) <= h * .85 && !s.labDone(k)) research(s, k); }
   for (const [k, p] of Object.entries({ ...PLANS, ...INDUSTRY })) if (p.at <= h && !s.plans[k] && !(p.other && s.plans[p.other])) research(s, k);
@@ -62,10 +62,10 @@ export function outfit(s) {
   const mid = seat.length; for (let i = 2; i < s.seatCap('前排'); i++) seat.push('前排');
   for (const k of camp) for (let i = 1; i < Math.min(3, s.seatCap(k)); i++) seat.push(k);
   for (let i = s.rats.length; i < want; i++) {
-    const job = SEAT[seat[i] || '探索队'][1], r = s.join(s.arrival(job === '步兵' && i > mid + 3 && i % 3 === 0 && h > 6 ? i % 2 ? '爆破' : '狙击' : job, { sci: +(seat[i] === '研究所' && h > 20 && !s.rats.some(q => q.sci)) }));
-    r.source = '调试'; grade(s, r, clamp(Math.round(at(T.lv, t) - (i % 4) * .5), 1, 10));
+    const job = SEAT[seat[i] || '探索队'][1], r = s.join(s.arrival(job === '步兵' && i > mid + 3 && i % 3 === 0 && h > 6 ? i % 2 ? '爆破' : '狙击' : job, { sci: +(seat[i] === '研究所' && h > 15 && !s.rats.some(q => q.sci)) }));
+    r.source = '调试'; grade(s, r, clamp(Math.round(at(LV, h) - (i % 4) * .5), 1, 10));
   }
-  if (s.me.lv < Math.round(at(T.lv, t))) grade(s, s.me, clamp(Math.round(at(T.lv, t)), 1, 10));
+  if (s.me.lv < Math.round(at(LV, h))) grade(s, s.me, clamp(Math.round(at(LV, h)), 1, 10));
   // 家当：每类挑这时候最好的两样，够架满再多两件
   const give = (f, n, best = 2) => {
     const L = Object.keys(GUN).filter(id => id !== 'c96' && isHere(id) && s.know(id) && f(id)).sort((a, b) => s.pw1(b) - s.pw1(a)).slice(0, best);
@@ -87,7 +87,7 @@ export function outfit(s) {
   // 支援：每一路带上最好的一样
   const line = {}; for (const id in SUP) if (s.know(id) && !(line[SUP[id].line] && VOLLEY[line[SUP[id].line]]?.[0] > (VOLLEY[id]?.[0] || 0))) line[SUP[id].line] = id;
   if (s.bLv('radio')) for (const id of Object.values(line)) try { support(s, id, 'give'); s.loadFor(id).stock = Math.max(s.loadFor(id).stock || 0, 6); } catch { /* 这个据点架不了 */ }
-  const best = [...['wire', 'wire', 'mine', 'wire', 'trench']]; s.fslots.forEach((q, i) => { if (!q.type && s.wall >= q.w && best[i] && h > 1) field(s, i, best[i], Math.max(1, Math.round(at([[0, 1], [40, 8], [95, 14]], bay ? h : 95)))); });
+  const best = [...['wire', 'wire', 'mine', 'wire', 'trench']]; s.fslots.forEach((q, i) => { if (!q.type && s.wall >= q.w && best[i] && h > 1) field(s, i, best[i], Math.max(1, Math.round(at([[0, 1], [14, 8], [30, 14]], h)))); });
   for (const k of RKEY) s.res[k] = Math.max(s.res[k], Math.round(s.capR(k) * .8));
   for (const k of ['potato', 'carrot', 'cabbage', 'meat']) s.larder[k] = Math.max(s.larder[k] || 0, Math.round(s.larCap * .3));
   Object.assign(s.auto, auto); s.ev.splice(ev); s.clueAt(); s.supSet(); s.sync(); s.mySync();

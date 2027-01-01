@@ -24,8 +24,8 @@ const PER = { wood: 14, build: 4, med: 2.5, book: 1.5, fuel: 2 };
 export const SHIP = 3;        // 留守的几夜送一车
 // 头一回到一个据点：城墙是破的，房子要重盖
 const START = { wall: 4, landLevel: 0, truck: 1, welcomed: 1 };
-// 炮塔带不过来，头一回到的时候当地自己有两座。没有这两座，盐角港、白水坝的头几十夜守不住（同一份存档量的）
-const LEFT = { port: ['b57', 'b57'], dam: ['rgun', 'rgun'] };
+// 炮塔带不过来，头一回到的时候当地自己有一座，只给头几级的：给过两座后几级的，一家打掉九成，别的新武器全成了摆设（2027-01-01 量到的）
+const LEFT = { port: ['mk38'], dam: ['laws'] };
 // 两个据点之间走的是哪一程：看离河湾更远的那头。船跟火车装得一样多，进山的路窄，只装六成
 const ORD = Object.keys(MAPS); export const legOf = (a, b) => MAPS[ORD[Math.max(ORD.indexOf(a), ORD.indexOf(b))]], LEGK = { dam: .6 };
 // 同一节，坐船和车队叫别的名字

@@ -1,7 +1,7 @@
 """沿用旧罐的材质和带箍。软管横向出图，骨架沿等长中心线蒙皮。"""
 import arms
 import arms2
-import arms3
+import arms3, arms6
 
 
 def split(key, method, a, kw):
@@ -9,7 +9,7 @@ def split(key, method, a, kw):
 
 
 def extras(g, save):
-    for key, painter in [('m2f', arms.pack2), ('type41', arms3.pack41), ('lpo', arms2.pack_lpo)]:
+    for key, painter in [('wex', arms6.wex_pack), ('roks3', arms6.roks_pack), ('m2f', arms.pack2), ('type41', arms3.pack41), ('lpo', arms2.pack_lpo)]:
         painter(g)
         save(key + 'Tank')
     arms.tank1(g.sub(-11, 21, 0, .83))

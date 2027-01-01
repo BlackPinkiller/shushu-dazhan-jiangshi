@@ -1,23 +1,12 @@
-// 城防重武器。[典型交战发数，所需库存份数]。弹匣只决定换弹节奏。
-// 按型号定价，早拿到的枪不会随玩家进度涨价。1130 的模拟弹已经合并三发。
-import { reach } from './realm.js';
-export const BATTERY = {
-  ...(!reach('mill') ? {} : { panther:[13,588], t54:[10,640], kv2:[4,705], m1a2:[16,820] }),
-  ...(reach('port') ? {b57:[310,880],oto76:[190,960],mk45:[31,1080],ak130:[96,1350],hedge:[96,710],rbu:[74,850]} : {}),
-  ...(reach('dam') ? {laws:[60,0],beam:[60,0],rgun:[16,1200]} : {}),
-  vickers:[300,43], maxim10:[360,84], dshk:[250,117], m2:[265,226],
-  kpv:[210,423], qjz89:[260,616], m134:[1300,1240], gau19:[950,2170],
-  mk19:[85,830], ags17:[105,1360], qlz87:[110,2070],
-  lewis2:[470,16], qjg02:[235,20], t93:[270,24], zpu2:[520,32],
-  vz53:[860,45], max4m:[1050,53], m45:[850,108], zpu4:[980,123],
-  pdr2:[48,30], bofors:[72,48], flak36:[22,115], zu23:[440,152],
-  flak38:[455,233], s60:[85,290], cram:[1200,510], pj11:[1170,570], gdf:[510,541],
-  m1916:[23,16], t92:[12,31], leig18:[15,78], zis3:[25,218],
-  m40rr:[11,112], nap12:[7,98], ontos:[24,318],
-  stokes:[10,15], grw34:[17,54], pm38:[10,165], m252:[20,192],
-  m2_107:[11,306], m120:[12,421], vasilek:[65,463], amos:[25,538]
-};
-
+// 城防重武器。[典型交战发数, 一夜要备多少弹]。弹匣只决定换弹节奏。备弹跟到手的钟点走，跟造价一个斜率，早拿到的不随玩家进度涨价。1130 的模拟弹已经合并三发。
+import { AT, LINEOF } from './arsenal.js'; import { GUN, LINES } from './arms.js';
+// 一夜打多少发：单发的火炮差不多是每分钟射速，连发的按射速折；多发一夹、多管轮着打的另写
+const SHOTS = { m134: 1300, gau19: 950, mk19: 85, ags17: 105, qlz87: 110, mk47: 95, pj11: 1170, ontos: 24, nap12: 7, vasilek: 65, amos: 25, hedge: 96, rbu: 74, b57: 310, oto76: 190, ak130: 96, mk38: 60, creus: 120, m1a2: 16, kv2: 4 };
+const PER = { hmg: 15, aa: 4.2, aamg: 2.3, ig: 3.7, mortar: 3.7, tank: 5.7, navy: 6.1, depth: 4.8, coil: 5.9, laser: 0 };
+export const BATTERY = Object.fromEntries(LINES.flatMap(l => l.guns).filter(g => ['hmg', 'aa', 'aamg', 'ig', 'mortar', 'tank', 'navy', 'depth', 'coil', 'laser'].includes(g.line) || LINEOF[g.id] === 'hmg').map(g => {
+  const r = g.rpm, n = SHOTS[g.id] || (r > 900 ? r * .42 : r > 60 ? r * (.63 - r * .0002) : r * 1.1 + 1), at = AT[g.id] || 0;
+  return [g.id, [Math.max(4, Math.round(n)), Math.round((PER[g.line] ?? 15) * (1.9 + at))]];
+}));
 export function processCost(sim,id) {
   const p=sim.plans;
   return (sim.know(id)?1:1.28) * (p.standard ? .76 : 1) * (p.series ? .67 : 1)

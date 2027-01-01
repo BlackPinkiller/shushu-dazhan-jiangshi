@@ -3,6 +3,8 @@
 
 
 def split(key, method, a, kw):
+    if key=='m67' and method=='sub':
+        return {(10.3,4.6):'m67Pin',(9.8,-1.7):'m67Spoon'}.get(a)
     if key == 'stick' and method == 'cyl' and a[0] == -10:
         return 'stickCap'
     if key == 'mills' and method == 'rod' and (len(a[0]) > 5 or len(a[0]) == 2):
@@ -23,6 +25,9 @@ def extras(g, save):
     g.cyl(3, 4.4, 1.02, .7, mat='red')
     g.plate(rect(-4.5, -1.2, -3.9, 1.2), 'steel', bev=.16)
     save('rgBlank')
+    g.cyl(-6.4,-2,1.74,3,mat='olive'); g.cyl(-2,5.7,3,mat='olive',seed=69)
+    g.cyl(4.1,5.3,3.16,mat='brass'); g.cyl(-7.6,-6.2,1.34,mat='steel')
+    save('t89gdRound')
 
 
 # 下面仅在单独运行此文件时使用。按行合成，避免同时把所有大图解码到内存。

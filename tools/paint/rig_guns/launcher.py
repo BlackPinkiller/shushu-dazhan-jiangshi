@@ -1,4 +1,6 @@
 def split(key,m,a,kw):
+    if key=='gm94':return 'gm94Pump' if m=='sub' and a==(19,0) else None
+    if key=='xm25':return {(-12,3.44):'xm25_mag',(-2.1,-3.21):'xm25_bolt',(11,-4.83):'xm25_handle'}.get(a) if m=='sub' else None
     if key=='m32':
         if m=='cyl' and a[0] in (3.6,5,3,16.8):return 'm32Cylinder'
         return
@@ -37,3 +39,11 @@ def extras(g,save):
         save('m32Case'+str(i))
     from rig_guns.smg import parts
     parts(g,save,('m32',),moving)
+    g.cyl(-5.6,3,3.1,mat='field'); g.cyl(2.8,5.6,3.11,2.19,mat='blue')
+    g.cyl(-6,-5.2,3.34,mat='steel'); g.cyl(1.6,2.5,3.21,mat='yellow')
+    save('gm94Round')
+    g.cyl(-4.5,3.6,3.04,mat='field'); g.cyl(-5,-4.3,3.3,mat='steel')
+    g.disc(3.64,0,.65,2.84,mat='dark')
+    save('gm94Case')
+    from rig_guns.rifle import closed_layers
+    closed_layers(g,save,['xm25'])

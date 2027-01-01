@@ -2,6 +2,7 @@
 // 退潮的夜里滩全露着，尸潮铺开了走，慢一点、多一点；涨潮的夜里路只剩中间一条，一部分丧尸从水底走，到跟前才冒出来，在水里只有深弹打得到。
 // 退潮的白天小队能去搜搁浅的船（places.js 里带 low 的），涨潮去不了。挂在 Sim 上用，别的据点里全是空转；水面画在 tideart.js
 import { MAPID } from './realm.js';
+import { here } from './stage.js';
 import { LANES, rand, rr, clamp } from './base.js';
 import { bossAt, bossName } from './boss.js';
 export const TON = MAPID === 'port';
@@ -58,7 +59,7 @@ export const Tide = {
   // 搁浅的船：今天的潮水让不让去。去了几夜才到，按出发那天看
   tideShut(low) { return TON && low && tideK(this.tide) === 2 ? '涨潮，去不了' : ''; },
   // 拆船：钢材主要从这儿来，顺带一点木料
-  wreckStep(dt) { if (!TON) return; const v = this.units('拆船'); if (v) { this.add1('steel', v * dt * .0058 * (1 + .012 * Math.max(0, this.hourN - 100))); this.add1('wood', v * dt * .02); } },
+  wreckStep(dt) { if (!TON) return; const v = this.units('拆船'); if (v) { this.add1('steel', v * dt * .0058 * (1 + .012 * here(this.hourN))); this.add1('wood', v * dt * .02); } },
   // ---- 打鱼和晒盐：码头上派了鼠鼠，每天亮一批 ----
   portDay() {
     if (!TON) return; const n = this.units('码头'), k = tideK(this.tide) === 1 ? 1.35 : 1; if (!n) return;

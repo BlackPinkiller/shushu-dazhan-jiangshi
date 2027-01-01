@@ -151,8 +151,7 @@ export const Trade = {
   // 特别货。超前的没有卖的：落后了才有当前这一级的图纸，别的是稀有轻武器的图纸，或者一件早就会造的重武器
   tradeItem() {
     const next = this.tierId(), p = v => Math.max(20, Math.round(v / 5) * 5);
-    if (next && next !== 'stokes' && this.findLead(next) < -.3 && rand() < .55) return { id: next, t: 'bp', p: p(costOf(next).part * .5 + partNight(this.hourN) * 1.6) };
-    const id = this.rarePick(); if (id) return { id, t: 'bp', p: p(costOf(id).part * 1.2 + partNight(this.hourN) * .5) };
+    if (next && this.findLead(next) < -.3 && rand() < .55) return { id: next, t: 'bp', p: p(costOf(next).part * .5 + partNight(this.hourN) * 1.6) };
     const L = Object.keys(GUN).filter(g => heavy(g) && isHere(g) && this.know(g) && clsOf(g) !== 'sup' && this.findLead(g) <= .3).sort((a, b) => atOf(b) - atOf(a)).slice(0, 5); if (!L.length) return null;
     const g = L[rand() * L.length | 0], q = rand() < .3 ? 3 : 2; return { id: g, t: 'whole', q, hp: 60 + rand() * 35 | 0, p: p(costOf(g).part * (q > 2 ? 1.15 : .85)) };
   },

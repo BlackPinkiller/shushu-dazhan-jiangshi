@@ -27,7 +27,7 @@ export function operatePanel(p,o){
 export function passRound(p,o,approach){
   const rack=p.config.kind==='station', clip=p.gun==='b57'||p.gun==='oto76'
   const [x,h]=p.config.tail, X=(rack?x-6:x)+p.offsetX, Y=-(rack?52:h)+p.offsetY
-  const pair=p.gun==='kv2'||p.gun==='mk45'||p.gun==='ak130'
+  const pair=p.gun==='kv2'||p.gun==='mk45'||p.config.twin
   const cycle=p.config.kind==='station'&&o.cyc<1?o.cyc*4%1:o.cyc??1
   const t=clamp((cycle-(o.j?.33:.035))/(pair?.32:.6))
   const take=step(0,.14,t)*(1-step(.76,.91,t)), go=step(.16,.54,t)*(1-step(.78,1,t))

@@ -8,6 +8,7 @@ tools/plan/s/
 tools/plan/guns/
 tools/plan/mice/
 rig-out/
+/out/
 /yd/
 # GitHub 上只放源码（12-30 她定的）。下面这些只留在本机：
 # 打包出来的单文件，一份 40 MB。网页直接用主分支的源码，用不着它

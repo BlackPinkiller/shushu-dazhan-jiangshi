@@ -10,7 +10,7 @@ import {createPose as flame,flame as burner} from './rig-actions/flame.js';
 import {freezeCamp,joinCamp} from './rig-actions/camp-join.js';
 
 // 拎起时仍让原播放器算抓点、摆角和落地。按接姿后的机匣四角装回该枪自己的附件。
-const fittings={stick:['stickCap'],mills:['millsPin'],rg:['rgBolt','rgRound'],
+const fittings={m67:['m67Pin','m67Spoon'],stick:['stickCap'],mills:['millsPin'],rg:['rgBolt','rgRound'],
   rpg7:['rpg7Head'],pzf100:['pzfHead'],carlg:['carlgCap'],m202:['m202Clip']};
 export function heldParts(p){
   const g=p.config;
@@ -115,6 +115,7 @@ export function station(o,m,s,rest,a) {
     o.quick=G.hold==='clip' && G.rl<1;
     o.loading=load;
     o.beltEnd=fixedBelt[v.g];
+    o.stripHand=!g.strip||m.j===s.lds.findIndex(Boolean);
     if(load && G.hold==='shell')o.cyc=o.rlk;
     if(load && m.j && G.hold!=='shell')o.rlk=(o.rlk+.5)%1;
     return o;
@@ -168,7 +169,8 @@ export function carry(o,s,g,rest,a,sim) {
 }
 
 // 旧炮画笔已画机盖和进弹口这段链。装填手只把自由段递到旧图最后一节。
-const fixedBelt={vickers:[-11,18],maxim10:[-13,20],m2:[-6,3],dshk:[0,19],kpv:[-14,17],
+const fixedBelt={sg43:[-13,18],nsv:[-10,17],kord:[-12,17],m3m:[-13,17],mk47:[-10,16],
+  vickers:[-11,18],maxim10:[-13,20],m2:[-6,3],dshk:[0,19],kpv:[-14,17],
   qjz89:[-12,17],mk19:[-10,13.4]};
 function trim(p) {
   if(!p.ntools)return;

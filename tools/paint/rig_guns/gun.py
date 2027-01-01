@@ -11,6 +11,18 @@ def extras(g,save):
     g.rod([(0,0),(-4,5)],1.05,'blue')
     g.ball(-4,5,1.6,mat='walnut')
     save('cLatch')
+    import arms7 as a
+    for n,c in [('k27',a.GREEN),('qf25',a.DUST),('sig33',a.FELDG),('mt12',a.GREEN)]:
+        a.wedge7(g,c);save(n+'Block')
+    for n,c in [('b10',a.GREEN),('spg9',a.RUSG)]:
+        a.nozzle7(g,c);save(n+'Bell')
+    for n,r,c in [('qf25',3.9,a.DUST),('sig33',4.85,a.FELDG)]:
+        g.cyl(-15,7,r,r*.96,mat=c);g.cyl(6,15,r*.96,.61,mat='blue')
+        g.cyl(-13,-11,r*1.03,mat='brass');g.cyl(3,5,r,mat='yellow')
+        save(n+'Shell')
+        g.cyl(-15,5,r,r*.91,mat='brass');g.cyl(-16,-14,r*1.12,mat='steel')
+        g.cyl(3,6,r*.96,mat='canvas')
+        save(n+'Charge')
 
 # 按 rig-sheet.py 的离线流程解出旧图。与 Node 分步运行，不另起子进程。
 if __name__=='__main__':

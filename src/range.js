@@ -20,7 +20,7 @@ export function mountLimits(G) {
   if (G.cl !== 'mort') return null;
   if (G.line === 'mortar') return mounts[G.kind];
   if (G.id === 'leig18' || G.id === 't92') return mounts.howitzer;
-  return G.id === 'm40rr' || G.id === 'ontos' ? mounts.recoilless : mounts.field;
+  return ['b10', 'spg9', 'm40rr', 'ontos'].includes(G.id) ? mounts.recoilless : mounts.field;
 }
 
 // 以转轴为原点，在目标所在的竖直平面里解炮管角度。炮管偏离转轴时也要按膛线检查墙沿。

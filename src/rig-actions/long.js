@@ -201,7 +201,7 @@ function fixedParts(rig,reload,cycle){
   if(rig.whole&&!rig.missing)return
   const g=rig.config
 
-  if(g.boltBody)rig.gunPart(rig.gun+'_bolt',-rig.pull,0)
+  if(g.boltBody)rig.gunPart(rig.gun+'_bolt',rig.pull*(g.boltAxis?.[0]??-1),rig.pull*(g.boltAxis?.[1]??0))
   else if(g.knob&&rig.pull>0){
     // 没有单画栓体的旧图，只在后拉时露出从机匣里退出的钢杆。
     const [x,y]=g.action

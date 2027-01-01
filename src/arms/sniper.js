@@ -5,6 +5,27 @@ const scoped={...base,grip:[-3.4,3.2],fire:'single',reload:'tube',item:'round',h
 // 共用模板的 tube、side 和 drum 会在同一帧占用握栓的手。
 // boltTimes 供长枪实例依序执行抬栓、后拉、装填、复进和压柄。
 const guns={
+  boys:{...base,title:'博伊斯反坦克枪',hat:2,heavy:true,fire:'bolt',support:[21,1.5],stock:[-25,0],muzzle:[84.37,-2.7],sight:[1,-8.2],
+    pivot:[33.4,.65],stand:[14,0],port:[14,-6.34],eject:[12,1],action:[3,-4.13,14.3],knob:[.35,3.25],ball:7.84,boltBody:true,
+    reload:'top',hold:[0,-6.7],travel:[.5,-12.1],button:[8,-6.64],boltTimes:[.052,.108,.181,.756,.883,.94,.997],
+    times:[.238,.282,.367,.443,.485,.588,.631,.686],shots:[.16,.342,.634,.858],labels:['开栓','拔上匣','下压','推栓']},
+  m1c:{...base,title:'M1C 加兰德',hat:2,grip:[-3.4,3.6],support:[15,2.6],stock:[-20.3,2.9],muzzle:[53.24,-2.15],sight:[4,-10.05],
+    port:[9.4,-5.56],eject:[9,-5],action:[15.86,-2.7,9.4],reload:'block',stack:6.4,item:'block',loader:'clipMotion',motion:'standard',
+    shots:[.343,.486,.582,.72],labels:['取夹','镜侧对槽','掌根压入','复进']},
+  ptrs:{...base,title:'PTRS-41 反坦克枪',hat:2,heavy:true,support:[28,1.7],stock:[-25.5,.3],muzzle:[120.21,-2.75],sight:[22,-9],
+    pivot:[47.5,1],stand:[14,7.7],port:[16.3,3.18],eject:[13,-4.7],action:[18.64,-4.55,15.2],reload:'block',stack:9.8,item:'ptrs_clip',
+    loader:'clipMotion',motion:'standard',cover:[23.8,3.2,14.2],lid:'ptrs_door',shots:[.215,.447,.554,.737],labels:['下翻仓盖','托起弹夹','上送','回扣']},
+  psg1:{...base,title:'PSG-1',pivot:[33.4,1],stand:[13.7,6.55],grip:[-.75,5.1],support:[21,1.38],stock:[-23.7,1],muzzle:[59.9,-2.89],sight:[4,-11.28],
+    port:[11.5,1.85],eject:[10,-4.4],action:[24.78,-6.41,10.65],left:true,boltBody:true,reload:'drum',hold:[.5,6.1],travel:[.4,10.36],button:[7,1.9],
+    times:[.086,.145,.239,.327,.38,.52,.574,.639,.758,.84,.925,.998],shots:[.204,.446,.611,.819],labels:['解锁','托匣','直推','左前拉柄']},
+  m200:{...base,title:'M200“干预”',fire:'bolt',support:[25,5.56],stock:[-24.5,.5],muzzle:[73,-3.15],sight:[4,-13.33],
+    pivot:[39.34,.51],stand:[14.14,7.6],port:[12.7,2.8],eject:[11,-4.3],action:[2.2,-4.24,14.9],knob:[-.38,3.84],ball:8.48,boltBody:true,
+    reload:'drum',hold:[.3,5],travel:[.32,10.9],button:[7.4,2.8],boltTimes:[.05,.1,.181,.76,.882,.94,.996],
+    times:[.234,.28,.344,.43,.477,.59,.642,.689],shots:[.145,.321,.615,.807],labels:['后拉','退匣','对准匣井','长栓复进']},
+  qbu10:{...base,title:'10 式 12.7 毫米狙击步枪',heavy:true,support:[23,1.84],stock:[-23.57,.5],muzzle:[73.68,-3.1],sight:[4,-12.7],
+    pivot:[36.57,1.36],stand:[13.26,7.39],port:[13.65,2.71],eject:[11,-4.1],action:[16.36,-4.51,14.83],boltBody:true,brace:[18.1,9.46],
+    reload:'drum',hold:[0,5.48],travel:[.67,11.45],button:[7.6,2.44],times:[.087,.154,.239,.343,.4,.561,.603,.662,.75,.868,.94,.996],
+    shots:[.209,.47,.608,.859],labels:['卸重匣','托举','推实','拉柄']},
   gew98s:{...scoped,title:'Gew 98 狙击步枪',hat:1,support:[14,2.3],stock:[-19.7,2.7],muzzle:[58,-1.6],sight:[6,-8.2],
     port:[8.6,-3.7],eject:[7,-4],action:[4.6,-4,9.6],knob:[3.2,.8],boltTimes:[.055,.097,.158,.817,.893,.947,.994],
     feeds:[.216,.329,.437,.544,.653,.773],shots:[.126,.278,.596,.906],labels:['开栓','镜下送弹','第四发','压柄']},
@@ -38,7 +59,7 @@ const guns={
 }
 for(const [id,g] of Object.entries(guns)){
   g.capacity=GUN[id].mag
-  g.motion='long'
+  g.motion??='long'
   g.rl=GUN[id].rl||60/GUN[id].rpm
   if(g.times)g.item=id+'_mag'
 }

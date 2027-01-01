@@ -38,7 +38,7 @@ export const Weather = {
   // 血月只有一夜：守住给一批物资，没守住也过去了，不会卡在这儿
   moonEnd(won) {
     this.wx.moon = this.night; if (!won) return;
-    const h = this.hourN, w = { wood: Math.round(60 + 20 * h ** .8), part: Math.round(40 + 26 * h ** .85), build: Math.round(h > 9 ? 8 + h * .7 : 0), med: 2 + (h / 12 | 0), book: 1 + (h / 18 | 0) };
+    const h = this.hourN, w = { wood: Math.round(60 + 20 * h ** .8), part: Math.round(40 + 26 * h ** .85), build: Math.round(h > 4 ? 8 + h * .7 : 0), med: 2 + (h / 12 | 0), book: 1 + (h / 18 | 0) };
     for (const k in w) w[k] = this.add1(k, w[k]); this.emit('moonwin', { got: w });
   }, get wet() { return WX[this.wxId].wet || 0; },
   // 往后几夜的天气先定好，预报说的就是真的。头两夜晴，第 4 夜头一场雨，入冬头一夜下雪；boss 来的那夜不刮暴风雨

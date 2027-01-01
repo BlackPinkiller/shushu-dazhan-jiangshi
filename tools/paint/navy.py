@@ -1,6 +1,7 @@
 """盐角港的舰炮、反潜炮和舰队。每种炮架的枢轴与战斗和骨架共用。"""
 from tank import Metal as BaseMetal, parts, Q, ROOT, tone, iron, bolt, dark, rust, hatch, scars, assemble
 from PIL import Image
+from brush import spline
 import numpy as np
 from scipy import ndimage as nd
 import math, json
@@ -16,7 +17,8 @@ black=(29,33,36)
 glass=(51,93,103)
 gold=(184,140,67)
 geo={'b57':(62,78,181,-23,120,-78,53), 'oto76':(72,78,212,-24,137,-88,57),
-     'mk45':(86,83,263,-33,143,-100,64), 'ak130':(83,84,250,-38,153,-110,67)}
+     'mk45':(86,83,263,-33,143,-100,64), 'ak130':(83,84,250,-38,153,-110,67),
+     'mk38':(84,84,216,-34,146,-102,62),'creus':(80,80,236,-28,140,-92,60)}
 
 def plate(m,x,y,w,h,c):
     m.rect(x-1,y-1,w+2,h+2,deck,2)
@@ -62,12 +64,59 @@ def socket(m,name,g,c):
     l.rect(-8,-14,23,28,c,3);l.rect(-10,-8,5,16,deck)
     l.rect(-2,-8,8,13,iron);l.line(1,-7,1,4,2.6,bolt)
     l.result(name+'Tail')
+def mount38(m,c):
+    m.poly([(-111,-38),(-110,-120),(-80,-146),(24,-145),(73,-119),(96,-94),(93,-32),(66,-20),(-78,-20)],c,3,.57,fade=.39)
+    m.poly([(-109,-119),(-79,-146),(25,-145),(74,-118),(45,-111),(-76,-110)],tone(c,1.19),2)
+    m.poly([(45,-111),(76,-118),(96,-95),(93,-32),(56,-28)],tone(c,.79),2)
+    m.weld(-79,-108,44,-110);m.weld(43,-110,56,-29)
+    m.rect(-102,-144,26,15,deck);m.oval(-90,-145,14,4,c)
+    for u in (-93,-82):m.rect(u,-141,7,6,black,1)
+    m.line(-102,-127,-104,-48,2,deck);m.line(-91,-128,-93,-48,2,deck)
+    for v in range(-122,-45,9):m.line(-102,v,-92,v,1.8,deck)
+    plate(m,-70,-98,43,57,c);plate(m,-19,-96,47,25,tone(c,.95))
+    m.oval(-45,-68,9,9,deck);m.line(-53,-69,-39,-69,2.4,bolt)
+    vent(m,-58,-121,30,2);vent(m,5,-132,21,3)
+    m.rect(13,-158,24,17,deck);m.rect(17,-154,15,6,glass)
+    m.line(-32,-104,-30,-36,1.4,deck);m.rivets(-67,-37,9,13,1.4)
+    m.rect(61,-120,29,72,deck,3);m.rect(68,-112,19,61,black,3)
+    for x,y in [(-56,-113),(-31,-94),(35,-74)]:streak(m,x,y,25)
+def compact100(m,c):
+    m.poly(spline([(-99,-47),(-92,-100),(-68,-127),(-30,-139),(20,-136),(63,-116),(89,-88),(96,-53),(77,-24),(-67,-22)],close=True),c,9,4.3,fade=.54)
+    m.poly([(-97,-55),(-79,-43),(3,-37),(88,-48),(79,-30),(32,-20),(-65,-22),(-93,-32)],tone(c,.86),4,.75,fade=.27)
+    for x in range(-79,80,11):m.oval(x,-31-.0011*x*x,1.45,1.74,deck)
+    for a in range(-78,60,7):
+        m.line(a,-111+.002*a*a,a+7,-111+.002*(a+7)**2,1.54,tone(c,.67))
+    m.oval(-40,-79,23,29,deck,2);m.oval(-40,-79,21,27,tone(c,.93),3,1)
+    m.rect(-52,-82,24,5,iron);m.oval(-40,-80,4,4,bolt)
+    vent(m,-53,-123,26,2,tone(c,.79))
+    m.oval(26,-116,15,10,deck,3);m.oval(28,-117,11,7,glass,2)
+    m.line(23,-120,31,-121,2,chalk);m.rect(-4,-98,31,5,tone(c,.77))
+    m.rivets(-1,-95,4,8,1.21);streak(m,-68,-85,23);streak(m,38,-69,18)
+def shipBarrel(n,c,L):
+    m=Metal((-50,-38,265,41),648+L)
+    if n=='mk38':
+        m.poly([(-26,-9),(L,-5.4),(L,5.4),(-26,9)],deck,5,1.83,fade=.44)
+        m.rect(-28,-11,64,22,tone(c,.76),5,roundness=1.4)
+        m.rect(29,-9,56,18,tone(c,.69),5,roundness=1.2)
+        for x in (-17,5,28,81):m.rect(x,-10,4,20,iron)
+        m.line(-18,-8,41,-8,2.5,naval);m.oval(-9,0,6,7,iron)
+    else:
+        m.poly([(-23,-9),(L,-4.54),(L,4.54),(-23,9)],tone(c,.64),5,1.86,fade=.51)
+        m.rect(-23,-20,51,40,deck,6,roundness=1.2)
+        for x in (-15,-7,1,9,17):m.rect(x,-19,6,38,iron,3,roundness=.8)
+        m.rect(23,-11,85,22,tone(c,.93),6,roundness=1.51)
+        for u in (28,55,102,109):m.rect(u,-12,4,24,deck,2)
+        m.line(19,13,113,9,3,iron);m.line(113,9,125,5,3,iron)
+        m.rect(L-26,-7,25,14,deck,3,roundness=1.3)
+    m.rect(L-4,-7,5,14,iron);m.oval(L,0,1.6,5.7,black);m.result(n+'g')
 def shipgun(n,j,g):
     x,y,L,h,v,b,t=g
     m=Metal((-146,-202,134,26),133+j)
-    c=[(146,154,152),chalk,(151,158,160),(119,133,137)][j]
+    c=[(146,154,152),chalk,(151,158,160),(119,133,137),(132,143,147),(182,186,178)][j]
     turntable(m,-b-4,c)
-    if j==0:
+    if n=='mk38':mount38(m,c)
+    elif n=='creus':compact100(m,c)
+    elif j==0:
         m.poly([(-80,-36),(-70,-82),(-46,-112),(-12,-120),(27,-113),(61,-92),(76,-46),(55,-21),(-58,-22)],c,8,2.6,fade=.31)
         m.poly([(-76,-40),(-58,-86),(-41,-101),(-15,-103),(24,-99),(54,-81),(69,-43),(54,-25),(-57,-24)],tone(c,.92),5,1.65,fade=.3)
         m.line(-69,-38,53,-35,2.4,deck)
@@ -106,11 +155,12 @@ def shipgun(n,j,g):
         streak(m,b+32,-106,33);streak(m,41,-65,20)
     m.rivets(-32,-27,7,10,1.35,deck)
     scars(m,[(28,-55,3.3),(38,-62,2.1),(-14,-74,2.1)])
-    m.stamp(4,-57,['57','76','45','130'][j],17)
+    m.stamp(4,-57,['57','76','45','130','52','100'][j],17)
     m.rect(x-21,-y-27,31,54,deck,5,roundness=1.3)
     m.oval(x-13,-y,16,26,tone(c,.87),4,1.4)
     m.oval(x-10,-y,10,17,iron,3)
     socket(m,n,g,c)
+    if j>=4:return shipBarrel(n,c,L)
     m=Metal((-42,-38,304,39),146+j)
     r=[4.2,5.8,7,7.8][j]
     m.poly([(-14,-r-1),(L,-r*.72),(L,r*.72),(-14,r+1)],tone(c,.76),5,1.8,fade=.5)
@@ -253,7 +303,7 @@ def atlas(name,ui):
     print(name,w,h,file.stat().st_size)
 def unit(n,x,y,L,h,v,b,t):
     seq=[[n+'b',0,0,0],[n+'g',x*Q,-y*Q,0]]
-    if n=='ak130':
+    if n in ('ak130','mk38'):
         seq[1][2]+=10*Q
         seq.insert(1,[n+'g',(x-9)*Q,(-y-10)*Q,0])
     if v:seq.extend([[n+'Shut',h*Q,-v*Q,0],[n+'Tail',b*Q,-t*Q,0]])

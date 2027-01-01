@@ -25,7 +25,8 @@ add('bird', -39, 5); add('gate', -14, 2); add('whistle', -30, 2);
 for (const [k, db] of [['horde', -13], ['muster', -14.5], ['empty', -15.5], ['ring', -14.5], ['boss', -12.5]]) add('bell', db, 1, 24000, k);
 add('horn', -18, 2); add('heart', -15, 3, 16000); add('radio', -21.5, 1, 16000);
 add('engine', -20, 1, 16000); add('water', -21);
-for (const id of ['il2', 'ju87', 'ac47', 'a10']) add('plane', id === 'a10' ? -19 : -17, 1, id === 'a10' ? 24000 : 16000, id, id === 'ac47');
+const HANG = new Set(['ac47', 'ac130', 'ah1', 'ah64']), JETS = new Set(['a10', 'f4']);        // 在天上转圈、悬停的，和喷气的
+for (const id of ['il2', 'ju87', 'po2', 'p47', 'f4', 'a10', 'ac47', 'ac130', 'ah1', 'ah64']) add('plane', JETS.has(id) ? -19 : -17, 1, JETS.has(id) ? 24000 : 16000, id, HANG.has(id));
 add('siren', -17.5, 2, 24000); add('glare', -17, 1, 24000);
 add('whoosh', -17, 3);
 // 换据点会重新开页。只备本地的战斗声，往返用离河湾较远的那端的车船。
@@ -175,7 +176,7 @@ export const snd = {
       }
     }
   },
-  gun(G, x) { if (!ac || G.rpm > 1100) return; if (G.line === 'gren') return this.toss(1, x); const k = prop(G), sn = G.kind === 'snipe', one = G.rpm < 100, bolt = /^(gew98|ntw|leef|mosin|awm)/.test(G.id); if (!ok(one ? .035 : .045, G.L.id)) return; put(bake('g' + G.id, 4, r => F.shot(r, k, !bolt)), VOL.gun * k ** .5 * (sn ? 1.7 : one ? 1.3 : 1), { x, wet: sn || k > 2 ? 2 : one ? 1 : 0, rate: rr(.96, 1.04) });
+  gun(G, x) { if (!ac || G.rpm > 1100) return; if (G.line === 'gren') return this.toss(1, x); const k = prop(G), sn = G.kind === 'snipe', one = G.rpm < 100, bolt = /^(type38|gew98|m1903|leef|mosin|boys|ntw|awm|m200)/.test(G.id); if (!ok(one ? .035 : .045, G.L.id)) return; put(bake('g' + G.id, 4, r => F.shot(r, k, !bolt)), VOL.gun * k ** .5 * (sn ? 1.7 : one ? 1.3 : 1), { x, wet: sn || k > 2 ? 2 : one ? 1 : 0, rate: rr(.96, 1.04) });
     if (bolt && ok(.3, 'bolt')) put(bake('bolt', 3, r => F.clack(r, [[.03, 1900, .5], [.13, 1500, .9], [.38, 1650, .8], [.47, 2100, .5]])), .035, { x, at: .45 }); else if (k < 2 && R() < .35 && ok(.14, 'br')) put(bake('br', 4, F.brass), .014, { x, at: rr(.35, .7), rate: rr(.8, 1.2) }); },
   // 换弹匣、上弹链
   reload(G, hand) { if (!ac || !G) return; if (G.L.id === 'aa' && G.rpm < 200 || G.kind === 'fire') { if (hand) this.drop(); return; } if (ok(.5, 'rl')) put(bake('rl', 4, r => F.clack(r, [[.04, 1500, .5], [rr(.34, .46), 1250, .9], [rr(.62, .7), 1900, .6], [.76, 1600, .8]])), .042, { at: .1 }); },
@@ -229,8 +230,8 @@ gunfar(K) { if (ac && !K.rocket && !K.drop && ok(.05, 'gf')) put(bake('b8', 2, r
   },
   gas(x) { if (!ok(.08, 'g')) return; put(bake('b' + BLAST[1], 2, r => F.blast(r, BLAST[1])), .22, { x, wet: 1, lp: 1500, rate: rr(.8, .95) }); if (ok(.9, 'gs')) nb(ac.currentTime + .05, 1.3, 2600, .035, 'bandpass', .1, 900); },
   // 支援：飞机从左到右掠过去、盘旋的低鸣、军号、水、推土机、收音机
-  plane(id, orbit = id === 'ac47', T = orbit ? 14 : 3.4) {
-    play('plane', [id, id === 'ac47'], { pan: true, gain: orbit ? 1.15 : 1.28, T, loop: 0 });
+  plane(id, orbit = HANG.has(id), T = orbit ? 14 : 3.4) {
+    play('plane', [id, HANG.has(id)], { pan: true, gain: orbit ? 1.15 : 1.28, T, loop: 0 });
   },
   cut(name) {
     if (name === undefined || name === 'laser') this.laser(false);

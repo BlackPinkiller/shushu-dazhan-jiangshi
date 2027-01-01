@@ -1,6 +1,6 @@
 // 小队日志：把一趟的行动（journey.js 的 acts）写成一条条带钟点的话。句子在 fieldlines.js。
 // 一趟的话按出发那刻定好种子，看几遍都一样；后头添了新的事，前头说过的不变
-import { PLACE, bigN } from './scout.js'; import { nameOf } from './goods.js'; import { MAPID } from './realm.js'; import { CN } from './uikit.js'; import { POSTS } from './outposts.js';
+import { PLACE, bigN } from './scout.js'; import { nameOf, clsOf } from './goods.js'; import { MAPID } from './realm.js'; import { CN } from './uikit.js'; import { POSTS } from './outposts.js';
 import { LINES as T, LOOT, HOARD, HV, BRK } from './fieldlines.js'; import { kindOf, outside, roadArt } from './fieldart.js';
 import { tradeName } from './uitrade.js'; import { WHO } from './trade.js'; import { startClock } from './journey.js'; import { clamp } from './base.js'; import { aboard } from './industry.js';
 export const SKN = { road: ['识途', 'i_comp'], guard: ['警戒圈', 'i_flare'], climb: ['攀绳', 'i_rope'], rear: ['断后', 'g_mp18'], cut: ['近道', 'c_swap'], scov: ['远程掩护', 'i_tags'], quiet: ['潜行', 'i_tentr'], nolost: ['全身而退', 'i_brick'] };
@@ -132,7 +132,7 @@ export function tell(G, pl, key) {
       const e = log[q.i], list = L => L.map(([k, n]) => tradeName(k) + (k === 'core' ? ' ' + n / 3 + ' 箱' : ' ' + n)).join('、'); say(q.t, line('pier', rail ? PIERR : PIER)); let t = e.t; if (e.cut) return;
       if (e.s?.length) { say(t, line('ds', ['卖了', '过了秤，卖了', '一样样过了秤：']) + list(e.s) + '。', { g: [['part', e.g]] }, 'gd'); t += .5; }
       if (e.b?.length) { say(t, line('db', ['买了', '换回', '挑了半天，买了']) + list(e.b) + '。', { g: [['part', -(e.p - (e.it ? e.ip || 0 : 0))]] }, 'gd'); t += .5; }
-      if (e.it) { say(t, e.it[0] === 'bp' ? line('dbp', ['油布底下压着一卷{X}的图纸，{A}磨了半天价，拿下了。'], { X: nameOf(e.it[1]) }) : `甲板角上停着一${/^(maxim10|vickers|m2|dshk|mg42|m60|pkm)$/.test(e.it[1]) ? '挺' : '门'}${nameOf(e.it[1])}，绕着看了三圈，买了。`, { it: e.it, g: e.ip ? [['part', -e.ip]] : [] }, 'au'); t += .4; }
+      if (e.it) { say(t, e.it[0] === 'bp' ? line('dbp', ['油布底下压着一卷{X}的图纸，{A}磨了半天价，拿下了。'], { X: nameOf(e.it[1]) }) : `甲板角上停着一${['hmg', 'lmg'].includes(clsOf(e.it[1])) ? '挺' : '门'}${nameOf(e.it[1])}，绕着看了三圈，买了。`, { it: e.it, g: e.ip ? [['part', -e.ip]] : [] }, 'au'); t += .4; }
       const w = pick(Object.keys(GOSSIP)), r = (e.r || [])[Object.keys(WHO).indexOf(w)] || 0, X = (q.x || []).map(i => log[i]); say(Math.min(t + .3, q.t + q.h * .95), pick(GOSSIP[w].slice(0, r + 1).flat())); X.forEach(extra);
     },
   };

@@ -1,34 +1,39 @@
 import { SHX,SHY,clamp } from './base.js';
 import { FREIGHT } from './industry.js';
-import { MAPID } from './realm.js';
+import { MAPID, reach } from './realm.js';
 // 首次在当地发现的实物。后续型号走研究和缴获，不需要刷发现次数。
-const site=(pl,name,story,offset,id,title,lv,cost,work)=>({pl,name,story,offset,id,title,lv,cost,work});
+// m 是哪张图上的
+const site=(pl,name,story,offset,id,title,lv,cost,work,m='bay')=>({m,pl,name,story,offset,id,title,lv,cost,work});
 export const POSTS={
   field:site('post','哨站炮位','顺着电话线摸到哨站后山。草里有门小炮，旁边还剩一箱炮弹。',[-92,-43],'gun75','修复野战炮',2,{wood:55,part:130},420),
   heavy:site('quarry','采石场炮位','吊车钩子底下露着一截炮管。把泥清掉，轮子还在。',[-105,-10],'s1917','吊起重炮',2,{part:220,build:8},800),
   hmort:site('range','靶场炮坑','坑底有门大炮，炮口直冲天上。测绘图还压在桌板底下。',[104,14],'m240fr','排干炮坑',2,{part:270,build:12},960),
   rocket:site('depot','军械库车棚','几辆车锈得只剩架子。能拆出六根发射管，最里面那辆卡车倒还完整。',[98,-43],'nbw41','拆装六管炮',2,{part:360,build:14,fuel:6},1200),
   air:site('field','机场机库','机库顶塌了一半。一架伊尔2躲在角落里，连螺旋桨都没碰坏。',[116,-42],'il2','修复伊尔2',3,{part:480,build:22,fuel:12},1800),
-  siege:site('dock','船坞吊机','船坞里堆着几个大铁筒，箱子上的编号还看得清。',[110,-38],'bertha','组装大贝尔莎',4,{part:1000,build:52},3400),
-  railgun:site('rail','古斯塔夫','「站台边这堵铁墙怎么还没到头？」\n「等会儿，底下有轮子。」',[111,-32],'gustav','牵引列车炮',4,{},9800)
+  dock:site('dock','船坞炮位','吊车底下压着两门榴弹炮，炮口都朝着海。轮子陷在泥里，炮闩擦一擦还能开。',[110,-38],'qf45','吊出榴弹炮',2,{wood:70,part:190},620),
+  night:site('rail','货运站草坪','站台后头那块草坪推平过。棚子里有架双翼机，蒙布补了又补，座舱里还垫着条毛毯。',[111,-32],'po2','修补波-2',2,{wood:90,part:280,build:10,fuel:4},1050)
 };
-export const ONLINE=2, AWAY=['rail','sea','guided'];        // AWAY：后三张图各自的那一处，写在 support.js
+if(reach('mill')){
+  POSTS.siege=site('power','热电厂吊机','煤场里堆着几个大铁筒，箱子上的编号还看得清。',[104,-38],'bertha','组装大贝尔莎',4,{part:1000,build:52},3400,'mill');
+  POSTS.railgun=site('tunnel','古斯塔夫','「隧道里这堵铁墙怎么还没到头？」\n「等会儿，底下有轮子。」',[101,-30],'gustav','牵引列车炮',4,{},9800,'mill');
+}
+export const ONLINE=2;        // 铁路、舰队、制导火箭那几处写在 support.js
 // 刚发现的时候还认不出是什么的，先照看见的叫
-export const foundName = k => ({railgun:'一列旧货车',siege:'船坞里的铁筒'})[k] || POSTS[k].name;
+export const foundName = k => ({railgun:'隧道里的旧货车',siege:'煤场里的铁筒'})[k] || POSTS[k].name;
 // 每门炮或每架飞机出动一次的整包用量。炮弹和子弹从现货装箱。
 export const LOADS = {
-  gun75:[5,10], m101:[12,16], d30:[20,24], m777:[32,30],
+  gun75:[5,10], qf45:[8,13], m101:[12,16], d30:[20,24], m777:[32,30],
   s1917:[15,20], gun203:[28,26], gun152:[32,32], s7:[54,42], pzh:[78,50],
   m240fr:[20,15], mort240:[36,24], s4:[80,40],
-  nbw41:[24,18,2], katyusha:[55,30,4], m270:[144,54,7], bm21:[280,60,8], tos1:[355,80,10],
-  il2:[36,8,6,180], ju87:[54,28,7], ac47:[70,0,10,1200], a10:[90,0,12,400],
+  nbw41:[24,18,2], katyusha:[55,30,4], m270:[144,54,7], bm21:[150,52,8], bm30:[260,70,9], tos1:[355,80,10],
+  po2:[22,12,4], il2:[36,8,6,180], p47:[48,20,7,260], ju87:[54,28,7], ac47:[70,0,10,1200], f4:[74,8,16], ah1:[80,18,10,700], ah64:[104,32,11,220], ac130:[122,40,14,600], a10:[130,26,12,400],
   bertha:[525,48,0,0,4], karl:[825,64,0,0,7], gustav:[1020,80,0,0,10]
 };
 // 到家时补认（改版前就在外头的队伍）：搜成了、自己动身往回走的都算，返程才被打散的也算。在当地被打散、召回的不算
 const wentBack = L => { const i=L.findIndex(e=>e.k==='leave' && e.why!=='rout'); return i>=0 && i<L.findIndex(e=>e.k==='rout'); };
 export const postSuccess = g => g.spots>0 && (g.end==='ok' || g.end==='early' || (g.end==='break' || g.end==='lost') && wentBack(g.log||[]));
 export const MODES = ['手动','首领战','紧急防守','常规支援'];
-export const siteKey = q => q.id==='gustav' ? 'railgun' : q.line;
+export const siteKey = q => ({gustav:'railgun',qf45:'dock',po2:'night'})[q.id] || q.line;
 export const Outposts = {
   // v25 以前的装备和在制工程保留。已探索地点补记一次发现，绝不重发装备。
   initOutposts(old) {
@@ -64,7 +69,7 @@ export const Outposts = {
   linked(id) {
     const q=this.supportModel(id);
     if(!q)return false;
-    if(this.posts[siteKey(q)]===ONLINE)return true;
+    if(this.posts[siteKey(q)]===ONLINE||this.posts[q.line]===ONLINE)return true;
     return id!=='gustav' && (this.know(id)||this.inv.some(it=>it.g===id));
   },
   loadFor(id) { return this.loads[id] ||= {stock:0,target:0,keep:0,qty:1,mode:1}; },
@@ -72,12 +77,11 @@ export const Outposts = {
     if(this.relays[pl])return [];
     this.relays[pl]=true;
     const notes=[];
-    if(MAPID!=='bay')return notes;
-    for(const [k,p] of Object.entries(POSTS))if(pl===p.pl && !this.posts[k]){
+    for(const [k,p] of Object.entries(POSTS))if(p.m===MAPID && pl===p.pl && !this.posts[k]){
       this.posts[k]=1;
       notes.push(...p.story.split('\n'));
     }
-    if(pl==='range' && !this.know('m240fr'))this.relays.survey=true;
+    if(MAPID==='bay' && pl==='range' && !this.know('m240fr'))this.relays.survey=true;
     this.checkRail();
     return notes;
   },
@@ -85,11 +89,11 @@ export const Outposts = {
   checkRail(){
     const r=this.relays;
     if(this.posts.siege && this.plans.hoist && !r.dockFound){
-      r.dockFound=1;this.emit('railStory',{text:'船坞的编号对上了。那几个铁筒能拼成一门大贝尔莎。'});
+      r.dockFound=1;this.emit('railStory',{text:'箱子上的编号对上了。那几个铁筒能拼成一门大贝尔莎。'});
     }
-    if(!this.posts.railgun||!this.plans.haul||r.identified)return;
+    if(!this.posts.railgun||r.identified)return;
     if(!r.tug){
-      r.tug=1;this.emit('railStory',{text:'车轮直打滑，站台那列车纹丝不动。'});
+      r.tug=1;this.emit('railStory',{text:'两辆机车一起拉，车轮直打滑，隧道里那列车纹丝不动。'});
       return;
     }
     if(this.plans.hoist||this.know('bertha')||this.know('karl')||this.seated('研究所').some(m=>m.sci)){
@@ -115,8 +119,7 @@ export const Outposts = {
   },
   freightKg(pl) {
     if(MAPID!=='bay' || !this.plans.haul || !FREIGHT.includes(pl))return 0;
-    const busy=this.running().some(j=>j.k==='restore' && j.g==='railgun');
-    return this.plans.fleet?(busy?60:110):(busy?0:60);
+    return this.plans.fleet?110:60;
   },
   expeditionSkills(ids,pl){
     const sk=this.sqSk(ids),kg=this.freightKg(pl);

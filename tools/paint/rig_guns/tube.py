@@ -14,6 +14,15 @@ def split(key, method, a, kw):
 
 
 def extras(g, save):
+    for name,L,r,mat in [('rpg29',43,4.09,'olive'),('pf98',41,4.97,'field'),('bazooka',30,2.28,'olive'),('m20sb',36,3.41,'field'),('smaw',37,3.94,'olive')]:
+        g.cyl(0,L*.55,r*.53,mat='steel')
+        g.cyl(L*.43,L*.61,r*.54,r,mat=mat)
+        g.cyl(L*.6,L*.86,r,mat=mat,wear=1.26,seed=L)
+        g.cyl(L*.86,L,r,.49,mat=mat)
+        g.cyl(L*.65,L*.65+1.21,r+.12,mat='yellow')
+        g.cyl(.3,4.1,r*.83,mat='blue'); g.cyl(0,.68,r*.97,mat='brass')
+        g.plate([(1,-r),(8,-r*.53),(8,r*.53),(1,r)],mat,bev=.43)
+        save(name+'Round')
     # 同 rounds84 的配色，原点在弹底。
     g.cyl(0, 20, 4.2, mat=((.60, .60, .56), .4, 12, (.4, .4, .38), .4, 0))
     g.cyl(20, 30, 4., mat='olive', seed=4)

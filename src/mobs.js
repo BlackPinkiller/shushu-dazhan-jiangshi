@@ -22,10 +22,10 @@ export const backPlan = (N, tH, T, moon) => {
   const C = [], M = []; let back = 0;
   BOSS.forEach((b, k) => { if (!OF[k]) return; const n0 = OF[k].n1 + 5; if (N < n0) return; const r = rankOf(k, h), q = [N === n0 ? 9 : hash(N, 40 + k), k]; if (N === n0) back = 1; if (r === 1) C.push(q); else if (r === 2 && DOWN[b.k][1]) M.push(q); });
   C.sort((a, b) => b[0] - a[0]); M.sort((a, b) => b[0] - a[0]);
-  const nc = moon || end ? 2 : back ? 1 : hash(N, 7) < .38 ? h > 45 && hash(N, 8) < .4 ? 2 : 1 : 0;
+  const nc = moon || end ? 2 : back ? 1 : hash(N, 7) < .38 ? h > 16 && hash(N, 8) < .4 ? 2 : 1 : 0;
   const u = here(h);        // 刚到一个新据点，河湾那些老 Boss 过几个钟头才跟来，一样一样加
-  C.slice(0, u < 5 ? 0 : nc).forEach(([, k], i) => L.push({ t: tH + 5 + i * 12, bk: k, tr: 1 }));
-  const kinds = u < 4 ? 0 : (u < 12 ? 1 : u < 24 ? 2 : h < 30 ? 1 : h < 76 ? 2 : 3) + (moon ? 1 : 0);
+  C.slice(0, u < 5 ? 0 : u < 10 ? Math.min(1, nc) : nc).forEach(([, k], i) => L.push({ t: tH + 5 + i * 12, bk: k, tr: 1 }));
+  const kinds = u < 4 ? 0 : (u < 12 ? 1 : u < 24 ? 2 : h < 11 ? 1 : h < 24 ? 2 : 3) + (moon ? 1 : 0);
   if (!end) M.slice(0, kinds).forEach(([v, k]) => { if (v < (moon ? .15 : .42)) return; const [h0, max] = DOWN[BOSS[k].k], n = Math.min(max, 1 + ((h - h0) / 14 | 0), 1 + (u / 7 | 0)); for (let i = 0; i < n; i++) L.push({ t: tH + 3 + (T * .8 - tH) * (i + hash(N, 60 + k + i * 11)) / n, bk: k, tr: 2 }); });
   return L;
 };

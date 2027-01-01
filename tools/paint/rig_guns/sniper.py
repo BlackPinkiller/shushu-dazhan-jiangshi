@@ -1,7 +1,7 @@
 """狙击枪沿用 combat.T 的原画笔。分件坐标和整枪相同。"""
 import arms
 import combat
-from rig_guns.rifle import charging_tab, closed_layers, stroke
+from rig_guns.rifle import charging_tab, closed_layers, stroke, component
 
 MAG = {'ntw': (16, -2.6), 'awm': (9, 2), 'svd': (8, 1),
        'm82': (9, 2), 'lahti': (9, -8.2)}
@@ -35,6 +35,9 @@ def part(key, method, a):
 
 
 def split(key, method, a, kw):
+    if 'part' in kw:return component(key,kw)
+    if key=='ptrs':return 'skip'
+    if key in ('boys','m1c','psg1','m200','qbu10'):return
     # 普通 Split 到 x=99 截止。PTRD 从 x=105 才开始画制退器。
     if key == 'ptrd':
         return 'skip'
@@ -73,7 +76,9 @@ def extras(g, save):
     hooks=[(m,m.bipod) for m in (arms,arms2,arms3) if hasattr(m,'bipod')]
     try:
         for mod,_ in hooks:mod.bipod=lambda *a,**kw:None
-        closed_layers(g, save, [k for k in HANDLE if k!='lahti'])
+        closed_layers(g, save, [k for k in HANDLE if k!='lahti']+['psg1','m200','qbu10'])
+        combat.part('boys')(g,stand=False)
+        save('boys_closed')
     finally:
         for mod,f in hooks:mod.bipod=f
     class Receiver:
@@ -92,3 +97,21 @@ def extras(g, save):
     for key in (None, 'ptrd_bolt', 'ptrd_handle'):
         combat.part(combat.T['ptrd'][0])(LongReceiver(g, key))
         save(key or 'ptrd')
+
+    from rig_guns.rifle import clip
+    clip(g,save,'ptrs',6.9,9.8)
+    # 长枪的制退器超过常规裁口，复用同一分件入口，只加宽固定层。
+    from rig_guns import Split
+    from brush import Canvas
+    c=g.cv
+    c.__init__((-42,-42,125,45),c.S,2,c.C)
+    pen=Split(lambda _:Canvas((-42,-42,125,45),c.S,2,c.C),'ptrs',
+              lambda m,a,kw:component('ptrs',kw) if 'part' in kw else None)
+    leg=arms.bipod
+    try:
+        arms.bipod=lambda *a:None
+        combat.part('ptrs')(pen)
+    finally:arms.bipod=leg
+    body=pen.buffers['ptrs'].cv
+    c.a[:]=body.a;c.rgb[:]=body.rgb
+    save('ptrs')

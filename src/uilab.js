@@ -1,15 +1,15 @@
 import { INDUSTRY, BRANCHES, LOCALS } from './industry.js';
-import { SUP } from './support.js';
+import { SUP } from './support.js'; import { open } from './realm.js';
 import { POSTS } from './outposts.js';
 import { engineIcon } from './uirelays.js';
 import { DEVICES, PLANS } from './defense.js';
 // 研究页：绘图桌上一张张蓝图，一条线一张长卷，八件一页，左右滑着看；枪画完了才研究它自己的特殊弹药。图纸要去哪儿找，也画在蓝图上
 import { bindWorker } from './uistaff.js';
-import { patch, VW, VH, LO, K, $, $$, el, S, SZ, im, warm, face, page, PG, go, cur, pop, toast, hintOff, badge, rc, clamp, tim, pmTx, num, row, tipOf, lvOf, hooks, fly, shakeE, bgx } from './uikit.js';
-import { GUN } from './arms.js'; import { nameOf, atOf, clsOf, RL, RARE, lineOf, CL, lockTx } from './goods.js'; import { LAB, HIGH } from './lab.js'; import { PLACE } from './scout.js'; import { here } from './places.js'; import { amSvg, amShort } from './uiam.js'; import { snd } from './audio.js';
+import { patch, VW, VH, LO, K, $, $$, el, S, SZ, im, warm, face, page, PG, go, cur, pop, toast, hintOff, badge, hid, hidPic, rareWhere, rc, clamp, tim, pmTx, num, row, tipOf, lvOf, hooks, fly, shakeE, bgx } from './uikit.js';
+import { GUN } from './arms.js'; import { nameOf, atOf, clsOf, RL, RARE, lineOf, CL, lockTx } from './goods.js'; import { LAB, HIGH } from './lab.js'; import { PLACE, rareSpot } from './scout.js'; import { here } from './places.js'; import { amSvg, amShort } from './uiam.js'; import { snd } from './audio.js';
 const PER = 8;
 export const initLab = () => {
-  // 稀有的那十三把不在线上，单开一栏：没有先后，图纸全靠小队碰，枪到手了就能研究它自己的特殊弹药
+  // 稀有的不在线上，单开一栏：没到手的只有问号和获取地点，到手了露出样子，能研究它自己的特殊弹药
   const rare = RL.length, defense = rare+1, support=defense+1, LN = [...RL, { n:'稀有', rare:1, out:[], G:RARE }, { n:'城防', G:Object.keys(PLANS) },{ n:"支援",G:[] }], P = page('lab', `${bgx('draftb')}<div class="bpws"></div><div class="shade t" style="height:96px"></div><h1 class="ttl">研究</h1><div class="sci"></div><nav class="lines${LN.length>13?' many':''}"></nav><div class="pgd"></div><div class="ncard"></div>`), W = $('.bpws', P.e), card = $('.ncard', P.e); pop(card, () => card.classList.remove('on'), t => t.closest('.nd,.ab,.device-plan'));
   // 一页一页：line 哪条线，G 这一页的八件，off 从第几件起
   const PAGES = LN.flatMap((l, q) => Array.from({ length: Math.ceil(l.G.length / PER) }, (_, i) => ({ q, i, off: i * PER, G: l.G.slice(i * PER, i * PER + PER) }))), first = q => PAGES.findIndex(p => p.q === q), atL = q => { const i = LN[q].G.findIndex(g => !S.know(g)); return i < 0 ? LN[q].G.length : i; }, pageAt = q => { if (q >= defense) return first(q); const a = Math.min(atL(q), LN[q].G.length - 1); return first(q) + (a / PER | 0); }, knock = q => { let m = -1; LN[q].G.forEach((g, i) => { if (S.know(g)) m = i; }); return m; };
@@ -68,7 +68,7 @@ export const initLab = () => {
     grid: '<path d="M-34 0L-20 -80L-6 0M-31 -18h22M-28 -34h16M-31 -18L-12 -34M-9 -18L-28 -34M-44 -60h48M-40 -48h40"/><path d="M14 0v-32h40V0zM22 -32v-12M34 -32v-12M46 -32v-12M4 -60q10 18 18 16"/><path d="M36 -26l-7 11h9l-6 11" stroke-width="2.2"/>',
     lodge: '<path d="M-50 0v-28h60V0M-58 -26L-20 -54L18 -26M-12 0v-17h14V0M-38 -20h12v10h-12zM-4 -43v-14h9v20"/><path d="M42 0v-14M24 -14h36L42 -38zM29 -32h26L42 -56zM33 -50h18L42 -72z"/>',
     post: '<path d="M-24 0l9 -46M24 0l-9 -46M-20 -20h40M-19 -3l33 -40M19 -3l-33 -40M-30 -46h60v-7h-60zM-22 -53v-19M22 -53v-19M-32 -72l32 -17l32 17z"/>', depot: '<path d="M-46 0q0 -46 46 -46q46 0 46 46z"/><path d="M-15 0v-25h30v25M0 -25v25M-34 -30q34 -16 68 0"/><path d="M-62 0v-34M-62 -34l-8 -5v-9h16v9z"/>', rail: '<path d="M-54 -8h108v-40h-108zM-54 -48q54 -14 108 0"/><path d="M-14 -8v-36h28v36M-14 -44l28 36"/><circle cx="-34" cy="-2" r="7"/><circle cx="34" cy="-2" r="7"/><path d="M-70 6h140"/>', dock: '<path d="M-30 0v-70h60M-30 -70l-20 14M18 -70v26M12 -44h12v14h-12zM-42 0h26"/><path d="M-4 0q34 12 66 0l8 -18h-66z"/><path d="M-60 10q10 -7 20 0t20 0t20 0t20 0t20 0t20 0" stroke-width="1.4"/>', quarry: '<path d="M-60 0l18 -22h14l12 -24h18l14 22h12l16 24z"/><path d="M34 -40l18 -22M42 -68q14 0 18 14" stroke-width="2.6"/><path d="M-20 -14h12M8 -12h14" stroke-width="1.3"/>', range: '<circle cx="34" cy="-34" r="24"/><circle cx="34" cy="-34" r="14"/><circle cx="34" cy="-34" r="4"/><path d="M22 -12l-8 14M46 -12l8 14"/><circle cx="-38" cy="-8" r="9"/><path d="M-52 -4l-14 6M-46 -16L-6 -34" stroke-width="3.4"/>' };
-  const outOf = g => (({ stokes: ['post', 'quarry'] })[g] || LN[lineOf(g)].out).map(here).filter((k, i, a) => a.indexOf(k) === i), kn = k => S.kn[k] > 0, UNK = '<rect x="-40" y="-66" width="80" height="66" rx="6" stroke-dasharray="9 8"/><path d="M-10 -44q1 -12 12 -11q12 1 10 12q-2 7 -11 10v7M1 -17v1" stroke-width="3"/>', PEN = (x, y, s) => rat_(x, y, s, HOLD.pen);
+  const outOf = g => (({ m2_60: ['post', 'quarry'] })[g] || LN[lineOf(g)].out).map(here).filter((k, i, a) => a.indexOf(k) === i), kn = k => S.kn[k] > 0, UNK = '<rect x="-40" y="-66" width="80" height="66" rx="6" stroke-dasharray="9 8"/><path d="M-10 -44q1 -12 12 -11q12 1 10 12q-2 7 -11 10v7M1 -17v1" stroke-width="3"/>', PEN = (x, y, s) => rat_(x, y, s, HOLD.pen);
   const X4 = c => 142 + c * 282, pos = i => i < 4 ? [X4(i), 96] : [X4(7 - i), 548];
   const drawDefense = e => {
     const dr = $('.draft',e);
@@ -135,24 +135,22 @@ export const initLab = () => {
       });
     };
   };
-  // 沿用绘图桌，坐标和连线都是原蓝图的 1130 × 700 纸面单位。
-  const leaves=[
-    ['炮兵',[
-      ['gun75',130,112],['m101',409,112],['d30',688,112],['m777',968,112],
-      ['s1917',130,350],['gun203',455,269],['s7',814,269],['gun152',455,430],['pzh',814,430],
-      ['m240fr',130,601],['mort240',455,601],['s4',814,601]]],
-    ['火箭炮与航空',[
-      ['nbw41',123,194],['katyusha',451,194],['m270',864,78],['bm21',864,223],['tos1',864,368],
-      ['il2',123,521],['ju87',451,450],['ac47',451,606],['a10',864,549]]],
-    ['军需与铁路',[
-      ['standard',118,183],['series',336,183],['aviation',593,80],['propellant',593,237],
-      ['hoist',585,391],['automated',808,391],['foundry',1022,391],
-      ['bertha',808,237],['karl',1022,237],
-      ['haul',118,580],['fleet',340,580],['siding',570,580],['pods',808,580],['presses',1022,580]]]
+  // 沿用绘图桌，坐标和连线都是原蓝图的 1130 × 700 纸面单位。每样写第几列、第几行，只摆这张图上弄得到的，摆几列就匀开几列
+  const grid=[
+    ['炮兵',{gun75:[0,0],qf45:[1,0],m101:[2,0],d30:[3,0],m777:[4,0],s1917:[0,1.5],gun152:[2,1],pzh:[3,1],gun203:[2,2],s7:[3,2],m240fr:[0,3],mort240:[2,3],s4:[3,3]}],
+    ['火箭炮',{nbw41:[0,.5],katyusha:[1,.5],bm21:[2,.5],m270:[3,0],bm30:[3,1],tos1:[4,.5]}],
+    ['航空',{po2:[0,.5],il2:[1,.5],p47:[2,0],ju87:[2,1],ac47:[3,0],f4:[3,1],ac130:[4,0],a10:[4,1],ah1:[3,2],ah64:[4,2]}],
+    ['重型支援',{bertha:[0,0],karl:[1,0],k5:[0,1],bp44:[1,1],iowa:[2,0],himars:[2,1]}],
+    ['军需与铁路',{standard:[0,1],series:[1,1],aviation:[2,0],propellant:[2,1],hoist:[2,2],automated:[3,2],pods:[4,1],foundry:[4,2],haul:[0,3],fleet:[1,3],presses:[3,3],siding:[4,3]}]
   ];
+  const lay=q=>{
+    const L=Object.entries(q).filter(([k])=>INDUSTRY[k]||SUP[k]&&open(k)),uniq=i=>[...new Set(L.map(([,p])=>p[i]))].sort((a,b)=>a-b);
+    const X=uniq(0),Y=uniq(1).filter(y=>y%1===0||!L.some(([,p])=>p[1]%1===0)),dx=Math.min(262,880/Math.max(1,X.length-1)),dy=Math.min(232,498/Math.max(1,Y.length-1));
+    const row=y=>{const k=Y.indexOf(y);return k>=0?k:(Y.filter(v=>v<y).length+Y.findIndex(v=>v>y))/2||0};
+    return L.map(([k,[x,y]])=>[k,565+(X.indexOf(x)-(X.length-1)/2)*dx,350+(row(y)-(Y.length-1)/2)*dy]);
+  };
+  const leaves=grid.map(([n,q])=>[n,lay(q)]).filter(([,L])=>L.length);
   if (LOCALS) leaves.unshift([LOCALS.title,Object.entries(LOCALS.at).map(([k,[x,y]])=>[k,x,y])]);
-  if (SUP.k5) leaves.push(['铁路支援',[['k5',330,338],['bp44',798,338]]]);
-  for(const [id,n] of [['iowa','舰队支援'],['himars','制导火箭']])if(BRANCHES[id])leaves.push([n,[[id,565,338]]]);
   for(const [i,[,nodes]] of leaves.entries())
     PAGES.push({q:support,i,off:0,G:nodes.map(n=>n[0])});
   const studyTime=id=>{
@@ -164,7 +162,10 @@ export const initLab = () => {
     let art='',buttons='';
     for(const [id,x,y] of nodes){
       const p=INDUSTRY[id], q=SUP[id], done=S.labDone(id), why=S.labWhy(id), on=[S.cur,S.cur2].includes(id);
-      const parents=p?.pre?[p.pre]:id==='bertha'?['hoist']:BRANCHES[id]||[];
+      // 前一样有好几个的，只从最近的那一列接过来，线不从别的格子上穿过去
+      let parents=(p?.pre?[p.pre]:BRANCHES[id]||[]).filter(k=>loc[k]);
+      const near=Math.max(...parents.map(k=>loc[k][0]<=x?loc[k][0]:-1));
+      parents=parents.filter(k=>loc[k][0]===near);
       for(const parent of parents){
         const [a,b]=loc[parent], start=a+84,end=x-88,mid=(start+end)*.5;
         if(x===a)art+=ln([[x,b+68],[x,y-70]],x+y,S.labDone(parent)?'':dash)+arrow(x,y-70,Math.PI/2,9);
@@ -214,11 +215,11 @@ export const initLab = () => {
         + `<g transform="translate(466 ${by - 4})"><path d="M-50 0v-38h100v38zM-50 -38l-9 -15M50 -38l9 -15M-50 -19h100M-32 -38v38M32 -38v38"/><path d="M-40 -46L-4 -62l44 -17M-4 -62l5 12M-24 -53l3 11M14 -69l5 14 8 -3 -5 -14" stroke-width="2.600"/></g>${txt(466, by + 34, '稀有武器', 20, 'middle')}<g opacity=".85">${ln([[548, by - 40], [594, by - 58], [636, by - 38]], 23, dash)}${arrow(638, by - 36, .5)}</g><g transform="translate(700 ${by - 30}) rotate(-10)"><path d="M-40 -11h80q9 11 0 22h-80q-9 -11 0 -22zM-40 -11q9 11 0 22M-12 -11v22M14 -11v22"/></g>${txt(700, by + 34, '图纸', 20, 'middle')}`
         + (mine ? PEN(846, by, 1.16) + say(936, by - 60, '研究中', akn(ak), left(ak)) : rest ? rat_(846, by, 1.16, HOLD.zz) + say(936, by - 48, '可研究弹药') : ''); }
     else { const rest = G.some(g => (S.know(g) || S.ownN(g)) && GUN[g].ammo.some((_, k) => k && !S.amHas(g, k))); d += inPg ? PEN(420, 440, 1.32) + say(524, 374, '研究中', akn(ak), left(ak)) : at < 0 ? '' : rat_(420, 440, 1.32, rest ? HOLD.zz : HOLD.pack) + say(524, 386, rest ? '可研究弹药' : '已全部解锁'); }
-    const dr = $('.draft', e); patch(dr, `<svg viewBox="0 0 1130 700">${d}</svg>` + G.map((id, i) => { const z = SZ['b_' + id], w = i === at ? 236 : 200, mine_ = l.rare && own(id), k = Math.min(w / z[0], 104 / z[1]), ok = S.know(id), cu = i === at, p = pct(id), half = cu && !l.out && (p > 0 || busy(id)); return `<button class="nd ${ok ? 'ok' : mine_ ? 'nb' : cu ? l.out ? 'nb' : 'go_' : 'no'}" data-i="${i}" data-g="${id}" data-t="gun:${id},0" style="left:${L[i][0]}px;top:${L[i][1]}px;--p:${half ? p : 100}%">${half ? `<span class="hf">${im('b_' + id, 'g_', `width:${z[0] * k}px`)}${im('b_' + id, '', `width:${z[0] * k}px`)}</span>` : im('b_' + id, '', `width:${z[0] * k}px`)}<b>${nameOf(id)}</b>${badge(id)}</button>`; }).join('') + G.map((id, i) => `<div class="abs" style="left:${L[i][0]}px;top:${L[i][1] + 103}px">${GUN[id].ammo.map((A, k) => { if (!k) return ''; const key = id + ':' + k, v = pct(key), sh = !S.know(id) && !S.ownN(id), ok = S.amHas(id, k), on = busy(key); return `<button class="ab ${sh ? 'no' : ok ? 'ok' : on ? 'cur' : 'go2'}" data-k="${key}" data-t="txt:${A.name}|${A.desc}${pmTx(id, k)}|${sh ? '前置' : '武器'}：${nameOf(id)}" data-s="b" style="--p:${v}%"><i>${amSvg(id, k, ok ? '' : 'g_')}${ok || sh ? '' : amSvg(id, k, 'g1_')}<u>${sh ? im('c_lock') : ok ? '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#eef6fa"/><path d="M4.500 8.200l2.500 2.600 4.500-5.600" fill="none" stroke="#23547a" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}</u></i><b>${amShort(A.name)}${!ok && !sh && (v || on) ? `<em class="n">${v}%</em>` : ''}</b></button>`; }).join('')}</div>`).join(''));
+    const dr = $('.draft', e); patch(dr, `<svg viewBox="0 0 1130 700">${d}</svg>` + G.map((id, i) => { const z = SZ['b_' + id], w = i === at ? 236 : 200, mine_ = l.rare && own(id), k = Math.min(w / z[0], 104 / z[1]), ok = S.know(id), cu = i === at, p = pct(id), half = cu && !l.out && (p > 0 || busy(id)); if (hid(id)) return `<button class="nd no qn" data-i="${i}" data-g="${id}" data-t="gun:${id},0" style="left:${L[i][0]}px;top:${L[i][1]}px">${hidPic}<b>${rareWhere(id)}</b></button>`; return `<button class="nd ${ok ? 'ok' : mine_ ? 'nb' : cu ? l.out ? 'nb' : 'go_' : 'no'}" data-i="${i}" data-g="${id}" data-t="gun:${id},0" style="left:${L[i][0]}px;top:${L[i][1]}px;--p:${half ? p : 100}%">${half ? `<span class="hf">${im('b_' + id, 'g_', `width:${z[0] * k}px`)}${im('b_' + id, '', `width:${z[0] * k}px`)}</span>` : im('b_' + id, '', `width:${z[0] * k}px`)}<b>${nameOf(id)}</b>${badge(id)}</button>`; }).join('') + G.map((id, i) => `<div class="abs" style="left:${L[i][0]}px;top:${L[i][1] + 103}px">${hid(id) ? '' : GUN[id].ammo.map((A, k) => { if (!k) return ''; const key = id + ':' + k, v = pct(key), sh = !S.know(id) && !S.ownN(id), ok = S.amHas(id, k), on = busy(key); return `<button class="ab ${sh ? 'no' : ok ? 'ok' : on ? 'cur' : 'go2'}" data-k="${key}" data-t="txt:${A.name}|${A.desc}${pmTx(id, k)}|${sh ? '前置' : '武器'}：${nameOf(id)}" data-s="b" style="--p:${v}%"><i>${amSvg(id, k, ok ? '' : 'g_')}${ok || sh ? '' : amSvg(id, k, 'g1_')}<u>${sh ? im('c_lock') : ok ? '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#eef6fa"/><path d="M4.500 8.200l2.500 2.600 4.500-5.600" fill="none" stroke="#23547a" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}</u></i><b>${amShort(A.name)}${!ok && !sh && (v || on) ? `<em class="n">${v}%</em>` : ''}</b></button>`; }).join('')}</div>`).join(''));
     $$('.src', dr).forEach(s => { const ok = kn(s.dataset.k); s.dataset.t = ok ? `txt:${PLACE[s.dataset.k].n}|可能找到${l.n}图纸` : `txt:未知地点|可能找到${l.n}图纸|探索后显示`; s.onclick = () => { if (!S.sqMax) return toast('探索尚未开放'); go('map'); PG.map.open(s.dataset.k); }; });
     const need = key => { const b = S.bookOf(key), g = S.labOf(key)[0]; return row('用时', tim(S.labT(key))) + (b && !(S.pts[key] > 0) ? row('资料', `${b} / ${num(S.res.book)}`) : '') + (atOf(g) >= HIGH ? DESK().some(r => r.sci) ? '' : '<p class="w">高级项目：没有科学家，速度 −75%</p>' : '') + (atOf(g) > S.hourN * 1.06 + .35 ? '<p class="w">超前项目：研究速度降低</p>' : ''); }, top = key => { if (!S.labOn()) return toast('需要先建造研究所'); const w = S.labWhy(key); if (w) return toast(w); S.study(key); snd.buy?.(); upd(); toast(`优先研究 ${akn(key)}`); };
     $$('.ab', dr).forEach(b => b.onclick = () => { const key = b.dataset.k, g = key.split(':')[0], v = pct(key), sh = !S.know(g) && !S.ownN(g), ok = S.amHas(g, +key.split(':')[1]), on = busy(key); quiet || hintOff(); put_(b, `${row('状态', sh ? lockTx(g) : ok ? '已解锁' : on ? `研究中 ${v}%` : `待研究${v ? ` ${v}%` : ''}`)}${sh || ok ? '' : need(key)}${ok || sh || on ? '' : '<footer><button class="b2" data-a="top">优先研究</button></footer>'}`, () => top(key)); });
-    $$('.nd', dr).forEach(b => b.onclick = () => { const i = +b.dataset.i, id = G[i], ok = S.know(id), on = busy(id), cu = i === at; quiet || hintOff(); const st_ = ok ? '已解锁' : l.rare && own(id) ? '已拥有，需要图纸' : l.out ? '需要图纸' : !cu ? '未解锁' : on ? `研究中 ${pct(id)}%` : `待研究 ${pct(id)}%`, pre = l.G[off + i - 1]; put_(b, `${row('状态', st_)}${!ok && !cu && pre && !l.out ? row('前置', nameOf(pre)) : ''}${cu && !ok && !l.out ? need(id) : ''}${l.out && !ok && S.frag[id] ? row('残页', Math.floor(S.frag[id] * 100) + '%') : ''}${l.rare && !ok ? row('获取', '外出探索') : ''}<footer>${ok ? '<button class="b2" data-a="mk">制造</button>' : cu && l.out ? outOf(id).filter(kn).map(k => `<button class="b2" data-k="${k}">${PLACE[k].n}</button>`).join('') : cu && !on ? '<button class="b2" data-a="top">优先研究</button>' : ''}</footer>`, k => { if (k.dataset.k) { go('map'); PG.map.open(k.dataset.k); } else if (k.dataset.a === 'mk') { go('shop'); PG.shop.bps(id); } else top(id); }); }); };
+    $$('.nd', dr).forEach(b => b.onclick = () => { const i = +b.dataset.i, id = G[i], ok = S.know(id), on = busy(id), cu = i === at; quiet || hintOff(); if (hid(id)) { const q = rareSpot(id); return put_(b, q.here && kn(q.pl) ? `<footer><button class="b2" data-k="${q.pl}">${q.n}</button></footer>` : '', k => { go('map'); PG.map.open(k.dataset.k); }); } const st_ = ok ? '已解锁' : l.rare && own(id) ? '已拥有，需要图纸' : l.out ? '需要图纸' : !cu ? '未解锁' : on ? `研究中 ${pct(id)}%` : `待研究 ${pct(id)}%`, pre = l.G[off + i - 1]; put_(b, `${row('状态', st_)}${!ok && !cu && pre && !l.out ? row('前置', nameOf(pre)) : ''}${cu && !ok && !l.out ? need(id) : ''}${l.out && !ok && S.frag[id] ? row('残页', Math.floor(S.frag[id] * 100) + '%') : ''}<footer>${ok ? '<button class="b2" data-a="mk">制造</button>' : cu && l.out ? outOf(id).filter(kn).map(k => `<button class="b2" data-k="${k}">${PLACE[k].n}</button>`).join('') : cu && !on ? '<button class="b2" data-a="top">优先研究</button>' : ''}</footer>`, k => { if (k.dataset.k) { go('map'); PG.map.open(k.dataset.k); } else if (k.dataset.a === 'mk') { go('shop'); PG.shop.bps(id); } else top(id); }); }); };
   // 同时研究的有两样：哪样在这一栏就画哪样
   let anchor, quiet = 0; const busy = k => !!k && (k === S.cur || k === S.cur2), actOf = q => keyL(S.cur) !== q && S.cur2 && keyL(S.cur2) === q ? S.cur2 : S.cur;
   const positionCard = () => {

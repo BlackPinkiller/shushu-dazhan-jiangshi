@@ -1,5 +1,5 @@
 import { patch, $, $$, el, S, G, PG, im, costs, tim, go, toast, hintOff, pop, refresh, clamp, VW, VH } from './uikit.js';
-import { POSTS, ONLINE, AWAY, foundName } from './outposts.js';
+import { POSTS, ONLINE, foundName } from './outposts.js';
 import { SUP } from './support.js';
 import { POINTS } from './industry.js';
 import { snd } from './audio.js';
@@ -49,8 +49,8 @@ function rails(){
     ${kg?loco(way,32,kg===110?3:2):''}${kg===110?loco(toDepot,23):''}</svg>`;
 }
 const groundwork=(k,done,j)=>{
-  const yard=k==='air'?`<path d="M-71 12h142l-9 10H-77z" fill="currentColor" opacity=".52"/><path d="M-65 17H62" stroke="#eeddb9" stroke-dasharray="8 6"/><path d="M-66 10v-25q18-18 37 0v25m-30 0V-9h24v19"/>${done?Array.from({length:9},(_,i)=>`<circle cx="${-67+16*i}" cy="22" r="2" fill="#ffdf80"/>`).join(''):''}`:
-    k==='heavy'||k==='siege'?'<path d="M-48 12v-59h8v59m-12-48 11-10 50-9 3 6-53 10zm4 4 11 10-10 12 10 11M5-47v15q-6 4 0 6t4-4"/>':
+  const yard=k==='air'||k==='night'?`<path d="M-71 12h142l-9 10H-77z" fill="currentColor" opacity=".52"/><path d="M-65 17H62" stroke="#eeddb9" stroke-dasharray="8 6"/><path d="M-66 10v-25q18-18 37 0v25m-30 0V-9h24v19"/>${done?Array.from({length:9},(_,i)=>`<circle cx="${-67+16*i}" cy="22" r="2" fill="#ffdf80"/>`).join(''):''}`:
+    k==='heavy'||k==='siege'||k==='dock'?'<path d="M-48 12v-59h8v59m-12-48 11-10 50-9 3 6-53 10zm4 4 11 10-10 12 10 11M5-47v15q-6 4 0 6t4-4"/>':
     k==='field'?'<path d="M-46 9v-35m-8 5h16m-13-2q-22 7-32-9"/><path d="M-36 12l5-13h10l5 13M-33-1l8-7 7 7"/>':
     k==='rocket'?'<path d="M-54 5v-24l21-9 20 10v23m-43-23h44m-32 21v-14h24V3"/>':'<ellipse cx="0" cy="7" rx="38" ry="10"/>';
   return `<svg viewBox="-75 -50 150 87" class="works"><g stroke="currentColor" stroke-width="1.8" fill="none">${yard}
@@ -145,15 +145,17 @@ export function mapSignals(P,xy,reset,route,along){
   // 镜头推到列车炮那一段，点一下就结束，不然点开的卡片会跟地图错开
   P.e.addEventListener('pointerdown',()=>{reveal?.cancel();reveal=null},true);
   // 跟车带来的炮和飞机都停在营地周围
-  const YARD={field:[112,452],heavy:[68,545],hmort:[98,640],rocket:[86,730],air:[128,365],siege:[72,280],railgun:[108,845],rail:[226,868],guided:[176,290]};
+  const YARD={field:[112,452],heavy:[68,545],hmort:[98,640],rocket:[86,730],air:[128,365],siege:[72,280],railgun:[108,845],rail:[226,868],guided:[176,290],dock:[196,598],night:[222,432]};
   // 这张图上自己的那几处，画在当地；别处修好带来的停在营地边上。军舰不跟着搬
-  const local=k=>MAPID==='bay'?!AWAY.includes(k):AWAY.includes(k)&&xy.has(POSTS[k].pl);
+  const local=k=>POSTS[k].m===MAPID&&xy.has(POSTS[k].pl);
   const shown=k=>!!S.posts[k]&&(local(k)||S.posts[k]===ONLINE&&!!YARD[k]);
   const fresh={};
   const loc=k=>{
     if(!local(k))return xy.at(YARD[k]);
     const p=POSTS[k],[x,y]=xy(p.pl);
-    if(k==='railgun')return [[908,722],[677,737],[1396,718],[921,716]][S.railPosition()];
+    // 列车炮停在隧道和营地之间那条路上，调到哪儿就画在哪一截
+    const at=k==='railgun'?[0,.12,.72,.34][S.railPosition()]:0;
+    if(at)return along(p.pl,at);
     return [x+p.offset[0],y+p.offset[1]];
   };
   const title=k=>k==='railgun'&&!S.relays.identified||k==='siege'&&!S.relays.dockFound?foundName(k):POSTS[k].name;
@@ -180,10 +182,11 @@ export function mapSignals(P,xy,reset,route,along){
       const arm=$('.railcar .yard-gun',marks);
       if(arm && S.shells.some(a=>a.sk==='gustav'))arm.animate([{translate:'0'}, {translate:'-10px 2px',offset:.14}, {translate:'0'}],{duration:960});
     }
-    if(MAPID==='bay'&&S.relays.identified&&!S.relays.uncovered&&S.posts.railgun===1&&!key&&!S.sqs.some(q=>q.res)){
+    if(S.relays.identified&&!S.relays.uncovered&&S.posts.railgun===1&&!key&&!S.sqs.some(q=>q.res)){
       S.relays.uncovered=1;
       if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
-        reveal=mp.animate([{transform:'none'},{transform:'translate(-20%, -54%) scale(2.8)',offset:.32},{transform:'translate(-12%, -54%) scale(2.8)',offset:.75},{transform:'none'}],{duration:3700,easing:'ease-in-out'});
+        const [x,y]=loc('railgun'),pan=d=>`translate(${clamp((800-x)*2.8/16+d,-88,88)}%, ${clamp((450-y)*2.8/9,-88,88)}%) scale(2.8)`;
+        reveal=mp.animate([{transform:'none'},{transform:pan(-4),offset:.32},{transform:pan(4),offset:.75},{transform:'none'}],{duration:3700,easing:'ease-in-out'});
       }
     }
   };
@@ -213,18 +216,17 @@ export function mapSignals(P,xy,reset,route,along){
     reveal?.cancel(); hintOff();key=k;
     const p=POSTS[k],j=S.postOrder(k),done=S.posts[k]===ONLINE,rail=k==='railgun',r=S.relays;
     const id=S.sup[k]||p.id,why=S.postWhy(k);
-    const focus=rail&&!S.plans.haul?'haul':(rail&&!r.identified||k==='siege')&&!S.plans.hoist?'hoist':null;
+    const focus=(rail&&!r.identified||k==='siege')&&!S.plans.hoist?'hoist':null;
     // 阵地上这门炮研究过了就不再摆研究按钮
     const todo=done&&(rail?!S.plans.foundry&&'foundry':!S.know(id)&&id);
     // 起重机先研究好、机车后到的，隔天才认得出是列车炮
     const wait=rail&&!done&&!focus&&!r.identified;
     const action=j?'工坊':!done&&focus?'研究':done?'补给':p.title;
-    const talk=rail&&!r.identified?(r.tug?'两辆机车也拉不动。研究员想试试起重机。':'站台边的铁墙，底下有一排排车轮。'):rail&&!done?'车厢里还剩一发炮弹。牵引时，货运少一辆机车。':k==='siege'&&!r.dockFound?'铁筒太重，得有起重机才能拆开看。':done?(rail?'弹药车还剩 '+S.loadFor('gustav').stock+' 发':SUP[id].name):p.story;
+    const talk=rail&&!r.identified?(r.tug?'两辆机车也拉不动。研究员想试试起重机。':'隧道里的铁墙，底下有一排排车轮。'):rail&&!done?'车厢里还剩一发炮弹。':k==='siege'&&!r.dockFound?'铁筒太重，得有起重机才能拆开看。':done?(rail?'弹药车还剩 '+S.loadFor('gustav').stock+' 发':SUP[id].name):p.story;
     const track=S.railPosition(), options=S.plans.siding?4:3;
     const pointing=rail&&done?`<div class="switchyard">${POINTS.slice(0,options).map((n,i)=>`<button data-at="${i}" class="${(r.point||0)===i?'on':''}">${n}</button>`).join('')}</div>
       <div class="reach"><i class="${track===2?'blind':''}"></i><i></i><i class="${track===1?'blind':''}"></i></div>${S.phase==='night'?'<small>调车将在天亮后执行</small>':''}`:'';
     patch(note, `<h3>${title(k)}</h3><p>${talk}</p>
-      ${rail&&S.plans.haul?'<small>铁路运力　'+S.freightKg('rail')+' 千克</small>':''}
       ${pointing}
       ${k==='air'&&done&&S.plans.aviation?'<button class="patrol">'+(r.patrol?'✓':'□')+' 升空待命　每夜 2 汽油</button>':''}
       ${j?'<div class="progress"><i></i></div><em></em>':wait?'<small>天亮后再试一次</small>':!done&&!focus?'<div class="yard-price"></div><small>'+(why||tim(p.work/(1+S.shopFx(S.shopFor('restore',k),'fix'))/S.pwAt(S.shopFor('restore',k))))+'</small>':''}

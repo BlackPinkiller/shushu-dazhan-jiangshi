@@ -1,10 +1,11 @@
 import { rand, clamp } from './base.js';
 import { SUP } from './support.js';
 import { ONLINE } from './outposts.js';
-import { here } from './places.js'; import { MAPID } from './realm.js';
+import { here } from './places.js'; import { MAPID, open } from './realm.js';
 import { gunshipLog, landing } from './fieldlog.js';
 
 // 只描述路上会看见的东西。阵地、撤退时的空援和回营后兑现的战利品分开记录。
+// 第三项是能救回来的人会什么，第四项写 1 的平常箱子里也翻得到
 export const FINDS = {
   m101: ['炮班在桥头拦车。牵引车坏了，炮还好好的。','炮架维修册','火炮'],
   d30: ['撤退的炮班把三条炮腿都收了起来，最后一条卡死了。','驻锄装配图','火炮'],
@@ -22,10 +23,19 @@ export const FINDS = {
   ju87: ['降落伞挂在树上。找到飞行员时，他正用石子在地上画迫降的位置。','俯冲制动板','侦察'],
   ac47: ['','炮艇机改装手册'],
   a10: ['头顶传来两声短促的呼叫。飞行员正在找地面的引导员。','空地联络记录'],
-  karl: ['两辆平车分停在断轨两侧。中间那台大家伙竟然能自己开下路基。','铁路吊架图','工匠']
+  karl: ['两辆平车分停在断轨两侧。中间那台大家伙竟然能自己开下路基。','铁路吊架图','工匠'],
+  qf45: ['炮口塞着一团干草，掏出来是个鸟窝，里头还有三个蛋。','复进机样件','火炮',1],
+  il2: ['麦田里停着一架攻击机。螺旋桨弯了，座舱盖上用粉笔写着“还能飞”。','发动机检修单','侦察',1],
+  p47: ['飞机用肚子贴着公路滑了好长一段。机翼底下的炸弹一颗没掉。','增压器样件','',1],
+  bp44: ['隧道口停着一节装甲车厢。敲了三下，里面也回了三下。','车钩和装甲板拓图','装填',1],
+  f4: ['公路上铺着一具减速伞。顺着胎印走，飞机停在了加油站的棚子底下。','火控线路图','',1],
+  ah1: ['直升机落在晒谷场上。有人用床单绑住了旋翼，免得被风吹转。','旋翼头装配图','侦察',1],
+  ac130: ['一路都是炮弹壳，越走越密。机舱后门敞着，飞机整个趴在山坡上。','侧舷炮架图','装填',1],
+  bm30: ['十二根发射管全空着。驾驶室没熄火，暖风还在吹。','装填车吊臂图','装填',1],
+  ah64: ['树梢被齐齐削掉了一排。直升机歪在尽头，头盔还挂在操纵杆上。','头盔瞄准具','研究',1]
 };
 const flights=['ac47','a10'];
-const preference={air:['field','dock'],heavy:['quarry','range'],field:['range','depot'],hmort:['range','lab'],rocket:['rail','depot'],siege:['rail','dock']};
+const preference={air:['field','dock'],heavy:['quarry','range','dock'],field:['range','depot'],hmort:['range','lab'],rocket:['rail','depot'],siege:['rail','dock']};
 export function fieldTeam(s,ids){
   // 每门手艺只取最熟练的一位，火力来自这趟真正打下来的阵地。
   const t={};
@@ -48,11 +58,12 @@ export function fieldOffer(s,P,risk,roll=rand){
   const choices=[];
   let total=0;
   for(const id in FINDS){
+    if(!open(id))continue;
     const d=s.findLead(id),q=SUP[id],rec=s.relays.finds?.[id];
     const siding=id==='karl'&&P.pl===here('rail')&&sk.rail;
     if(d>2 || (!siding && (risk<1.9 && q.rank>3 || risk<2.1 && q.rank>4)))continue;
     if(rec?.waiting||id===sk.airCover||s.sqs.some(squad=>squad.G?.find?.id===id))continue;
-    const match=preference[q.line].some(k => here(k) === P.pl);
+    const match=(preference[q.line]||[]).some(k => here(k) === P.pl);
     const rarity=(rec?.salvaged||s.know(id)) ? .14 : rec?.visits ? .48 : 1;
     const weight=rarity*(match?1.65:1)*Math.exp(-Math.max(0,d-.22)*2.55-Math.max(0,-d-.35)*.59);
     choices.push([id,total+=weight]);
@@ -130,6 +141,15 @@ const retrievers=(id,f,team,held,air)=>{
     case 'ju87':return [.06+.23*truck+.15*lift+.2*air,'拆下机翼，带回了迫降的飞机。'];
     case 'ac47':return [1,''];
     case 'a10':return [.05+.16*air+.16*(+f.radio),'一架受损的僚机留了下来。'];
+    case 'qf45':return [.14+.36*truck+.24*win,truck?'把炮挂在卡车后头拖了回来。鸟窝也带上了。':'几个人推着炮走了一路，鸟窝端在最前头。'];
+    case 'il2':return [.08+.2*truck+.16*eng+.2*air,'敲直了螺旋桨，飞机贴着麦田开了回来。'];
+    case 'p47':return [.06+.22*truck+.15*lift+.2*air,'先卸炸弹，再拆机翼，一车一车运了回来。'];
+    case 'bp44':return [.03+.34*(+f.rail)+.18*lift+.1*eng,f.rail?'接上车钩，整列车跟着货列开了回来。':'借来一台机车，慢慢把车厢拖出了隧道。'];
+    case 'f4':return [.05+.18*air+.16*eng+.1*truck,'加满了油，飞机就在公路上起飞了。'];
+    case 'ah1':return [.07+.3*eng+.14*(team.scout||0),'解开床单试了试车，旋翼转起来了。'];
+    case 'ac130':return [.03+.16*lift+.16*air+.14*eng,'拆成了六大件，分几趟运下了山坡。'];
+    case 'bm30':return [.05+.28*truck+.2*eng,'换掉瘪了的轮胎，跟着车队开了回来。'];
+    case 'ah64':return [.04+.2*eng+.18*study+.12*air,'接好了断掉的线束，直升机自己飞了回来。'];
     case 'karl':return [.025+.36*(+f.rail)+.16*lift+.1*eng,f.rail?'换好枕木，两辆平车把臼炮夹在中间运了回来。':'修通了路基旁的便道。走走停停，总算开回来了。'];
   }
 };

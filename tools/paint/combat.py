@@ -4,7 +4,8 @@ jobs() 给 bake.py 用；muzzles() 算每把枪枪口在哪，写进 src/muzzle.
 import math, numpy as np
 import arms, units
 from arms3 import *
-import arms2, arms3, arms4; from arms4 import *
+import arms2, arms3, arms4, arms5, arms6, arms7; from arms4 import *; from arms5 import *; from arms6 import *; from arms7 import *
+MODS = (arms, arms2, arms3, arms4, arms5, arms6, arms7)
 from units import rot, draw, aimed, aimed_up, bags, FK, HK, A, D
 from poses import duck, idle, MORTAR, tail
 s, c, pi = math.sin, math.cos, math.pi
@@ -20,7 +21,7 @@ P3 = dict(q=1.26, sup=15.4, sy=1.4, grip=(.2, 5.4)); T = dict(
     gew98s=('snipe1', 'snipe', 1, dict(at=(25., -19.), grip=(-3.4, 3.2))), ptrd=('snipe2', 'snipe', 2, dict(at=(23., -17.), grip=(0, 5))), svd=('svd', 'snipe', 2, dict(at=(24., -18.), grip=(0, 5), bag=1)), m82=('snipe3', 'snipe', 3, dict(at=(23., -17.), grip=(0, 5))), ntw=('ntw', 'snipe', 3, dict(at=(22., -17.), grip=(0, 5))),
     pdr2=('aa1', 'aa1', 1, {}), flak38=('aa2', 'crew', 2, dict(at=80, up=12, k=FK)), bofors=('bofors', 'crew', 2, dict(at=78, up=0, k=1.45)), zu23=('zu23', 'crew', 2, dict(at=80, up=0, k=1.45)), gdf=('gdf', 'crew', 2, dict(at=80, up=0, k=1.4)), cram=('aa3', 'cram', 3, dict(at=88, up=0, k=FK * 1.28)),
     stokes=('mort1', 'mortar', 1, {}), grw34=('grw34', 'mortar', 2, {}), pm38=('mort2', 'mortar', 2, dict(k=1.08)), vasilek=('vasilek', 'clip', 2, {}), m252=('mort3', 'mortar', 3, {}), m120=('m120', 'mortar', 3, {}))
-part = lambda n: GUNS.get(n) or getattr(arms2, n, None) or getattr(arms3, n, None) or getattr(arms4, n)
+part = lambda n: GUNS.get(n) or next(getattr(m, n) for m in MODS[1:] if hasattr(m, n))
 # 12-26 加的，一个兵种一张小图（art/u_*.webp），游戏里有了哪把才装哪张；老的都在 units 那张里
 NEW = dict(
     rifle=dict(leef=('leef', 'rifle', 2, dict(q=HK, sup=14, sy=2.6, grip=(-5, 3.6))), fal=('fal', 'rifle', 2, dict(P3, q=1.2, sup=20, sy=2.6)), qbz95=('qbz95', 'rifle', 3, dict(P3, sup=18.6, sy=2.6)), hk416=('hk416', 'rifle', 3, dict(P3, sup=20, sy=2.6)), fg42=('fg42', 'rifle', 2, dict(P3, q=1.2, sup=20.6, sy=2.6, grip=(-2.6, 5))), an94=('an94', 'rifle', 3, dict(P3, q=1.2, sup=19, sy=3)), g43=('g43', 'rifle', 2, dict(q=HK, sup=16, sy=2.8, grip=(-3.4, 3.8))), m2c=('m2c', 'rifle', 2, dict(q=HK, sup=18, sy=2, grip=(-3.2, 3.6))), m14=('m14', 'rifle', 2, dict(q=HK, sup=20, sy=3, grip=(-3.4, 3.8)))),
@@ -35,8 +36,10 @@ NEW = dict(
     ig=dict(m1916=('m1916', 'gun', 1, dict(at=66, up=0, k=1.3)), t92=('t92', 'gun', 2, dict(at=72, up=0, k=1.3)), leig18=('leig18', 'gun', 2, dict(at=76, up=0, k=1.3)), zis3=('zis3', 'gun', 2, dict(at=78, up=0, k=1.2)), m40rr=('m40rr', 'gun', 2, dict(at=104, up=0, k=1.12)), nap12=('nap12', 'gun', 1, dict(at=96, up=0, k=1.25)), ontos=('ontos', 'gun', 2, dict(at=94, up=0, k=1.15))),
     mort=dict(m2_107=('m2_107', 'mortar', 2, {}), amos=('amos', 'clip', 3, {})))
 T['c96'] = ('c96', 'pistol', 1, dict(q=1.5))      # 谁都有的那把手枪，跟老的几把放一张图
+for m in (arms5, arms6, arms7):
+    for k, d in m.take(type('C', (), dict(globals()))).items(): NEW.setdefault(k, {}).update(d)
 GROUP = {i: k for k, d in NEW.items() for i in d}; [T.update(d) for d in NEW.values()]
-def base_of(n): return next(getattr(m, n + '_b') for m in (arms, arms2, arms3, arms4) if hasattr(m, n + '_b'))
+def base_of(n): return next(getattr(m, n + '_b') for m in MODS if hasattr(m, n + '_b'))
 HP = A([62., -59.4])                                # 重机枪的转轴
 def pivot(id): # 防空炮的转轴
     n, kind, _, o = T[id]; return A([o.get('at', 66.), arms.AAY[n] * o.get('k', FK)]) if kind == 'aa1' else A([o['at'], arms.AAY[n] * o['k'] - o['up']])
@@ -234,6 +237,10 @@ def muzzles():
         elif kind == 'clip': m = A([MX + 14, 0]) + (A([14, -44]) + rot((68, 0), -.62)) * 1.12; M[id] = dict(tip=[r2(m[0]), r2(-m[1])])
         elif kind == 'stick': M[id] = dict(tip=[50, 96])
         elif kind == 'rg': m = A([22., -46.]) + rot((80 * 1.1, -2 * 1.1), -.62); M[id] = dict(tip=[r2(m[0]), r2(-m[1])])
+        elif id == 't89gd':
+            q,a = o['q'],-.78
+            m = A([35.,-q*(-2*math.sin(a)+8*math.cos(a))]) + rot((39*q,0),a)
+            M[id] = dict(tip=[r2(m[0]),r2(-m[1])])
         elif kind == 'lob': p = lob(id, 0); t = tip(n); m = p['O'] + rot((t[0] * o['q'], t[1] * o['q']), -.36); M[id] = dict(tip=[r2(m[0]), r2(-m[1])])
     return M
 if __name__ == '__main__':

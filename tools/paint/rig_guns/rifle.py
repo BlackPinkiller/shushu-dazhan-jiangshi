@@ -28,6 +28,7 @@ def stroke(method, a):
         return method, a[0]
 
 def split(key,method,a,kw):
+    if 'part' in kw:return component(key,kw)
     if key in MAG:
         if method == 'plate' and tuple(a[0][0]) in MAG[key]:
             return key + '_mag'
@@ -63,7 +64,11 @@ def extras(g,save):
     ammunition(g,save,["rail5","round","chamber","catch"])
     # 两枚空夹会同时出现在落地预览中，使用独立的网格键。
     ammunition(g,lambda _: save('leef_rail'),['rail5'])
-    closed_layers(g, save, HANDLE)
+    clip(g,save,'rsc17',4.25,6.7)
+    g.plate(arms.rect(-.73,-14.6,.63,.15),'steel',bev=.32)
+    g.rod([(-.4,-14.45),(1.1,-14.45)],.39,'steel')
+    save('sks_rail')
+    closed_layers(g, save, [*HANDLE,'svt40','m16a1','ak74','vz58','g3','famas','aug','ak12','qbz191','scarh'])
     for key, x, y in [('stg44', 8, -5), ('fg42', 16.1, -4), ('qbz95', 6.8, -5.4)]:
         charging_tab(g, save, key, x, y)
 
@@ -84,3 +89,22 @@ def closed_layers(g, save, keys):
     for key in keys:
         combat.part(combat.T[key][0])(g)
         save(key + '_closed')
+
+# 子画笔只分一次层，零件内部的笔触不靠颜色和浮点坐标辨认。
+def component(key,kw):
+    name=kw.pop('part')
+    if name=='bolt' and key in ('m16a1','scarh','qbz191'):name='handle'
+    return key+'_'+name
+
+def clip(g,save,key,l,h):
+    g.plate(arms.rect(-l,-h,l,0),'blue',bev=.57,round=.4)
+    for i in range(5):
+        y=-(i+.5)*h/5
+        g.cyl(-l+.6,l*.48,h*.078,y=y,mat='brass')
+        g.cyl(l*.48,l-.25,h*.072,.09,y=y,mat='walnut')
+    g.plate(arms.rect(-l,-h,-l+.75,.1),'steel',bev=.25)
+    save(key+'_clip')
+    g.plate(arms.rect(-l,-h/2,l,h/2),'blue',bev=.6,round=.4)
+    g.slot(arms.rect(.8-l,1-h/2,l-.8,h/2-1))
+    save(key+'_empty')
+

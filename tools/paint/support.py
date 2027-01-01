@@ -1,6 +1,7 @@
 """支援武器的卡片图：野战炮、重炮、重型迫击炮、火箭炮、对地攻击机。python support.py 出图夹 [名字,…]。跟枪一样画：x 朝炮口（右），y 往下，地面 y=0。一单位约 5 厘米"""
 import sys, os, math, time
-from multiprocessing import Pool
+from pathlib import Path
+import json
 from arms import *
 from arms2 import *
 from PIL import Image
@@ -129,21 +130,294 @@ def gustav(g): # 古斯塔夫：800 毫米列车炮，管子三十多米，底�
     for x in np.arange(-140, 150, 17.4): h = g.sub(x, -9.6); h.disc(0, 0, 7.6, mat='steel', bev=1.4, wear=1.2, rust=.12); h.disc(0, 0, 5.2, mat='dark', bev=.8); h.disc(0, 0, 1.8, mat='steel')
     [g.plate([(x, -28), (x + 68, -28), (x + 66, -14), (x + 2, -14)], FELD2, bev=1.8, round=1.4, wear=1.2, seed=int(x + 300)) for x in (-150, -78, 12, 84)]; g.plate([(-150, -44), (152, -44), (156, -28), (-154, -28)], FELD2, bev=2., round=1.4, wear=1.2, seed=1); b = g.sub(-22, -78, -.44); b.cyl(-40, 60, 15, 14, mat=FELD2, wear=1.1, seed=2); b.cyl(58, 196, 12, 8.8, mat=FELD2, wear=1.1, seed=3); b.cyl(190, 198, 10, mat=FELD2); b.cyl(-20, 74, 5., y=19, mat='steel', wear=.4); b.cyl(-20, 66, 5., y=-18, mat=FELD2); b.plate([(-64, -15), (-38, -17), (-38, 17), (-64, 15)], 'steel', bev=2.4, round=1.6, seed=4)
     g.plate([(-92, -76), (-58, -94), (-6, -96), (24, -70), (48, -44), (-104, -44)], FELD2, bev=2.6, round=2., wear=1.3, rust=.05, seed=5); [g.line([(x, -88 + abs(x + 30) * .2), (x - 2, -47)], (.17, .19, .17), 1.2, .7) for x in (-70, -40, -10)]; g.disc(-22, -78, 8, mat='steel', bev=2.); g.plate([(-146, -66), (-108, -66), (-104, -44), (-148, -44)], FELD2, bev=1.6, round=1.2, seed=6); [g.rod(q, 1.2, 'steel') for q in ([(-148, -66), (-148, -78), (-108, -78), (-108, -66)], [(60, -44), (60, -58), (148, -58), (148, -44)])]; [g.rod([(x, -44), (x, -58)], .9, 'steel', under=.2) for x in (82, 104, 126)]
+def qf45(g):
+    spoke(g,11,-24,23,OLIVE,tone=.59)
+    g.plate([(-77,-3),(-71,-11),(-14,-26),(10,-28),(13,-19),(-66,-4)],OLIVE,bev=1.7,round=1.5,wear=1.4,seed=861)
+    g.plate([(-82,-1),(-70,-10),(-62,-7),(-67,1)],'steel',bev=1.1,rust=.28)
+    g.rod([(-66,-9),(-66,-13),(-58,-14),(-57,-10)],1.14,'steel')
+    g.dots([(x,-10-(x+59)*.26) for x in range(-59,-12,6)],.79)
+    g.plate([(-17,-20),(-12,-40),(4,-46),(18,-23)],OLIVE,bev=1.9)
+    g.plate([(9,-65),(14,-66),(21,-36),(20,-15),(13,-14)],OLIVE,bev=1.42,rust=.12,seed=862)
+    g.plate(rect(6,-63,13,-54),'steel');g.slot(rect(7,-61,11,-57))
+    b=g.sub(0,-39,-.32)
+    b.cyl(-15,36,6.9,5.31,mat=OLIVE,seed=863);b.cyl(32,38,6.14,mat=GREEN)
+    b.cyl(-19,15,8.4,7.3,mat=OLIVE,seed=864);b.cyl(-16,31,3.34,y=10,mat='steel')
+    b.cyl(-18,25,4.21,y=10,mat=GREEN);b.plate(rect(-28,-7,-15,8),'steel',bev=1.3,round=1.1)
+    b.rod([(-22,1),(-25,9)],1.23,'steel');b.ball(-25,9,1.95,mat='walnut')
+    b.rod([(-13,-6),(-14,-14)],1.2,'steel');b.cyl(-17,-11,1.94,y=-14,mat='brass')
+    b.disc(0,0,5,mat='steel',bev=1.34);b.dots([(-16,-4),(-12,4),(0,0)],1)
+    spoke(g,-2,-23,23,OLIVE,12);g.disc(-2,-23,5.17,mat=GREEN)
+    g.rod([(-23,-31),(-15,-35)],1.1,'steel');ring(g,-23,-32,5,.65)
+def bm30(g):
+    C=RUS;W=(-111,-75,42,81)
+    for x in W:tyre(g,x+7,-17,16,C,.55)
+    g.plate(rect(-137,-34,140,-22),'blue',bev=1.75);g.plate(rect(-131,-42,109,-32),C,bev=1.67,seed=873)
+    for x in (-139,17):
+        g.rod([(x,-33),(x,-3)],2.61,'steel');g.plate(rect(x-6,-4,x+6,0),GREEN,bev=.8)
+    g.plate([(-48,-39),(-46,-56),(25,-55),(31,-28),(-32,-26)],C,bev=2.3,seed=874)
+    for x in (-40,-19,2):
+        g.plate(rect(x,-51,x+17,-30),GREEN,bev=1.3,round=.74);g.dots([(x+4,-47),(x+13,-47)],.82)
+    g.plate([(67,-39),(68,-69),(119,-70),(132,-51),(144,-48),(144,-24),(109,-22),(96,-39)],C,bev=2.3,round=2.1,seed=875)
+    g.plate(rect(66,-70,124,-67),GREEN);g.plate([(100,-65),(118,-65),(128,-51),(100,-51)],'lens',bev=.95)
+    g.plate(rect(78,-64,96,-51),'lens',bev=1.03);g.line([(102,-58),(116,-63)],(.4,.58,.66),1.06)
+    g.plate(rect(31,-65,66,-40),C,bev=1.3);g.slots(36,61,9,1.51,-53,14)
+    g.line([(99,-50),(99,-42),(108,-28),(129,-28)],(.1,.11,.09),.73);g.rod([(105,-46),(111,-46)],.93,'steel')
+    g.plate(rect(126,-28,149,-20),'steel');g.disc(140,-39,3,mat='grey')
+    g.rod([(116,-48),(129,-72),(136,-71)],.94,'steel');g.plate(rect(132,-73,138,-65),'dark',round=1.1)
+    g.rod([(36,-60),(29,-88)],.69,'steel')
+    for x in W:
+        tyre(g,x,-17,17,C)
+        for a in np.arange(0,6.28,.41888):g.sub(x,-17,a).line([(14,-2),(16,2)],(.23,.22,.2),.78)
+    g.plate([(-128,-41),(-93,-62),(-59,-64),(-39,-40)],GREEN,bev=2,seed=876)
+    g.rod([(-64,-42),(-22,-91)],[5.22,3.1],'steel')
+    b=g.sub(-93,-67,-.39)
+    for j in range(3):
+        y=11*j-11
+        b.cyl(-38,111,5.28,y=y,mat=C,seed=890+j)
+        for x in (-32,18,61,102):b.cyl(x,x+3,5.8,y=y,mat='steel')
+        b.cyl(106,114,5.66,y=y,mat=GREEN)
+    for u in (-28,15,59,98):
+        b.plate(rect(u,-17,u+5,17),GREEN,bev=.9);b.dots([(u+2,v) for v in (-13,0,13)],.87)
+    for i in range(4):
+        for j in range(3):
+            x,y=111+i*4,j*10-10-i*2
+            b.disc(x,y,2.89,5,mat='steel');b.disc(x+.36,y,1.91,3.94,mat='dark')
+    g.disc(-89,-62,9,mat=GREEN,bev=1.8);g.disc(-89,-62,4.5,mat='steel')
+AIR=((.38,.42,.435),.27,9,(.54,.54,.52),.47,0)
+ASH=((.286,.325,.34),.28,10,(.46,.5,.53),.47,0)
+def pane(g,P):
+    g.plate(P,'lens',bev=1.15,round=1.3)
+    x,y=P[1];u,v=P[2];g.line([(x+1,y+2),(u-1,v+2)],(.42,.65,.73),1.05,.8)
+def bomb7(g,x,y,r,c):
+    h=g.sub(x,y,k=r)
+    h.cyl(-12,7,2.85,3.25,mat=c);h.cyl(7,14,3.25,.47,mat=c);h.cyl(6,7,3.38,mat='yellow')
+    h.plate([(-16,-4),(-11,-3),(-8,0),(-11,3),(-16,4)],c,bev=.7)
+    h.cyl(14,15,.58,mat='steel')
+def insignia(g,x,y,r):
+    h=g.sub(x,y,k=r)
+    h.plate(rect(-11,-2.82,11,2.82),'blue',bev=.44);h.slot(rect(-10,-1.92,10,1.92),(.79,.77,.64))
+    h.disc(0,0,5.4,mat='blue');star7(h,0,0,4.9,(.79,.79,.71))
+def star7(g,x,y,r,c=(.69,.14,.086)):
+    g.slot([(x+r*k*math.sin(i*.62832),y-r*k*math.cos(i*.62832)) for i,k in enumerate([1,.425]*5)],c)
+def propeller(g,x,y,r,n,angle):
+    h=g.sub(x,y)
+    for j in range(n):
+        a=angle+math.tau*j/n;u=math.cos(a)*r*.18;v=math.sin(a)*r
+        h.rod([(0,0),(u*.5,v*.5),(u,v)],[1.17,2.02,1.1],'dark')
+        h.rod([(u*.86,v*.86),(u,v)],1.15,'yellow')
+    h.ball(0,0,3.43,3.63,mat='steel')
+def po2(g):
+    C=OLIVE
+    g.plate([(-89,-9),(-83,-30),(-68,-28),(-59,-10)],C,bev=1.52,round=4,puff=.36,seed=811)
+    g.plate([(-89,-10),(-59,-14),(-55,-8),(-93,-6)],GREEN,bev=1.1)
+    g.plate([(-87,-10),(-2,-15),(55,-15),(65,-9),(62,4),(22,8),(-77,-4)],C,bev=2.6,round=2.4,puff=.45,seed=812)
+    g.line([(-73,-6),(24,5),(60,2)],(.6,.55,.37),.76);star7(g,-76,-21,6);star7(g,-33,-7,6)
+    for x in (-7,19):
+        g.disc(x,-15,9,3.3,mat='dark');g.ball(x-3,-18,3.45,mat='walnut')
+        pane(g,[(x+4,-15),(x+6,-22),(x+8,-21),(x+10,-15)])
+    g.cyl(52,65,8.86,y=-6,mat=GREEN);g.disc(65,-6,6,10,mat='blue')
+    for y in (-15,-11,-5,1,4):g.cyl(61,69,1.51,y=y,mat='steel')
+    propeller(g,73,-6,27,2,1.19)
+    for x in (2,41):
+        g.rod([(x,-30),(x+1,8)],.98,'walnut')
+        g.rod([(x-4,-30),(x+9,8)],.66,'steel')
+    g.rod([(2,-29),(42,8)],.39,'steel');g.rod([(41,-30),(2,7)],.39,'steel')
+    for x,y in [(1,-30),(-8,6)]:
+        g.plate([(x-15,y-2),(x+48,y-4),(x+53,y-1),(x+44,y+2),(x-16,y+2)],C,bev=1.45,round=1.3)
+        for u in range(x-11,x+43,6):g.line([(u,y-2),(u+2,y+1)],(.61,.56,.39),.47)
+    for x in (9,47):g.rod([(x,6),(31,24)],1,'steel')
+    wheel(g,31,24,6,hub=GREEN);g.rod([(-78,-6),(-83,2),(-89,2)],.89,'steel')
+    for i in range(3):bomb7(g.sub(-i*3,i*3,tone=1-.1*i),3,10,.61,GREEN)
+def p47(g):
+    C=OLIVE
+    g.plate([(-88,-9),(-79,-35),(-63,-34),(-40,-10)],C,bev=2,round=4,seed=815)
+    g.plate([(-88,-13),(-12,-19),(57,-22),(76,-16),(75,7),(59,15),(4,16),(-39,7),(-86,-4)],C,bev=4.5,round=4,puff=.78,seed=816)
+    g.plate([(-90,-10),(-56,-12),(-50,-6),(-94,-5)],GREEN,bev=1.3,round=2)
+    g.plate([(-24,-17),(-14,-28),(-3,-32),(11,-31),(25,-19)],'lens',bev=1.4,round=5.3,puff=.47)
+    g.line([(-12,-27),(0,-30),(9,-29)],(.6,.76,.78),1.27);g.rod([(11,-30),(16,-20)],1.15,'steel')
+    g.cyl(47,78,18.6,16.72,y=-3,mat=GREEN,seed=817);g.cyl(71,79,17.33,y=-3,mat='yellow')
+    g.disc(78,-3,4,16.1,mat='blue');g.cyl(77,86,4.2,2.8,y=-3,mat='steel')
+    propeller(g,86,-3,36,4,.93);g.slots(49,59,5,1.2,-4,19,.9)
+    for x in (-58,-46,-34):g.plate([(x,-14),(x+5,-15),(x+6,6+(x+34)*.32),(x+1,5+(x+34)*.32)],'grey',bev=.42)
+    insignia(g,-24,-5,1.2);g.line([(-65,-30),(-14,-27)],(.35,.32,.23),.41)
+    g.plate([(-27,8),(24,-1),(55,3),(42,12),(5,18),(-24,14)],C,bev=2.2,round=3,seed=818)
+    for i in range(4):g.cyl(42-i*2,55+i*2,1.04,y=6+i*2,mat='blue')
+    for x,y in [(6,20),(24,24)]:
+        g.plate(rect(x-3,12,x+4,y),GREEN);bomb7(g,x,y,1.05,'olive')
+def f4(g):
+    g.plate([(-114,-12),(-133,-52),(-114,-54),(-66,-18)],ASH,bev=2,round=2,seed=821)
+    g.plate([(-134,-54),(-114,-55),(-110,-50),(-132,-48)],'blue',bev=.8);insignia(g,-112,-35,.69)
+    g.plate([(-96,-11),(-74,-21),(33,-19),(69,-17),(99,-9),(131,-3),(95,6),(39,13),(-69,11),(-103,5)],AIR,bev=3.52,round=2.6,puff=.65,seed=822)
+    g.plate([(87,-11),(126,-6),(142,-3),(95,5)],'blue',bev=1.6,round=1.8,puff=.6);g.cyl(130,149,.84,.36,y=-3,mat='steel')
+    for x in (13,43):
+        pane(g,[(x-4,-17),(x+4,-29),(x+14,-29),(x+28,-16)])
+        g.rod([(x+13,-29),(x+17,-16)],.96,'steel')
+    g.plate([(-78,-10),(20,-15),(33,3),(12,9),(-90,8)],ASH,bev=2.53,round=1.4,seed=823)
+    g.plate([(19,-15),(28,-13),(36,1),(29,6),(25,4)],'dark',bev=1);g.slots(8,17,5,.81,-6,9,-1)
+    for y,x in [(-6,-114),(5,-108)]:
+        g.cyl(x,x+22,4.83,6.21,y=y,mat='steel')
+        for d in range(0,16,3):g.cyl(x+d,x+d+1.27,5.31,y=y,mat='blue')
+    g.plate([(-87,-7),(-127,6),(-112,10),(-72,-1)],ASH,bev=1.25);g.plate([(-67,7),(-19,-1),(13,9),(-92,15)],AIR,bev=1.66,round=1.5)
+    g.plate([(-93,15),(-96,9),(-72,8),(-68,13)],ASH);insignia(g,57,-6,1.06)
+    g.line([(-70,-17),(-23,-17),(4,-14)],(.29,.32,.31),.53)
+    for x,y in [(-47,17),(17,17),(-31,24),(33,24)]:
+        g.plate(rect(x-3,9,x+6,y),ASH,bev=.8)
+        g.cyl(x-18,x+14,2.87,y=y,mat='grey');g.cyl(x+14,x+22,2.87,.73,y=y,mat='steel')
+        g.cyl(x-24,x-18,1.24,2.84,y=y,mat='steel')
 ALL = dict(wreck=wreck, wreckg=wreckg, log=log, drum=drum, flare=flare, glare=glare, horn=horn, shells=shells, lure=lure, hose=hose, dozer=dozer, m1897=m1897, m101=m101, d30=d30, m777=m777, s1917=s1917, ml20=ml20, b4=b4, s7=s7, pzh=pzh, m240fr=m240fr, m240=m240, s4=s4, bm13=bm13, bm21=bm21, m270=m270, il2=il2, ac47=ac47, a10=a10, ju87=ju87, nbw41=nbw41, tos1=tos1, bertha=bertha, karl=karl, gustav=gustav)
+HUB=dict(ah1=(14,-39,99,2),ah64=(6,-46,104,4))
+def rotor7(g,n,i):
+    x,y,r,count=HUB[n]
+    for j in range(count):
+        a=(j+(i+.22)/4)*math.tau/count
+        u,v=math.cos(a),math.sin(a)*.105
+        h=g.sub(0,0,math.atan2(v,u),tone=.78 if v<0 else 1)
+        end=max(10,r*math.hypot(u,v))
+        h.plate([(3,-.88),(end*.8,-1.65),(end,-1.2),(end,.95),(6,1.37)],'blue',bev=.42)
+        h.cyl(end*.92,end*.97,1.38,mat='yellow');h.cyl(1,6,1.36,mat='steel')
+    g.disc(0,0,4.15,2.84,mat='steel')
+    if n=='ah64':
+        g.rod([(0,1),(0,-9)],1.76,'steel')
+        g.disc(0,-10,10.1,5.26,mat=GREEN,bev=1.43,puff=.64)
+        g.plate(rect(-9,-10,9,-8),'olive',bev=.64)
+def boom(g,x,y,angle,c):
+    h=g.sub(x,y,angle)
+    for j in (-1,1):
+        h.rod([(0,0),(14*j,0)],1.21,'blue')
+        h.cyl(11*j,13*j,1.24,mat='yellow')
+    h.ball(0,0,2.32,mat='steel')
+def pod70(g,x,y,c):
+    h=g.sub(x,y)
+    h.cyl(-13,10,4.67,5.21,mat=c);h.cyl(-13,-10,4.89,mat='steel')
+    h.disc(10,0,2.34,5.22,mat='steel')
+    for v in (-3.2,0,3.2):
+        for u in (9.3,10.96):h.disc(u,v,.7,1.13,mat='dark')
+def ah1(g,blades=True):
+    C=NATO
+    g.plate([(-112,-8),(-122,-35),(-114,-36),(-94,-9)],C,bev=1.2,round=1.5,seed=834)
+    g.plate([(-113,-15),(-25,-11),(8,-17),(52,-14),(87,-3),(92,3),(79,9),(21,12),(-8,8),(-34,-1),(-112,-9)],C,bev=2.5,round=2.5,puff=.52,seed=835)
+    g.plate([(-57,-13),(-40,-19),(-28,-17),(-38,-11)],GREEN,bev=.9)
+    g.plate([(-43,-12),(-28,-23),(12,-28),(25,-17),(15,-9)],GREEN,bev=2.6,round=3.5,puff=.64)
+    g.cyl(-48,-26,3.28,5,y=-17,mat='steel');g.slots(-25,-12,5,1.26,-16,6,.7)
+    g.disc(7,-18,8,5,mat='dark');g.rod([(14,-21),(14,-39)],1.94,'steel')
+    g.cyl(9,19,2.4,y=-33,mat='blue')
+    pane(g,[(18,-13),(24,-26),(41,-26),(52,-17),(63,-16),(80,-5),(79,1),(40,-6)])
+    for P in [[(43,-25),(41,-7)],[(52,-17),(49,-4)],[(66,-14),(63,-2)]]:g.rod(P,1.12,GREEN)
+    g.line([(21,-11),(63,-1),(85,2)],(.54,.54,.41),.7)
+    g.plate([(-3,-5),(19,-7),(35,1),(25,4),(-17,2)],C,bev=1.3,seed=837)
+    g.plate(rect(2,0,15,8),GREEN,bev=1.1);pod70(g,12,8,'olive')
+    for x in (2,53):g.rod([(x,10),(x-6,21)],1.24,'steel')
+    g.rod([(-21,21),(60,21),(71,17)],1.24,'blue')
+    g.ball(74,10,7,5.53,mat=GREEN)
+    for y in (10.4,12.1,13.8):g.cyl(77,92,.72,y=y,mat='steel')
+    g.plate(rect(88,9,90,15),'blue');g.rod([(91,5),(99,5)],.54,'steel')
+    boom(g,-115,-30,.89,GREEN)
+    if blades:rotor7(g.sub(14,-39),'ah1',0)
+def ah64(g,blades=True):
+    C=GREEN
+    g.plate([(-109,-13),(-113,-37),(-103,-37),(-88,-11)],C,bev=1.7,round=2.2,seed=839)
+    g.plate([(-108,-17),(-28,-14),(-11,-23),(33,-19),(75,-13),(96,-2),(94,8),(72,13),(-18,12),(-52,-3),(-107,-9)],C,bev=3.1,round=2.32,puff=.63,seed=840)
+    g.plate([(-118,-17),(-81,-19),(-74,-14),(-104,-11)],NATO,bev=1.5)
+    g.rod([(-99,-11),(-106,6)],1.3,'steel');wheel(g,-106,7,3.7,hub=GREEN);boom(g,-107,-29,.7,C);boom(g,-107,-29,2.02,C)
+    g.rod([(6,-21),(6,-46)],2.38,'steel');g.cyl(0,12,2.64,y=-38,mat='blue')
+    g.plate([(-22,-13),(-12,-33),(13,-33),(25,-15)],NATO,bev=1.5,round=2)
+    g.plate([(-49,-16),(-39,-25),(5,-26),(17,-21),(17,-9),(4,-4),(-42,-6)],NATO,bev=2.24,round=3.23,puff=.67,seed=842)
+    g.plate([(-52,-20),(-37,-22),(-32,-10),(-48,-11)],'steel',bev=1.2)
+    g.disc(11,-16,5.6,8.3,mat='blue');g.slots(-30,-17,6,1.06,-16,11,-.35)
+    pane(g,[(19,-14),(22,-32),(42,-32),(53,-22),(66,-21),(85,-6),(57,-6)])
+    for P in [[(41,-32),(40,-10)],[(53,-22),(52,-7)],[(67,-20),(65,-7)]]:g.rod(P,1.42,C)
+    g.plate([(21,-7),(37,-12),(82,-5),(85,2),(74,9),(26,9)],NATO,bev=1.8,round=2.2,seed=843)
+    g.slot(rect(37,-4,49,-1));g.dots([(v,5) for v in range(34,75,7)],.56)
+    g.ball(93,4,7,7.9,mat='blue');g.disc(97,2,2.3,3.42,mat='lens');g.glow(98,1,.91,(.34,.76,.78))
+    g.ball(83,-6,6,4,mat='steel');g.plate([(-21,-7),(7,-9),(30,1),(17,4),(-37,2)],NATO,bev=1.1)
+    for x in (-21,4):g.plate(rect(x-3,0,x+5,9),C)
+    pod70(g,9,9,'olive')
+    for y in (6,11):rocket(g.sub(-39,y),32,1.95,C)
+    g.rod([(33,3),(24,22)],2.12,'steel');wheel(g,24,23,6.84,hub=NATO)
+    g.rod([(39,10),(47,18),(52,10)],1.43,'steel');g.cyl(43,58,2.67,y=18,mat='blue')
+    g.cyl(56,79,1.35,y=18,mat='steel');g.cyl(77,81,1.86,y=18,mat='blue')
+    if blades:rotor7(g.sub(6,-46),'ah64',0)
+def ac130(g):
+    C=ASH
+    g.plate([(-151,-25),(-159,-82),(-138,-82),(-104,-37),(-74,-24)],C,bev=2.4,round=4.1,seed=846)
+    g.line([(-148,-74),(-143,-37)],(.11,.15,.15),.95)
+    g.plate([(-161,-28),(-106,-33),(-86,-24),(-148,-20)],AIR,bev=1.37,round=2)
+    g.plate([(-152,-26),(-98,-31),(84,-33),(105,-29),(120,-16),(138,-11),(144,-2),(132,8),(93,15),(-72,15),(-111,-9)],C,bev=5.73,round=6.4,puff=.82,seed=847)
+    g.line([(-132,-20),(-73,10),(53,11),(124,5)],(.46,.49,.45),.8)
+    pane(g,[(83,-16),(84,-28),(104,-25),(116,-15)])
+    for x in (94,104):g.rod([(x,-26),(x+3,-15)],1.13,AIR)
+    g.plate([(121,-15),(140,-10),(146,0),(140,4),(124,4)],'blue',bev=2.32,round=3,puff=.48)
+    g.ball(108,11,7,6.95,mat='dark');g.disc(112,12,2,3,mat='lens')
+    for x in (-87,-72,-54,51,67):g.disc(x,-8,2.47,mat='lens')
+    g.plate([(-64,4),(-47,-1),(4,-2),(32,8),(25,16),(-47,17)],C,bev=2.32,round=2.68,seed=848)
+    for x in (-51,-10,18):g.line([(x,4),(x+7,13)],(.12,.15,.17),.71)
+    for x,y,r,L in [(-82,-4,4.45,37),(-57,-2,2.68,26),(62,1,1.87,20)]:
+        g.plate(rect(x-8,y-6,x+8,y+10),'steel',bev=1.16,round=1.3)
+        g.slot(rect(x-6,y-4,x+6,y+8))
+        h=g.sub(x,y,.91);h.cyl(0,L,r,r*.72,mat='blue');h.cyl(3,10,r+1,mat='steel');h.cyl(L-4,L,r*.92,mat='steel')
+    g.plate([(-46,-29),(-26,-39),(45,-40),(64,-29),(12,-19),(-44,-21)],AIR,bev=1.74,round=2.34,seed=849)
+    for i,(x,y) in enumerate([(-17,-34),(4,-26),(29,-19),(50,-12)]):
+        h=g.sub(x,y,k=.84+.05*i,tone=.76+i*.08)
+        h.cyl(-13,17,6.82,7.82,mat=C,seed=i);h.cyl(16,22,7.32,3,mat='steel')
+        h.cyl(-16,-11,5.34,mat='blue');h.slots(-8,1,4,.77,0,6)
+        propeller(h,23,0,22,4,.48+.18*i)
+    insignia(g,-118,-20,.78);g.rod([(53,-31),(48,-42)],1,'steel')
+    g.line([(-149,-79),(47,-42)],(.32,.34,.34),.56,.7)
+NEW7=dict(qf45=qf45,bm30=bm30,po2=po2,p47=p47,f4=f4,ah1=ah1,ah64=ah64,ac130=ac130)
+ALL.update(NEW7)
+ART=Path(__file__).resolve().parents[2]/'art'
+def supportUI():
+    meta=json.loads((ART/'ui.json').read_text('utf8'))
+    for n in NEW7:
+        im=job(n)[1]
+        for tag,w,h,quality in [('big_',900,560,80),('g_',336,300,84),('b_',420,420,68)]:
+            a=im.copy();a.thumbnail((w,h),Image.Resampling.LANCZOS)
+            if tag=='b_':
+                mask=np.asarray(a.getchannel('A'),float)/255
+                l=np.asarray(a.convert('L'),float)*mask
+                edge=nd.gaussian_gradient_magnitude(l,.76)*5+nd.gaussian_gradient_magnitude(mask,.7)*370+20*mask
+                a=Image.new('RGBA',a.size,(222,238,246,0));a.putalpha(Image.fromarray(np.clip(edge,0,255).astype('uint8')))
+            a.save(ART/'ui'/(tag+n+'.webp'),quality=quality,method=6,alpha_quality=88)
+            meta['S'][tag+n]=list(a.size)
+    (ART/'ui.json').write_text(json.dumps(meta,ensure_ascii=False,separators=(',',':')),'utf8')
 def job(n):
     cv = Canvas((-165, -180, 200, 60), S, 2); ALL[n](G(cv, (0, 0))); a = np.asarray(cv.image()); ys, xs = np.nonzero(a[..., 3] > 8); return n, Image.fromarray(a[ys.min():ys.max() + 1, xs.min():xs.max() + 1])
-if __name__ == '__main__' and sys.argv[1] != 'sheet':
+if __name__ == '__main__' and sys.argv[1]=='ui':supportUI()
+if __name__ == '__main__' and sys.argv[1] not in ('sheet','ui'):
     out = sys.argv[1]; os.makedirs(out, exist_ok=True); W = sys.argv[2].split(',') if len(sys.argv) > 2 else list(ALL); t = time.time()
-    with Pool(6) as P:
-        for n, im in P.imap_unordered(job, W): im.save(f'{out}/{n}.png')
+    for n,im in map(job,W):im.save(f'{out}/{n}.png')
     print(len(W), round(time.time() - t, 1), '秒')
 # 游戏里要用的几张小图拼成一条：python support.py sheet
 def sheet():
     import json; U = 2.4; L = dict(il2=172, ju87=172, ac47=236, a10=186, dozer=122, lure=28, hose=34, wreck=150, wreckg=150); ims = {}
-    with Pool(6) as P:
-        for n, im in P.imap_unordered(job, list(L)): w = round(L[n] * U); ims[n] = im.resize((w, round(im.height * w / im.width)), Image.LANCZOS)
-    x = 0; J = {}; W = sum(i.width + 2 for i in ims.values()); H = max(i.height for i in ims.values()); o = Image.new('RGBA', (W, H))
-    for n, i in ims.items(): o.paste(i, (x, 0)); J[n] = [x, 0, i.width, i.height, round(i.width / U, 1), round(i.height / U, 1)]; x += i.width + 2
-    a = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'art', 'support'); o.save(a + '.webp', quality=88); json.dump(J, open(a + '.json', 'w')); print(o.size, J)
+    for n,im in map(job,L):w=round(L[n]*U);ims[n]=im.resize((w,round(im.height*w/im.width)),Image.LANCZOS)
+    hub={}
+    for n,width in dict(qf45=128,bm30=255,po2=135,p47=163,f4=223,ah1=189,ah64=205,ac130=272).items():
+        if n in HUB:
+            cv=Canvas((-165,-110,162,66),S,2);ALL[n](G(cv,(0,0)),False)
+            a=cv.image();box=a.getbbox();im=a.crop(box)
+            x,y,r,count=HUB[n];u,v=(x-cv.x0)*S-box[0],(y-cv.y0)*S-box[1]
+        else:im=job(n)[1]
+        w=round(width*U);h=round(im.height*w/im.width)
+        ims[n]=im.resize((w,h),Image.Resampling.LANCZOS)
+        if n in HUB:
+            # 相对裁边后机身左上角，用图集像素。四帧中心不随桨叶投影变动。
+            hub[n]=[round(u*w/im.width,2),round(v*h/im.height,2)]
+            for i in range(4):
+                a=Canvas((-r-4,-18,r+4,18),S,2)
+                rotor7(G(a,(0,0)),n,i)
+                ims[n+'_r'+str(i)]=a.image().resize((round(a.W*w/im.width),round(a.H*h/im.height)),Image.Resampling.LANCZOS)
+    x=y=h=0;J={};W=0
+    for n,i in ims.items():
+        if x+i.width>3072 or n.endswith('_r0'):
+            y+=h+4;x=h=0
+        J[n]=[x,y,i.width,i.height,round(i.width/U,1),round(i.height/U,1)]
+        x+=i.width+4;h=max(h,i.height);W=max(W,x)
+    o=Image.new('RGBA',(W,y+h))
+    for n,i in ims.items():o.paste(i,J[n][:2])
+    J['hub']=hub
+    o.save(ART/'support.webp',quality=88)
+    (ART/'support.json').write_text(json.dumps(J,separators=(',',':')),'utf8')
+    print(o.size,hub)
 
 if __name__ == '__main__' and sys.argv[1] == 'sheet': sheet()

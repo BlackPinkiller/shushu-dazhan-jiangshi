@@ -76,7 +76,7 @@ export function saves(g,api,storage,temporary = false) {
       storage.removeItem(hopKey);
     },
     export:()=>encode(snapshot()),
-    import(code) { const str = decode(code); backup(); apply(str); },
+    import(code) { const str = decode(code); check(JSON.parse(str).v >= 28,'这份存档是研发线重排以前的，不能用'); backup(); apply(str); },
     restore() { apply(current()); },
     commit() {
       if (!g.sim.intro && !temporary) check(api.save(),'无法保存当前进度');

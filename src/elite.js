@@ -25,7 +25,7 @@ export const elitePlan = (N, tH, T, more = 1) => {
   pool.sort((a, b) => b[0] - a[0]); const u = here(hourOf(N)), m = Math.min(pool.length, u < 1.5 ? 1 : u < 5 ? 2 : u < 11 ? 3 : u < 20 ? 4 : p < 2.6 ? 1 : p < 3.6 ? 2 : p < 5.4 ? 3 : p < 7.5 ? 4 : 5) - (o.length ? 1 : 0); for (let i = 0; i < m; i++) o.push(pool[i][1]);
   const L = [], NK = eliteN(hourOf(N)) * more * (N > 1 && subOf(N).boss && N === subOf(N).n1 ? .7 : 1);        // Boss 夜别的少三成
   for (const k of o) { const E = EL[k] || EV[k], [ty, n0, g, max, first] = EL[k] ? [+k, E.n, E.g, E.max, E.first] : [...E, FN[k]], n = Math.max(1, Math.round(Math.min(max * more, (n0 + g * (p - (first > 0 ? pace(first) : since(EL[k]?.id || k)))) * (p < 3 ? .6 : 1)) * (ty === 7 || ty === 8 ? 1 : ty === 10 || ty === 5 ? Math.sqrt(NK) : NK)));        // 站在远处吐酸、唤尸的只长血不加倍数量，不然一夜把整面墙的鼠都放倒
-    const count = k === 'net' ? Math.min(4, n) : n;
+    const count = k === 'net' ? Math.min(4, n) : ty === 7 || ty === 8 ? Math.min(n, Math.round(3 + u * .25)) : n;        // 刚到一个新据点墙上才几只鼠，远远吐酸的跟着待了多久慢慢加
     for (let i = 0; i < count; i++) { const a = ty === 10 ? tH + 3 + i * 7 : ty === 9 ? tH - 4 + (T - tH) * .7 * (i + .5) / count : tH * .45 + (T * .84 - tH * .45) * (i + rr(.1, .9)) / count; L.push({ t: a, ty, kd: EL[k] ? 0 : KDN[k] }); } }
   for (const [k, q, w] of [['pack', 2, 1], ['pack2', 3, 2], ['pack3', 4, 3]]) if (N >= FN[k] && (N === FN[k] || hash(N, 77 + w) < .55)) for (let i = 0; i < w; i++) L.push({ t: tH * .7 + i * 14 + rr(0, 5), ty: 0, pk: q });
   if (N >= FN.fog2 && (N === FN.fog2 || hash(N, 91) < .4)) { const t = tH + 6 + rr(0, 8); for (let i = 0; i < 9; i++) L.push(i < 2 ? { t: t + i, ty: 7, kd: KDN.fog } : { t: t + 1 + i * .4, ty: 6, kd: 0 }); }        // 雾里的攀爬者：起雾，一串跟着上墙

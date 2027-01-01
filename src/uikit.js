@@ -9,7 +9,7 @@ export function namePlate(r) {
 }
 // 界面底子（照 设计/界面.html 那套拟物的样子）：取图、鼠鼠上毛色、悬停信息、弹窗、飞过去的动画、左边那条、换页、挑鼠鼠、挑岗位、换枪。各页在 uihud uirats uishop uilab uimap uicamp uimenu
 import { GUN } from './arms.js'; import { SUP } from './support.js'; import { COATS } from './coats.js'; import { mealText, shortMeal } from './meals.js'; import { SEAT, moraleOf, moraleNeed, moraleGap, MOR_CAP } from './rats.js'; import { JOBS, SKD, SLV, STN, WAR } from './jobs.js'; import { fmt } from './base.js';
-import { RES, CL, clsOf, jobOf, needLv, heavy, heatOf, nameOf, QN, twOk } from './goods.js'; import { WX, SEASON, seasonOf } from './weather.js'; import { snd } from './audio.js'; import { cue, own } from './uisound.js'; import { safe } from './guard.js';
+import { RARES } from './arsenal.js'; import { rareSpot } from './scout.js'; import { RES, CL, clsOf, jobOf, needLv, heavy, heatOf, nameOf, QN, twOk } from './goods.js'; import { WX, SEASON, seasonOf } from './weather.js'; import { snd } from './audio.js'; import { cue, own } from './uisound.js'; import { safe } from './guard.js';
 import { SET, onPref } from './prefs.js'; import { rangeBands } from './range.js'; import { BLD, baseOf } from './site.js';
 // 同一种盖了好几座的时候，名字后面带上第几座
 export const siteName = k => { const b = baseOf(k); return BLD[k].n + (S.kin(b).length > 1 ? ' ' + (k.split('_')[1] || 1) : ''); };
@@ -382,7 +382,7 @@ export const TIPS = {
       + (G.inY?.[k] >= 1 ? row('昨日收入', '+' + num(G.inY[k])) : '')
       + useN(k) + `<p>${WHENCE[k]}</p><p>${WHITHER[k]}</p>`;
   },
-  gun: (g, x) => { const A = GUN[g], n = S.ownN(g), H = heatOf(g), [k, l] = NEED(g); return gunHead(g) + (ONLY[g] ? row('地图专属', MAPS[ONLY[g]].n) : '') + (S.gunK[g] ? row('已击杀', num(S.gunK[g])) : '') + (k && l ? row('等级要求', `${k} ${l} 级`) : '') + (g !== 'c96' && x !== '0' && n ? row('已拥有', n) + (clsOf(g) === 'sup' ? '' : row('已装备', S.inv.filter(q => q.g === g && S.holder(q.u)).length)) : '') + (H ? row('过热', `连续射击 ${H[0]} 秒`) + row('冷却', `${H[1]} 秒（${H[2]}）`) : '') + (A?.note || SUP[g]?.note ? `<p>${A?.note || SUP[g].note}</p>` : ''); },
+  gun: (g, x) => { if (hid(g)) return rareTip(g); const A = GUN[g], n = S.ownN(g), H = heatOf(g), [k, l] = NEED(g); return gunHead(g) + (ONLY[g] ? row('地图专属', MAPS[ONLY[g]].n) : '') + (S.gunK[g] ? row('已击杀', num(S.gunK[g])) : '') + (k && l ? row('等级要求', `${k} ${l} 级`) : '') + (g !== 'c96' && x !== '0' && n ? row('已拥有', n) + (clsOf(g) === 'sup' ? '' : row('已装备', S.inv.filter(q => q.g === g && S.holder(q.u)).length)) : '') + (H ? row('过热', `连续射击 ${H[0]} 秒`) + row('冷却', `${H[1]} 秒（${H[2]}）`) : '') + (A?.note || SUP[g]?.note ? `<p>${A?.note || SUP[g].note}</p>` : ''); },
   it: u => { const q = S.itm(+u); if (!q) return ''; const h = S.holder(q.u); return gunHead(q.g, h) + row('品质', `<u class="q${q.q}">${QN[q.q]}</u>`) + row('耐久', q.hp > 0 ? `${Math.ceil(q.hp)} / 100` : '损坏') + (q.by ? row('制造', q.by) : '') + (q.sp ? row('特点', SPN[q.sp]) : '') + (q.sc && q.sp !== 'scope' ? row(q.sp ? '' : '特点', SPN.scope) : '') + (h ? row('使用者', h.n) : ''); },
   rat: i => { const r = R(i); if (!r) return ''; const g = S.gid(r); return `<h5>${r.n}<small>${S.visitor(r.id) ? '访客' : where(r)}</small></h5>${r.me ? '' : row(gradeText(r), gradeEffect(r))}${r.job ? row(r.job, r.lv + ' 级') : row('等级', '新手')}${r.job2 ? row(r.job2, r.lv2 + ' 级') : ''}${row('武器', nameOf(g))}${heavy(g) ? row('随身武器', nameOf(S.sid(r))) : ''}<h6>属性</h6>${attOf(r).map(a => row(a[0], a[1])).join('')}<h6>状态</h6>${vitOf(r).map(a => `<p class="r vt ${a[2]} ${a[1] < 30 ? 'low' : ''}"><span>${a[0]}</span><i style="--p:${a[1]}%"></i><b>${a[1]}%</b></p>`).join('')}${r.me ? '' : row('士气', moraleGrid(r.mor, moraleNeed(r))) + row('上餐', shortMeal(r))}${S.tired(r) ? '<p class="w">疲劳：射速、工作速度 −15%</p>' : ''}${r.hurt ? `<p class="w">${r.sev ? '重伤' : '受伤'}：${S.restN(r)} 夜后恢复</p>` : ''}${S.canLearn(r) ? '<p class="u">可学习技能</p>' : ''}`; },
   sk: n => { const [j, t, k] = n.split(','), q = SKD[j + '.' + t]; return `<h5>${t}<small>${STN[k] || ''}</small></h5><p>${q ? q.d : ''}</p>${q?.k.cd ? row('冷却', q.k.cd + ' 秒') : ''}`; },
@@ -433,6 +433,10 @@ const BADGE = {
   port: '<path class="l" d="M12 7.600V20M8 11h8M4.600 13.500Q5.500 20 12 20t7.400-6.500"/><path d="M2.800 15.600l1.300-4.200 3.300 2.900zM21.200 15.600l-1.300-4.200-3.300 2.900z"/><circle class="l" cx="12" cy="5.300" r="2.200"/>',
   dam: '<path d="M2.500 5h19v2.600H20L17.800 16H6.200L4 7.600H2.500z"/><path class="c" d="M9 8.600l.7 6.400M12 8.600V15M15 8.600l-.7 6.400"/><path class="l" d="M3.500 19.600q2.100-1.800 4.200 0t4.300 0 4.300 0 4.200 0"/>',
 };
+// 稀有的没到手之前只有一个问号，写在哪儿翻得到（2027-01-01 她：“给他默认问号, 不显示是什么东西, 只说一个获取地点”）
+export const hid = id => RARES.has(id) && !S.seen1(id), hidName = '？？？', hidPic = '<svg class="qm" viewBox="0 0 60 60"><path d="M19 22q1-13 12-13q12 1 11 13q-1 7-8 10q-4 2-4 8"/><path d="M30 50v.1"/></svg>';
+export const rareWhere = id => { const q = rareSpot(id); return (q.here ? '' : MAPS[q.m].n + '　') + q.n; };
+const rareTip = id => { const q = rareSpot(id); return `<h5>${hidName}<small>稀有武器</small></h5>` + row('获取地点', rareWhere(id)) + (q.here && !(S.kn[q.pl] > 0) ? '<p class="dim">未发现</p>' : ''); };
 export const badge = id => { const m = ONLY[id]; return m ? `<i class="own_ ${m}" data-t="txt:${MAPS[m].n}|地图专属"><svg viewBox="0 0 24 24">${BADGE[m]}</svg></i>` : ''; };
 export const tipOf = e => { const t = e.dataset.t || '', i = t.indexOf(':'), f = TIPS[t.slice(0, Math.max(i, 0))]; if (!f) return ''; const a = t.slice(i + 1); return f(...(t.startsWith('gun:') ? a.split(',') : [a])); };
 // 提示框挨着哪一块：外壳没有大小的（小队头像只有里面两小块能点）按里头看得见的合起来量，都看不见就不出提示，免得跑到左上角

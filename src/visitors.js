@@ -1,5 +1,5 @@
-import { nightLen, hourOf } from './stage.js';
-import { MAPID, MAP } from './realm.js';
+import { nightLen, hourOf, here } from './stage.js';
+import { MAPID } from './realm.js';
 import { clamp, rand } from './base.js';
 import { JOBS, XPH } from './jobs.js';
 
@@ -18,12 +18,11 @@ export function recruitLevel(grade, p = rand()) {
 export const gradeText = r => r.core ? '老友' : GRADES[r.grade || 0];
 export const gradeEffect = r => r.grade ? '初始属性 +' + r.grade + '，经验 +' + r.grade * 5 + '%' : '初始属性无加成';
 
-const WANT = [[0, 1], [.05, 3], [.12, 5], [.22, 7], [.35, 9], [.5, 10], [1.05, 12], [1.9, 14], [2.9, 16], [6, 18], [12, 23], [17, 26]];
-for (let h = 23; h < 125; h += 6) WANT.push([h, Math.round(26 + (h - 17) * .85)]);
+const WANT = [[0, 1], [.05, 3], [.12, 5], [.22, 7], [.35, 9], [.5, 10], [1.05, 12], [1.9, 14], [2.9, 16], [5, 18], [9, 24], [14, 32], [20, 41], [26, 50], [31, 57]];
 // 别的据点从头来：带过去的加上当地的，一点点涨到把城墙站满
 const THERE = [[0, 14], [2, 20], [6, 28], [12, 38], [20, 50], [30, 62], [40, 72]];
 export function targetAt(h, W = MAPID === 'bay' ? WANT : THERE) {
-  if (W === THERE) h -= MAP.h0;
+  if (W === THERE) h = here(h);
   for (let i = 1; i < W.length; i++) {
     const [b, v] = W[i], [a, u] = W[i - 1];
     if (h < b) return u + (v - u) * clamp((h - a) / (b - a));

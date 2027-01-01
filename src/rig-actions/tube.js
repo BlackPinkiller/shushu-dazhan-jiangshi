@@ -1,3 +1,4 @@
+import {tailLoad} from '../arms/tube.js'
 import {reserves} from './reserves.js'
 import {family} from './throw.js'
 import {PI,cos,sin,mix,step,clamp,key} from './math.js'
@@ -73,7 +74,7 @@ function disposable(s,p){
   const newTube=t>=.47
   if(!old&&t<.463){
     const f=(t-.265)/.198
-    const spent=s.part('rpoa',27+35*f,-51+37*f*f,0,0,.26-.55*f,p.q,p.q,'spent_rpoa')
+    const spent=s.part(p.gun,27+35*f,-51+37*f*f,0,0,.26-.55*f,p.q,p.q,'spent_'+p.gun)
     spent.alpha=step(1,.83,f);spent.effect=true
   }
   s.mount(x,y,a,1,old||newTube)
@@ -92,7 +93,7 @@ function solve(s,p,o){
   const g=p.config,t=s.t,fire=s.act==='fire',load=s.load,J=p.joints
   s.stock=o.post?reserves[p.gun]:null
   const frontLoad=p.gun==='rpg7'||p.gun==='pzf100'
-  const single=p.gun==='rpoa',rear=!frontLoad&&!single
+  const single=g.disposable||p.gun==='rpoa',rear=!frontLoad&&!single
   const j=s.jam,relax=s.act==='idle',walk=s.moving
   const kick=fire?o.rec!=null?clamp(o.rec):key(t,pulse):0
   const handBack=load?step(.035,.267,t)*step(.714,.4,t):0
@@ -126,6 +127,7 @@ function solve(s,p,o){
     h[0]-=3*handBack
   }
   if(load&&single)disposable(s,p)
+  else if(load&&g.tail)tailLoad(s,p)
   else if(frontLoad){
     if(load)front(s,p)
     else if((!fire||t<.045&&o.effects!==false)&&!o.missing)s.local(g.item)

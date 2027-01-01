@@ -2,6 +2,7 @@
 // 铁渣冷了把墙根垫高，丧尸更好爬；白天派鼠鼠去炉前铲，铲出来就是钢材，城墙和炮塔都要它。炉子每天烧木料，断了就没有钢水。
 // 倒多了渣就高，少倒又没钢，这一进一出是钢厂的取舍。挂在 Sim 上用，别的据点里全是空转；画在 pourart.js
 import { MAPID } from './realm.js';
+import { here } from './stage.js';
 import { clamp } from './base.js';
 import { bossReheat } from './foe3.js';
 export const ON = MAPID === 'mill';
@@ -9,7 +10,7 @@ export const ON = MAPID === 'mill';
 export const PX = 58, PRX = 78, PZ = .5, PRZ = .4;
 const FILL = 26, FLOW = 2.4, DMG = 900;        // 几秒接满一包、倒几秒、每秒伤害（tools/tune.mjs 照钢厂的家当量的）
 const SLAGH = 52, PUT = .17, STEEL = 42;        // 渣堆满有多高、一包添几成、铲掉一整堆出多少钢
-const WOOD = h => Math.round(70 + 2.2 * Math.max(0, h - 100));
+const WOOD = h => Math.round(32 + 1.1 * here(h));
 export const slagShape = (x, z) => clamp((PX + PRX - x) / 70) * clamp(1.25 - (Math.abs(z - PZ) / .5) ** 3);
 export const Pour = {
   pourInit() { this.slag = 0; this.kiln = 1; this.ladle = 0; this.slagHot = 0; this.cr = { st: 0, t: 0, x: 0, tilt: 0 }; this.autoPour = 1; this.pool = 0; this.pourN = 0; },
@@ -45,7 +46,7 @@ export const Pour = {
   slagCrew() { const n = this.units('炉前'); return n || Math.min(2, this.rats.filter(r => r.at === '休息' && !r.hurt && !r.out && !r.rt).length) * .45; },
   slagDig(dt) {
     if (!ON || this.phase === 'night' && !this.quiet || !(this.slag > 0)) return; const v = Math.min(this.slag, dt * this.slagCrew() * .0042 * (1 + (this.topFx('炉前', 'dig') || 0)));
-    this.slag -= v; this.add1('steel', v * STEEL * (1 + .012 * Math.max(0, this.hourN - 100)) * (this.plans.granul ? 1.5 : 1));
+    this.slag -= v; this.add1('steel', v * STEEL * (1 + .012 * here(this.hourN)) * (this.plans.granul ? 1.5 : 1));
   },
   // 每天亮一回：给炉子添木料。关着游戏的时候按平常倒几包算
   pourDay() {

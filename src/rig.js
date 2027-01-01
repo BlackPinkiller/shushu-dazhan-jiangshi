@@ -7,7 +7,9 @@ import {standard} from './rig-actions/standard.js'
 import {long} from './rig-actions/long.js'
 import {parts} from './rig-actions/parts.js'
 import {posture,carry,world} from './rig-actions/stance.js'
-const motions={standard,long,parts}
+import {clipMotion} from './arms/rifle.js'
+import {feedMotion} from './arms/lmg.js'
+const motions={standard,long,parts,clipMotion,feedMotion}
 const point=()=>[0,0]
 const base=[-7,6,17,22,21],lengths=[16.5,15.5,15.5,12.5,10]
 // 步长、节奏和持枪高度都从编号确定，不依赖当前帧率或随机数。
@@ -120,7 +122,7 @@ class Rig{
     if(!g)throw Error('没有武器数据 '+gun)
     let act=o.act||'hold'
     if(g.autoOpen&&(act==='fire'||act==='bolt'))act='reload'
-    const motion=this.motion=motions[g.motion||'standard']
+    const motion=this.motion=motions[g.loader||g.motion||'standard']
     this.whole=true;this.magazine=this.ammo=this.contact=this.bracing=null
     this.pull=this.turnAngle=0;this.missing=!!o.missing
     this.progress=o.t??0

@@ -8,24 +8,24 @@ export const BOSS = [
   { k: 'butch', ty: 11, name: '屠夫', hp: 20, tip: '会把丧尸扔上城墙，靠近后劈砍城墙。使用火炮和重机枪集中攻击' },
   { k: 'giant', ty: 10, name: '巨尸', hp: 46, tip: '用手扒城墙，打断双腿后仍会爬行。使用重炮和反坦克武器' },
   { k: 'iron', ty: 12, name: '铁甲巨尸', hp: 75, tip: '装甲完好时子弹几乎无效，先用火炮和反坦克武器击碎装甲' },
-  { k: 'brood', ty: 13, name: '巢母', hp: 165, hold: 470, tip: '先在远处产出丧尸，生命值降低后逼近城墙。使用迫击炮、狙击手和支援火力' },
-  { k: 'king', ty: 0, name: '秃鹫王', hp: 54, tip: '空中单位，俯冲攻击炮手并空投丧尸，依靠防空炮击落' },
-  { k: 'tower', ty: 13, name: '尸塔', hp: 420, hold: 400, tip: '一层层丧尸搭成的塔，从高处把丧尸抛上城墙。先用重炮打断底座' },
-  { k: 'digm', ty: 13, name: '掘地母体', hp: 600, hold: 200, tip: '钻入地下时伤害大幅降低，冒头的几秒内集中所有火力' },
-  { k: 'hurl', ty: 10, name: '投石巨尸', hp: 1300, hold: 880, tip: '站在最远处投掷汽车，优先砸中排和后排。使用射程最远的火炮和支援' },
-  { k: 'wail', ty: 11, name: '哭丧者', hp: 680, hold: 420, tip: '哭声会熄灭探照灯，震伤城墙上的鼠鼠，并唤醒周围的尸体。备好照明弹' },
-  { k: 'lord', ty: 12, name: '尸王', hp: 1250, hold: 520, tip: '指挥尸潮分批进攻：先是盾队，再是尸潮，最后全体狂暴。先用火炮和反坦克武器击碎装甲' },
+  { k: 'brood', ty: 13, name: '巢母', hp: 70, hold: 470, tip: '先在远处产出丧尸，生命值降低后逼近城墙。使用迫击炮、狙击手和支援火力' },
+  { k: 'king', ty: 0, name: '秃鹫王', hp: 23, tip: '空中单位，俯冲攻击炮手并空投丧尸，依靠防空炮击落' },
+  { k: 'tower', ty: 13, name: '尸塔', hp: 110, hold: 400, tip: '一层层丧尸搭成的塔，从高处把丧尸抛上城墙。先用重炮打断底座' },
+  { k: 'digm', ty: 13, name: '掘地母体', hp: 72, hold: 200, tip: '钻入地下时伤害大幅降低，冒头的几秒内集中所有火力' },
+  { k: 'hurl', ty: 10, name: '投石巨尸', hp: 360, hold: 880, tip: '站在最远处投掷汽车，优先砸中排和后排。使用射程最远的火炮和支援' },
+  { k: 'wail', ty: 11, name: '哭丧者', hp: 215, hold: 420, tip: '哭声会熄灭探照灯，震伤城墙上的鼠鼠，并唤醒周围的尸体。备好照明弹' },
+  { k: 'lord', ty: 12, name: '尸王', hp: 170, hold: 520, tip: '指挥尸潮分批进攻：先是盾队，再是尸潮，最后全体狂暴。先用火炮和反坦克武器击碎装甲' },
   // 红烟囱钢厂
-  { k: 'furn', ty: 13, name: '炉膛', hp: 1500, hp1: 750, hold: 430, tip: '肚子里烧着火。炉门关着时伤害大幅降低，开炉喷火的几秒内集中所有火力' },
-  { k: 'magn', ty: 12, name: '磁铁', hp: 1900, hold: 470, tip: '胸口的电磁吸盘会把打掉的铁甲吸回身上。吸的时候打断它' },
-  { k: 'cast', ty: 10, name: '铁人', hp: 4200, tip: '刚从铸造坑爬出来，浑身通红，凉下来以后极难击穿。趁热打' },
-  { k: 'haul', ty: 10, name: '拖锚的', hp: 1800, hp1: 210, hold: 123, tip: '退潮时拖锚上岸。趁它抡锚时集中开火，让铁锚砸回尸群。' },
-  { k: 'whale', ty: 10, name: '鲸', hp: 3000, hp1: 2100, hold: 213, tip: '涨潮时被尸群扛上岸。打破气包冲倒丧尸，当心鲸腹裂开。' },
-  { k: 'ghost', ty: 10, name: '鬼船', hp: 4800, hold: 390, tip: '靠岸前用火炮、深弹和支援攻击。打掉水线和驾驶台，阻止尸群上岸。' },
+  { k: 'furn', ty: 13, name: '炉膛', hp: 450, hp1: 95, hold: 430, tip: '肚子里烧着火。炉门关着时伤害大幅降低，开炉喷火的几秒内集中所有火力' },
+  { k: 'magn', ty: 12, name: '磁铁', hp: 1100, hold: 470, tip: '胸口的电磁吸盘会把打掉的铁甲吸回身上。吸的时候打断它' },
+  { k: 'cast', ty: 10, name: '铁人', hp: 1200, tip: '刚从铸造坑爬出来，浑身通红，凉下来以后极难击穿。趁热打' },
+  { k: 'haul', ty: 10, name: '拖锚的', hp: 1300, hp1: 210, hold: 123, tip: '退潮时拖锚上岸。趁它抡锚时集中开火，让铁锚砸回尸群。' },
+  { k: 'whale', ty: 10, name: '鲸', hp: 2300, hp1: 2000, hold: 213, tip: '涨潮时被尸群扛上岸。打破气包冲倒丧尸，当心鲸腹裂开。' },
+  { k: 'ghost', ty: 10, name: '鬼船', hp: 950, hold: 390, tip: '靠岸前用火炮、深弹和支援攻击。打掉水线和驾驶台，阻止尸群上岸。' },
 ];
-BOSS[16] = { k: 'glac', ty: 10, name: '冰川', hp: 4600, hp1: 720, hold: 101, tip: '冰层崩落时会掉下冰壳尸。用火和爆炸融冰，打断冲撞后瞄准裂缝' };
-BOSS[17] = { k: 'pylon', ty: 10, name: '铁塔', hp: 9600, hold: 360, tip: '断线会切断局部供电。塔身发亮时集中火力，打断电弧' };
-BOSS[18] = { k: 'deep', ty: 10, name: '库底的', hp: 13000, hold: 107, tip: '水位越低，现身越早。开闸冲掉闸门盾，集中攻击潜水钟' };
+BOSS[16] = { k: 'glac', ty: 10, name: '冰川', hp: 4000, hp1: 2000, hold: 101, tip: '冰层崩落时会掉下冰壳尸。用火和爆炸融冰，打断冲撞后瞄准裂缝' };
+BOSS[17] = { k: 'pylon', ty: 10, name: '铁塔', hp: 10500, hold: 360, tip: '断线会切断局部供电。塔身发亮时集中火力，打断电弧' };
+BOSS[18] = { k: 'deep', ty: 10, name: '库底的', hp: 7600, hold: 107, tip: '水位越低，现身越早。开闸冲掉闸门盾，集中攻击潜水钟' };
 // 守过最后一夜以后轮着来的
 const RING = of({ port: [13, 7, 14, 5, 15, 9, 13, 6, 14, 8, 15, 3], dam: [16, 7, 17, 5, 18, 9, 16, 6, 17, 8, 18, 3], bay: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], mill: [10, 7, 11, 5, 12, 9, 10, 6, 11, 8, 12, 3] });
 const NB = n => { const s = subOf(n); return s.boss && n === s.n1 ? BOSS.findIndex(b => b.name === s.boss) : -1; };
@@ -33,7 +33,7 @@ export const bossAt = n => { if (n > SUB.at(-1).n1) return n % 12 ? null : { k: 
 const BH = BOSS.map(b => ([...SUB, ...BAYSUB].find(s => s.boss === b.name) || {}).t1 || HOURS);
 export const bossName = q => BOSS[q.k].name;
 // 头一回打死给多少，跟着钟点涨；回来当小头目、硬怪的给几成在 mobs.js 的 CUT
-export const bossPay = h => ({ part: Math.round(26 + 34 * h ** .85), wood: Math.round(40 + 22 * h ** .8), build: Math.round(h > 9 ? 6 + h * .9 : 0), book: 1 + (h / 14 | 0) });
+export const bossPay = h => ({ part: Math.round(26 + 34 * h ** .85), wood: Math.round(40 + 22 * h ** .8), build: Math.round(h > 4 ? 6 + h * .9 : 0), book: 1 + (h / 14 | 0) });
 const HAND = 1.5, HOLD13 = 470, QU = [1, .8, .65];
 export const Boss = {
   bossNight() { const n = this.night, q = bossAt(n); if (q && this.bossK !== n) { this.bossK = n; this.bossQ.push({ ...q, n, hp: 1 }); } this.boss = null; this.bossUp = false; },

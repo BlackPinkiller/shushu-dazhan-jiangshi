@@ -7,7 +7,7 @@ function action(rig,reload){
   if(g.fire==='pump'){
     rig.pump=stroke*(reload?step(.827,.895,t)*step(.98,.913,t):step(.16,.44,t)*step(.82,.55,t))
     link(rig.joints.F,rig.gx(g.support[0]-rig.pump,g.support[1]),rig.gy(g.support[0]-rig.pump,g.support[1]))
-    if(!reload)rig.eject('shotShell',g.eject[0],g.eject[1],.403,134,-88,.88,15)
+    if(!reload)rig.eject(g.caseItem||'shotShell',...g.eject,.403,...(g.caseVelocity||[134,-88]),.88,15)
   }
   if(!reload&&g.fire!=='bolt'){
     if(g.fire==='auto'||g.fire==='semi')rig.eject('case',g.eject[0],g.eject[1],.049,153,-83,.77,17)
@@ -135,7 +135,8 @@ function insertRounds(rig,g){
   rig.partA=cylinder?step(.03,.14,t)*step(.91,.81,t):0
   feed(rig,u)
   const up=rig.feedUp,push=rig.lock,back=rig.feedBack
-  const ax=rig.gx(X-5+push*6,Y+3-3*push),ay=rig.gy(X-5+push*6,Y+3-3*push)
+  const lift=Y+(g.topFeed?-6:3)*(1-push)
+  const ax=rig.gx(X-5+push*6,lift),ay=rig.gy(X-5+push*6,lift)
   rig.toolX=mix(rig.waistX,ax,up);rig.toolY=mix(rig.waistY,ay,up)
   rig.toolA=mix(-.69,rig.e,up)
   rig.toolK=u>.04&&u<.74?1:0
