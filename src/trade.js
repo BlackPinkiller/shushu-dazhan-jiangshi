@@ -1,8 +1,8 @@
 // 铁桥贸易站（12-31）：铁路桥底下一条旧驳船，别的据点都派鼠来摆摊，零件当钱。去一趟照旧派小队（scout.js 的 PLACE.bridge），
 // 这里管价钱、摊主手里有多少零件、进货、交情、大单、自动买卖。价钱出发时说定，路上被打退就没成交，货带回来
 import { rand, rr, clamp } from './base.js'; import { MAPID, of } from './realm.js';
-import { GUN } from './arms.js'; import { heavy, costOf, atOf, clsOf } from './goods.js';
-import { partNight } from './stage.js'; import { ingN } from './site.js';
+import { GUN } from './arms.js'; import { heavy, costOf, atOf, clsOf } from './goods.js'; import { knows } from './rail.js';
+import { partNight } from './stage.js'; import { ingN } from './site.js'; import { PLACE, legs } from './scout.js';
 // 三家摊主就是另外三个据点。人到了钢厂，钢厂那个摊子换成河湾的（键还是 mill，交情单算在 rel 里，搬家时带着走）
 const N3 = { mill: { n: '钢厂', full: '红烟囱钢厂' }, port: { n: '海港', full: '盐角港' }, dam: { n: '大坝', full: '白水坝' } };
 export const HOMEW = MAPID === 'bay' ? '' : MAPID;
@@ -34,12 +34,18 @@ const FILL = 4;                             // 摊主的零件几夜攒满。满
 export const REL = [0, 200, 700, 1800, 4000], RELK = .04;
 const GUNKG = 28, nice = n => { const k = 10 ** Math.max(1, Math.floor(Math.log10(n)) - 1); return Math.round(n / k) * k; };
 const ORDER = { steel: ['修龙门吊', '换闸门'], wood: ['修码头', '补栈桥'], build: ['补防波堤', '修仓库'], med: ['医务室空了', '有鼠发烧'], book: ['机房的图纸泡了水', '学堂缺书'], fuel: ['发电机等着用', '救护车跑不动了'], food: ['食堂见底了', '夜班不够吃'] };
+// 货单上勾的是哪一件特别货。摊主换了货就不算数了
+export const itKey = it => it ? [it.t, it.id, it.p].join(':') : 0;
 export const Trade = {
   mkInit() { this.mk = { on: 0, cash: 0, dn: {}, hot: '', cold: '', st: {}, it: null, nx: 0, rel: { mill: 0, port: 0, dam: 0 }, rule: { sell: {}, buy: {} }, big: null, bigAt: 0, due: [], n: 0 }; this.core = 0; this.coreT = 0; },
   relLv(w) { let i = 0; while (i < 4 && this.mk.rel[w] >= REL[i + 1]) i++; return i; },
+  // 去铁桥来回几夜。各据点离得不一样远
+  get tradeN() { const L = PLACE.bridge, k = this.knowLv('bridge'); return legs(L, 'none', k, 0) + legs(L, 'none', k, 1) + (this.freightKg('bridge') ? 0 : 1); },
   get mkCap() { return Math.round(partNight(this.hourN) * 1.05 * (1 + .03 * (this.relLv('mill') + this.relLv('port') + this.relLv('dam')))); },
   // ---- 东西在哪个库里 ----
   tHave(k) { return Math.floor((LARDER.has(k) ? this.larder[k] || 0 : k === 'core' ? this.core : this.res[k]) + 1e-6); },
+  // 装了补给以后还剩多少能动。use 是这一趟补给要用掉的
+  tFree(k, use) { return Math.max(0, this.tHave(k) - (use?.[k] || 0)); },
   tCap(k) { return LARDER.has(k) ? this.larCap : k === 'core' ? 60 : this.capR(k); },
   tRoom(k) { return Math.max(0, this.tCap(k) - (k === 'food' ? this.amountOf('food') : this.tHave(k))); },
   tTake(k, n) { if (LARDER.has(k)) this.larder[k] = Math.max(0, (this.larder[k] || 0) - n); else this.res[k] = Math.max(0, this.res[k] - n); },
@@ -60,32 +66,32 @@ export const Trade = {
     let gain = 0, spend = 0, out = 0, back = 0;
     for (const k in bk.sell) for (let i = 0; i < bk.sell[k]; i++) { gain += this.lotPx(k, i); out += SELL[k][0] * SELL[k][1]; }
     for (const k in bk.buy) { spend += this.buyPx(k) * bk.buy[k]; back += BUY[k].n * BUY[k].kg * bk.buy[k]; }
-    if (bk.it && this.mk.it) { spend += this.mk.it.p; back += this.mk.it.t === 'bp' ? .5 : GUNKG; }
+    if (bk.it && bk.it === itKey(this.mk.it)) { spend += this.mk.it.p; back += this.mk.it.t === 'bp' ? .5 : GUNKG; }
     gain = Math.floor(gain); return { gain, spend, net: gain - spend, out, back, kg: Math.max(out, back), left: Math.floor(this.mk.cash) + spend - gain };
   },
   // 填好以后库存、现货又变了（交了大单、工坊用掉了、换了货）：多出来的份数减掉
-  bkTrim(bk) {
-    for (const k in bk.sell) { const n = Math.min(bk.sell[k], Math.floor(this.tHave(k) / SELL[k][0])); if (n > 0) bk.sell[k] = n; else delete bk.sell[k]; }
+  bkTrim(bk, use = bk.use) {
+    for (const k in bk.sell) { const n = Math.min(bk.sell[k], Math.floor(this.tFree(k, use) / SELL[k][0])); if (n > 0) bk.sell[k] = n; else delete bk.sell[k]; }
     for (const k in bk.buy) { const n = Math.min(bk.buy[k], this.mk.st[k] || 0); if (n > 0) bk.buy[k] = n; else delete bk.buy[k]; }
-    if (!this.mk.it) bk.it = 0; return bk;
+    if (bk.it !== itKey(this.mk.it)) bk.it = 0; return bk;
   },
-  bkWhy(bk) {
+  bkWhy(bk, use = bk.use) {
     const M = this.mk, s = this.bkSum(bk); if (!s.out && !s.back) return '货单是空的';
-    for (const k in bk.sell) if (bk.sell[k] * SELL[k][0] > this.tHave(k)) return '库存不足';
+    for (const k in bk.sell) if (bk.sell[k] * SELL[k][0] > this.tFree(k, use)) return '库存不足';
     for (const k in bk.buy) if (bk.buy[k] > (M.st[k] || 0)) return '摊上缺货';
-    return s.left < 0 ? '摊主零件不足' : s.net < 0 && this.res.part < -s.net ? '零件不足' : '';
+    return s.left < 0 ? '摊主零件不足' : s.net < 0 && this.res.part - (use?.part || 0) < -s.net ? '零件不足' : '';
   },
   // ---- 自动填：仓里多出来的卖掉，好吃的补到够几夜 ----
   // 留多少、补到多少。没设过的按仓库和人口算，-1 是不买卖
   keepOf(k) { const r = this.mk.rule.sell[k]; if (r !== undefined) return r; const lot = SELL[k][0], v = k === 'food' ? this.eatN() * 15 : k === 'meat' || k === 'spice' ? this.tCap(k) * .5 : LARDER.has(k) ? this.tCap(k) * .3 : k === 'med' ? Math.max(this.tCap(k) * .3, 40) : this.tCap(k) * .6; return Math.ceil(v / lot) * lot; },
   goalOf(k) { const r = this.mk.rule.buy[k]; if (r !== undefined) return r; const e = this.eatN(); if (k === 'core' || k === 'shell') return -1; if (k === 'cheese' && !(this.larder.corn > e)) return -1; const u = { food: e * 8, potato: -1, wheat: -1, wood: this.capR('wood') * .3, steel: this.capR('steel') * .5, med: 30, fuel: -1 }[k]; if (u !== undefined) return u < 0 ? -1 : Math.ceil(u / BUY[k].n) * BUY[k].n; return Math.max(10, Math.round(e * ({ meat: 1.5, spice: 1.2 }[k] || .75) / 10) * 10); },
-  tradeAuto(kg) {
-    const M = this.mk, bk = { sell: {}, buy: {} }, part = this.tRoom('part'), own = Math.max(0, this.res.part * .25);
+  tradeAuto(kg, use) {
+    const M = this.mk, bk = { sell: {}, buy: {}, use }, part = this.tRoom('part'), own = Math.max(0, (this.res.part - (use?.part || 0)) * .25);
     for (let go = 1; go;) {
       go = 0;
       for (;;) {        // 一公斤换得最多的先装，零件仓放不下的不卖
         const s = this.bkSum(bk); let b = null;
-        for (const k in SELL) { const [n, w] = SELL[k], i = bk.sell[k] || 0, keep = this.keepOf(k), v = this.lotPx(k, i); if (keep < 0 || (M.dn[k] ?? 1) * DOWN ** i < .5 || this.tHave(k) - (i + 1) * n < keep || s.out + n * w > kg || s.left < v || s.net + v > part) continue; const q = v / (n * w); if (!b || q > b[0]) b = [q, k]; }
+        for (const k in SELL) { const [n, w] = SELL[k], i = bk.sell[k] || 0, keep = this.keepOf(k), v = this.lotPx(k, i); if (keep < 0 || (M.dn[k] ?? 1) * DOWN ** i < .5 || this.tFree(k, use) - (i + 1) * n < keep || s.out + n * w > kg || s.left < v || s.net + v > part) continue; const q = v / (n * w); if (!b || q > b[0]) b = [q, k]; }
         if (!b) break; bk.sell[b[1]] = (bk.sell[b[1]] || 0) + 1; go = 1;
       }
       for (;;) {        // 最缺的先买，花的不超过卖的，外加手上零件的一小截
@@ -97,13 +103,13 @@ export const Trade = {
     return bk;
   },
   // 自己来回跑的那支，天亮在家等什么
-  tradeWait(kg) { if (this.mk.cash < this.mkCap * .7) return '摊主零件不足'; const s = this.bkSum(this.tradeAuto(kg)); const v = s.gain + s.spend; return v < 8 || v < this.mk.cash * .25 && s.kg < kg * .6 ? '没有要买卖的货' : ''; },
+  tradeWait(kg, use) { if (this.mk.cash < this.mkCap * .7) return '摊主零件不足'; const s = this.bkSum(this.tradeAuto(kg, use)); const v = s.gain + s.spend; return v < 8 || v < this.mk.cash * .25 && s.kg < kg * .6 ? '没有要买卖的货' : ''; },
   // ---- 一趟 ----
   tradeLoad(S, bk) {
     const M = this.mk, s = this.bkSum(bk), sold = [], bought = [];
     for (const k in bk.sell) if (bk.sell[k] > 0) { const n = SELL[k][0] * bk.sell[k]; this.tTake(k, n); sold.push([k, n]); M.dn[k] = (M.dn[k] ?? 1) * DOWN ** bk.sell[k]; }
     for (const k in bk.buy) if (bk.buy[k] > 0) { M.st[k] -= bk.buy[k]; bought.push([k, BUY[k].n * bk.buy[k]]); }
-    const it = bk.it && M.it || null; if (it) M.it = null;
+    const it = bk.it && bk.it === itKey(M.it) ? M.it : null; if (it) M.it = null;
     const cash = M.cash; M.cash = clamp(M.cash - s.net, 0, this.mkCap * 1.5); if (s.net < 0) this.res.part = Math.max(0, this.res.part + s.net);
     S.bk = { sold, bought, it, gain: s.gain, spend: s.spend, kg: s.kg, cash: cash - M.cash };
   },
@@ -130,6 +136,8 @@ export const Trade = {
   tradeMove() {
     const M = this.mk; if (M.big && !SELL[M.big.k]) this.bigOff(4);
     if ((M.at || 'bay') === MAPID) return; M.at = MAPID; if (!M.on) return;
+    // 特别货这边没有的收走，不然买了也用不了
+    if (M.it && (!knows(M.it.id, MAPID) || !GUN[M.it.id])) M.it = null;
     M.nx = Math.min(M.nx, this.cyc); if (!SELL[M.hot]) M.hot = ''; if (!SELL[M.cold]) M.cold = ''; for (const k in M.st) if (!BUY[k]) delete M.st[k];
   },
   tradeOpen() { const M = this.mk; if (M.on) return; M.on = 1; M.at = MAPID; M.cash = this.mkCap; M.bigAt = this.cyc + 7; this.restock(); if (!this.quiet) this.emit('railStory', { text: MAPID === 'bay' ? '货运站的黑板上写着：铁桥底下收粮食、收木料，付零件。' : '电台里有鼠在报价。\n铁桥底下收货，付零件。' }); },

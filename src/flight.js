@@ -87,7 +87,13 @@ export const Flight = {
         Math.abs(this.z[i] - z) * 170 <= this.r[i] + 5;
       if (q.hook && front < 0) continue;
       if(q.spot!=null && hit && q.id===this.id[i]) this.portAim=q;
-      if (!hit && (q.dud || !q.explosive && !q.scatter)) continue;        // dud：往天上打偏了的炮弹，飞出去就没了
+      // 没打着的接着往前飞，落到地上扬起一股土。平着飞出去的落得太远，不画
+      if (!hit && !q.explosive && !q.scatter) {
+        const fall = y < 9 ? 0 : y * (x - p.x) / Math.max(1e-6, p.y - y + q.drop), X = x + fall;
+        if (!q.deck && x > 12 && fall >= 0 && fall < 420) this.emit('imp',{ g:G.id, z, x:X + z*SHX, y:z*SHY, h:0, p:A.dep, my:s.i < 0 });
+        continue;
+      }
+      if (!hit && q.dud) continue;        // dud：往天上打偏了的炮弹，飞出去就没了
       const owner = s.r === q.who && s.g === G.id;
       const energy = q.stop == null ? q.energy : 1 / (1 + (1 / Math.sqrt(q.energy) - 1) * q.stop) ** 2;
       const a = { ...q, i:s.i, z:p.z, row:s.row, g:G.id, r:q.who, kills:0, cold:owner ? s.cold : 0,
@@ -110,7 +116,12 @@ export const Flight = {
           this.ap = 0;
         }
         this.land(A,hit ? this.x[i] : x,hit && this.type[i] < 10 ? this.y[i] : Math.max(0,hit ? pathHeight(p.y,y,q.drop,q.stop ?? 1) : y),hit ? this.z[i] : z,G.line,s);
-      } else this.pierce(a,G,A,i,(_x,_y,h) => this.emit('imp',{g:G.id,z:this.z[i],x:this.sx(i),y:this.type[i] > 9 ? pathHeight(p.y,y,q.drop,q.stop ?? 1) + this.z[i]*SHY : this.sy(i) + this.up(i),h,p:A.dep}),p);
+      } else this.pierce(a,G,A,i,(x1,y1,h,hx,hy,th) => {
+        // 头一只身上、最后一只身上各报一次，穿没穿过去、往哪边喷都带上
+        const Z = this.z[i], Y = this.type[i] > 9 ? pathHeight(p.y,y,q.drop,q.stop ?? 1) + Z*SHY : hy, o = { g:G.id, z:Z, h, p:A.dep, my:s.i < 0, a:Math.atan2(Y - p.y - p.z*SHY, hx - p.x - p.z*SHX) };
+        this.emit('imp',{ ...o, x:hx, y:Y, th:th & 1 });
+        if (h > 0 && Math.abs(x1 - hx) > 14) this.emit('imp',{ ...o, h:1, p:A.dep * .7, x:x1, y:y1 + Y - hy, th:th & 2 });
+      },p);
       if (owner && !q.sidearm) {
         s.kills += a.kills; s.hd = (s.hd || 0) + (a.hd || 0); s.h3 = a.h3; s.cold = a.cold;
         if (a.nrT) s.nrT = a.nrT;

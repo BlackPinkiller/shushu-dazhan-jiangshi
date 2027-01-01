@@ -884,6 +884,18 @@ body.paused:has(#p-night.on .boss.on) .toast.on{top:calc(50% - 58px)}
 .yard-site.working svg{animation:erect 2s infinite}
 @keyframes erect{50%{opacity:.55}}
 .yard-site.air{scale:1.15}
+/* 新发现的当面画上去：从左往右一笔笔画出来，炮落上去，再拿红笔圈一下，过几秒圈淡掉 */
+.yard-site.nw>.works,.yard-site.nw>.spur{animation:inkIn .7s var(--dl) ease-out both}
+.yard-site.nw>.yard-gun,.yard-site.nw>.ship-crates{animation:gunIn .45s calc(var(--dl) + .5s) cubic-bezier(.2,.8,.3,1) both}
+.yard-site>.hey{inset:-16px -14px -12px -14px;width:auto;height:auto;fill:none;stroke:#a5331f;stroke-width:2.6;stroke-linecap:round}
+.hey path{stroke-dasharray:100;animation:heyIn .7s calc(var(--dl) + .8s) ease-in-out both,heyOut 1.2s calc(var(--dl) + 5.2s) both}
+.pin.nw>.mk,.pin.nw>b{animation:pinIn .5s var(--dl) cubic-bezier(.2,1.3,.4,1) both}
+.pin>.was{position:absolute;left:0;top:0;animation:heyOut .25s calc(var(--dl) + .1s) both}
+@keyframes inkIn{0%{clip-path:inset(-20% 100% -20% 0)}to{clip-path:inset(-20% -20% -20% 0)}}
+@keyframes gunIn{0%{opacity:0;scale:1.35}}
+@keyframes heyIn{0%{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+@keyframes heyOut{to{opacity:0}}
+@keyframes pinIn{0%{opacity:0;scale:.5}}
 #st .yard-site.railcar{width:161px;height:65px}
 .railcar .yard-gun{width:98%;height:96%;left:1%;bottom:23%}
 .railcar.ruin .yard-gun{opacity:.97}

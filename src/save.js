@@ -7,7 +7,7 @@ import { existingLand } from './placement.js';
 import { CLEAR } from './lot.js';
 import { MAPID } from './realm.js';
 import { strayed } from './stray.js';
-const KEYS = ['posts', 'loads', 'relays', 'deviceStock', 'deviceTarget', 'volley', 'plans', 'landLevel', 'night', 'best', 'adv', 'lose2', 'lostAt', 'wall', 'playT', 'kills', 'gunK', 'losses', 'res', 'got', 'inv', 'iuid', 'amk', 'frag', 'auto', 'made', 'madeN', 'usedAvg', 'jobs', 'jid', 'duty', 'cur', 'cur2', 'pts', 'lackB', 'b', 'at_', 'lotXY', 'ups', 'plots', 'hens', 'larder', 'dishW', 'dishW2', 'dishes', 'diet', 'hungry', 'rawN', 'rats', 'ruid', 'guests', 'visitProgress', 'visitMiss', 'welcomed', 'hiredN', 'oldMap', 'mods', 'guideV', 'milestones', 'folk', 'folkQ', 'folkT', 'townN', 'me', 'sqs', 'kn', 'stk', 'exp', 'luckSpentAt', 'fieldCases', 'clue', 'lostL', 'tripN', 'cyc', 'cycT', 'guardDelay', 'known1', 'newP', 'supW', 'deck', 'cd0', 'bossN', 'bossQ', 'bossK', 'foe', 'gdone', 'opd', 'truck', 'truckT', 'truckL', 'truckExit', 'cropN', 'wx', 'autoSh', 'myAuto', 'autoSk', 'autoP', 'noSci', 'bigN', 'mk', 'core', 'spk', 'tip', 'train', 'bases', 'far', 'ship', 'bill', 'slag', 'kiln', 'autoPour', 'water', 'pw', 'autoFlood'];
+const KEYS = ['cycTo', 'roadSeen', 'mapSeen', 'posts', 'loads', 'relays', 'deviceStock', 'deviceTarget', 'volley', 'plans', 'landLevel', 'night', 'best', 'adv', 'lose2', 'lostAt', 'wall', 'playT', 'kills', 'gunK', 'losses', 'res', 'got', 'inv', 'iuid', 'amk', 'frag', 'auto', 'made', 'madeN', 'usedAvg', 'jobs', 'jid', 'duty', 'cur', 'cur2', 'pts', 'lackB', 'b', 'at_', 'lotXY', 'ups', 'plots', 'hens', 'larder', 'dishW', 'dishW2', 'dishes', 'diet', 'hungry', 'rawN', 'rats', 'ruid', 'guests', 'visitProgress', 'visitMiss', 'welcomed', 'hiredN', 'oldMap', 'mods', 'guideV', 'milestones', 'folk', 'folkQ', 'folkT', 'townN', 'me', 'sqs', 'kn', 'stk', 'exp', 'luckSpentAt', 'fieldCases', 'clue', 'lostL', 'tripN', 'cyc', 'cycT', 'guardDelay', 'known1', 'newP', 'supW', 'deck', 'cd0', 'bossN', 'bossQ', 'bossK', 'foe', 'gdone', 'opd', 'truck', 'truckT', 'truckL', 'truckExit', 'cropN', 'wx', 'autoSh', 'myAuto', 'autoSk', 'autoP', 'noSci', 'bigN', 'mk', 'core', 'spk', 'tip', 'train', 'bases', 'far', 'ship', 'bill', 'slag', 'kiln', 'autoPour', 'water', 'pw', 'autoFlood'];
 export const Save = {
   save() { const o = { v: 27, map: MAPID, at: Date.now(), done: [...this.done], f: this.fslots.map(s => [s.type, s.lv]), sk: this.slots.map(s => Math.round(s.kills)), si: this.rats.filter(r => r.si !== undefined).map(r => [r.id, r.si]) }; for (const k of KEYS) if (this[k] !== undefined) o[k] = this[k];
     // 胜负已定、过场还没播完时关页，读档时补上这一次天亮结算。
@@ -68,13 +68,15 @@ export const Save = {
     if (d.wx) { this.wx.L = d.wx.L || {}; this.wx.snow = d.wx.snow || 0; this.wx.moon = d.wx.moon || 0; } this.wxRoll(); this.wxSet(); for (const r of [...this.rats, this.me]) { this.renameSk(r); this.regrade(r); }
     for (const r of this.rats) { this.restoreMorale(r); this.jabOff(r); }
     /* 12-27 塔顶去掉了重武器和升级：架着的放回武器库，花掉的木料、零件、建材退回来 */ if (d.twr) { const n = d.twr + (d.ups || []).some(u => u.k === 'tower'); [[60, 20, 0], [120, 70, 0], [0, 160, 40]].slice(0, n - 1).forEach(q => ['wood', 'part', 'build'].forEach((k, i) => this.add1(k, q[i]))); for (const u of d.ups || []) if (u.k === 'tower') for (const i of u.cr) { const r = this.ratOf(i); if (r) this.offSite(r); } } if (!twOk(this.gid(this.me))) this.me.gun = twOk(this.sid(this.me)) ? this.me.side : 0; this.me.side = 0;
-    this.musT = 0; this.musL = []; this.initOutposts(d); this.supSet(); if (this.auto.learn) this.setAutoLearn(true, false); this.sync(); this.plan = null; this.replan(); this.dayLen = this.dayOf(); this.sqMorning(); this.wallH = 112 + 27 * this.wall; /* 从前特殊弹各存各的，并进弹药、炮弹 */ for (const l of RL) if (!l.out) { let on = 0; for (const id of [...l.G].reverse()) if (this.done.has(id)) on = 1; else if (on) this.done.add(id); }        /* 中间插了新枪：后面的已经解锁了，前面的补上 */ const pool = g => GUN[g] && shellGun(g) ? 'shell' : 'ammo'; for (const k in d.amo || {}) this.add1(pool(k.split(':')[0]), d.amo[k]); for (const j of this.jobs) if (j.k === 'ammo' && GUN[j.g]) { j.g = pool(j.g); delete j.a; } if (d.folk === undefined) this.folkInit(this.night); this.townN = this.townLv; this.goalOld(); if (!d.auto?.g1) this.auto.gear = 0; this.auto.g1 = 1;
+    this.musT = 0; this.musL = []; this.initOutposts(d); this.supSet(); if (this.auto.learn) this.setAutoLearn(true, false); this.sync(); this.plan = null; this.replan(); this.dayLen = this.dayOf(); this.sqMorning(d.pendingDay ? 1 : 0); this.wallH = 112 + 27 * this.wall; /* 从前特殊弹各存各的，并进弹药、炮弹 */ for (const l of RL) if (!l.out) { let on = 0; for (const id of [...l.G].reverse()) if (this.done.has(id)) on = 1; else if (on) this.done.add(id); }        /* 中间插了新枪：后面的已经解锁了，前面的补上 */ const pool = g => GUN[g] && shellGun(g) ? 'shell' : 'ammo'; for (const k in d.amo || {}) this.add1(pool(k.split(':')[0]), d.amo[k]); for (const j of this.jobs) if (j.k === 'ammo' && GUN[j.g]) { j.g = pool(j.g); delete j.a; } if (d.folk === undefined) this.folkInit(this.night); this.townN = this.townLv; this.goalOld(); if (!d.auto?.g1) this.auto.gear = 0; this.auto.g1 = 1;
     // 旧线索只有地点，等进度和已知图纸恢复后再确定装备。
     if (typeof this.clue === 'string') {
       const id = this.clue && clueHint(this);
       this.clue = id ? { pl: this.clue, id, u: this.iuid } : null;
     }
     if (d.fresh) this.settleIn();
+    // 改版前的档：这会儿已经露出来的算看过。得赶在补算离线以前记，不然关着游戏时新发现的就不当面露了
+    if (!d.mapSeen) this.mapSeen = this.mapNow();
     this.watchBook = d.pendingDay?.watch || null;
     if (d.pendingDay) {
       const { won, downs, enF, enN } = d.pendingDay;
@@ -84,6 +86,11 @@ export const Save = {
   },
   // 离开的时候：后勤接着干，最多八小时，城墙照驻守算。返回这段时间多了什么
   offline(sec, paused = false) {
+    const o = this.offRun(sec, paused);
+    if (this.cycTo) { this.cyc = Math.max(this.cyc, this.cycTo); this.cycTo = 0; }
+    return o;
+  },
+  offRun(sec, paused) {
     if (!Number.isFinite(sec) || !(sec > 0) || this.intro) return null;
     // 短暂切走只走营地工时。按秒结算，让刚完工的工人能接着做原来的工作。
     if (sec < 90) {

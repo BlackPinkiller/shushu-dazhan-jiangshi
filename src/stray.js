@@ -17,7 +17,7 @@ export const seekers = (s, pl) => s.lostL.filter(q => q.pl === pl && !s.sqs.some
 // 每搜完一处叫一次（贸易站是挨个摊子问）。结果记在 g.met，按夜数截得断，半路召回也对得上
 export function seek(g, P) {
   if (!P.seek?.length) return;
-  const at = P.cyc + g.nights, left = P.seek.filter(q => !q.done);
+  const at = g.sc && g.t0 !== undefined ? Math.floor(P.cyc + g.t0 + g.sc.t / 24) : P.cyc + g.nights, left = P.seek.filter(q => !q.done);
   for (const q of left) q.near ??= at <= q.c;       // 到那儿开始搜的时候没过期，这一趟就都算没过期
   const near = left.filter(q => q.near), first = near[0];
   if (first) {
@@ -40,6 +40,19 @@ export function seek(g, P) {
   if (hit) { hit.done = 1; g.met.push({ night: g.nights, id: hit.id, f: 1, w: at - hit.t }); g.log.push({ k: 'reunion', night: g.nights, L: [hit.n], w: at - hit.t }); }
 }
 export const Stray = {
+  // 两队同去一处找：另一队搜过几处都算数，它找着了这一队就不找了。已经归队的也不找了
+  strayShare(S) {
+    for (const q of S.G.p?.seek || []) {
+      if (q.done) continue;
+      if (!this.lostL.some(o => o.r.id === q.id)) { q.done = 1; continue; }
+      for (const o of this.sqs) {
+        if (o === S || o.st !== 'out' || !o.G?.met) continue;
+        const L = o.G.met.filter(m => m.id === q.id), n = L.filter(m => !m.m).length, was = q.by?.[0] === o.c0 ? q.by[1] : 0;
+        if (L.some(m => m.f)) q.done = 1;
+        else if (n > was) { q.got = Math.min(q.need - 1, q.got + n - was); q.by = [o.c0, n]; }
+      }
+    }
+  },
   // 地图上那个地点挂谁的头像：没过期，也没被外面的小队找到
   strayAt(k) {
     if (!this.lostL.length) return [];

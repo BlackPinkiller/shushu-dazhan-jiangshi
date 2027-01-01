@@ -1,5 +1,5 @@
 import { patch, $, $$, el, S, G, PG, im, costs, tim, go, toast, hintOff, pop, refresh, clamp, VW, VH } from './uikit.js';
-import { POSTS, ONLINE } from './outposts.js';
+import { POSTS, ONLINE, AWAY, foundName } from './outposts.js';
 import { SUP } from './support.js';
 import { POINTS } from './industry.js';
 import { snd } from './audio.js';
@@ -123,7 +123,7 @@ function drawTrails(layer,xy,route,along,loc){
     if(!['unit','notes'].includes(rec.kind))continue;
     const home=rec.kind==='unit';
     if(home&&(!S.inv.some(i=>i.g===id)||S.posts[k]&&S.sup[k]===id))continue;
-    if(!home&&SUP[id].fly)continue;
+    if(!home&&(SUP[id].fly||rec.m&&rec.m!==MAPID))continue;
     const key=home?(S.posts[k]?k:'camp'):rec.pl;
     if(!sites[key]||sites[key].cyc<=rec.cyc)sites[key]={id,home,cyc:rec.cyc};
   }
@@ -145,27 +145,35 @@ export function mapSignals(P,xy,reset,route,along){
   // 镜头推到列车炮那一段，点一下就结束，不然点开的卡片会跟地图错开
   P.e.addEventListener('pointerdown',()=>{reveal?.cancel();reveal=null},true);
   // 跟车带来的炮和飞机都停在营地周围
-  const YARD={field:[112,452],heavy:[68,545],hmort:[98,640],rocket:[86,730],air:[128,365],siege:[72,280],railgun:[108,845]};
+  const YARD={field:[112,452],heavy:[68,545],hmort:[98,640],rocket:[86,730],air:[128,365],siege:[72,280],railgun:[108,845],rail:[226,868],guided:[176,290]};
+  // 这张图上自己的那几处，画在当地；别处修好带来的停在营地边上。军舰不跟着搬
+  const local=k=>MAPID==='bay'?!AWAY.includes(k):AWAY.includes(k)&&xy.has(POSTS[k].pl);
+  const shown=k=>!!S.posts[k]&&(local(k)||S.posts[k]===ONLINE&&!!YARD[k]);
+  const fresh={};
   const loc=k=>{
-    if(MAPID!=='bay')return xy.at(YARD[k]);
+    if(!local(k))return xy.at(YARD[k]);
     const p=POSTS[k],[x,y]=xy(p.pl);
     if(k==='railgun')return [[908,722],[677,737],[1396,718],[921,716]][S.railPosition()];
     return [x+p.offset[0],y+p.offset[1]];
   };
-  const title=k=>k==='railgun'&&!S.relays.identified?'一列旧货车':k==='siege'&&!S.relays.dockFound?'船坞里的铁筒':POSTS[k].name;
-  const state=()=>[Object.keys(S.plans),S.relays.dockFound,S.relays.identified,S.railPosition(),S.freightKg('rail'),S.sqs.some(q=>q.res),S.inv.length,S.sup.rocket,S.sup.air,S.planes.length,!!S.relays.airborne,S.phase,Object.keys(S.called).join(),S.jobs[0]?.id,...Object.keys(POSTS).map(k=>S.posts[k]+'-'+(S.postOrder(k)?.id||0))].join();
+  const title=k=>k==='railgun'&&!S.relays.identified||k==='siege'&&!S.relays.dockFound?foundName(k):POSTS[k].name;
+  // 新发现的先不画，等地图页说可以了，当着她的面画上去，拿红笔圈一下
+  const news=g=>Object.keys(POSTS).filter(k=>shown(k)&&!g[k]);
+  const reveal_=d=>{const g=S.mapSeen.g,L=news(g);L.forEach((k,i)=>{g[k]=1;fresh[k]=[performance.now()+d+i*350+7000,d+i*350]});return L.length};
+  const state=()=>[Object.keys(S.mapSeen?.g||{}),Object.keys(fresh).filter(k=>fresh[k][0]>performance.now()),Object.keys(S.plans),S.relays.dockFound,S.relays.identified,S.railPosition(),S.freightKg('rail'),S.sqs.some(q=>q.res),S.inv.length,S.sup.rocket,S.sup.air,S.planes.length,!!S.relays.airborne,S.phase,Object.keys(S.called).join(),S.jobs[0]?.id,...Object.keys(POSTS).map(k=>S.posts[k]+'-'+(S.postOrder(k)?.id||0))].join();
   const pins=()=>{
     drawTrails(trails,xy,route,along,loc);
     if(pinned===state())return;
     pinned=state();
     patch(marks, rails()+Object.entries(POSTS).map(([k,p])=>{
-      if(!S.posts[k]||MAPID!=='bay'&&S.posts[k]!==ONLINE)return '';
+      if(!shown(k)||!S.mapSeen?.g[k])return '';
+      const nw=fresh[k]?.[0]>performance.now();
       const done=S.posts[k]===ONLINE,j=S.postOrder(k),[x,y]=loc(k),rail=k==='railgun';
       const id=k==='siege'&&!S.relays.dockFound&&!done?'':S.sup[k]||p.id;
       const flying=k==='air'&&S.phase==='night'&&(S.planes.length||S.relays.airborne);
       const relic=k==='rocket'&&id!=='katyusha'&&!S.ownN('katyusha')&&!S.brokeN('katyusha')?im('g_katyusha','overgrown'):'';
       const body=rail?railAsset():groundwork(k,done,j)+relic+(id?im('g_'+id,flying?'yard-gun flying':'yard-gun'):'<i class="ship-crates"></i>');
-      return `<button class="yard-site ${rail?'railcar':''} ${done?'ready':j?'working':'ruin'} ${k}" style="left:${x}px;top:${y}px" data-yard="${k}" aria-label="${title(k)}" data-t="txt:${title(k)}|${done?(rail?POINTS[S.railPosition()]:SUP[id].name):j?p.title:rail&&!S.relays.identified?'车轮比鼠鼠还高':p.story.replaceAll('\n',' ')}">${body}</button>`;
+      return `<button class="yard-site ${nw?'nw':''} ${rail?'railcar':''} ${done?'ready':j?'working':'ruin'} ${k}" style="left:${x}px;top:${y}px${nw?';--dl:'+fresh[k][1]+'ms':''}" data-yard="${k}" aria-label="${title(k)}" data-t="txt:${title(k)}|${done?(rail?POINTS[S.railPosition()]:SUP[id].name):j?p.title:rail&&!S.relays.identified?'车轮比鼠鼠还高':p.story.replaceAll('\n',' ')}">${nw?'<svg class="hey" viewBox="-50 -36 100 72"><path pathLength="100" d="M31-22C6-37-38-29-43-3-47 21-12 33 14 29 41 25 50 4 38-13 30-26 8-31-9-27"/></svg>':''}${body}</button>`;
     }).join(''));
     for(const b of $$('[data-yard]',marks))b.onclick=()=>show(b.dataset.yard);
     if(S.posts.railgun===ONLINE && S.phase==='night' && S.called.siege && S.sup.siege==='gustav'){
@@ -199,7 +207,8 @@ export function mapSignals(P,xy,reset,route,along){
     note.style.top=clamp(y-note.offsetHeight*.5,90,low-25-note.offsetHeight)+'px';
   }
   function show(k){
-    if(!S.posts[k])return;
+    if(!shown(k))return;
+    S.mapSeen.g[k]=1;
     if(!key)reset();
     reveal?.cancel(); hintOff();key=k;
     const p=POSTS[k],j=S.postOrder(k),done=S.posts[k]===ONLINE,rail=k==='railgun',r=S.relays;
@@ -238,5 +247,5 @@ export function mapSignals(P,xy,reset,route,along){
   }
   pop(note,close,e=>e.closest('.yard-site'));
   P.key=()=>{if(key||reveal?.playState==='running'){close();return true}};
-  return {pins,show,close,update,position};
+  return {pins,show,close,update,position,news,reveal:reveal_,forget:()=>{for(const k in fresh)delete fresh[k]}};
 }

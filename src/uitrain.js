@@ -14,7 +14,7 @@ export const initTrain = () => {
     <div class="trn"><div class="cars"></div></div>
     <div class="ldb"><section class="t_rat"><h4>鼠鼠<small></small></h4><div class="ls"></div></section><section class="t_gun"><h4>重武器<small></small></h4><div class="ls"></div></section><section class="t_bag"><h4>物资<small></small></h4><div class="ls"></div></section>
     <aside class="tkt"><h3></h3><div class="t_in"></div><footer><button class="b2">自动装车</button><button class="btn">发车</button></footer></aside></div>`);
-  let to = '', rats = new Set(), guns = new Set(), res = {}, sig = '', gone = 0, own = 0; const cars = $('.cars', P.e), tk = $('.tkt', P.e), adds = el('div', 'addc'); P.e.append(adds);
+  let to = '', rats = new Set(), guns = new Set(), res = {}, sig = '', gone = 0, leaveT = 0, own = 0; const cars = $('.cars', P.e), tk = $('.tkt', P.e), adds = el('div', 'addc'); P.e.append(adds);
   const cargo = () => ({ rats: [...rats], guns: [...guns], res }), room = () => S.trainRoom(to), leg = () => legOf(MAPID, to), folk = () => S.rats.filter(r => !r.core).sort((a, b) => b.lv - a.lv || a.id - b.id), have = k => Math.floor(LAR.has(k) ? S.larder[k] || 0 : S.res[k] || 0);
   const veh = k => `${VEH[leg().id] || 'tr'}_${k}`, left = () => room().kg - weigh(res);
   // ---- 按住接着加 ----
@@ -77,11 +77,11 @@ export const initTrain = () => {
   $('.mkx', P.e).onclick = () => go('map');
   $('.btn', tk).onclick = () => {
     const w = S.railWhy(to, cargo()); if (w) { shakeE($('.btn', tk)); return toast(w); } if (gone) return; gone = 1; hintOff();
-    cue('train'); P.e.classList.add('off'); setTimeout(() => { const n = S.railGo(to, cargo()); if (!n || !G.move(n, MAPS[to].n)) { gone = 0; P.e.classList.remove('off'); toast('无法出发'); draw(); } }, 3400);
+    cue('train'); P.e.classList.add('off'); leaveT = setTimeout(() => { const n = S.railGo(to, cargo()); if (!n || !G.move(n, MAPS[to].n)) { gone = 0; P.e.classList.remove('off'); toast('无法出发'); draw(); } }, 3400);
   };
   P.open = k => { to = k && S.railTo().includes(k) ? k : S.railTo().includes(to) ? to : S.railTo()[0]; go('train'); };
   P.in = () => { if (!to) to = S.railTo()[0]; gone = 0; P.e.classList.remove('off'); tabs(); if (!rats.size && !guns.size && !Object.keys(res).length) auto(); else draw(); };
-  P.out = () => adds.classList.remove('on');
+  P.out = () => { adds.classList.remove('on'); clearTimeout(leaveT); gone = 0; };
   P.key = () => { if (adds.classList.contains('on')) { adds.classList.remove('on'); return true; } go('map'); return true; };
   const sg = () => [S.phase, S.rats.length, S.inv.length, S.train.length, Object.values(S.res).map(v => v / 20 | 0).join('.'), S.sqs.map(q => q.st).join()].join('|');
   hooks.push(() => { if (cur !== 'train' || gone) return; const s = sg(); if (s !== sig) { sig = s; draw(); } });

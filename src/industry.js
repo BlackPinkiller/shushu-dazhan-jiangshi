@@ -46,4 +46,6 @@ export const INDUSTRY={
 export const FREIGHT=['rail','dock','field','depot','lab','bridge'];
 // 实验室那头没有铁轨，坐到军械库下车：去的最后一夜、回的头一夜靠走。ride 是 [去程几夜, 第几夜往回走]，没坐火车是 0
 export const riding=(pl,night,back,ride)=>!!ride&&!(pl==='lab'&&ride[0]>1&&night===(back?ride[1]+1:ride[0]));
+// 同一件事按路走了几成算：过了军械库那一截在路上走。日志、地图上的小队照这个
+export const aboard=(pl,u)=>!(pl==='lab'&&u>.785);
 export const POINTS=['自动调车','营地弯道','远郊支线','专用炮位'];

@@ -1,7 +1,7 @@
 import { rand, clamp } from './base.js';
 import { SUP } from './support.js';
 import { ONLINE } from './outposts.js';
-import { here } from './places.js';
+import { here } from './places.js'; import { MAPID } from './realm.js';
 import { gunshipLog, landing } from './fieldlog.js';
 
 // 只描述路上会看见的东西。阵地、撤退时的空援和回营后兑现的战利品分开记录。
@@ -141,7 +141,7 @@ export function settleFind(s,S,hv,who,got){
   const notes=[], safe=['ok','early'].includes(g.end), flying=flights.includes(id);
   if(!safe&&!flying)return;
   const history=route.finds||={}, r=history[id]||={visits:0};
-  r.visits++; r.pl=S.pl;r.cyc=s.cyc;
+  r.visits++; r.pl=S.pl;r.m=MAPID;r.cyc=s.cyc;
   const held=g.log.some(e=>e.k==='search'&&e.fight&&e.kill>0&&!e.dry);
   const [odds,story]=retrievers(id,f,sk,held,+air);
   const ahead=Math.max(0,s.findLead(id)-.45);

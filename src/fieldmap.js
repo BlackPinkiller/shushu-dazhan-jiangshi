@@ -1,6 +1,6 @@
 // 地图上的小队：头像一步步走，天黑扎营，搜屋子打手电，碰上了就交火。照 journey.js 的 acts 画，哪件事做到哪一步就画到哪一步。
 // 画的单位跟地图标记一样大（uimap.js 的 --ix/--iy 那一档），路线、地名先折成这个单位再摆，窗口怎么拉头像都是圆的
-import { S, AS, FR, SZ, K, R, st, clamp, headUrl } from './uikit.js'; import { actAt } from './journey.js'; import { MAPID } from './realm.js';
+import { S, AS, FR, SZ, K, R, st, clamp, headUrl } from './uikit.js'; import { actAt } from './journey.js'; import { MAPID } from './realm.js'; import { aboard } from './industry.js';
 const TAU = Math.PI * 2, mix = (a, b, k) => a + (b - a) * k, cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = v => { v = cl(v); return v * v * (3 - 2 * v); }, hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 /* ---- 小画：都在 fsheet 一张上。画布用到哪样才切哪样；日志、标记直接拿整张图对准那一格，不用等 ---- */
 let sheet, pic0;
@@ -92,7 +92,7 @@ class Crew {
   gone(v) { const G = this.G, e = G.log.find(e => e.lost === v.n), a = G.acts[actAt(G.acts, e.t)]; if (a.at === 'in') return [this.C[0] + 64, this.C[1] + 26]; const [x, y, f] = this.at(a.u[0]), s = Math.cos(f) >= 0 ? 1 : -1; return [x - Math.sin(f) * 86 * s, y - 14 + Math.cos(f) * 86 * s]; }
   draw(q, h, tm, dt, name) {
     const { G, env, B } = this, W = env.W, n = actAt(G.acts, h), e = G.acts[n]; if (!e || !this.L.length) return; if (this.key !== env.F.join()) this.lay(q); this.state(h); const A = this.A;
-    const c = h - e.t, k = cl(c / (e.h || 1)), u = mix(e.u[0], e.u[1], k), a = e.a, back = !!e.back, C = this.C, sph = env.sph, real = c * sph, dur = e.h * sph, rail = !!G.rail, kit = G.p?.kit || {}, [px, py, dir] = this.at(u), log = G.log, inn = e.at === 'in', m = A.length, len = this.way.len, many = m > 6, zt = many ? Math.max(.8, 1.02 - (m - 6) * .055) : 1, core = many ? m < 8 ? 1 : m < 9 ? 2 : m < 11 ? 3 : 4 : 0, FR_ = many ? core < 2 ? 35 : 43 + core * 1.6 : m > 4 ? 35 : 29;
+    const c = h - e.t, k = cl(c / (e.h || 1)), u = mix(e.u[0], e.u[1], k), a = e.a, back = !!e.back, C = this.C, sph = env.sph, real = c * sph, dur = e.h * sph, rail = !!G.rail && aboard(q.pl, u), kit = G.p?.kit || {}, [px, py, dir] = this.at(u), log = G.log, inn = e.at === 'in', m = A.length, len = this.way.len, many = m > 6, zt = many ? Math.max(.8, 1.02 - (m - 6) * .055) : 1, core = many ? m < 8 ? 1 : m < 9 ? 2 : m < 11 ? 3 : 4 : 0, FR_ = many ? core < 2 ? 35 : 43 + core * 1.6 : m > 4 ? 35 : 29;
     this.z = this.fresh ? zt : this.z + (zt - this.z) * (1 - Math.exp(-dt * 4));
     // 七只往上并成两列走，不然队伍拖得太长
     const file = (d, j) => { const [x, y, f] = this.at(d), w = many ? j % 2 ? 11 : -11 : 0; return [x - Math.sin(f) * w, y - 17 + Math.cos(f) * w]; };

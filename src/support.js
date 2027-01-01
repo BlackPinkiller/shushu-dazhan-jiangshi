@@ -4,7 +4,7 @@
 import { GU, rand, rr, clamp, LANES, SHX, SHY } from './base.js';
 import { MAPID, reach } from './realm.js';
 import { BRANCHES } from './industry.js';
-import { Outposts, LOADS, POSTS } from './outposts.js';
+import { Outposts, LOADS, POSTS, AWAY } from './outposts.js';
 import { Defense, DEVICES } from './defense.js';
 export const SK_MAX = 3;       // 技能一回带三个；支援装备不占位置，有一件能用的就能叫
 // 单个的技能：第几小段会、用一次花什么材料
@@ -101,11 +101,13 @@ export const Support = {
   ...Defense, ...Outposts,
   postVisit(pl) {
     const notes=Outposts.postVisit.call(this,pl);
-    for(const key of ['rail','sea','guided']){
+    for(const key of AWAY){
       const p=POSTS[key];if(p && pl===p.pl && !this.posts[key]){this.posts[key]=1;notes.push(p.story);}
     }
     return notes;
   },
+  // 那儿还有没有没发现的炮位
+  postAt(pl) { return Object.keys(POSTS).find(k => POSTS[k].pl === pl && !this.posts[k] && (AWAY.includes(k) || MAPID === 'bay' && !this.relays[pl])) || ''; },
   supportModel(id) { return SUP[id]; },
   supportCrew() { return this.rats.filter(r=>!r.rt && this.onWall(r)); },
   supportUnits(id) {

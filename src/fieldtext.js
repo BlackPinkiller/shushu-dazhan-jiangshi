@@ -1,8 +1,8 @@
 // 小队日志：把一趟的行动（journey.js 的 acts）写成一条条带钟点的话。句子在 fieldlines.js。
 // 一趟的话按出发那刻定好种子，看几遍都一样；后头添了新的事，前头说过的不变
-import { PLACE, bigN } from './scout.js'; import { nameOf } from './goods.js'; import { MAPID } from './realm.js'; import { CN } from './uikit.js';
+import { PLACE, bigN } from './scout.js'; import { nameOf } from './goods.js'; import { MAPID } from './realm.js'; import { CN } from './uikit.js'; import { POSTS } from './outposts.js';
 import { LINES as T, LOOT, HOARD, HV, BRK } from './fieldlines.js'; import { kindOf, outside, roadArt } from './fieldart.js';
-import { tradeName } from './uitrade.js'; import { WHO } from './trade.js'; import { startClock } from './journey.js';
+import { tradeName } from './uitrade.js'; import { WHO } from './trade.js'; import { startClock } from './journey.js'; import { clamp } from './base.js'; import { aboard } from './industry.js';
 export const SKN = { road: ['识途', 'i_comp'], guard: ['警戒圈', 'i_flare'], climb: ['攀绳', 'i_rope'], rear: ['断后', 'g_mp18'], cut: ['近道', 'c_swap'], scov: ['远程掩护', 'i_tags'], quiet: ['潜行', 'i_tentr'], nolost: ['全身而退', 'i_brick'] };
 const pad = n => String(n).padStart(2, '0');
 // 第几天、几点。十分钟一档
@@ -39,13 +39,15 @@ const GIANT = { in: ['里头有{n}巨汉，{K}端着{g}打倒的。', '巨汉撞
 /* 一条：t 第几小时，x 话，c 颜色，p 在哪儿，art 那地方的小画，a 正在做什么，n 哪件事，
    o 底下那行：sk 起作用的技能、w 谁的，g 到手丢掉的 [[东西, 多少]]，kill，hurt，lost，gun [类别, 好坏]，it 具体哪样 */
 export function tell(G, pl, key) {
-  const L = PLACE[pl], team = G.team, said = {}, out = [], log = G.log, W = G.w || {}, rail = !!G.rail, kit = G.p?.kit || G.kit || {}, base = 1 + (key * 7919) % 2147483000, lost = new Set(), hurt = new Set(), big = [...(G.big || G.bn || [])], known = (G.p?.know ?? G.know ?? 0) > 0;
-  let R, q, qi, nth = 0, last = '', cutSaid = !G.cut;
+  const L = PLACE[pl], team = G.team, said = {}, out = [], log = G.log, W = G.w || {}, kit = G.p?.kit || G.kit || {}, base = 1 + (key * 7919) % 2147483000, lost = new Set(), hurt = new Set(), big = [...(G.big || G.bn || [])], known = (G.p?.know ?? G.know ?? 0) > 0;
+  // 这会儿在不在车上：按走到几成算，实验室那头最后一截靠走
+  const railAt = t => { rail = !!G.rail && aboard(pl, q.u[0] + (q.u[1] - q.u[0]) * clamp((t - q.t) / (q.h || 1), 0, 1)); };
+  let rail = !!G.rail, R, q, qi, nth = 0, last = '', cutSaid = !G.cut;
   const pick = L => L[(R() * L.length) | 0];
-  // 话池：洗好的次序跟着这一趟走，说过的不再说，都说完了才从头来
+  // 话池：洗好的次序跟着这一趟走，说过的不再说，都说完了才从头来。同一个名字底下坐火车、步行用的是两份话，长短不一样，各洗各的
   const line = (k, L_, v = {}) => {
     const up = team.filter(m => !lost.has(m.n)), solo = up.length < 2, hr = up.filter(m => hurt.has(m.n)), h = hourAt(G, v.t ?? q.t), D = h >= 5.5 && h < 19.5;
-    const s = said[k] ||= { o: (r => L_.map((_, i) => [r(), i]).sort((a, b) => a[0] - b[0]).map(q => q[1]))(gen(base % 1e6 + hash(k))), u: new Set() };
+    const s = said[k + L_.length] ||= { o: (r => L_.map((_, i) => [r(), i]).sort((a, b) => a[0] - b[0]).map(q => q[1]))(gen(base % 1e6 + hash(k))), u: new Set() };
     const bag = G.sup?.findLast(s => s[0] <= q.t)?.[3] ?? 0; let who;
     const ok = x => { const j = x.indexOf('|'), body = j < 0 ? x : x.slice(j + 1); who = null; if (solo && /\{B\}|大家|几只|挨个|挤|轮着|一只一只|谁也|谁都|都没|都不|换着|分成|一前一后|来回好几趟/.test(body)) return ''; if (/\{H\}/.test(body) && !v.H && !hr.length) return '';
       if (j >= 0) for (const c of x.slice(0, j).split(',')) { if (c === 'D' ? !D : c === 'N' ? D : c === 'L' ? h > 5.5 && h < 23 : c === 'K' ? !known : c === 'H' ? !hr.length : c === 'F' ? bag < .6 : c === 'E' ? bag > .12 : c === 'T' ? !kit.tent : c === 'O' ? kit.tent : 0) return ''; if (/^[a-z]/.test(c)) { const L = up.filter(m => (m.tr?.includes(c) || m.job === c) && !hurt.has(m.n)); if (!L.length) return ''; who = pick(L).n; } } return body; };
@@ -60,6 +62,9 @@ export function tell(G, pl, key) {
   const sk = (k, e) => ({ sk: k, w: W[k] || e?.w }), gains = (e, med) => (e.g || []).filter(g => !!g[2] === !!med).map(g => [g[0], g[1]]);
   // 顺带的几条：援助、电台、发现了什么、口粮断了、养好了伤
   const extra = e => {
+    if (e.dup) return;
+    // 那儿的炮位：一句句说看见了什么，最后一句底下挂着是什么
+    if (e.k === 'post') { const S_ = POSTS[e.post].story.split('\n'); S_.forEach((x, j) => say(e.t + j * .25, x, j === S_.length - 1 ? { post: e.post } : null, 'au')); return; }
     if (e.parts || e.text) (e.parts || [e.text]).forEach((x, j) => say(e.t + j * .12, x, e.sk && sk(e.sk), 'gd'));
     else if (e.k === 'rest') { hurt.delete(e.who); say(e.t, kit.tent ? `${e.who}在帐篷里躺了一夜，能走了。` : `${e.who}睡了一夜，能走了。`, null, 'gd'); }
     else if (e.k === 'hungry') say(e.t, e.h > 1 ? line('hu', ['又是空着肚子的一夜，都没力气说话。', '挖了几把野菜煮汤。', '还是没吃的，走一会儿歇一会儿。', '{A}把水壶灌满了喝，说喝饱也算饱。']) : '口粮没了，勒紧裤带。', null, 'bad');
@@ -80,8 +85,8 @@ export function tell(G, pl, key) {
       else t -= 2.4 + R();
       if (!cutSaid && !q.back && (q.s ?? q.h) > .5) { cutSaid = 1; t = q.t + Math.min(1.6, (q.s ?? q.h) * .4); say(t, line('cut', T.cut, { W: W.cut }), W.cut && sk('cut')); }
       // 走着走着说一句：两句之间隔几小时
-      const own = MAPID === 'bay' ? [] : T['road' + MAPID[0].toUpperCase() + MAPID.slice(1)], pool = q.back ? rail ? T.backRail : [...T.back, ...own.slice(3)] : rail ? T.roadRail : [...own.slice(0, 3), ...T.road], fin = q.u[1] < 1e-6 && q.back;
-      for (let n = 0; n < 6; n++) { t += 3 + 3.4 * R(); if (t > end - (fin ? 1.6 : .7)) break; say(t, line(q.back ? 'back' : 'road', pool, { t })); }
+      const own = MAPID === 'bay' ? [] : T['road' + MAPID[0].toUpperCase() + MAPID.slice(1)], pool = () => q.back ? rail ? T.backRail : [...T.back, ...own.slice(3)] : rail ? T.roadRail : [...own.slice(0, 3), ...T.road], fin = q.u[1] < 1e-6 && q.back;
+      for (let n = 0; n < 6; n++) { t += 3 + 3.4 * R(); if (t > end - (fin ? 1.6 : .7)) break; railAt(t); say(t, line(q.back ? 'back' : 'road', pool(), { t })); }
       (q.x || []).forEach(i => extra(log[i]));
       if (fin && q.h > 1) { const h = hourAt(G, end), D = h >= 5.5 && h < 19; say(end - .4, hurt.size && R() < .6 ? line('hh', T.homeH) : line(D ? 'hd' : 'hn', D ? T.homeD : T.homeN)); }
     },
@@ -93,15 +98,16 @@ export function tell(G, pl, key) {
       X.forEach(extra); if (bell) say(bell.t, line('bell', T.bell, { W: W.guard }), sk('guard', bell));
     },
     hide() { const e = log[q.i]; if (e.k === 'dodge' || e.k === 'sneak') extra(e); else extra(e); (q.x || []).forEach(i => extra(log[i])); if (q.h > .8) say(q.t + q.h * .62, line('hide2', T.hide2)); },
-    look() { if (L.trade) return say(q.t, line('pier', rail ? PIERR : PIER)); say(q.t, rail ? pl === 'lab' ? line('lab', LAB) : line('sta', STATION) : line('look', T.look)); },
+    look() { if (L.trade) return say(q.t, line('pier', rail ? PIERR : PIER)); say(q.t, G.rail ? pl === 'lab' ? line('lab', LAB) : line('sta', STATION) : line('look', T.look)); },
     find() {
       const e = log[q.i]; if (q.trace) { extra(e); return; } if (!e) return;
       if (e.k !== 'search') { const [, ...x] = [0, ...log[q.i].parts || []]; if (x.length) extra(e); return; }
       const climb = q.a === 'climb', kd = kindOf(q.p), own = T[kd] || [], Wc = climb ? W.climb : undefined;
       if (climb) say(q.t, line('climb', T.climb, { W: Wc }), sk('climb', e)); else if (e.sk === 'quiet') say(q.t, line('quietQ', T.quietQ, { W: W.quiet }), sk('quiet', e)); else if (own.length && R() < .72) say(q.t, line('k' + kd, own)); else say(q.t, line('any', T.any));
+      if (e.cut) return;
       const L_ = [...new Set([...(e.loot || []), ...e.pick ? [e.pick] : []])].slice(0, 3).map(k => line('l' + k, LOOT[k])), g = gains(e).filter(g => g[1] > 0), rare = e.hv || e.miss, gun = e.hv || e.miss;
       if (L_.length) say(e.t, climb && R() < .6 ? line('lootW', T.lootW, { W: Wc, L: L_.join('、') }) : line('loot', T.loot, { L: L_.join('、') }), { g }); else if (!e.hoard && !rare && !e.who) say(e.t, line('none', T.none));
-      let t = e.t; if (e.hoard) { const b = big.shift(), n = b ? bigN(b[0], b[1], L, G.bk?.[0] || 0, G.bk?.[1] || 0) : 0; t += .3; say(t, line('h' + e.hoard, HOARD[e.hoard] || ['找到一大批物资']) + '，' + line('carry', T.carry), { g: n ? [[e.hoard, n]] : [], rare: 1 }, 'au'); }
+      let t = e.t; if (e.hoard) { const b = big.shift(), n = b ? bigN(b[0], b[1], L, G.bk?.[0] || 0, G.bk?.[1] || 0) : 0; t += .3; say(t, line('h' + e.hoard, HOARD[e.hoard] || ['找到一大批物资']) + '，' + line('carry', T.carry), { g: [...n ? [[e.hoard, n]] : [], ...gains(e).filter(g => g[1] < 0)], rare: 1 }, 'au'); }
       if (gun) { const H = HV[gun.of] || HV.light, bp = gun.t === 'bp', brk = pick(BRK).replace('枪管', H[2] === '门' ? '炮管' : '枪管'); t += .35; say(t, bp ? line('gbp', ['柜子里压着一卷图纸，{A}展开看，是{X}的。', '墙上钉着一张图，{A}揭下来卷好，是{X}的。'], { X: H[0] }) : gun.t === 'whole' ? line('gw', [`最里头盖着一块油布，底下是一${H[2]}{X}，好的。`, `箱子里垫着干草，躺着一${H[2]}{X}，油还没干。`], { X: H[0] }) : line('gb', [`角落里躺着一${H[2]}{X}，${brk}。`, `{A}踢着个硬东西，扒开一看，是一${H[2]}{X}，${brk}。`], { X: H[0] }), e.miss ? null : { gun: [gun.of, gun.t] }, 'au'); t += .2; if (e.miss) say(t, '太沉，装不下，做了个记号。', null, 'bad'); else if (!bp) say(t, line(gun.of === 'light' ? 'gc1' : 'gc2', gun.of === 'light' ? ['{A}背上了。', '{A}说归自己了，谁也没争。'] : team.length > 1 ? ['{A}和{B}一前一后抬了出来。', '拿绳子拖出来的，拖了一地的印。'] : ['拿绳子拖出来的，拖了一地的印。'])); }
       if (e.who === 1) say(Math.max(t + .3, e.t + .2), line('who', ['楼上躲着一只鼠，饿得站不稳，跟着一起走了。', '柜子后面缩着一只鼠，听见说话声才敢出来，跟着一起走了。', '有扇门从里头插着，{A}说了半天好话才开，是只鼠，跟着一起走了。']), null, 'gd');
       const X = (q.x || []).map(i => log[i]); X.forEach(extra); if (!X.length && !rare && !e.hoard && q.h > 2.8) { const t2 = q.t + q.h * (.74 + .12 * R()); if (t2 > e.t + .6) say(t2, line('after', T.after, { t: t2 })); }
@@ -115,7 +121,7 @@ export function tell(G, pl, key) {
       if (e.sk === 'scov') say(q.t + q.h * .6, line('scov', T.scov, { W: W.scov, S: e.safe }), sk('scov', e));
       if (e.dry) say(q.t + q.h * .68, line('dry', ['弹打光了，都掏出了手枪。', '最后一箱弹也空了，靠手枪顶着。']), null, 'bad');
       const o = { kill: k, hurt: H, lost: e.lost || '', g: gains(e).filter(g => !(q.pre && g[1] > 0)) }; if (H) hurt.add(H);
-      if (e.k === 'rout') { const D = e.drop > .45 ? '一半东西' : '些东西'; say(end, line(k ? 'rout' : 'rout0', T[(k ? 'rout' : 'rout0') + (rail && !inn ? 'Rail' : '')], { D }), { ...o, lost: '' }, 'bad'); if (e.sk) say(end + .08, line(e.sk, T[e.sk], { W: W[e.sk] }), sk(e.sk, e)); if (e.lost) { lost.add(e.lost); say(end + .14, line('lost', T.lost, { X: e.lost }), { lost: e.lost }, 'bad'); } }
+      if (e.k === 'rout') { const D = e.drop > .45 ? '一半东西' : '些东西'; say(end, line(k ? 'rout' : 'rout0', T[(k ? 'rout' : 'rout0') + (rail && !inn ? 'Rail' : '')], { D }), { ...o, lost: '' }, 'bad'); if (e.sk && e.sk !== 'scov') say(end + .08, line(e.sk, T[e.sk], { W: W[e.sk] }), sk(e.sk, e)); if (e.lost) { lost.add(e.lost); say(end + .14, line('lost', T.lost, { X: e.lost }), { lost: e.lost }, 'bad'); } }
       else if (e.k === 'screen') say(end, rail ? '眼看退路就要被堵死了，炮班在道口放了烟。机车慢慢倒出来，东西也都带出来了。' : '眼看退路就要被堵死了，炮班在路口放了烟。大家摸着路边的护栏撤出来，东西也都带出来了。', o, 'gd');
       else if (e.k === 'push') say(end, line('push', T.push), o, 'bad');
       else if (!k) say(end, line('slip' + at, T['slip' + (at === 'Road' ? '' : at)]), o); else say(end, H && R() < .7 ? line('wonHurt', T.wonHurt, { H }) : q.camp ? line('wonCamp', T.wonCamp) : line('won', T.won), o);
@@ -123,14 +129,14 @@ export function tell(G, pl, key) {
     },
     heal() { const e = log[q.of], H = e.hurt || e.band, up = team.filter(m => !lost.has(m.n)); say(q.t, up.length < 2 ? line('heal1', T.heal1) : e.hurt ? line('healH', T.healH, { H }) : line('healB', T.healB, { H }), { g: gains(e, 1) }); if (e.hurt && e.band && e.band !== e.hurt) say(q.t + q.h * .5, line('healB', T.healB, { H: e.band })); },
     deal() {
-      const e = log[q.i], list = L => L.map(([k, n]) => tradeName(k) + (k === 'core' ? ' ' + n / 3 + ' 箱' : ' ' + n)).join('、'); say(q.t, line('pier', rail ? PIERR : PIER)); let t = e.t;
+      const e = log[q.i], list = L => L.map(([k, n]) => tradeName(k) + (k === 'core' ? ' ' + n / 3 + ' 箱' : ' ' + n)).join('、'); say(q.t, line('pier', rail ? PIERR : PIER)); let t = e.t; if (e.cut) return;
       if (e.s?.length) { say(t, line('ds', ['卖了', '过了秤，卖了', '一样样过了秤：']) + list(e.s) + '。', { g: [['part', e.g]] }, 'gd'); t += .5; }
       if (e.b?.length) { say(t, line('db', ['买了', '换回', '挑了半天，买了']) + list(e.b) + '。', { g: [['part', -(e.p - (e.it ? e.ip || 0 : 0))]] }, 'gd'); t += .5; }
       if (e.it) { say(t, e.it[0] === 'bp' ? line('dbp', ['油布底下压着一卷{X}的图纸，{A}磨了半天价，拿下了。'], { X: nameOf(e.it[1]) }) : `甲板角上停着一${/^(maxim10|vickers|m2|dshk|mg42|m60|pkm)$/.test(e.it[1]) ? '挺' : '门'}${nameOf(e.it[1])}，绕着看了三圈，买了。`, { it: e.it, g: e.ip ? [['part', -e.ip]] : [] }, 'au'); t += .4; }
       const w = pick(Object.keys(GOSSIP)), r = (e.r || [])[Object.keys(WHO).indexOf(w)] || 0, X = (q.x || []).map(i => log[i]); say(Math.min(t + .3, q.t + q.h * .95), pick(GOSSIP[w].slice(0, r + 1).flat())); X.forEach(extra);
     },
   };
-  for (qi = 0; qi < G.acts.length; qi++) { const A = G.acts[qi], end = A.t + A.h; q = A.s && A.a !== 'walk' ? { ...A, h: A.s } : A; R = gen(base % 1e7 + qi * 104729 + 11); for (let i = 0; i < 4; i++) R(); const n = out.length; ACT[q.a]();
+  for (qi = 0; qi < G.acts.length; qi++) { const A = G.acts[qi], end = A.t + A.h; q = A.s && A.a !== 'walk' ? { ...A, h: A.s } : A; railAt(A.t); R = gen(base % 1e7 + qi * 104729 + 11); for (let i = 0; i < 4; i++) R(); const n = out.length; ACT[q.a]();
     // 半路叫回来的，手上这件到那一刻为止：已经见了分晓的提到那一刻，闲话不说了
     const L_ = out.splice(n).filter(m => m.t <= end || m.o || m.c).sort((a, b) => a.t - b.t); for (const m of L_) { m.t = Math.max(A.t, Math.min(m.t, end)); out.push(m); } }
   return out;

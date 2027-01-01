@@ -67,6 +67,7 @@ const spotName = sc => { const L = sc.bag; return L.length ? L[sc.sn = (sc.sn ??
 const quit = (G, R) => {
   const { sc, v } = G; judge(G, R); const L = G.log.map((e, i) => i).filter(i => G.log[i].t === undefined), tr = L.filter(i => G.log[i].k === 'trace');
   if (tr.length) { const q = put(G, 'find', 2, { i: tr[0], trace: 1, p: sc.p }); stamp(G, tr, q.t + .5); }
+  const po = L.filter(i => G.log[i].k === 'post'); if (po.length) { const q = put(G, 'find', 1.6, { i: po[0], trace: 1 }); stamp(G, po, q.t + .4); }
   const w = G.log.findLastIndex(e => e.k === 'leave' || e.k === 'turn'); if (sc.hook === undefined && w >= 0) sc.hook = w;
   const x = L.filter(i => G.log[i].k === 'path'); home(G, v.left, x);
 };
@@ -128,8 +129,16 @@ const DO = {
 // 把钟点拨到 h：手上的事做完了才判下一件
 export const drive = (G, R, h) => { let n = 0; while (!G.done && G.sc.t <= h) { DO[G.v.ph](G, R); if (++n > 4000) throw new Error('小队走不完 ' + G.v.ph); } return G; };
 // 半路叫回来：手上这件停下，已经见了分晓的照算，后面的不再发生。back 还要过几夜
+// 仗打完了，还没搜着就叫回来：搜到的东西、找着的鼠都还没发生，退回去。贸易站还没成交的也一样
+const undo = (G, h) => {
+  const un = G.un; delete G.un; const late = (k, n = 0) => G.log.findIndex((e, i) => i >= n && e.k === k && e.t > h), d = late('deal');
+  if (d >= 0) { G.deal = 0; G.log[d].cut = 1; }
+  const i = un ? late('search', un.log) : -1; if (i < 0) return; const had = G.sup.findLast(s => s[0] <= h)?.[3] ?? 0;
+  G.items = un.items; G.who = un.who; G.spots = un.spots; G.v.cargo = un.cargo; if (G.big) G.big.length = un.big; G.met.length = un.met; G.log[i].cut = 1;
+  for (const s of G.sup) if (s[0] > h) s[3] = had; for (let j = un.log; j < G.log.length; j++) if (['stray', 'reunion'].includes(G.log[j].k)) G.log[j].dup = 1;
+};
 export const callBack = (G, R, h, legs) => {
-  drive(G, R, h); const { sc } = G, k = actAt(G.acts, h), q = G.acts[k], late = G.log.map((e, i) => i).filter(i => (G.log[i].t ?? 1e9) > h), u = roadAt(G, h);
+  drive(G, R, h); undo(G, h); const { sc } = G, k = actAt(G.acts, h), q = G.acts[k], late = G.log.map((e, i) => i).filter(i => (G.log[i].t ?? 1e9) > h), u = roadAt(G, h);
   G.acts.length = k + 1; q.s ??= q.h; q.h = Math.max(.02, h - q.t); if (q.a === 'walk') q.u = [q.u[0], u]; if (q.bell > q.h) delete q.bell; delete sc.hook;
   const own = new Set([q.i, ...q.x || [], ...q.lead || []]); for (const i of late) { G.log[i].t = h; if (!own.has(i) && G.log[i].k !== 'leave') (q.x ||= []).push(i); }
   for (const s of G.sup) s[0] = Math.min(s[0], h); for (const m of G.met) if (m.t > h) m.t = h;
@@ -146,9 +155,11 @@ export const nightsAt = (G, h) => { let n = 0, t = -9; for (const q of G.acts) i
 export const adopt = (G, t0) => {
   const N = Math.max(1, G.nights), arr = G.log.find(e => e.k === 'arrive')?.night, turn = G.turn ?? Math.max(1, N - (G.outbound || 1)), out = arr ?? turn, acts = [];
   const add = (a, t, h, u, o) => acts.push({ a, t, h, u, ...o });
+  // 没走到就折返的，只当走了六成；头尾都收在这一趟里
+  const far = arr === undefined && G.turn !== undefined && !G.spots ? .6 : 1;
   for (let n = 0; n <= N; n++) {
-    const a = n ? 24 * n - 4 : 0, b = n < N ? 24 * n + 15 : 24 * N, back = n >= turn && n > 0 ? 1 : 0, at = !back && arr !== undefined && n >= arr, L = G.log.map((e, i) => i).filter(i => Math.max(0, Math.min(N, G.log[i].night || 0)) === n);
-    const U = t => back ? Math.max(0, 1 - (t - 24 * turn) / (24 * Math.max(1, N - turn))) : Math.min(1, t / (24 * Math.max(1, out)));
+    const a = n ? 24 * n - (n === N ? 9 : 4) : 0, b = n < N ? 24 * n + 15 : 24 * N, back = n >= turn && n > 0 ? 1 : 0, at = !back && arr !== undefined && n >= arr, L = G.log.map((e, i) => i).filter(i => Math.max(0, Math.min(N, G.log[i].night || 0)) === n);
+    const U = t => far * clamp(back ? 1 - (t - 24 * turn) / (24 * Math.max(1, N - turn)) : t / (24 * Math.max(1, out)));
     if (n) add('camp', a, 5, [U(a), U(a)], { ...at && { in: 1, at: 'in', p: '' }, ...back && { back } }); const t = n ? a + 5 : 0, m = Math.max(1, L.length), h = (b - t) / m;
     if (!L.length) add('walk', t, b - t, [U(t), U(b)], back ? { back } : {}); L.forEach((i, j) => { const e = G.log[i], x = t + j * h, k = FIGHT.has(e.k) ? 'fight' : e.k === 'search' ? 'find' : e.k === 'deal' ? 'deal' : e.k === 'arrive' ? 'look' : 'walk'; e.t = x + (k === 'find' ? h * .4 : k === 'fight' ? h * .6 : 0); add(k, x, h, [U(x), k === 'walk' ? U(x + h) : U(x)], { i, ...back && { back }, ...at && { at: 'in', p: '' } }); });
   }

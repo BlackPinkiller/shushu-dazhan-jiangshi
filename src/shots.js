@@ -25,9 +25,11 @@ export function makeShots({ part, flash, decal, cam, sim, snd, chutes }) {
   // 打在土上窜多高看口径（12-26 她定的：“大口径扬尘一定更高, 小口径就稍微低一点, 不要太低, 还是要真实一点”）。口径平方乘弹壳长大致就是枪口动能，窜起来的高度大约跟动能的 0.4 次方走：
   // 5.56 到人腰，7.92 步枪弹一人高，12.7 将近两人高，20、23 毫米三人高
   // 枪口的火光照多远看药筒装多少药：口径平方乘弹壳长大致就是药量，光照得到的距离跟药量的立方根走。7.92 步枪弹照一只多鼠远，12.7 照到旁边两三只，40 毫米照亮半面墙
-  const FR = {}, flareR = g => FR[g] ??= (G => { const [c, l] = G.cal.split('×').map(parseFloat), v = c * c * (G.cal.includes('号') ? 21 : l > 6 ? l : G.kind === 'mortar' || G.kind === 'clip' ? c * .5 : G.kind === 'gun' ? c * 3 : 14); return clamp(88 * Math.cbrt(v / 3575), 56, 620); })(GUN[g]);
+  // 口径有几种写法：“7.92×57”“12 号”“23 毫米”，没写弹壳长的按种类估
+  const charge = G => { const [c, l] = G.cal.split('×').map(parseFloat); return c * c * (G.cal.includes('号') ? 21 : l > 6 ? l : G.kind === 'mortar' || G.kind === 'clip' ? c * .5 : G.kind === 'gun' ? c * 3 : 14) || 3575; };
+  const FR = {}, flareR = g => FR[g] ??= clamp(88 * Math.cbrt(charge(GUN[g]) / 3575), 56, 620);
   const muz = (g, x, y, a, d, k, life, tip, z) => { const R = (flareR(g) * 1.15 + 26) * rr(.9, 1.1), dx = d * Math.cos(a), dy = d * Math.sin(a); flash(x + dx, y + dy, R, [1, .72, .38], k * 1.7, life, clamp(R * .2, 12, 90), tip, dx, dy, z); };
-  const DK = {}, dustK = g => DK[g] ??= (([c, l]) => clamp((c * c * l / 3575) ** .4, .78, 3))((GUN[g] ? GUN[g].cal : g || '7.92×57').split('×').map(parseFloat));
+  const DK = {}, dustK = g => DK[g] ??= clamp((charge(GUN[g] || { cal: /\d/.test(g || '') && g.includes('×') ? g : '7.92×57' }) / 3575) ** .4, .78, 3);
   // th：穿出去没有。没穿的就地溅开一小团，比头小；穿了的，中弹的地方只冒一点，血从身后喷出去
   function impact(x, y, a, h, p, g, th, z, my) {
     if (h < 0 || bud > 26 && !my) return; dep.z = z ?? (h === 0 ? clamp(y / SHY, 0, 1) : null); bud++; const k = clamp((p / 1700) ** .38, .8, 2.3), full = bud < 12 || my, dk = sim.beam(x, y) ? .25 : sim.lumT > 0 ? .5 : 1, c = Math.cos(a), q = Math.sin(a), f = (Math.random() * 4) | 0;
@@ -36,9 +38,10 @@ export function makeShots({ part, flash, decal, cam, sim, snd, chutes }) {
       if (full) { for (let i = 0; i < 2 + (m > 1.5) + (m > 2.4); i++) part({ k: 'sm', x: x + rr(-3, 3) * m, y: y + (3 + 9 * i) * m, vx: rr(-16, 24), vy: rr(12, 34) * t, life: rr(.5, .95) * t, s: rr(9, 14) * t, gr: 24 * t, a: .32, f: (f + i) & 3, dirt: 1, lt: 1.5 }); for (let i = 0; i < 2 + 2 * m; i++) part({ k: 'cl', x, y: y + 2, vx: rr(-50, 60) * t, vy: rr(80, 210) * t, g: 800, life: rr(.3, .55) * t, s: rr(1.4, 2.8) * t, r: 0, vr: rr(-12, 12), fy: y - 3 }); } return; }
     if (h === 2 || h === 3) { part({ k: 'hs', x, y, life: rr(.1, .17), s: rr(32, 50) * k, r: rr(0, TAU), vr: rr(-3, 3), q: rr(.6, 1), f: (Math.random() * 4) | 0, d: 1, sl: 0, a: 0 }); for (let i = 0; i < (full ? 7 : 2); i++) { const b = Math.PI - a + rr(-1, 1), v = rr(90, 330); part({ k: 'em', x, y, vx: Math.cos(b) * v, vy: Math.abs(Math.sin(b)) * v + rr(0, 60), g: 620, life: rr(.14, .36), s: rr(1.1, 2.2) }); } if (h === 2) return; }
     if (h === 4) { for (let i = 0; i < 3; i++) part({ k: 'fe', x: x + rr(-4, 4), y: y + rr(-4, 4), vx: rr(-50, 60), vy: rr(-20, 60), g: 60, life: rr(.5, 1.1), s: rr(4, 7), r: rr(0, 6), vr: rr(-7, 7) }); }
-    const m = Math.sqrt(k); part({ k: 'hit', x, y, dk, a: rr(0, TAU), life: rr(.15, .22) * m, s: (th ? rr(6, 8.5) : rr(13, 17)) * m, q: rr(.75, 1), f });
-    if (th) part({ k: 'jt', x: x + c * 4.5, y: y + q * 4.5, dk, a: a + rr(-.16, .16), life: rr(.2, .3) * m, s: rr(17, 24) * m * (k > 1.3 ? 1.2 : 1), q: rr(1.2, 1.7) * (Math.random() < .5 ? -1 : 1), f });
-    if (full) for (let i = 0, n = th ? 3 + k : 2; i < n; i++) { const b = th ? a + rr(-.22, .26) : rr(0, TAU), v = th ? rr(110, 290) * m : rr(40, 110); part({ k: 'bh', x: x + c * (th ? 6 : 1), y: y + q * (th ? 6 : 1), vx: Math.cos(b) * v, vy: Math.sin(b) * v + 40, g: 520, dg: 4, life: rr(.26, .5), s: rr(.9, 1.7) * m, c: Math.random() }); }
+    // 血整个放大一半（2027-01-01 她定的）：那一团、喷出去的一道、飞的血点一起放大。鸟小，照旧
+    const m = Math.sqrt(k), B = h === 4 ? 1 : 1.5; part({ k: 'hit', x, y, dk, a: rr(0, TAU), life: rr(.15, .22) * m, s: (th ? rr(6, 8.5) : rr(13, 17)) * m * B, q: rr(.75, 1), f });
+    if (th) part({ k: 'jt', x: x + c * 4.5, y: y + q * 4.5, dk, a: a + rr(-.16, .16), life: rr(.2, .3) * m, s: rr(17, 24) * m * B * (k > 1.3 ? 1.2 : 1), q: rr(1.2, 1.7) * (Math.random() < .5 ? -1 : 1), f });
+    if (full) for (let i = 0, n = th ? 3 + k : 2; i < n; i++) { const b = th ? a + rr(-.22, .26) : rr(0, TAU), v = (th ? rr(110, 290) * m : rr(40, 110)) * B; part({ k: 'bh', x: x + c * (th ? 6 : 1), y: y + q * (th ? 6 : 1), vx: Math.cos(b) * v, vy: Math.sin(b) * v + 40 * B, g: 520 * B, dg: 4, life: rr(.26, .5), s: rr(.9, 1.7) * m * B, c: Math.random() }); }
   }
   const late = [];        // 子弹飞到了才炸开，跟弹道对得上
   function shot(e, tip) {

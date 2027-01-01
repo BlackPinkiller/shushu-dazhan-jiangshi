@@ -12,7 +12,9 @@ export const POSTS={
   siege:site('dock','船坞吊机','船坞里堆着几个大铁筒，箱子上的编号还看得清。',[110,-38],'bertha','组装大贝尔莎',4,{part:1000,build:52},3400),
   railgun:site('rail','古斯塔夫','「站台边这堵铁墙怎么还没到头？」\n「等会儿，底下有轮子。」',[111,-32],'gustav','牵引列车炮',4,{},9800)
 };
-export const ONLINE=2;
+export const ONLINE=2, AWAY=['rail','sea','guided'];        // AWAY：后三张图各自的那一处，写在 support.js
+// 刚发现的时候还认不出是什么的，先照看见的叫
+export const foundName = k => ({railgun:'一列旧货车',siege:'船坞里的铁筒'})[k] || POSTS[k].name;
 // 每门炮或每架飞机出动一次的整包用量。炮弹和子弹从现货装箱。
 export const LOADS = {
   gun75:[5,10], m101:[12,16], d30:[20,24], m777:[32,30],
@@ -22,8 +24,9 @@ export const LOADS = {
   il2:[36,8,6,180], ju87:[54,28,7], ac47:[70,0,10,1200], a10:[90,0,12,400],
   bertha:[525,48,0,0,4], karl:[825,64,0,0,7], gustav:[1020,80,0,0,10]
 };
-// 搜到线索后主动提前返营也能带回线索。遭击溃、走散和召回不推进。
-export const postSuccess = g => g.spots>0 && (g.end==='ok' || g.end==='early');
+// 到家时补认（改版前就在外头的队伍）：搜成了、自己动身往回走的都算，返程才被打散的也算。在当地被打散、召回的不算
+const wentBack = L => { const i=L.findIndex(e=>e.k==='leave' && e.why!=='rout'); return i>=0 && i<L.findIndex(e=>e.k==='rout'); };
+export const postSuccess = g => g.spots>0 && (g.end==='ok' || g.end==='early' || (g.end==='break' || g.end==='lost') && wentBack(g.log||[]));
 export const MODES = ['手动','首领战','紧急防守','常规支援'];
 export const siteKey = q => q.id==='gustav' ? 'railgun' : q.line;
 export const Outposts = {

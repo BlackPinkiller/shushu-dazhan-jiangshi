@@ -1,7 +1,7 @@
 // 铁桥贸易站的买卖页：顶上是驳船和三个摊，底下左边卖、中间买、右边大单和特别货。
 // 盖在探索地图上，从地点卡片或编队盘打开。货单写在 pack.bk 里，出发时跟小队一起走（trade.js 的 tradeLoad）
 import { patch, S, $, $$, el, im, row, rc, PIC, GN, TIPS, num, toast, shakeE, hintOff, clamp, fly, picOf } from './uikit.js';
-import { SELL, BUY, WHO, LARDER } from './trade.js';
+import { SELL, BUY, WHO, LARDER, itKey } from './trade.js';
 import { ingN } from './site.js'; import { nameOf } from './goods.js';
 import { cue, own } from './uisound.js';
 
@@ -42,7 +42,7 @@ export const tradeBoard = (P, api) => {
   // ---- 按住加减号接着加减 ----
   const holdable = (b, f) => {
     let t = 0, wait; const stop = () => { clearTimeout(t); t = 0; };
-    b.onpointerdown = e => { if (e.button) return; e.preventDefault(); stop(); wait = 340; const step = () => { if (b.disabled || f() === false) return stop(); t = setTimeout(step, wait); wait = Math.max(45, wait * .72); }; step(); };
+    b.onpointerdown = e => { if (e.button) return; e.preventDefault(); stop(); wait = 340; const step = () => { if (b.disabled || !b.isConnected || !box.classList.contains('on') || f() === false) return stop(); t = setTimeout(step, wait); wait = Math.max(45, wait * .72); }; step(); };
     b.onpointerup = b.onpointerleave = b.onpointercancel = stop; b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); f(); } };
   };
   const stepper = (minus, plus) => {
@@ -57,8 +57,8 @@ export const tradeBoard = (P, api) => {
   };
   const cantAdd = (part, k) => {
     const c = bk(), s = S.bkSum(c), i = c[part][k] || 0;
-    if (part === 'sell') { const [n, w] = SELL[k]; return S.tHave(k) < (i + 1) * n ? '库存不足' : s.out + n * w > load + .01 ? '超重' : s.left - S.lotPx(k, i) < 0 ? '摊主零件不足' : ''; }
-    const B = BUY[k]; return (S.mk.st[k] || 0) <= i ? '没有现货' : s.back + B.n * B.kg > load + .01 ? '超重' : S.tRoom(k) < (i + 1) * B.n ? '仓库已满' : S.res.part + s.net < S.buyPx(k) ? '零件不足' : '';
+    if (part === 'sell') { const [n, w] = SELL[k]; return S.tFree(k, c.use) < (i + 1) * n ? '库存不足' : s.out + n * w > load + .01 ? '超重' : s.left - S.lotPx(k, i) < 0 ? '摊主零件不足' : ''; }
+    const B = BUY[k]; return (S.mk.st[k] || 0) <= i ? '没有现货' : s.back + B.n * B.kg > load + .01 ? '超重' : S.tRoom(k) < (i + 1) * B.n ? '仓库已满' : S.res.part - (c.use?.part || 0) + s.net < S.buyPx(k) ? '零件不足' : '';
   };
   // ---- 长期 ----
   const rule = (part, k, d) => {
@@ -88,13 +88,13 @@ export const tradeBoard = (P, api) => {
     const M = S.mk, c = bk() ? S.bkTrim(bk()) : { sell: {}, buy: {} }, s = S.bkSum(c); load = pack() ? Math.max(0, api.free()) : 0;
     $$('.opt button', box).forEach(b => b.classList.toggle('on', +b.dataset.m === mode)); box.classList.toggle('long', !!mode);
     tx($('.own b', box), num(S.tHave('part'))); tx($('.cash b', box), num(Math.floor(M.cash)));
-    tx($('.mkh p', box), mode ? S.freightKg('bridge') ? '来回 2 夜' : '来回 3 夜' : '');
+    tx($('.mkh p', box), mode ? `来回 ${S.tradeN} 夜` : '');
     tx($('.sell h4 small', box), mode ? '超出保留数量的部分' : ''); tx($('.buy h4 small', box), mode ? '补到设定数量' : `${Math.max(1, M.nx - S.cyc)} 夜后换货`);
     for (const e of rows.sell || []) {
       const k = e.dataset.sell, i = c.sell[k] || 0, [n] = SELL[k], u = $('u', e), px = S.lotPx(k, i), dn = (M.dn[k] ?? 1) * .93 ** i, [m, p] = $$('.st_ button', e);
       const tag = M.hot === k ? '急缺' : M.cold === k ? '滞销' : dn < .87 ? '跌价' : ''; tx(u, tag); u.className = tag === '急缺' ? 'up' : 'dn';
       if (mode) { const v = S.keepOf(k); e.classList.toggle('off', v < 0); tx($('small', e), `库存 ${num(S.tHave(k))} / ${num(S.tCap(k))}`); tx($('.st_ b', e), v < 0 ? '—' : num(v)); m.disabled = v <= 0; p.disabled = v < 0; }
-      else { patch($('small', e), `${im('i_part')}<b class="n">${px < 9.95 ? +px.toFixed(1) : Math.round(px)}</b>${num(n)} 份　库存 ${num(S.tHave(k) - i * n)}`); tx($('.st_ b', e), num(i * n)); m.disabled = !i; p.disabled = !bk() || !!cantAdd('sell', k); e.classList.toggle('in', i > 0); }
+      else { patch($('small', e), `${im('i_part')}<b class="n">${px < 9.95 ? +px.toFixed(1) : Math.round(px)}</b>${num(n)} 份　库存 ${num(Math.max(0, S.tFree(k, c.use) - i * n))}`); tx($('.st_ b', e), num(i * n)); m.disabled = !i; p.disabled = !bk() || !!cantAdd('sell', k); e.classList.toggle('in', i > 0); }
     }
     for (const e of rows.buy || []) {
       const k = e.dataset.buy, i = c.buy[k] || 0, B = BUY[k], [m, p] = $$('.st_ button', e);
@@ -119,7 +119,7 @@ export const tradeBoard = (P, api) => {
     const why = on ? api.why() : '小队在外', b = $('[data-a=go]', foot); b.disabled = !!why; tx(b, why || '出发');
   };
   const act = {
-    auto: () => { pack().bk = S.tradeAuto(load); cue('click'); build(); draw(); api.changed(); }, clear: () => { pack().bk = { sell: {}, buy: {}, it: 0 }; cue('click'); draw(); api.changed(); },
+    auto: () => { pack().bk = S.tradeAuto(load, bk()?.use); cue('click'); build(); draw(); api.changed(); }, clear: () => { pack().bk = { sell: {}, buy: {}, it: 0, use: bk()?.use }; cue('click'); draw(); api.changed(); },
     team: () => { close(); api.team(); }, go: () => { close(); api.go(); }, reset: () => { S.mk.rule = { sell: {}, buy: {} }; cue('click'); draw(); },
   };
   // ---- 右边：大单、特别货、在路上的回礼 ----
@@ -135,13 +135,13 @@ export const tradeBoard = (P, api) => {
     for (const d of M.due) side.append(el('div', 'card due', `<h4>${WHO[d.w].n}回礼<small>${d.c - S.cyc > 1 ? `${d.c - S.cyc} 夜后到` : '明天到'}</small></h4><div class="gift">${prize(d.r)}</div>`));
     if (M.it) {
       const q = M.it, e = el('button', 'card offer', `<h4>特别货<small>${q.t === 'bp' ? '图纸' : '完好'}</small></h4><div class="gi">${im(picOf(q.id))}</div><b>${nameOf(q.id)}</b><span class="px">${im('i_part')}<b class="n">${num(q.p)}</b></span><i class="tick"><svg viewBox="0 0 24 24"><path d="M4 13l5 6L20 5"/></svg></i>`);
-      e.dataset.t = 'gun:' + q.id; e.dataset.s = 'l'; e.onclick = () => { const c = bk(); if (!c) return toast('小队在外'); if (!c.it) { const s = S.bkSum({ ...c, it: 1 }); if (S.res.part + s.net < 0) { shakeE(e); return toast('零件不足'); } if (s.back > load + .01) { shakeE(e); return toast('超重'); } } c.it = c.it ? 0 : 1; cue('click'); draw(); api.changed(); }; side.append(e);
+      e.dataset.t = 'gun:' + q.id; e.dataset.s = 'l'; e.onclick = () => { const c = bk(); if (!c) return toast('小队在外'); if (!c.it) { const s = S.bkSum({ ...c, it: itKey(M.it) }); if (S.res.part + s.net < 0) { shakeE(e); return toast('零件不足'); } if (s.back > load + .01) { shakeE(e); return toast('超重'); } } c.it = c.it ? 0 : itKey(M.it); cue('click'); draw(); api.changed(); }; side.append(e);
     }
     box.classList.toggle('noside', !side.childElementCount);
   };
   $$('.opt button', box).forEach(b => b.onclick = () => { if (mode === +b.dataset.m) return; mode = +b.dataset.m; cue('click'); build(); draw(); });
   $$('.stalls button[data-w]', box).forEach(b => { b.onpointerenter = () => box.dataset.w = b.dataset.w; b.onpointerleave = () => delete box.dataset.w; });
-  let sig = ''; const sign = () => { const M = S.mk; return [S.cyc, !!pack(), M.nx, M.big?.k, M.due.length, M.it?.id].join(); };
+  let sig = ''; const sign = () => { const M = S.mk; return [S.cyc, !!pack(), M.nx, M.big?.k, M.due.length, itKey(M.it)].join(); };
   const open = m => {
     if (m !== undefined) mode = m; else if (!pack()) mode = 1; big = -1; hintOff(); draw(); build(); draw(); sig = sign(); box.classList.add('on');
     clearInterval(clock); clock = setInterval(() => { if (sign() !== sig) { sig = sign(); build(); } draw(); }, 1000);

@@ -21,7 +21,7 @@ import { Title } from './title.js'; import { Scene } from './scene.js'; import {
 import { GROUND } from './map.js';
 const sceneFile = name => (GROUND.own && !GROUND.own.includes(name) ? 'art/scene/' : GROUND.dir) + name;
 import { snd } from './audio.js'; import { initUiSound } from './uisound.js'; import { SET } from './prefs.js'; import { safe, note } from './guard.js';
-import { BP } from './support.js';
+import { BP } from './support.js'; import { foundName } from './outposts.js';
 import { openBases } from './walltop.js';
 import { queueBase } from './riggame.js';
 import { loadType } from './type.js';
@@ -254,7 +254,7 @@ function start() { if (game.started) return; game.started = true; sim.twin = new
 // ---------- 事件 → 声音和特效 ----------
 function onEvents() { const ld = yard.landedNow();
   for (const e of sim.ev) { dep.z = null; Talk.heard(e);
-    if (e.t === 'shot') FX.shot(e, rigs.source(sim.slots[e.i] || sim.my,e.g)); else if (e.t === 'imp') FX.impact(e.x, e.y, -.5, e.h, e.p, e.g, 0, e.z);
+    if (e.t === 'shot') FX.shot(e, rigs.source(sim.slots[e.i] || sim.my,e.g)); else if (e.t === 'imp') FX.impact(e.x, e.y, e.a ?? -.5, e.h, e.p, e.g, e.th || 0, e.z, e.my);
     else if (e.t === 'toss') FX.toss(e, rigs.source(sim.slots[e.i] || sim.my,e.g,sim.shells));
     else if (e.t === 'pool') FX.pool(e);
     else if (e.t === 'flares') FX.flares(e);
@@ -326,6 +326,7 @@ function onEvents() { const ld = yard.landedNow();
     else if(e.t==='ion'||e.t==='lase'||e.t==='depth'||e.t==='broadside'||e.t==='missile')FX.weaponEvent(e);
     else if (e.t === 'launch') FX.launch(e,rigs.source(sim.slots[e.i] || sim.my,e.g,sim.shells));
     else if (e.t === 'railStory') Hud.relay(e.text);
+    else if (e.t === 'post') { snd.done(); toast(`小队发现：${foundName(e.k)}`); refresh(); save(); }
     // ---- 各据点自己的 ----
     else if (e.t === 'crane') snd.crane?.();
     else if (e.t === 'pour') { snd.melt?.(); cam.sh = Math.max(cam.sh, 3); }
@@ -457,7 +458,7 @@ function autoSkill() {
 }
 function fx(dt) {
   wet = 0; bodies.step(dt, sim, drip);
-  for (let i = ps.length - 1; i >= 0; i--) { const p = ps[i]; p.t += dt; if (p.t >= p.life) { ps[i] = ps[ps.length - 1]; ps.pop(); continue; } if (p.part) { flyPart(p,dt); continue; } if (p.vx !== undefined) { p.x += p.vx * dt; p.y += p.vy * dt; if (p.g) p.vy -= p.g * dt; if (p.q) { const q = p.q; p.vx += (q.wd + q.gu * Math.sin(q.t * q.f[0] + q.h[1] + p.y * .004) + q.tw * Math.sin(p.y * q.f[2] - q.t * .9 + q.h[2])) * dt; if (q.end && q.t > q.end + .1) { p.a *= Math.exp(-dt * 1.3); p.s += 26 * dt; p.t = p.a < .02 ? p.life : Math.min(p.life, p.t + dt * .6); } } if (p.k === 'sm' || p.k === 'jet' || p.dg) { const q = Math.exp(-dt * (p.dg || (p.k === 'jet' ? 1.6 : 1.9))); p.vx *= q; p.vy *= q; } if (p.vr) p.r += p.vr * dt; if (p.fy !== undefined && p.y < p.fy) { p.y = p.fy; p.vx = p.vy = p.g = p.vr = 0; } } if (p.gr) p.s += p.gr * dt; }
+  for (let i = ps.length - 1; i >= 0; i--) { const p = ps[i]; p.t += dt; if (!(p.t < p.life)) { ps[i] = ps[ps.length - 1]; ps.pop(); continue; } if (p.part) { flyPart(p,dt); continue; } if (p.vx !== undefined) { p.x += p.vx * dt; p.y += p.vy * dt; if (p.g) p.vy -= p.g * dt; if (p.q) { const q = p.q; p.vx += (q.wd + q.gu * Math.sin(q.t * q.f[0] + q.h[1] + p.y * .004) + q.tw * Math.sin(p.y * q.f[2] - q.t * .9 + q.h[2])) * dt; if (q.end && q.t > q.end + .1) { p.a *= Math.exp(-dt * 1.3); p.s += 26 * dt; p.t = p.a < .02 ? p.life : Math.min(p.life, p.t + dt * .6); } } if (p.k === 'sm' || p.k === 'jet' || p.dg) { const q = Math.exp(-dt * (p.dg || (p.k === 'jet' ? 1.6 : 1.9))); p.vx *= q; p.vy *= q; } if (p.vr) p.r += p.vr * dt; if (p.fy !== undefined && p.y < p.fy) { p.y = p.fy; p.vx = p.vy = p.g = p.vr = 0; } } if (p.gr) p.s += p.gr * dt; }
   for (let i = lights.length - 1; i >= 0; i--) { const l = lights[i]; l.t += dt; if (l.t >= l.life) { lights[i] = lights[lights.length - 1]; lights.pop(); } }
   dep.z = null;
   // 喷火

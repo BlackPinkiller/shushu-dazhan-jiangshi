@@ -50,8 +50,10 @@ export function travel(o, to, cargo, now = Date.now()) {
   here.inv = here.inv.filter(q => !U.has(q.u) || (I.push(q), false));
   if (here.si) here.si = here.si.filter(([id]) => here.rats.some(r => r.id === id));
   const res = {}; for (const k in cargo.res) { const B = LAR.has(k) ? here.larder ||= {} : here.res, v = Math.min(Math.floor(cargo.res[k]), Math.floor(B[k] || 0)); if (v > 0 && KG[k]) { B[k] -= v; res[k] = v; } }
-  here.at = now; const bases = { ...o.bases, [from]: here }, dest = bases[to]; delete bases[to];
+  here.at = now; here.cycL = go.cyc; const bases = { ...o.bases, [from]: here }, dest = bases[to]; delete bases[to];
   const n = { v: go.v, map: to, ...go, ...(dest ? dest : { ...START, night: 1, fresh: 1, rats: [], inv: [], res: Object.fromEntries(Object.keys(here.res).map(k => [k, 0])), larder: {}, at: now }), bases };
+  // 回来的从走的那一夜接着过，补算完再对到现在第几夜（save.js 的 offline）。不然在别处过的几夜要数两遍
+  if (dest?.cycL < go.cyc) { n.cyc = dest.cycL; n.cycTo = go.cyc; } delete n.cycL;
   n.rats = [...n.rats, ...R]; n.inv = [...n.inv, ...I]; n.larder ||= {};
   for (const k in res) { const B = LAR.has(k) ? n.larder : n.res; B[k] = (B[k] || 0) + res[k]; }
   return n;
