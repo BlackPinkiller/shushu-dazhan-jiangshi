@@ -6,7 +6,7 @@ import { dietGrade } from './meals.js';
 import { existingLand } from './placement.js';
 import { CLEAR } from './lot.js';
 import { MAPID } from './realm.js';
-import { strayed } from './stray.js';
+import { strayed } from './stray.js'; import { LAB } from './lab.js';
 const KEYS = ['cycTo', 'roadSeen', 'mapSeen', 'posts', 'loads', 'relays', 'deviceStock', 'deviceTarget', 'volley', 'plans', 'landLevel', 'night', 'best', 'adv', 'lose2', 'lostAt', 'wall', 'playT', 'kills', 'gunK', 'losses', 'res', 'got', 'inv', 'iuid', 'amk', 'frag', 'auto', 'made', 'madeN', 'usedAvg', 'jobs', 'jid', 'duty', 'cur', 'cur2', 'pts', 'lackB', 'b', 'at_', 'lotXY', 'ups', 'plots', 'hens', 'larder', 'dishW', 'dishW2', 'dishes', 'diet', 'hungry', 'rawN', 'rats', 'ruid', 'guests', 'visitProgress', 'visitMiss', 'welcomed', 'hiredN', 'oldMap', 'mods', 'guideV', 'milestones', 'folk', 'folkQ', 'folkT', 'townN', 'me', 'sqs', 'kn', 'stk', 'exp', 'luckSpentAt', 'fieldCases', 'clue', 'lostL', 'tripN', 'cyc', 'cycT', 'guardDelay', 'known1', 'newP', 'supW', 'deck', 'cd0', 'bossN', 'bossQ', 'bossK', 'foe', 'gdone', 'opd', 'truck', 'truckT', 'truckL', 'truckExit', 'cropN', 'wx', 'autoSh', 'myAuto', 'autoSk', 'autoP', 'noSci', 'bigN', 'mk', 'core', 'spk', 'tip', 'train', 'bases', 'far', 'ship', 'bill', 'slag', 'kiln', 'autoPour', 'water', 'pw', 'autoFlood'];
 export const Save = {
   save() { const o = { v: 27, map: MAPID, at: Date.now(), done: [...this.done], f: this.fslots.map(s => [s.type, s.lv]), sk: this.slots.map(s => Math.round(s.kills)), si: this.rats.filter(r => r.si !== undefined).map(r => [r.id, r.si]) }; for (const k of KEYS) if (this[k] !== undefined) o[k] = this[k];
@@ -16,6 +16,9 @@ export const Save = {
     return o; },
   load(d) {
     for (const k of KEYS) if (d[k] !== undefined && k !== 'wx') this[k] = d[k]; for (const k of RKEY) if (!(this.res[k] >= 0)) this.res[k] = 0; this.done = new Set(d.done); if (this.truck) this.done.add('vickers');        /* 12-27 有几个钟头卡车上不带图纸，那时候存的补上 */ d.f?.forEach((q, i) => { if (this.fslots[i]) { this.fslots[i].type = q[0]; this.fslots[i].lv = q[1]; } }); d.sk?.forEach((v, i) => { if (this.slots[i]) this.slots[i].kills = v; }); this._c = null; this.inv = this.inv.filter(q => GUN[q.g] || SUP[q.g]); for (const u of this.ups) if (!BLD[u.k] && u.k !== 'wall' && u.k !== 'land') this.ups = this.ups.filter(q => q !== u);
+    // 搬家以前正在研究的，这张图不一定有：后面据点的武器的特殊弹药、别的据点自己的工艺。换下来，做到一半的进度留在 pts 里
+    for (const k of ['cur', 'cur2']) if (this[k] && !(this[k] in LAB)) this[k] = null;
+    for (const k in this.pts) if (!(this.pts[k] >= 0)) delete this.pts[k];
     // 从前只记一只失踪的，七夜找不到就没了
     this.lostL = d.lostL || (d.lostR ? [strayed(d.lostR.r, d.lostR.pl, d.lostR.c - 7)] : []);
     this.tradeMove();

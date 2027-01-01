@@ -30,7 +30,7 @@ const ORD = Object.keys(MAPS); export const legOf = (a, b) => MAPS[ORD[Math.max(
 export const CARS_ = { port: { coach: '客舱', flat: '甲板', box: '货舱' }, dam: { coach: '客车', flat: '拖车', box: '卡车' } }, carName = (k, leg) => CARS_[leg]?.[k] || CARS[k].n;
 const clone = o => JSON.parse(JSON.stringify(o));
 // 那边有没有这样武器：按各据点从第几小时算起。往回走的时候，后面据点才有的研究、图纸先收在 far 里，再往前走还回去
-export const knows = (id, to) => !(AT[id] >= (MAPS[ORD[ORD.indexOf(to) + 1]]?.h0 ?? Infinity));
+export const knows = (id, to) => !(AT[id.split(':')[0]] >= (MAPS[ORD[ORD.indexOf(to) + 1]]?.h0 ?? Infinity));
 const IDS = ['done', 'deck', 'fieldCases', 'loads', 'gunK', 'amk', 'frag', 'made', 'pts', 'supW'];
 const sift = (go, to) => {
   const F = go.far || {}, out = {}; go.far = out;
