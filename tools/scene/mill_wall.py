@@ -204,7 +204,7 @@ def gate():
     TH.lightsoff(m,5)
     shoot('wall_face_e',box,K/2,24)
 
-def top():
+def top(only=False):
     g,m=start(65)
     # 砖墙的顶面：外沿、里沿各压两皮砖，中间抹的旧水泥面，裂了、脏了，靠边剥开的几处才露出底下的砖（她说满地红砖怪），洞口盖钢板和木板。
     blk(g['conc'],(-300,-840,-12),(1,336,-2.6),'#6b6256')
@@ -246,11 +246,11 @@ def top():
                     for u in (2,w-2): cyl(g['iron'],(x,y+u,-3),(x,y+u,23),1.6,'#65564b',9)
                     for z in (11,21): cyl(g['iron'],(x,y-1,z),(x,y+w+1,z+R(-1,1)),1.25,'#7e5d33',9)
                 y+=w
-    for y in np.arange(-380,335,94):
+    for y in np.arange(-428,335,94):
         cyl(g['iron'],(-294,y,-3),(-294,y,44),1.6,'#5a5049')
         blk(g['win'],(-296,y-2,41),(-292,y+2,47),'#ffb763')
         blk(g['paint'],(-299,y-5,47),(-289,y+5,48.4),'#81674c')
-        if y<260: W.lights(g,(-294,y,42),(-294,y+94,42),9,3)
+        if y<240: W.lights(g,(-294,y,42),(-294,y+94,42),9,3)
     for j in range(3):
         y=np.linspace(-380,316,160)
         x=-207+7*np.sin(y*.022)+3*j+3*np.cos(y*.08+j); x=x+ss(-296,-372,y)*(-136+2*j-x)        # 从小房子后墙接进去，房子左边留给点点的床
@@ -263,23 +263,24 @@ def top():
         for j in range(4):
             for i in range(4):
                 for k in range(2): blk(g['brick'],(x+k*11,y+i*5.2,1+j*4.4),(x+10.4+k*11,y+4.8+i*5.2,5+j*4.4),pick(BRICK),.14,2)
-    X0,X1,Y0,Y1=-150,-67,-440,-358
+    X0,X1,Y0,Y1=-150,-67,-440,-358; a=W.since(g)
     blk(g['conc'],(X0+4,Y0+4,-2),(X1-4,Y1-4,45),'#3c3530')
     lay(g,(X0,Y0,0),np.stack([(1,0,0),(0,0,1),(0,-1,0)]),X1-X0,46,pal=BRICK,skip=lambda u,v:(abs(u-18)<11)&(v<31)|(abs(u-56)<13)&(v>14)&(v<31))
     lay(g,(X1,Y0,0),np.stack([(0,1,0),(0,0,1),(1,0,0)]),Y1-Y0,46,pal=BRICK)
     slab(g['paint'],(X0+8,Y0+2,0),fr((1,0,0),(0,0,1)),20,30,1.6,lin('#5c4a3a'),.1,4,.01); W.pane(g,(X0+44,Y0+2,15),fr((1,0,0),(0,0,1)),24,15,2)
     corr(g['paint'],(X0-5,Y0-7,47),fr((1,0,0),(0,1,.07)),47,97,lin('#7d8486'),6.5,2,trap=False); corr(g['paint'],(X0+40,Y0-7,47.8),fr((1,0,0),(0,1,.07)),48,97,lin('#86604a'),6.5,2,trap=False)
     lay(g,(X0+55,Y1-20,44),np.stack([(1,0,0),(0,0,1),(0,-1,0)]),16,34,header=0,l=8,pal=CLINKER); lay(g,(X0+71,Y1-20,44),np.stack([(0,1,0),(0,0,1),(1,0,0)]),16,34,header=0,l=8,pal=CLINKER); blk(g['conc'],(X0+53,Y1-22,77),(X0+73,Y1-2,81),'#6d665c',.1,3)
+    if only: return W.hutmask(g,m,a)
     for x in (-146,-110,-74):
         ibeam(g['iron'],(x,303,0),(x,303,102),6)
         ibeam(g['iron'],(x,303,65),(x+18,325,101),4)
         ibeam(g['iron'],(x,328,2),(x,363,101),5)
         ibeam(g['iron'],(x,303,16),(x,354,79),3.6)
     for z in (18,64,98): ibeam(g['iron'],(-152,304,z),(-64,304,z),4)
-    W.cab(g)
+    W.landing(g); W.cab(g)
     hut(g)
     place(g,'墙头',m)
     photo('wall_top',(-560,-680,150,540),K,m,tiles=2)
 
 if __name__ == '__main__':
-    for name in ARGS or ['face','gate','top']: {'face':face,'gate':gate,'top':top}[name]()
+    for name in ARGS or ['face','gate','top']: {'face':face,'gate':gate,'top':top,'hut':lambda: top(True)}[name]()

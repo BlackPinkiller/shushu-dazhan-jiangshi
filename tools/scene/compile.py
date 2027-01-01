@@ -137,13 +137,14 @@ def walltop(): T = ld('wall_top'); put('wall_top', bleed(sharp(grade(T[..., :3],
 def wallkit(K=2.4, W_=1024):
     """墙头工位的零件（wall3.py parts、shade.py parts 渲的 wp_*）拼成一张：walltop 是颜色，影子落在地上的那一圈是带透明度的黑；_n 朝向、_m 积雪带着轮廓，_s 光影不带。游戏里 src/walltop.js 照坐标贴到空墙头上"""
     import re
-    fs = sorted({m[1] for m in (re.match(r'(wp_\w+)_1\.npy$', f) for f in os.listdir(RAW)) if m}); box = json.load(open(f'{RAW}/wp.json')); C, N, M, S, J = [], [], [], [], {}
+    fs = sorted({m[1] for m in (re.match(r'(wp_\w+)_1\.npy$', f) for f in os.listdir(RAW)) if m}); box = json.load(open(f'{RAW}/wp.json')); C, N, M, S, J = [], [], [], [], {}; J_ = {}
     for f in fs:
         F, a = ld(f + '_1'), ld(f + '_a')[..., 3]; g = grade(F[..., :3], .86, 1.12, .98); h, w = a.shape; fl = np.median(g[(a < .01) & (F[..., 3] > .99)][-400:], 0) if ((a < .01) & (F[..., 3] > .99)).any() else np.ones(3); free = (a < .01).astype(np.float32); lum = nd.gaussian_filter((g / fl).mean(-1) * free, 1.2) / (nd.gaussian_filter(free, 1.2) + 1e-3); ii = nd.distance_transform_edt(free < .5, return_distances=False, return_indices=True); lum = lum[tuple(ii)]; q = np.clip((.965 - lum) * 1.06, 0, .8)        # 轮廓那一圈半透明的地方也要压上影子，不然露一道白边
         b = box[f[3:-1]]; sy = b[3] - (np.arange(h)[:, None] + .5) / K; sx = b[0] + (np.arange(w)[None] + .5) / K; gx = sx - sy * 90 / 190; q = q * np.clip((gx + 299) / 3, 0, 1) * np.clip(-gx / 2, 0, 1)        # 影子不落到墙外头
         ys, xs = np.nonzero(a > .02); bx = np.array([xs.min() - 14, ys.min() - 14, xs.max() + 15, ys.max() + 15]); x0, y0 = max(0, bx[0] // 2 * 2), max(0, bx[1] // 2 * 2); x1, y1 = min(w // 2 * 2, (bx[2] + 1) // 2 * 2), min(h // 2 * 2, (bx[3] + 1) // 2 * 2); ex, ey = np.meshgrid(np.arange(w), np.arange(h)); q = q * np.clip(np.minimum(np.minimum(ex - x0, x1 - 1 - ex), np.minimum(ey - y0, y1 - 1 - ey)) / 6, 0, 1); al = a + (1 - a) * q
         c = bleed(sharp(g, a, .7), a) * (a / np.maximum(al, 1e-4))[..., None]; n = ld(f + '_n'); m = ld(f + '_m'); m[..., 0] *= f[3:7] not in ('nest', 'bowl'); s = dark(f + '_1'); half = lambda i: i[y0 // 2:y1 // 2, x0 // 2:x1 // 2]
         C.append(np.dstack([c, al])[y0:y1, x0:x1]); an = n[..., 3]; v = n[..., :3] * 2 - 1; ww = nd.gaussian_filter(an, 9) + 1e-3; md = np.dstack([nd.gaussian_filter(v[..., i] * an, 9) / ww for i in range(2)]); d = np.clip(v[..., :2] - md * .82, -1, 1); N.append(half(np.dstack([bleed(np.dstack([d * .5 + .5, np.ones_like(an)]), an), an]))); M.append(half(np.dstack([bleed(m[..., :3], m[..., 3]), m[..., 3]]))); S.append(half(np.dstack([s, np.zeros(s.shape[:2])])))
+        J_[f] = (x0, y0)
         J[f[3:]] = [0, 0, int(x1 - x0), int(y1 - y0), round(float(-b[0] * K - x0), 1), round(float(b[3] * K - y0), 1)]
     x = y = row = 0; at = {}
     for i in sorted(range(len(fs)), key=lambda i: -C[i].shape[0]):
@@ -153,7 +154,25 @@ def wallkit(K=2.4, W_=1024):
     H = y + row
     def sheet(L, k): o = np.zeros((H // k, W_ // k, L[0].shape[2]), np.float32); [o.__setitem__((slice(at[i][1] // k, at[i][1] // k + q.shape[0]), slice(at[i][0] // k, at[i][0] // k + q.shape[1])), q) for i, q in enumerate(L)]; return o
     for i, f in enumerate(fs): J[f[3:]][:2] = at[i]
-    c, n, m, s = sheet(C, 1), sheet(N, 2), sheet(M, 2), sheet(S, 2); put('walltop', c[..., :3], c[..., 3], 88); put('walltop_n', n[..., :3], n[..., 3], 80); put('walltop_m', m[..., :3], m[..., 3], 78); put('walltop_s', s, None, 86); json.dump({'k': K, 'f': J}, open(f'{OUT}/walltop.json', 'w'), separators=(',', ':')); print(len(fs), '件', W_, H)
+    c, n, m, s = sheet(C, 1), sheet(N, 2), sheet(M, 2), sheet(S, 2); put('walltop', c[..., :3], c[..., 3], 88); put('walltop_n', n[..., :3], n[..., 3], 80); put('walltop_m', m[..., :3], m[..., 3], 78); put('walltop_s', s, None, 86); 
+    # 小房子的轮廓（各图 hut 渲的 wall_hut）：裁到边，记下在墙头图上的位置
+    a = ld('wall_hut')[..., 3]; ys, xs = np.nonzero(a > .01); x0, y0, x1, y1 = [int(v) // 2 * 2 for v in (xs.min(), ys.min(), xs.max() + 2, ys.max() + 2)]; q = (np.clip(a[y0:y1, x0:x1], 0, 1) * 255 + .5).astype(np.uint8); Image.fromarray(np.dstack([np.full((*q.shape, 3), 255, np.uint8), q])).save(f'{OUT}/wall_hut.webp', lossless=True, method=6); HUT = [x0 + round(100 * K), y0 + round(700 * K), x1 - x0, y1 - y0]
+    # 远近图（near.py 渲的 *_p）：高出地面的东西离镜头多近，一格 4 单位，255 是地面。游戏里鼠站在哪儿就拿哪儿去比，近的挡在他前头
+    # 绿的那层是这样东西最右到哪儿（连成一片的算一样）：整个在鼠左边的，挡不着他。两样东西交界的像素位置是掺出来的，改拿旁边近的那样
+    def near(f):
+        p = ld(f); X, Y, h = p[..., 0] * 1000 - 700, p[..., 1] * 1600 - 800, p[..., 2] * 250; t = lambda v, m: (nd.maximum_filter(v, 3) - nd.minimum_filter(v, 3)) < m; k = (p[..., 3] > .97) & ((Y - nd.minimum_filter(Y, 3) < 3) | (nd.maximum_filter(Y, 3) - Y < 3)); s = k & (h > 4)
+        L, n = nd.label(s & t(Y, 9) & t(X, 9)); i = nd.distance_transform_edt(L == 0, return_distances=False, return_indices=True); L = L[i[0], i[1]] if n else L; G = np.concatenate([[-560], nd.maximum(np.where(s, X, -560), L, range(1, n + 1))])[L] if n else X * 0 - 560
+        y = np.where(s, np.clip(np.round((Y + 700) / 4), 0, 254), 255); m = ~k & (p[..., 3] > .3); y = np.where(m, nd.minimum_filter(y, 3), y); return np.dstack([y, np.clip(np.round((G + 560) / 4), 0, 255), y * 0]).astype(np.uint8)
+    o = np.full((H // 2, W_ // 2, 3), (255, 0, 0), np.uint8)
+    for i, f in enumerate(fs): x, y = at[i]; h, w = C[i].shape[:2]; x0, y0 = round(J_[f][0]), round(J_[f][1]); q = near(f + '_p')[y0 // 2:y0 // 2 + h // 2, x0 // 2:x0 // 2 + w // 2]; o[y // 2:y // 2 + q.shape[0], x // 2:x // 2 + q.shape[1]] = q
+    Image.fromarray(o).save(f'{OUT}/walltop_d.webp', lossless=True, method=6); Image.fromarray(near('wall_top_p')).save(f'{OUT}/wall_top_d.webp', lossless=True, method=6)
+    # 占了地方、走不过去的格子（4 单位一格）：整面墙头一张，零件各一张（相对自己那个位置）。炮台、踏板能踩，只记上头摆着的；炮坑外沿矮的那圈麻袋跨得过去
+    # 轮廓边上的像素是前后两样掺出来的，位置是假的，不算
+    import base64
+    def solid(f, lo, x0, y0, w, h):
+        p = ld(f); v = p[..., 1] * 1600; k = (p[..., 3] > .97) & ((v - nd.minimum_filter(v, 3) < 3) | (nd.maximum_filter(v, 3) - v < 3)); x, y, z = (p[k][:, i] * m - b for i, m, b in ((0, 1000, 700), (1, 1600, 800), (2, 250, 0))); g = np.zeros((h, w), np.uint8); i, j = np.floor((y - y0) / 4).astype(int), np.floor((x - x0) / 4).astype(int); q = ~((x < -298) & (y > 77) & (y < 109)) & (z > (np.where(x < -272, 6.5, 10.5) if lo == 'pit' else lo)) & (i >= 0) & (i < h) & (j >= 0) & (j < w); np.add.at(g, (i[q], j[q]), 1); return base64.b64encode(np.packbits((g > 1).ravel()).tobytes()).decode()
+    lo = lambda n: {'pit': 'pit', 'deck': 29, 'amm': 27, 'step': 99, 'nest': 4, 'bowl': 3}.get(n.rstrip('0123456789'), 6.5); foot = {'x': -304, 'y': -500, 'w': 77, 'h': 188, 'b': solid('wall_top_p', 6.5, -304, -500, 77, 188), 'kit': {f[3:]: solid(f + '_p', lo(f[3:]), -304, -72, 77, 36) for f in fs}}
+    json.dump({'k': K, 'f': J, 'hut': HUT, 'foot': foot}, open(f'{OUT}/walltop.json', 'w'), separators=(',', ':')); print(len(fs), '件', W_, H)
 def lane(K=2.4): # 小路：life.py 的 lane 一张大图裁成十六个朝向、各三块木板，和四块边上化开的土。返回 {名: (原图, 遮罩, 范围)}
     T, M = ld('life_lane'), ld('life_lane_m'); H = T.shape[0]; o = {}; C, R_ = 34, 26
     for v in range(3):

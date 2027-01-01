@@ -696,7 +696,8 @@ export function queueGear(layer,s,q,x,y,held,worn,chief=false,parked=false){
   }
 }
 const depth=(a,b)=>b[0]-a[0];
-export function drawTop(top,R,tZ,C,fogc) {
+// cover：刚画完的这只鼠，被墙头比他近的东西挡着的地方盖回来
+export function drawTop(top,R,tZ,C,fogc,cover) {
   top.sort(depth);
   let cur=tZ;
   for(let i=0;i<top.length;i++){
@@ -707,6 +708,7 @@ export function drawTop(top,R,tZ,C,fogc) {
     if(!a.mode){l.gearAt(a.box,a.light,a.hot);l.mask.push(a.box);}
     else if(a.mode===3)l.rigs.draw(l.mesh,a.q);
     else l.rigs.segment(l.mesh,a.q,a.mode===2);
+    if(a.mode>1)cover(a.q,()=>{R.flush(cur,C,fogc);cur=tZ;});
   }
   R.flush(cur,C,fogc);
 }

@@ -11,14 +11,14 @@ import { WK } from './base.js'; import { Sim, FIRST, LANES, SHX, SHY, DT, wallHO
 import { loadActors, NECK, flyPart, traceLine, queueRat, queueGear, drawTop, gearQ } from './riggame.js';
 import { makeGL } from './gl.js';
 import * as Art from './art.js';
-import { Mate, Hand, ME_, LADDER } from './crew.js';
+import { Mate, Hand, ME_ } from './crew.js';
 import { flight } from './arms/throw.js';
 import { Twin } from './twin.js'; import { makeShots, shellArt, isStick, wants, dep } from './shots.js';
 import { BOSS, bossAt } from './boss.js'; import { Bodies, NP } from './body.js'; import { Rags } from './rag.js'; import { Horde, scSz } from './horde.js';
 import { initTrain, shipText } from './uitrain.js';
 import { PourArt } from './pourart.js';
 import { WaterArt } from './waterart.js';
-import { Title } from './title.js'; import { Scene } from './scene.js'; import { Top, layout, compose, top as topLv } from './walltop.js'; import { Sky } from './sky.js'; import { WX } from './weather.js'; import { Yard } from './yard.js'; import { EDGE, CAMV, PXU } from './lot.js';
+import { Title } from './title.js'; import { Scene } from './scene.js'; import { Top, layout, compose, hutCut, Deep, top as topLv } from './walltop.js'; import { Floor } from './wallpath.js'; import { Sky } from './sky.js'; import { WX } from './weather.js'; import { Yard } from './yard.js'; import { EDGE, CAMV, PXU } from './lot.js';
 import { GROUND } from './map.js';
 const sceneFile = name => (GROUND.own && !GROUND.own.includes(name) ? 'art/scene/' : GROUND.dir) + name;
 import { snd } from './audio.js'; import { initUiSound } from './uisound.js'; import { SET } from './prefs.js'; import { safe, note } from './guard.js';
@@ -82,7 +82,7 @@ async function boot() {
   const rigImage=read('art/rig.webp',true), rigData=preload(one(json('art/rig.json')));
   const logs = read(sceneFile('logs.webp'));
   const sc = SN.map(n => read(sceneFile(n + '.webp'), /_n$/.test(n)));
-  if (!PK) ahead([sceneFile('yard_g.json'), sceneFile('walltop.json'), ...TOPS.map(q => sceneFile('wall_top' + q + '.webp')), ...TOPS.map(q => sceneFile('walltop' + q + '.webp')), ...['farm.webp', 'farm.json', 'farm_m.webp', ...['med', 'life', 'site'].flatMap(n => [n + '.webp', n + '_e.webp', n + '_m.webp', n + '.json'])].map(n => 'art/' + n)]);
+  if (!PK) ahead([sceneFile('yard_g.json'), sceneFile('walltop.json'), ...TOPS.map(q => sceneFile('wall_top' + q + '.webp')), ...TOPS.map(q => sceneFile('walltop' + q + '.webp')), ...['wall_hut', 'wall_top_d', 'walltop_d'].map(n => sceneFile(n + '.webp')), ...['farm.webp', 'farm.json', 'farm_m.webp', ...['med', 'life', 'site'].flatMap(n => [n + '.webp', n + '_e.webp', n + '_m.webp', n + '.json'])].map(n => 'art/' + n)]);
   const [bj, zj, ej, pj, gearJ, fj, xj, kj, b2j, cutJ, ...more] = await metadata;
   const sj=more.pop(), [k3j,b3j]=more;
   const zi = await zomb(); mark('读图'); await LD.step(.3, '准备丧尸');
@@ -178,8 +178,9 @@ const TOPS = ['', '_n', '_s', '_m'], beat = () => new Promise(r => requestAnimat
 const topArt = async (w, soft) => {
   w = topLv(w); if (topW === w) return; topW = w; const key = layout(w).join(); if (topN === key) return Top.set(w); topN = key; let L = [], N = [];
   try {
-    const [J, B, K] = await Promise.all([json(sceneFile('walltop.json')), ...['wall_top', 'walltop'].map(n => Promise.all(TOPS.map(q => img(sceneFile(n + q + '.webp'), q === '_n'))))]); L = [...B, ...K];
-    for (let i = 0; i < 4 && topN === key; i++) { if (soft) await beat(); const c = compose(B, K, J, scene.J.box.wall_top, w, i); if (soft) await beat(); N.push(upload(touch ? c.getContext('2d').getImageData(0, 0, c.width, c.height) : c, i === 1)); }        // 玩着的时候一帧只做一样，不顿
+    const [J, hut, D, E, B, K] = await Promise.all([json(sceneFile('walltop.json')), ...['wall_hut', 'wall_top_d', 'walltop_d'].map(n => img(sceneFile(n + '.webp'), true)), ...['wall_top', 'walltop'].map(n => Promise.all(TOPS.map(q => img(sceneFile(n + q + '.webp'), q === '_n'))))]); L = [hut, D, E, ...B, ...K]; const box = scene.J.box.wall_top; J.W = Math.round((box[2] - box[0]) * J.k);
+    for (let i = 0; i < 4 && topN === key; i++) { if (soft) await beat(); const c = compose(B, K, J, box, w, i, hutCut(B[i], hut, J, i)); if (soft) await beat(); N.push(upload(touch ? c.getContext('2d').getImageData(0, 0, c.width, c.height) : c, i === 1)); }        // 玩着的时候一帧只做一样，不顿
+    if (soft) await beat(); if (topN === key) { Top.set(w); Deep.set(D, E, J, box, w); R.deep(Deep.a, Deep.w, Deep.h); Floor.set(J.foot, w, sim.slots); }
   } catch (e) { if (!soft) throw e; if (topN === key) { topN = ''; setTimeout(() => topW = -1, 4000); } }        // 断网没下下来：过几秒再来
   L.forEach(release); if (topN !== key) return N.forEach(q => R.gl.deleteTexture(q)); const old = {}, del = () => { for (const k in old) old[k] && R.gl.deleteTexture(old[k]); };
   TOPS.forEach((q, i) => { const k = 'wall_top' + q; old[k] = ST[k]; ST[k] = N[i]; }); R.shade(ST.wall_top_s); R.mask(ST.wall_top, ST.wall_top_m, false, .62); Top.set(w);
@@ -425,6 +426,7 @@ function loop(t) { requestAnimationFrame(loop); if (SET.fps) { if (t < due - 3) 
 let paceN = 0, paceT = 0; function pace(dt) { if (sim.phase !== 'night' || game.paused || document.hidden || dt > .09) { paceN = paceT = 0; return; } paceN++; if ((paceT += dt) < 1) return; const f = paceN / paceT * 60 / Math.min(60, SET.fps || 60); paceN = paceT = 0; if (sim.n > 8000 && f < 45) sim.setCap(Math.max(0, sim.capK - .1)); else if (f > 54 && sim.capK < 1) sim.setCap(Math.min(1, sim.capK + .03)); }
 let stepK = 4e-4, drawMs = 4;        // 每多一只，算一步多花几毫秒；画一帧大概几毫秒
 export function advance(dt) {
+  Floor.begin();
   const d = dt * (game.firing ? game.firing.k : Q.has('dev') || game.dbg ? game.speed : 1) * (sim.rain > 0 ? .5 : 1);
   rigs.begin(!game.started ? dt : game.paused ? 0 : d, cam);
   if (!game.started) { Title.step(dt); for (const m of game.all) if (onW(m)) m.update(dt, sim); Sky.step(dt, sim, R, 0); } else if (!game.paused) { acc += d; let n = 0; const t0 = performance.now(), gapMs = 1000 / Math.min(60, SET.fps || 60), room = clamp(gapMs - 1.7 - drawMs, 5, gapMs * .72);        // 限 30 帧的时候一帧要多算几步，给的工夫也按帧长放宽，不然人一多就慢成半速
@@ -632,12 +634,10 @@ function render(dt) {
   scene.town(C, fogc, sw => yard.ground(ST, C, fogc, R, sw));
   const mesh=R.rig;
   rigs.pressed=pressedRat() ?? (PAGE.camp?.dn?.t==='guest' ? PAGE.camp.dn.i : null);
-  // 梯子上的鼠还在墙后，用同一只播放器接到墙头。
+  // 梯子靠在墙背后，只露个头，画在墙头图上（wall3.py 的 landing）。梯子上的鼠还在墙后，用同一只播放器接到墙头。
   {
-    const lx = LADDER[0] - 5 + LADDER[1] * SHX, ly = H + LADDER[1] * SHY;
-    S(G.ladder, lx, ly - 26, 17, 84); R.flush(tZ, C, fogc);
     const climb = (m,s,k,fl,held) => {
-      const x=m.x+m.z*SHX, y=H+m.z*SHY+m.dy;
+      const x=m.x+m.z*SHX, y=H+m.h+m.z*SHY+m.dy;
       const q=rigs.wall(sim,m,s,k,fl,held,x,y);
       if(q)rigs.draw(mesh,q);
     };
@@ -727,8 +727,8 @@ function render(dt) {
     queueRat(wallLayer,q,c.z-.003);
   }
   for (const p of ps) if (p.part) add(p.z-.004,()=>rigs.debris(mesh,p),mesh);
-  for (let q = 0; q < nz; q++) { const i = ordz[q]; if (!sim.tp[i]) continue;
-    add(z[i] - .01, () => one(i));
+  let over = 0; for (let q = 0; q < nz; q++) { const i = ordz[q]; if (!sim.tp[i]) continue;
+    add(z[i] - .01, () => { one(i); const n = over < 16 && y[i] < H + 30 && Deep.hit(x[i] + z[i] * SHX, y[i] - H + z[i] * SHY, z[i], 0, 30, 60); if (n) { over++; R.flush(tZ, C, fogc); scene.cover(C, fogc, H, n); } });
     if (y[i] < H + 30) foot(x[i] + z[i] * SHX + 2, H + z[i] * SHY, 30, 8, .7); }
   for (const b of sim.birds) if (b.st === 3 && !b.king) add(b.z - .02, () => bird(b), gearArt.t);
   R.flush(tZ, C, fogc); const shA = [lerp(.68, .74, nl) * clr, lerp(.68, .52, nl) * clr], shL = lam.flatMap(q => [q.x, q.y, q.r, clamp(q.lk)]), lk0 = lam.map(q => sstep(.2, .6, q.lk)), litB = Math.max(sstep(.25, .6, 1 - nl) * (1 - sstep(.3, .8, Sky.cover)), sstep(.25, .6, game.lum)), litAt = (px, py) => { let v = litB; for (let k = 0; k < 2; k++) { const q = lam[k]; if (lk0[k] > v) v = Math.max(v, lk0[k] * (1 - sstep(.95, 1.25, Math.sqrt((px - q.x) ** 2 + (py - q.y) ** 2) / q.r))); } return v; };        // 有没有一边来的光（白天、照明弹、探照灯）：有就投斜影子，没有就脚下一团软的，两样不一起出现（12-26 她说的）
@@ -741,7 +741,7 @@ function render(dt) {
     }
     mesh.range(1,wallSpan);
   });
-  drawTop(top,R,tZ,C,fogc);
+  drawTop(top,R,tZ,C,fogc,(q,flush)=>{ const n=Deep.hit(q.x,q.ground-H,q.z,q.ground-H-q.z*SHY,46*q.scale,62*q.scale); if (n) { flush(); scene.cover(C,fogc,H,n); } });
   wallSpan.end=mesh.count;
   // 场上：地上的痕迹、影子、丧尸、滚木
   for (const c of sim.craters) { const [x, y] = sxy(c.x, 0, c.z), e = Math.min(1, c.t * 6, (c.T - c.t) / 1.5); for (const [k, q, a] of [[0, 2.9, .95], [1, 2.1, .95], [2, 1.4, .9]]) S(X.scorch[k], x, y, c.r * q, c.r * q * .62, 0, 1, 1, 1, a * e); }

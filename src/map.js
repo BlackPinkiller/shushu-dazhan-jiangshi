@@ -21,7 +21,7 @@ export const MILL = {
   own: ['scene.json', 'yard_g.json', 'walltop.json', 'pour.json', ...[
     'land', 'land_n', 'land_m', 'land_ns', 'land_w', 'land_v', 'land_v_m', 'land_c', 'land_h', 'land_h_m',
     'land_p', 'land_p_m', 'land_ps', 'land_e', 'fore', 'fore_m', 'pour',
-    'walltop', 'walltop_n', 'walltop_m', 'walltop_s',
+    'walltop', 'walltop_n', 'walltop_m', 'walltop_s', 'wall_hut', 'wall_top_d', 'walltop_d',
     ...['wall_face', 'wall_top', 'yard', 'yard_g', 'west', 'camp0', 'camp1', 'camp2'].flatMap(n =>
       (n === 'yard_g' ? ['', '_n', '_m', '_s'] : ['', '_n', '_m', '_s', '_e']).map(s => n + s)),
   ].map(n => n + '.webp')],
@@ -48,7 +48,7 @@ export const DAM = {
   own: ['scene.json', 'yard_g.json', 'walltop.json', ...[
     'land', 'land_n', 'land_m', 'land_ns', 'land_w', 'land_v', 'land_v_m', 'land_c', 'land_h', 'land_h_m',
     'land_p', 'land_p_m', 'land_ps', 'land_e', 'fore', 'fore_m', ...reservoir,
-    'walltop', 'walltop_n', 'walltop_m', 'walltop_s',
+    'walltop', 'walltop_n', 'walltop_m', 'walltop_s', 'wall_hut', 'wall_top_d', 'walltop_d',
     ...['wall_face', 'wall_top', 'yard', 'west', 'camp0', 'camp1', 'camp2'].flatMap(n =>
       ['', '_n', '_m', '_s', '_e'].map(s => n + s)),
     'yard_g', 'yard_g_n', 'yard_g_m', 'yard_g_s',

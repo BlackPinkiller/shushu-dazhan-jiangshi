@@ -113,7 +113,7 @@ def face():
     shoot('wall_face_z',box,K/2,8,raw=True)
     override(None)
 
-def top():
+def top(only=False):
     g,m=fresh(614); paints(g,m)
     # 六排箱子并着码，人就在箱顶上走。箱缝里露着黑，常走的地方搭了跳板和花纹钢板。
     blk(g['iron'],(-300,-840,-13),(1,336,-6),'#26241f')
@@ -139,12 +139,13 @@ def top():
         cyl(g['iron'],(-297,y,-5),(-297,y,40),1.6,'#534b40')
         light(g,-297,y,40,3.4)
         if y<229:W.lights(g,(-297,y,41),(-297,y+89,41),9,3)
-    for y in (-342,-197,122,248):
+    for y in (-620,-520,-342,248):        # 炮坑之间的缝是过道，绳圈不搁那儿
         for i in range(4):ring(g['bag'],(-264,y,2+i*1.5),10+i*.5,1.6,'#9d8765')
     for y in np.arange(-752,325,132):
         cable(g['bag'],(1,y,0),(12,y+4,-24),2,1.34,'#95825c')
         tire(g['rub'],(12,y+4,-25),15,8,rot(0,math.pi/2,0))
-    shack(g)
+    a=W.since(g); shack(g)
+    if only: return W.hutmask(g,m,a)
     for x,y in ((-230,-580),(-190,-580),(-44,-372),(-230,275),(-190,275)):        # 小房子左边、后头是去床边的路，别堆东西
         crate(g,(x,y,1),(31,24,23),R(-.12,.1),'#735a40')
     for x in (-146,-110,-74):
@@ -153,11 +154,11 @@ def top():
         ibeam(g['iron'],(x,328,2),(x,363,101),5)
         ibeam(g['iron'],(x,303,16),(x,354,79),3.6)
     for z in (18,64,98): ibeam(g['iron'],(-152,304,z),(-64,304,z),4)
-    W.cab(g)
+    W.landing(g); W.cab(g)
     hut(g)
     place(g,'港口甲板',m)
     render('wall_top',(-560,-680,150,540),K,m)
 
 if __name__=='__main__':
-    for n in ARGS or ['face','gate','top']: {'face':face,'gate':gate,'top':top}[n]()
+    for n in ARGS or ['face','gate','top']: {'face':face,'gate':gate,'top':top,'hut':lambda: top(True)}[n]()
 

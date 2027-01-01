@@ -145,7 +145,7 @@ def face():
     shoot('wall_face_z',FACE,K/2,8,raw=True)
     override(None)
 
-def top():
+def top(only=False):
     g,m=begin_dam(29)
     # 整块整块浇的路面：伸缩缝、裂缝、啃掉的边、积水的洼印，走车的钢轨还埋在里头
     blk(g['conc'],(-300,-840,-12),(1,336,-4),'#45443e')
@@ -185,22 +185,23 @@ def top():
                     for u in (2,w-2): cyl(g['iron'],(x,y+u,-3),(x,y+u,23),1.7,'#655a4d',9)
                     for h in (11,21): cyl(g['iron'],(x,y-1,h),(x,y+w+1,h+R(-1,1)),1.3,'#8b7440',9)
                 y+=w
-    for y in range(-386,316,98):
+    for y in range(-452,316,98):
         cyl(g['iron'],(-293,y,-5),(-293,y,45),1.8,'#5a5049',9)
         lathe(g['win'],(-293,y,43),[(0,2.1),(6,3),(8,1)],'#ffd283')
         cyl(g['paint'],(-293,y,51),(-293,y,53),4.3,'#6c5140',8)
-        if y<232: W.lights(g,(-293,y,43),(-293,y+98,43),10,3)
+        if y<200: W.lights(g,(-293,y,43),(-293,y+98,43),10,3)
     for y,xs in ((-384,(-276,)),(-341,(-276,)),(268,(-274,-242)),(305,(-274,-242))):        # 小房子左边、后头是去床边的路，别堆东西
         for x in xs: crate(g,(x,y,1),(26,22,18),R(-.12,.12),'#806044')
-    shack(g)
+    a=W.since(g); shack(g)
+    if only: return W.hutmask(g,m,a)
     for i in range(4):
         cyl(g['wood'],(-187,-612+10*i,6),(-105,-612+10*i,6),5,pick(CEDAR),10)
     for j in range(3):
         t=np.linspace(-296,292,100)
         tb(g['rub'],np.c_[-208+3*j+6*np.sin(.019*t),t,np.full(len(t),2.3)],1.07,lin('#3b342d'),6)
-    for y in (-106,51,236):
+    for x,y in ((-236,-470),(-60,-540),(-197,236)):        # 炮坑和炮台中间是过道，绳圈不搁那儿
         t=np.linspace(0,math.tau*4,69)
-        tb(g['wood'],np.c_[-197+9*np.sin(t),y+13*np.cos(t),1.75+.23*t],1.4,lin('#9a8055'),7)
+        tb(g['wood'],np.c_[x+9*np.sin(t),y+13*np.cos(t),1.75+.23*t],1.4,lin('#9a8055'),7)
     for x in (-164,-112,-61):
         for y in (302,331):
             cyl(g['wood'],(x,y,-5),(x,y,102),4.3,pick(CEDAR),10)
@@ -208,12 +209,12 @@ def top():
         ibeam(g['iron'],(x,302,9),(x,331,62),3.7)
     for z in (18,58,98):
         ibeam(g['iron'],(-172,302,z),(-52,302,z),4.5)
-    W.cab(g)
+    W.landing(g,'wood','#8a6d4b',plug=True); W.cab(g)
     hut(g)
     place(g,'坝顶',m)
     if TEST: return shoot('wall_top',TOP,K,12)
     photo('wall_top',TOP,K,m,tiles=2)
 
 if __name__=='__main__':
-    for name in ARGS or ['face','top']: {'face':face,'top':top}[name]()
+    for name in ARGS or ['face','top']: {'face':face,'top':top,'hut':lambda: top(True)}[name]()
 
