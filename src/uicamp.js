@@ -633,13 +633,13 @@ export const initCamp = () => {
       const t = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; if (e.t_ !== t) e.style.transform = e.t_ = t; const p = ((1 - u.left / u.w) * 100).toFixed(3); if (e.p_ !== p) { e.p_ = p; $('.tape', e).style.setProperty('--p', p + '%'); } { const s = $('p span', e), t = u.cr.length ? tim(S.upT(u)) : '缺少鼠鼠'; if (s.textContent !== t) { s.textContent = t; e.classList.toggle('lk', !u.cr.length); } } });
     let o = '';
     if (drag) {
-      const { rings,mask } = S.lotPlan(drag.k); Marks.clear(); lots = true;
+      const { rings,mask } = S.lotPlan(drag.k), wide = Math.max(80, SZ[imOf(drag.k,drag.lv)][0]*ZK(drag.k)*.47); Marks.clear(); lots = true;
       for (const p of rings) {
         const [x,y] = previewAt(p);
-        if (x < 48 || x > VW-48 || drag.p && Math.hypot(p.x-drag.p.x,2*(p.y-drag.p.y)) < 176) continue;
-        Marks.put('l'+p.x+','+p.y, drag.p && blocksAnother(mask,drag.p,p) ? 'lotNo' : 'lot', ...toW(p.x,p.y), Math.min(66,spotRadius(rings,p)*.94)/PXU);
+        if (x < 48 || x > VW-48 || drag.p && Math.hypot(p.x-drag.p.x,2*(p.y-drag.p.y)) < 60) continue;
+        Marks.put('l'+p.x+','+p.y, drag.p && blocksAnother(mask,drag.p,p) ? 'lotNo' : 'lot', ...toW(p.x,p.y), Math.min(wide,spotRadius(rings,p,999)*.94)/PXU);
       }
-      if (drag.p) Marks.put('on', 'lotOn', ...toW(drag.p.x,drag.p.y), Math.max(80, SZ[imOf(drag.k,drag.lv)][0]*ZK(drag.k)*.47)/PXU);
+      if (drag.p) Marks.put('on', 'lotOn', ...toW(drag.p.x,drag.p.y), wide/PXU);
     } else if (lots) { lots = false; Marks.off(); }
     if (drag) ; else if (hot && hot.t === 'p') o = poly(hot.i, ''); else if (hot && hot.k === 'farm' && !S.upOf('farm')) o = G.yard.nextP().map(i => poly(i, 'nx')).join(''); if (o !== osig) { osig = o; ovl.innerHTML = o; }
     if (pv) { const p = previewAt(pv.p); if (p) setG(pv.g, pv.k, 1, ...p); }

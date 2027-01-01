@@ -139,14 +139,17 @@ export const initLab = () => {
   const grid=[
     ['炮兵',{gun75:[0,0],qf45:[1,0],m101:[2,0],d30:[3,0],m777:[4,0],s1917:[0,1.5],gun152:[2,1],pzh:[3,1],gun203:[2,2],s7:[3,2],m240fr:[0,3],mort240:[2,3],s4:[3,3]}],
     ['火箭炮',{nbw41:[0,.5],katyusha:[1,.5],bm21:[2,.5],m270:[3,0],bm30:[3,1],tos1:[4,.5]}],
-    ['航空',{po2:[0,.5],il2:[1,.5],p47:[2,0],ju87:[2,1],ac47:[3,0],f4:[3,1],ac130:[4,0],a10:[4,1],ah1:[3,2],ah64:[4,2]}],
+    ['航空',{po2:[0,1],il2:[1,1],p47:[2,0],ju87:[2,2],f4:[3,0],ah1:[3,1],ac47:[3,2],a10:[4,0],ah64:[4,1],ac130:[4,2]}],
     ['重型支援',{bertha:[0,0],karl:[1,0],k5:[0,1],bp44:[1,1],iowa:[2,0],himars:[2,1]}],
     ['军需与铁路',{standard:[0,1],series:[1,1],aviation:[2,0],propellant:[2,1],hoist:[2,2],automated:[3,2],pods:[4,1],foundry:[4,2],haul:[0,3],fleet:[1,3],presses:[3,3],siding:[4,3]}]
   ];
   const lay=q=>{
     const L=Object.entries(q).filter(([k])=>INDUSTRY[k]||SUP[k]&&open(k)),uniq=i=>[...new Set(L.map(([,p])=>p[i]))].sort((a,b)=>a-b);
-    const X=uniq(0),Y=uniq(1).filter(y=>y%1===0||!L.some(([,p])=>p[1]%1===0)),dx=Math.min(262,880/Math.max(1,X.length-1)),dy=Math.min(232,498/Math.max(1,Y.length-1));
-    const row=y=>{const k=Y.indexOf(y);return k>=0?k:(Y.filter(v=>v<y).length+Y.findIndex(v=>v>y))/2||0};
+    // 写成半行的夹在上下两行中间。同一列里上下都有东西、夹不下的，就让它自己占一行
+    let Y=uniq(1).filter(y=>y%1===0||!L.some(([,p])=>p[1]%1===0));
+    const row=y=>{const k=Y.indexOf(y),a=Y.findLastIndex(v=>v<y),b=Y.findIndex(v=>v>y);return k>=0?k:a<0?b:b<0?a:(a+b)/2};
+    if(L.some(([,p],i)=>L.some(([,q],j)=>j<i&&p[0]===q[0]&&Math.abs(row(p[1])-row(q[1]))<1)))Y=uniq(1);
+    const X=uniq(0),dx=Math.min(262,880/Math.max(1,X.length-1)),dy=Math.min(232,498/Math.max(1,Y.length-1));
     return L.map(([k,[x,y]])=>[k,565+(X.indexOf(x)-(X.length-1)/2)*dx,350+(row(y)-(Y.length-1)/2)*dy]);
   };
   const leaves=grid.map(([n,q])=>[n,lay(q)]).filter(([,L])=>L.length);
@@ -168,7 +171,7 @@ export const initLab = () => {
       parents=parents.filter(k=>loc[k][0]===near);
       for(const parent of parents){
         const [a,b]=loc[parent], start=a+84,end=x-88,mid=(start+end)*.5;
-        if(x===a)art+=ln([[x,b+68],[x,y-70]],x+y,S.labDone(parent)?'':dash)+arrow(x,y-70,Math.PI/2,9);
+        if(x===a){const up=b>y,s=up?b-62:b+68,t=up?y+68:y-70;art+=ln([[x,s],[x,t]],x+y+b,S.labDone(parent)?'':dash)+arrow(x,t,up?-Math.PI/2:Math.PI/2,9);}
         else art+=ln([[start,b],[mid,b],[mid,y],[end,y]],x+y,S.labDone(parent)?'':dash)+arrow(end,y,0,9);
       }
       const name=p?.name||q.btn.replace('<br>',' '), pic=p?.pic||'g_'+id;

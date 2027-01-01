@@ -781,6 +781,22 @@ export class Brutes {
   hit(id,damage,c,dir=1,zone='body',weapon) {
     const p=this.poses.get(id); if (p) p.hit(damage,c,dir<0 ? -1 : 1,zone,weapon);
   }
+  // 头这会儿画在哪（世界坐标），断腿趴下、倒在地上都跟着。没有头的取最高的那一块
+  headAt(id) {
+    const p=this.poses.get(id);
+    if (!p || !p.count) return null;
+    const rest=p.frozen && p.rest?.pose.head;
+    if (rest) return [p.x+rest[0]*p.scale,p.y+rest[1]*p.scale];
+    let best=null, y=-Infinity;
+    for (let n=0;n<p.count;n++) {
+      const q=p.quads[n];
+      if (q.detached || q.alpha<.3) continue;
+      if (q.tag==='head') { best=q; y=q.y; break; }
+      const top=q.y+.3*(abs(sin(q.a))*q.w+abs(cos(q.a))*q.h);
+      if (top>y) { best=q; y=top; }
+    }
+    return best && [p.x+best.x*p.scale*(p.flip ? -1 : 1)*p.turn,p.y+y*p.scale];
+  }
   ground(sim,i) {
     const id=sim.id[i],ty=sim.type[i],v=sim.vr[i],x=sim.ax[i];
     const name=v>=105 ? names[v-100] : ty===11 ? 'butch' : ty===12 ? 'iron' : ty===13 ? 'brood' : 'giant';

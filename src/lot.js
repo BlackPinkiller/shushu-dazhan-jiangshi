@@ -20,8 +20,7 @@ export const CLEAR = [
 export const landEdge = lv => CLEAR[lv-1]?.edge ?? 0;
 export const ground = (x,y) => [(x + 2246) * PXU - 179.253, (800 - y) * PXU - 255.975];
 // 相邻推荐点较近时只收窄虚线圈，不改变建筑大小和落位。
-export function spotRadius(places, p) {
-  let r = 92;
+export function spotRadius(places, p, r = 92) {
   for (const q of places) if (q && q !== p) r = Math.min(r, Math.hypot(p.x - q.x, 2 * (p.y - q.y)) / 2 - 7);
   return r;
 }

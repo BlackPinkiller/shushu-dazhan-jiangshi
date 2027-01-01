@@ -85,8 +85,10 @@ const canFire = (x, y) => G.started && !G.paused && (!S.myAuto || S.intro) && S.
 // 场景上浮着的小东西：一样一个池子，按名字留着，谁不在了就收
 const POOL = {}; const hang = (k, c, html, x, y, f) => { let e = POOL[k]; if (!e) { e = POOL[k] = el(c.startsWith('skm') ? 'button' : 'div', c, html); if (f) f(e); over.append(e); } e.live = 2; const t = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; if (e.tr !== t) e.style.transform = e.tr = t; return e; }, sweep = () => { for (const k in POOL) if (--POOL[k].live <= 0) { POOL[k].remove(); delete POOL[k]; } };
 const SKULL = '<svg viewBox="0 0 20 20"><path d="M10 1.500c-4.700 0-7.800 3.100-7.800 7.200 0 2.600 1.300 4.300 2.900 5.300v2.700c0 .9.600 1.500 1.400 1.500h7c.8 0 1.400-.6 1.400-1.500V14c1.600-1 2.900-2.700 2.900-5.300 0-4.100-3.100-7.200-7.800-7.200z" fill="#f4ecd8"/><circle cx="6.700" cy="9.300" r="2" fill="#2a1a14"/><circle cx="13.300" cy="9.300" r="2" fill="#2a1a14"/><path d="M10 11.200l-1.200 2.200h2.400zM8 15.500v2.300M10 15.500v2.300M12 15.500v2.300" stroke="#2a1a14" stroke-width=".9" fill="#2a1a14"/></svg>';
-const puffE = (x, y, c, h, ms) => { const [a, b] = scr(x, y), t = el('span', c, h); t.style.left = a + 'px'; t.style.top = b + 'px'; over.append(t); setTimeout(() => t.remove(), ms); };
-Object.assign(Hud, { zz: (x, y) => puffE(x, y, 'zz', '<i>z</i><i>Z</i><i>z</i>', 3200), plus: (x, y) => puffE(x, y, 'zz hl', '<i>+</i><i>+</i><i>+</i>', 3200), jam: (x, y) => puffE(x, y, 'jam_', im('i_vise'), 1500), up: (x, y, t) => puffE(x, y, 'fl_', t, 1500), crit(x, y) { const n = performance.now(); if (n - (this.ct || 0) < 160) return; this.ct = n; puffE(x, y, 'crit', SKULL, 900); },
+const puffE = (x, y, c, h, ms) => { const [a, b] = scr(x, y), t = el('span', c, h); t.style.left = a + 'px'; t.style.top = b + 'px'; over.append(t); setTimeout(() => t.remove(), ms); return t; };
+// 大个子头上的小骷髅跟着头走，人倒下去它也跟着落
+const RIDE = [], ride = () => { for (let i = RIDE.length - 1; i >= 0; i--) { const { t, at } = RIDE[i], p = t.isConnected ? at() : null; if (!p) { RIDE.splice(i, 1); continue; } const [a, b] = scr(...p); t.style.left = a + 'px'; t.style.top = b + 'px'; } };
+Object.assign(Hud, { zz: (x, y) => puffE(x, y, 'zz', '<i>z</i><i>Z</i><i>z</i>', 3200), plus: (x, y) => puffE(x, y, 'zz hl', '<i>+</i><i>+</i><i>+</i>', 3200), jam: (x, y) => puffE(x, y, 'jam_', im('i_vise'), 1500), up: (x, y, t) => puffE(x, y, 'fl_', t, 1500), crit(x, y, at) { const n = performance.now(); if (n - (this.ct || 0) < 160) return; this.ct = n; const t = puffE(x, y, 'crit', SKULL, 900); if (at) RIDE.push({ t, at }); },
   say(a, b, t = 3, c = '') { if (G.firing) return; sayE.className = c; sayE.innerHTML = `<b>${a}</b>${b ? `<p>${b}</p>` : ''}`; void sayE.offsetWidth; sayE.classList.add('on'); sayT = t; } });
 /* ---------- 支援、技能 ---------- */
 export const aim = k => { G.aim = k; document.body.classList.toggle('aiming', !!k); for (const b of $$('.sp', N.e)) b.classList.toggle('sel', b.dataset.k === k); if (k && !touch) hintOff(); };
@@ -239,7 +241,7 @@ Hud.frame = dt => {
       sty(e,'width',Math.round(end-x)+'px');
     }
   }
-  sweep();
+  ride(); sweep();
   if (twr.classList.contains('on')) placeTower();
   if (ratI !== null) heatBar();
   // 移上去：谁，或者准星

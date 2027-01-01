@@ -152,66 +152,77 @@ const usable = (x, y) => y >= (x < 395 && x > -110 || x < WEST + 395 ? 295 : 235
   && !(y > 760 && (x > 1380 || x < WEST + 145 || x > -80 && x < 120));
 const dist = (a, b) => (a.x - b.x) ** 2 + ((a.y - b.y) * 1.5) ** 2;
 
+// 两座同样的房子隔这么远会不会挤着。按格数记着，量过一次就不再比
+const clashes = new WeakMap();
+function clash(mask) {
+  let t = clashes.get(mask);
+  if (!t) clashes.set(mask, t = new Map());
+  return (a,b) => {
+    const u = Math.round((b.x-a.x)/STEP), v = Math.round((b.y-a.y)/STEP), id = u*1000+v;
+    let hit = t.get(id);
+    if (hit === undefined) t.set(id, hit = blocksAnother(mask,a,b));
+    return hit;
+  };
+}
+
+// 空地怎么分成一座一座：先照老地块的位置，或者从一头挨着排。哪种排得下的多就用哪种，一样多就接着用上回那种，免得框跳来跳去
+const ORDERS = [
+  p => p.y*1.5 + (p.x < 0 ? 1600+p.x : p.x)*.35,
+  p => p.x + p.y*.2,
+  p => -p.x + p.y*.2,
+  p => -p.y*1.5 + p.x*.35,
+];
+const LANES = [[305,-1270],[530,-1310],[765,-1225]].flatMap(([y,start]) => {
+  const row = [];
+  for (let x=start;x<-30;x+=310) row.push({x,y});
+  return row;
+});
+const lastWay = new WeakMap();
+function split(points, hits, order, lots) {
+  const rings = [], clear = p => !rings.some(q => Math.abs(p.x-q.x) < 620 && hits(q,p));
+  for (const o of lots) {
+    let best, cost = 90 ** 2;
+    for (const p of points) {
+      if (Math.abs(p.x-o.x) > 90) continue;
+      const d = dist(o,p);
+      if (d < cost && clear(p)) { cost = d; best = p; }
+    }
+    if (best) rings.push(best);
+  }
+  for (const [,p] of points.map(p => [order(p),p]).sort((a,b) => a[0]-b[0])) if (clear(p)) rings.push(p);
+  return rings;
+}
+
 // 同一次计算供空地指示、跟手位置和最终落点使用。地块编号不是选址限制。
 // 所有等级均留足原图空间。临时脚手架可以省去，不应排除本来能盖的地。
+// 一个框就是放得下的一座：框和框之间都隔得开，放下这一座不会让旁边的框作废。
 export function planFor(s, k, size) {
   const c = cached(s, k);
   if (c.plan) return c.plan;
   const own = s.at_[k], taken = new Set(Object.values(s.at_));
   const free = SITE.map((_, i) => i).filter(i => !taken.has(i));
   free.sort((a,b) => (SITE[b].S === size) - (SITE[a].S === size));
-  const mask = reserved(k), choices = [], rings = [], points = [];
+  const mask = reserved(k), hits = clash(mask), choices = [], points = [];
   const slot = own ?? free[0];
   if (slot !== undefined) {
-    for (let y = 235; y < 900; y += STEP) for (let x = s.campWest; x < 1600; x += STEP) {
-      if (usable(x,y) && c.check(mask,x,y)) points.push({ x,y,d:Infinity });
+    const fine = s.landLevel > 2 ? STEP*2 : STEP;        // 地大了隔一格试一次，差不了一座，快一半
+    for (let y = 235; y < 900; y += fine) for (let x = s.campWest; x < 1600; x += fine) {
+      if (usable(x,y) && c.check(mask,x,y)) points.push({x,y});
     }
   }
-  const mark = (p, i) => {
-    const q = { x:p.x, y:p.y };
-    if (i !== undefined) choices[i] = q;
-    rings.push(q);
-    for (const a of points) a.d = Math.min(a.d,dist(a,q));
-  };
-  // 保留原营地常用位置和顺序。西侧沿两条支路交错排，余下远离提示圈的空地再补点。
-  const spare = [];
-  for (const i of free) {
-    let best, cost = SNAP ** 2;
-    for (const p of points) {
-      if (p.x < 0 || p.d < 160 ** 2) continue;
-      const d = dist(SITE[i],p);
-      if (d < cost) { cost = d; best = p; }
-    }
-    if (best) mark(best,i);
-    else spare.push(i);
+  const ways = lastWay.get(s) || lastWay.set(s,{}).get(s), kind = mask.length + ',' + mask[0];
+  const rough = points.filter(p => p.x % (STEP*2) === 0 && p.y % (STEP*2) === 0);
+  let rings = [], way = 0;
+  for (let i = 0; i < ORDERS.length; i++) {
+    const r = split(i ? rough : points, hits, ORDERS[i], i ? [] : [...free.map(i => SITE[i]), ...LANES]);
+    if (r.length > rings.length || r.length === rings.length && i === ways[kind]) { rings = r; way = i; }
+    if (!i && r.length > 7 && !ways[kind]) break;        // 框已经够多了，照老地块的摆法最顺眼
   }
-  if (own !== undefined) spare.push(own);
-  // 先补原来的草地，优先分配东侧编号，便于旧接口取最近的推荐位。
-  for (const west of [false,true]) {
-    if (west) {
-      for (const [y,start] of [[305,-1270],[530,-1310],[765,-1225]]) {
-        for (let x=start;x<-30;x+=310) {
-          const origin = {x,y};
-          let best, cost = 140 ** 2;
-          for (const p of points) {
-            if (p.x>=0 || p.d<185**2) continue;
-            const d = dist(origin,p);
-            if (d<cost) { best=p; cost=d; }
-          }
-          if (best) mark(best,spare.shift());
-        }
-      }
-    }
-    while (true) {
-      let best, gap = SNAP ** 2;
-      for (const p of points) {
-        if ((p.x < 0) !== west || p.d <= gap) continue;
-        best = p; gap = p.d;
-      }
-      if (!best) break;
-      mark(best,spare.shift());
-    }
-  }
+  ways[kind] = way;
+  // 每个框记一个编号，先记就近的
+  const ids = own === undefined ? free : [...free, own], named = new Set();
+  const pairs = rings.flatMap(p => ids.map(i => [SITE[i] ? dist(SITE[i],p) : Infinity,i,p])).sort((a,b) => a[0]-b[0] || 0);
+  for (const [,i,p] of pairs) if (!choices[i] && !named.has(p)) { choices[i] = p; named.add(p); }
   return c.plan = { slot, rings, choices, mask, check:c.check };
 }
 
@@ -237,6 +248,13 @@ export function aimAt(s, k, size, x, y) {
   if (plan.slot === undefined || fixedAt(x,y) || Object.keys(s.at_).some(b => k !== b && occupies(s,b,x,y))) return null;
   const [a,b] = ground(x,y);
   if (a<s.campWest) return null;
+  // 靠近哪个框就落进哪个框，偏一点会多占旁边的地
+  let ring, cost = 95 ** 2;
+  for (const p of plan.rings) {
+    const d = dist({x:a,y:b},p);
+    if (d < cost) { cost = d; ring = p; }
+  }
+  if (ring) return {x:ring.x,y:ring.y};
   const px = Math.round(a / STEP) * STEP, py = Math.round(b / STEP) * STEP;
   for (const o of offsets) {
     if (o.d > 82 ** 2) break;
