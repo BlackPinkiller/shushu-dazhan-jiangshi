@@ -254,7 +254,7 @@ export const Rats = {
     const S = this.slots, was = S.map(s => [s.du && !s.tmp ? null : s.r, s.lds[0], s.lds[1]]), use = new Set(); for (const s of S) { s.r = null; s.du = s.tmp = s.hlp = 0; s.lds[0] = s.lds[1] = null; }
     for (const k of ['机枪位', '防空位', '后排', '前排', ...(ORD.炮塔位 ? ['炮塔位'] : [])]) { const cap = this.seatCap(k), L = this.seated(k).filter(r => !r.out).slice(0, cap), O = ORD[k].slice(0, cap), put = (r, i) => { r.si = i; use.add(i); S[i].r = r; };
       if (k === '前排' && this.wall >= 4) for (const r of L) if (clsOf(this.gid(r)) === 'snip') { const i = ORD.塔.find(i => !use.has(i)); if (i !== undefined) put(r, i); }
-      const N = L.filter(r => S[r.si]?.r !== r || !use.has(r.si)); for (const r of N) if (O.includes(r.si) && !use.has(r.si)) put(r, r.si); for (const r of N) if (!(S[r.si]?.r === r)) { const i = O.find(i => !use.has(i)); if (i !== undefined) put(r, i); } }
+      const N = L.filter(r => S[r.si]?.r !== r || !use.has(r.si)); for (const r of N) if (O.includes(r.si) && !use.has(r.si)) put(r, r.si); for (const r of N) if (!(S[r.si]?.r === r)) { const i = O.find(i => !use.has(i)); if (i !== undefined) put(r, i); } if (k === '前排') for (const r of L) if (S[r.si]?.r !== r) { const i = ORD.塔.find(i => !use.has(i)); if (i !== undefined) put(r, i); } }        // 河湾的前排能站 12 只，平地上只有 10 个位置，狙击手没占的哨塔给别的枪用
     if (this.bLv('shop')) this.siteMap('工坊'); this.twoGuns(S); this.manGun(S); this.musMan(S);
     for (const s of S) { const du = s.du && this.itm(s.du), id = du ? du.g : s.r ? this.gid(s.r) : null, G = id && GUN[id], am0 = du || !G?.ammo[s.r?.am] ? 0 : s.r.am; const now = s.main ? s.main.g : s.g; if (now !== id || s.main && was[s.i][0] !== s.r) { if (id) this.arm(s, id, am0); else { s.main = null; s.g = s.G = s.type = null; s.hot = 0; s.lt = 0; s.z = s.zt = s.z0; this.idle(s); } } else if (id && !s.main && !s.sp1 && s.am !== am0) { s.am = am0; s.mag = 0; } if (!s.main) s.it = du || (s.r ? this.itm(s.r.gun) : null); else s.main.it = s.r ? this.itm(s.r.gun) : null; s.who = s.r?.core === 'dd' && G?.line === 'hmg' ? 'dd' : s.r?.core === 'ny' && G?.line === 'mortar' ? 'ny' : null; }
     // 装填手：先守着一只都没有的，接力的能照看两门
@@ -307,7 +307,12 @@ export const Rats = {
     for (const s of this.slots) { const r = s.r; if (!r) { s.K = { ...K0 }; continue; } const gm = s.main ? s.main.g : s.g, k = this.kOf(r, gm, s.du || r.gun), f = k.fx, q = s.ldr; if (s.main) { s.main.K = k; s.K = this.sideStats(s); } else s.K = k; if (chili) k.rl += .15; if (GUN[gm].ld) { k.ldk = q || f.solo || s.du || s.hlp ? 1 : .5; if (q) { const u = this.fx(q); k.rl += .035 * this.lvOf(q, '装填') + (u.ldrl || 0) + moraleOf(q).speed + (this.tired(q) ? -.1 : 0); k.cool += u.ldcool || 0; k.save += u.ldsave || 0; k.jam *= 1 - (u.jam || 0); k.lf = u; if (u.water) k.cool += 1; if (u.dbl) k.dbl = 1; } }
       if (f.wx) k.wx = 1; const mate = f.fo && sc; if (mate) k.spr += f.fo; if (f.pair && this.slots.some(o => o.r && o !== s && o.r.job === '侦察')) k.acc += f.pair; const N = this.slots.some(o => o.r && o !== s && o.row === s.row && Math.abs(o.z - s.z) < .2); if (N) k.acc += f.pal || 0; else k.acc += f.lone || 0; }
     for (const s of this.slots) for (const k of s.main ? [s.K, s.main.K] : [s.K]) { k.acc = clamp(k.acc, -.55, .85); k.spr = clamp(k.spr, -.5, .8); k.rl = clamp(k.rl, -.45, 2); k.tough = clamp(k.tough, 0, .8); k.save = Math.min(.6, k.save); }
-    this.meK = meFx; const any = q => this.slots.some(s => s.r && this.has(s.r, q)); this.smokeK = any('smoke'); this.climbK = any('climb'); this.crashK = any('crash'); this.warnK = any('warn'); this.weakK = this.topFx('研究所', 'weak'); this.trainK = this.topFx('医务室', 'train'); this.tourK = this.topFx('医务室', 'tour'); this.soupK = this.dishFx('soup'); this.stakeK = this.topFx('林地', 'stake'); this.dlvK = this.dishFx('deliver'); this.wireK = this.topFx('林地', 'wire'); if (this.slots.filter(s => s.r && s.row === 'mid').length > 2) for (const s of this.slots) if (s.r && this.has(s.r, 'salvo')) s.K.acc += .2;
+    this.meK = meFx; const any = q => this.slots.some(s => s.r && this.has(s.r, q)); this.smokeK = any('smoke'); this.unclimbK = any('unclimb'); this.crashK = any('crash'); this.warnK = any('warn'); this.weakK = this.topFx('研究所', 'weak'); this.trainK = this.topFx('医务室', 'train'); this.tourK = this.topFx('医务室', 'tour'); this.soupK = this.dishFx('soup'); this.stakeK = this.topFx('林地', 'stake'); this.dlvK = this.dishFx('deliver'); this.wireK = this.topFx('林地', 'wire');
+  },
+  // 齐射：中排同时在打的够三门才有，停火就没了
+  salvoStep() {
+    const on = this.slots.filter(s => s.r && s.row === 'mid' && s.on && !(s.rl > 0)).length > 2;
+    for (const s of this.slots) { const k = s.K; if (!k || !!k.salv === (on && !!k.fx?.salvo)) continue; k.salv = on; k.acc += on ? .2 : -.2; }
   },
   rlK(s) { const k = s.K; return Math.max(.2, (1 + k.rl) * k.ldk * (this.plans.automated && heavy(s.g) ? 1.12 : 1) * (this.rapid > 0 && (s.row === 'mid' || s.row === 'back') || this.volB > 0 && s.row === 'back' || s.nrT > this.t && s.G?.mag < 2 ? 2 : 1)); },
   rofK(s) { const k = s.K; return Math.max(.3, 1 + k.rof + (this.vol > 0 ? .5 : 0) + (this.cheerT > 0 ? this.meK?.cheer || 0 : 0) + (s.act === 'guer' ? .3 : 0)); },
@@ -315,7 +320,7 @@ export const Rats = {
       if (f.far && this.x[i] > this.spawnX / 3) a += f.far;
       if (f.finish && this.hp[i] < .45 * this.mhp[i]) a += .12;
       if (f.relay && this.x[i] < this.wallH * 1.75) a += .10;
-      if (f.litShot && (this.lumT || this.flash || this.lit(i))) a += .15;
+      if (f.litShot && (this.lumT > 0 || this.flash || this.lit(i))) a += .15;
       if (s.G?.cl === 'snip' && !k.wx && this.wk.see < 1) a -= (1 - this.wk.see) * .6;
     } if (f.cross && this.crossed(s, i)) a += f.cross; if (this.focT > 0 && s.row === 'front') a += .3; if (this.inSect(s)) a += .1; if (this.markT > 0 && Math.abs(this.x[i] - this.markX) < 70) a += .15; return Math.min(.93, a); },
   // 重点防守：塔顶瞄着的那一段墙头
@@ -330,7 +335,7 @@ export const Rats = {
   // ---- 挨打 ----
   hpOf(r) { return r.hp ?? 100; },
   wound(s, d, pin, c = '') { if (!s.r || this.god) return; if (s.act === 'stand') return; s.pin = Math.max(s.pin, pin); const q = s.lds[0] && rand() < .3, r = q ? s.lds[0] : s.r, f = this.fx(r); d *= (1 - (q ? f.tough || 0 : s.K.tough)) * (70 / this.att(r)[2]) * (this.inSect(s) ? 1 - this.meK.sect : 1) * (1 - (this.soupK || 0)) * (this.trainK && this.hpOf(r) < 35 ? 1 - this.trainK : 1); r.hp = Math.max(0, this.hpOf(r) - d); s.hitT = this.t; if (c) r.hc = c; if (r.hp > 0) return; if (f.last && !q && !s.lastT) { s.lastT = f.last; r.hp = 1; return; } if (s.lastT > 0) { r.hp = 1; return; }
-    if (this.seated('医务室').some(n => this.has(n, 'back')) && rand() < .5) { r.hp = 35; s.pin = Math.max(s.pin, 12); return; } const h = !q && !s.du && s.lds[0] && this.has(s.lds[0], 'take') ? s.lds[0] : null; this.injure(r, r.hc); if (r.hurt && this.meK?.cheer) this.cheerT = 12; const tk = h && r.hurt ? 1 : 0; if (tk) { h.sb = h.at; h.at = r.at; h.sub = r.id; h.si = s.i; this.swapGun(r, h); this.mvTo = { i: s.i, f: s.i, w: 1 }; } else if (r.hurt) this.standIn(r); this.emit(q ? 'hurtld' : 'hurt', { i: s.i, j: 0, id: r.id, tk }); this.sync(); },
+    if (this.seated('医务室').some(n => this.has(n, 'back')) && rand() < .5) { r.hp = 35; s.pin = Math.max(s.pin, 12); return; } const h = !q && !s.du && s.lds[0] && this.has(s.lds[0], 'take') ? s.lds[0] : null; this.injure(r, r.hc); if (!r.hurt) { this.emit('aided', { i: s.i, j: q ? 0 : -1, n: r.n }); return; } if (r.hurt && this.meK?.cheer) this.cheerT = 12; const tk = h && r.hurt ? 1 : 0; if (tk) { h.sb = h.at; h.at = r.at; h.sub = r.id; h.si = s.i; this.swapGun(r, h); this.mvTo = { i: s.i, f: s.i, w: 1 }; } else if (r.hurt) this.standIn(r); this.emit(q ? 'hurtld' : 'hurt', { i: s.i, j: 0, id: r.id, tk }); this.sync(); },
   // 调度：夜里有守军撤下，休息着的鼠鼠立即顶他的岗，枪也接过来
   standIn(r) {
     const k = r.at, n = this.meK?.swift; if (!n || this.phase !== 'night' || (this.swN || 0) >= n || SEAT[k]?.[0] !== '墙上') return;
@@ -340,7 +345,7 @@ export const Rats = {
   // 重伤要歇得久；救护当场救一把
   injure(r, c = '') {
     const sv = rand() < .3 * (1 - this.topFx('医务室', 'sev'));
-    if (this.topFx('医务室', 'save1') && this.saved !== this.night) { this.saved = this.night; r.hp = 50; return; }
+    if (sv && this.topFx('医务室', 'save1') && this.saved !== this.night) { this.saved = this.night; r.hp = 50; return; }
     this.woundMark(r);
     r.sev = sv ? 1 : 0; r.hurt = sv ? 3 + (rand() < .5) : 1 + (rand() < .35); this.downs?.push(r.id);
     r.sour = c === 'acid' ? 1 : 0;
@@ -428,7 +433,7 @@ export const Rats = {
     }
     if (won && !this.intro && !this.openingDawn) this.me.nights = (this.me.nights || 0) + 1;
     this.storyDay();
-    if (won) for (const s of this.slots) if (s.r) { const k = Math.max(0, s.kills - (s.k0 ?? s.kills)); s.r.kills += k; s.k0 = s.kills; } this.shiftDay(); this.morDay(won); if (this.auto.learn) this.setAutoLearn(true, false); this.sync();
+    for (const s of this.slots) s.k0 = s.kills; this.shiftDay(); this.morDay(won); if (this.auto.learn) this.setAutoLearn(true, false); this.sync();
   },
   well(r) {
     if (r.sev && r.hurt) this.engrave(r, 'hurt');

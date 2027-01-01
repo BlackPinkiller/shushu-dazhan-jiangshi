@@ -71,20 +71,20 @@ export function portGun(M) {
       const p=this.muzzle(s);
       this.band(s,G,q.x);
       this.launchRound(s,G,A,{...q,p,scatter:!!A.shot,explosive:!!(A.W || A.N),min:s.near,far:s.far},(x1,y1,h,hx,hy,th,hz,fly,arc,trace)=>
-        this.emit('shot',{i:-1,g:G.id,x0:p.x+p.z*SHX,y0:p.y+p.z*SHY,x1,y1,h,hx,hy,p:A.dep,sh:A.shot?1:0,m:0,th,hz,fly,arc,trace}));
+        this.emit('shot',{i:-1,g:G.id,x0:p.x+p.z*SHX,y0:p.y+p.z*SHY,x1,y1,h,hx,hy,p:A.dep,sh:A.shot?1:0,m:A.mark?1:0,th,hz,fly,arc,trace}));
     }
   };
 }
 
 export function portFire(F) {
   return {...F,...Port,
-    ignite(i,d,sp,by,who) {
+    ignite(i,d,sp,by,who,g) {
       if(this.netStopped) return;
       if(this.vr[i]===115 || this.kd[i]===17) {
         if(this.kd[i]===17) this.dampen(i);
         return;
       }
-      return F.ignite.call(this,i,d,sp,by,who);
+      return F.ignite.call(this,i,d,sp,by,who,g);
     },
     defendSlot(s,i) {
       const guard=F.defendSlot.call(this,s,i);

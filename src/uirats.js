@@ -35,7 +35,7 @@ export const initRats = () => {
     $$('button', T0).forEach((e, q) => { const [pt, tx, h] = was[q], p = $('.pt', e), s = el('small', '', tx); s.style.overflow = 'hidden'; e.append(s); s.animate([{ height: h + 'px', marginTop: '2px', opacity: 1 }, { opacity: 0, offset: .55 }, { height: 0, marginTop: 0, opacity: 0 }], o).onfinish = () => s.remove(); if (q !== j) { const g = el('span', 'gpt', pt); g.style.left = p.offsetLeft + 'px'; g.style.top = p.offsetTop + 'px'; e.append(g); g.animate([{ opacity: 1 }, { opacity: 0 }], o).onfinish = () => g.remove(); } });
     const gl = el('i', 'glow'); T0.append(gl); gl.animate([{ opacity: 1 }, { opacity: 0 }], o).onfinish = () => gl.remove(); $$('.thr .nw', tre).forEach(e => e.animate([{ opacity: 0 }, { opacity: 0, offset: .4 }, { opacity: 1 }], { duration: 520 }));
     if (T1) { $$('small', T1).forEach(s => { const h = s.offsetHeight; s.style.overflow = 'hidden'; s.animate([{ height: 0, marginTop: 0, opacity: 0 }, { height: h + 'px', marginTop: '2px', opacity: 1 }], { ...o, fill: 'none' }).onfinish = () => s.style.overflow = ''; }); }
-    await fly(was[j][0], a, to, 460); slots(i); const Z = $$('.skr>div', P.e), e = Z[k]; $('.pt', e).animate([{ transform: 'scale(1.28)', filter: 'brightness(1.7)' }, { transform: 'none', filter: 'none' }], { duration: 380, easing: 'ease-out' }); $('small', e).animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], 260); if (Z[k + 1] && S.canLearn(r)) Z[k + 1].animate([{ opacity: .2 }, { opacity: 1 }], 320); sg(i); toast(`${NM(i)} 学会 ${r.sk[k]}`); lrn = 0; };
+    await fly(was[j][0], a, to, 460); if (sel !== i || cur !== 'rats') { lrn = 0; sg(i); return toast(`${NM(i)} 学会 ${r.sk[k]}`); } slots(i); const Z = $$('.skr>div', P.e), e = Z[k]; $('.pt', e).animate([{ transform: 'scale(1.28)', filter: 'brightness(1.7)' }, { transform: 'none', filter: 'none' }], { duration: 380, easing: 'ease-out' }); $('small', e).animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], 260); if (Z[k + 1] && S.canLearn(r)) Z[k + 1].animate([{ opacity: .2 }, { opacity: 1 }], 320); sg(i); toast(`${NM(i)} 学会 ${r.sk[k]}`); lrn = 0; };
   // 专精选择只改主职。展示每一条路线的完整等级，不受副职 6 级上限影响。
   const specialty = i => {
     const r = R(i), panel = $('.pkr');
@@ -136,12 +136,16 @@ export const initRats = () => {
     box.classList.toggle('pick', sel !== NO); const on = sel !== NO;
     for (const q of ['.tag', '.tre', '.skr']) $(q, P.e).classList.remove('on');
     $('.acts', P.e).classList.toggle('on', on); hintOff(); if (!on) return win();
-    const r = R(i), g = S.gid(r), sg_ = S.sid(r);
+    const r = R(i);
     if (!M[i]) { f = '全部'; lay(); M[i].classList.add('on'); }
     ease(); mv(seat(i), 1);
     void $('.tag', P.e).offsetWidth; $('.tag', P.e).classList.add('on'); $('.skr', P.e).classList.add('on'); slots(i);
+    actsUp(i); fillTag(i);
+  };
+  // 选中这只的三个钮：武器、岗位、随身武器
+  let actSig = ''; const actKey = r => [r.gun, r.side, r.at, S.itm(r.gun)?.hp > 0].join(), actsUp = i => {
+    const r = R(i), g = S.gid(r), sg_ = S.sid(r); actSig = actKey(r);
     const [a, b] = $$('.acts button', P.e), J = SEAT[r.at]; patch(a, `${im(picOf(g))}<span>更换武器<small>${nameOf(g)}</small></span>`); a.dataset.t = r.gun ? 'it:' + r.gun : 'gun:' + g; b.classList.toggle('off_', i === ME); patch(b, i === ME ? '' : `${J ? im(J[2]) : ''}<span>更换岗位<small>${where(r)}</small></span>`); const sd = $('.acts .sd', P.e); sd.classList.toggle('off_', !heavy(g)); patch(sd, `${im(picOf(sg_))}<span>随身武器<small>${nameOf(sg_)}</small></span>`); $$('.acts small', P.e).forEach(fitTx); sd.dataset.t = 'gun:' + sg_;
-    fillTag(i);
   };
   let tagSig = '', skillSig = '', check = 0;
   const skillKey = r => [r.job, r.lv, r.job2, r.lv2, r.sk.length, r.rt].join('|');
@@ -160,7 +164,7 @@ export const initRats = () => {
     return n;
   };
   const tagKey = r => back ? JSON.stringify([r.day,r.kills,r.nights,r.tot,r.deeds]) :
-    [r.mor, r.at, r.hurt, Math.ceil(r.hp), Math.round(r.en), mealText(r), r.meal?.points, S.phase].join('|');
+    [r.mor, r.at, r.hurt, Math.ceil(r.hp), Math.round(r.en), mealText(r), r.meal?.points, S.phase, r.gun, r.side, (Math.max(0, ...Object.values(r.px || {})) * 50 | 0) + '/' + ((r.px?.[r.job] || 0) * 50 | 0)].join('|');
   const fillTag = i => {
     const r = R(i), mind = r.me ? '' : moraleTip(r), need = moraleNeed(r);
     tagSig = tagKey(r); skillSig = skillKey(r);
@@ -179,6 +183,7 @@ export const initRats = () => {
     check = .4;
     const r = R(sel);
     if (!r) return;
+    if (actSig !== actKey(r)) actsUp(sel);
     if (skillSig !== skillKey(r)) {
       lay(); slots(sel);
       if (tre.classList.contains('on')) r.job ? tree(sel) : shutT();

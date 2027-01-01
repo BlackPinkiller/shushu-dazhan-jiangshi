@@ -98,6 +98,7 @@ export const Deeds = {
     // 纪录只刻当夜打得最多的那只，不然后期人人都有一条。指挥官不跟鼠鼠比
     const top = Object.keys(w.kills).filter(id => +id !== this.me.id).sort((a,b) => w.kills[b] - w.kills[a])[0];
     if (top) this.engrave(this.ratOf(+top), 'rec', { count:w.kills[top] });
+    if (won) for (const id in w.kills) if (+id !== this.me.id) { const r = this.ratOf(+id); if (r) r.kills = (r.kills || 0) + w.kills[id]; }
     this.me.kills += w.kills[this.me.id] || 0;
   },
   storyToday() {

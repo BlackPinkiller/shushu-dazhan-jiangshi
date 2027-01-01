@@ -34,10 +34,12 @@ export const initTrain = () => {
     while (rats.size > M.seats) rats.delete([...rats].pop()); while (guns.size > M.guns) guns.delete([...guns].pop()); for (const k of Object.keys(res)) { res[k] = Math.min(res[k], have(k)); if (!res[k]) delete res[k]; }
     for (const [k] of [...FIRST].reverse()) { const over = weigh(res) - M.kg; if (over <= 0) break; if (res[k]) { res[k] = Math.max(0, res[k] - Math.ceil(over / KG[k])); if (!res[k]) delete res[k]; } }
   };
+  // 一节车厢几个位子：整列车合起来向上取整，再一节节分
+  const part = (k, i, n) => { const k_ = LEGK[leg().id] || 1, j = S.train.slice(0, i).filter(q => q === k).length; return Math.ceil(n * (j + 1) * k_) - Math.ceil(n * j * k_); };
   const carH = (k, i, seat, gun, kg) => {
     const k_ = LEGK[leg().id] || 1; let in_ = '';
-    if (k === 'coach') in_ = `<div class="st">${Array.from({ length: Math.round(SEATN * k_) }, (_, j) => { const r = seat.shift(); return r ? face(r) : '<i></i>'; }).join('')}</div>`;
-    else if (k === 'flat') in_ = `<div class="gs">${Array.from({ length: Math.round(GUNN * k_) }, () => { const u = gun.shift(), q = u && S.itm(u); return q ? im(picOf(q.g)) : '<i></i>'; }).join('')}</div>`;
+    if (k === 'coach') in_ = `<div class="st">${Array.from({ length: part(k, i, SEATN) }, (_, j) => { const r = seat.shift(); return r ? face(r) : '<i></i>'; }).join('')}</div>`;
+    else if (k === 'flat') in_ = `<div class="gs">${Array.from({ length: part(k, i, GUNN) }, () => { const u = gun.shift(), q = u && S.itm(u); return q ? im(picOf(q.g)) : '<i></i>'; }).join('')}</div>`;
     else { const cap = TONS * k_, v = clamp(kg.v / cap, 0, 1); kg.v = Math.max(0, kg.v - cap); in_ = `<div class="bx"><u style="--k:${v}"></u></div>`; }
     return `<div class="car c-${k}" data-i="${i}">${im(veh(k), 'b')}${in_}<b>${carName(k, leg().id)}</b></div>`;
   };
@@ -49,7 +51,7 @@ export const initTrain = () => {
   };
   pop(adds, () => adds.classList.remove('on'), t => t.closest('.plus'));
   const openAdd = b => {
-    hintOff(); const cap = { coach: `座位 +${Math.round(SEATN * (LEGK[leg().id] || 1))}`, flat: `炮位 +${Math.round(GUNN * (LEGK[leg().id] || 1))}`, box: `载重 +${num(TONS * (LEGK[leg().id] || 1))} 公斤` };
+    hintOff(); const cap = { coach: `座位 +${part('coach', S.train.length, SEATN)}`, flat: `炮位 +${part('flat', S.train.length, GUNN)}`, box: `载重 +${num(TONS * (LEGK[leg().id] || 1))} 公斤` };
     adds.innerHTML = Object.keys(CARS).map(k => `<button data-k="${k}">${im(veh(k))}<b>${carName(k, leg().id)}</b><small>${cap[k]}</small><span>${costs(CARS[k].c)}</span></button>`).join('');
     const a = b.getBoundingClientRect(), z = P.e.getBoundingClientRect(), s = z.width / VW; adds.style.left = clamp((a.left + a.width / 2 - z.left) / s - 300, 96, VW - 636) + 'px'; adds.style.top = (a.bottom - z.top) / s + 14 + 'px'; adds.classList.add('on');
     $$('button', adds).forEach(q => q.onclick = () => { const k = q.dataset.k, w = S.carWhy(k); if (w) { shakeE(q); return toast(w); } S.carAdd(k); cue('buy'); adds.classList.remove('on'); if (own) draw(); else auto(); const c = $$('.car', cars).pop(); c.animate([{ transform: 'translateX(420px)' }, { transform: 'translateX(-10px)', offset: .82 }, { transform: 'none' }], { duration: 620, easing: 'cubic-bezier(.2,.7,.3,1)' }); G.save?.(); });
@@ -83,7 +85,7 @@ export const initTrain = () => {
   P.in = () => { if (!to) to = S.railTo()[0]; gone = 0; P.e.classList.remove('off'); tabs(); if (!rats.size && !guns.size && !Object.keys(res).length) auto(); else draw(); };
   P.out = () => { adds.classList.remove('on'); clearTimeout(leaveT); gone = 0; };
   P.key = () => { if (adds.classList.contains('on')) { adds.classList.remove('on'); return true; } go('map'); return true; };
-  const sg = () => [S.phase, S.rats.length, S.inv.length, S.train.length, Object.values(S.res).map(v => v / 20 | 0).join('.'), S.sqs.map(q => q.st).join()].join('|');
+  const sg = () => [S.phase, S.rats.length, S.inv.length, S.train.length, Object.keys(KG).map(k => Math.floor(have(k))).join('.'), S.sqs.map(q => q.st).join()].join('|');
   hooks.push(() => { if (cur !== 'train' || gone) return; const s = sg(); if (s !== sig) { sig = s; draw(); } });
 };
 // 留守那边送来的账：几夜一趟，吃的和零件，悬停看是哪个据点送的

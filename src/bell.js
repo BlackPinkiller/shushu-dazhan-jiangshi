@@ -18,7 +18,7 @@ export const Bell = {
   // 排到墙上：受了伤的、换去别处的剔掉
   musMan(S) { if (!(this.musT > 0)) return; this.musL = this.musL.filter(q => !q.r.hurt && !q.r.out && !S.some(s => s.r === q.r || s.lds.includes(q.r))); for (const q of this.musL) { const s = S[q.i]; s.r = q.r; s.du = q.u && this.itm(q.u)?.hp > 0 && !this.holder(q.u) ? q.u : 0; s.tmp = 1; } },
   musStep(dt) { if (this.musC > 0) this.musC -= dt; if (this.musT > 0 && (this.musT -= dt) <= 0) { if (this.phase === 'night' && !this.slots.some(s => s.r && !s.tmp && s.row !== 'tower')) this.musT = .5; else this.musEnd(); } },        // 墙上只剩他们了就接着顶，不到点就走,
-  musEnd() { if (!this.musL.length) { this.musT = 0; return; } for (const q of this.musL) { const s = this.slots[q.i]; if (!q.r.mil) q.r.kills += Math.max(0, s.kills - (s.k0 || 0)); s.k0 = s.kills; } this.musT = 0; this.musL = []; this.sync(); this.emit('musoff', {}); },
+  musEnd() { if (!this.musL.length) { this.musT = 0; return; } for (const q of this.musL) { const s = this.slots[q.i]; s.k0 = s.kills; } this.musT = 0; this.musL = []; this.sync(); this.emit('musoff', {}); },
   // 手里的活停了几成
   get workK() { return this.musT > 0 ? clamp(this.musK, 0, 1) : 1; },
 };

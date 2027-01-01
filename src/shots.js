@@ -54,14 +54,14 @@ export function makeShots({ part, flash, decal, cam, sim, snd, chutes }) {
       const auto = G.rpm > 200 && G.line !== 'rifle', n = s.tn = (s.tn || 0) + 1, hot = e.m || auto && n % (big ? 2 : 4) === 0;
       part({ k: 'tr', tip, x: e.x0, y: e.y0, x1: e.x1, y1: e.y1, a, life: fly, arc, trace:e.trace, w: (hot ? w * rr(.85, 1.1) : Math.min(3, w) * rr(.7, 1)), len: len * (hot ? rr(.6, 1) : rr(.9, 1.5)), c: hot ? c : null, b: rr(.75, 1.1) });
       const k = G.kind === 'snipe' ? .2 : big || G.k >= 1.3 ? .08 : 0; if (k && Math.random() < (auto ? .4 : 1)) part({ k: 'vp', x: e.x0, y: e.y0, x1: e.x1, y1: e.y1, a, life: rr(.28, .5) * (G.kind === 'snipe' ? 1.6 : 1), w: rr(2, 3.4) * (G.k || 1), b: k, vx: rr(-3, 5), vy: rr(2, 8) }); }
-    if (e.q) { if (e.h >= 0) late.push([fly * .7, e, a]); return; }
+    if (e.q) { if (e.h >= 0) late.push([fly, e, a]); return; }
     part({ k: 'mz', tip:tip?.flash||tip, x: e.x0, y: e.y0, a, life: .045, f: (Math.random() * 3) | 0, s: mz * rr(.8, 1.2) }); muz(e.g, e.x0, e.y0, a, 12, 1.5 + li * .8, .06, tip?.flash||tip, s.z);
     // 旧特效与模拟共用随机序列，接管抛壳时仍取完这一发的随机数。
     if (cs && Math.random() < cs) { const casing = { k: 'cs', x: e.x0 - (big ? 46 : 24) * Math.cos(a), y: e.y0 - 24 * Math.sin(a) + 1, vx: -s.dir * rr(10, 45), vy: rr(45, 95), life: .6, g: 420, r: 0, vr: rr(-14, 14), s: big ? 1.8 : G.k > 1.3 ? 1.5 : 1 }; if (tip?.case) {
       (tip.casings??=[]).push({p:casing,x:casing.x,y:casing.y}); casing.z=s.z; part(casing);
     } else if (!tip) part(casing); }
     if (big) shake(.35 + .3 * (G.k || 1)); if (G.kind === 'snipe') { smoke(e.x0, e.y0, 1, 9, { vx: 40 * Math.cos(a), vy: 40 * Math.sin(a) }); shake(.6 + .4 * (G.k || 1)); } else if (G.k >= 1.5 && Math.random() < .3) smoke(e.x0, e.y0, 1, 7, { vx: 34 * Math.cos(a), a: .2 });
-    if (e.h >= 0) late.push([fly * .7, e, a]); if (G.cl==='tank') snd.cannon(G.k,e.x0); else snd.gun(G, e.x0); if (e.h >= 0 && e.h < 4 && Math.random() < .45) snd.hit(Math.min(e.h, 2), e.hx, fly);
+    if (e.h >= 0) late.push([fly, e, a]); if (G.cl==='tank') snd.cannon(G.k,e.x0); else snd.gun(G, e.x0); if (e.h >= 0 && e.h < 4 && Math.random() < .45) snd.hit(Math.min(e.h, 2), e.hx, fly);
   }
   // 扔出去、打出去：手榴弹没有火，榴弹噗一声，火箭筒往后喷一大口
   function toss(e, tip) {

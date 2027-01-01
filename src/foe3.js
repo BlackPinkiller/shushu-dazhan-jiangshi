@@ -21,10 +21,10 @@ function nearLine(q,x,y,z,r) {
 export function millFire(F) {
   return {
     ...F, ...Mill,
-    ignite(i, d, sp, by, who) {
+    ignite(i, d, sp, by, who, g) {
       if (liveShell(this,i)) return;
       if (this.vr[i] === 112) bossReheat(this.bossOf(i) || this.mobOf(i), .17);
-      return F.ignite.call(this,i,d,sp,by,who);
+      return F.ignite.call(this,i,d,sp,by,who,g);
     },
     sees(i,R=560) {
       if (this.cinders?.length && this.y[i]<90) for (const a of this.cinders) {
@@ -97,7 +97,7 @@ export function millGun(M) {
       if (!aim) return M.myShot.call(this,s,G,A,tx,ty,hand,sky);
       const p=this.muzzle(s);
       this.launchRound(s,G,A,{...aim,p,free:1},(x1,y1,h,hx,hy,th,hz,fly,arc,trace)=>
-        this.emit('shot',{i:-1,g:G.id,x0:p.x+p.z*SHX,y0:p.y+p.z*SHY,x1,y1,h,hx,hy,p:A.dep,m:0,th,hz,fly,arc,trace}));
+        this.emit('shot',{i:-1,g:G.id,x0:p.x+p.z*SHX,y0:p.y+p.z*SHY,x1,y1,h,hx,hy,p:A.dep,m:A.mark?1:0,th,hz,fly,arc,trace}));
     }
   };
 }

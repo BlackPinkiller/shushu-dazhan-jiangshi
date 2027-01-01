@@ -10,7 +10,7 @@ const setW = (e, v) => { const k = clamp(v, 0, 1).toFixed(3); if (e.k !== k) { e
 // 一样据点一份：h 画什么，up 每回刷新，go 按钮干什么
 const KIT_ = {
   mill: {
-    h: () => `<button class="gbtn" data-t="txt:倒钢水|钢包至少三成满|倒完会在墙根积渣">${im('i_ladle')}<svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="36" pathLength="100"/></svg><kbd>R</kbd></button><div class="gin"><label data-t="txt:钢水|每天天亮给炉子添木料，木料不够就停炉"><span>钢水</span><b></b></label>${bar('ladle', 'b_hot')}<label data-t="txt:积渣|积渣越高，丧尸越容易爬墙|白天派鼠鼠到炉前铲渣，得到钢材"><span>积渣</span><b></b></label>${bar('slag', 'b_cool')}</div>${sw('自动：墙根丧尸多时倒钢水', 'autoPour')}`,
+    h: () => `<button class="gbtn" data-t="txt:倒钢水|钢包至少 35%|倒完会在墙根积渣">${im('i_ladle')}<svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="36" pathLength="100"/></svg><kbd>T</kbd></button><div class="gin"><label data-t="txt:钢水|每天天亮给炉子添木料，木料不够就停炉"><span>钢水</span><b></b></label>${bar('ladle', 'b_hot')}<label data-t="txt:积渣|积渣越高，丧尸越容易爬墙|白天派鼠鼠到炉前铲渣，得到钢材"><span>积渣</span><b></b></label>${bar('slag', 'b_cool')}</div>${sw('自动：墙根丧尸多时倒钢水', 'autoPour')}`,
     up: e => { const [a, b] = $$('label b', e), day = S.phase === 'day'; tx(a, !S.kiln ? '已停炉' : day ? `每天 ${num(S.fuelNeed)} 木料` : S.cr.st > 1 && S.cr.st < 4 ? '倾倒中' : Math.floor(S.ladle * 100) + '%'); tx(b, Math.round(S.slag * 100) + '%'); setW($('[data-b=ladle]', e), S.ladle); setW($('[data-b=slag]', e), S.slag); const g = $('.gbtn', e); setW(g, S.ladle); cl(g, 'full', S.ladle >= 1); cl(g, 'no', S.ladle < .35 || day || S.cr.st); cl(e, 'cold', !S.kiln); cl($$('label', e)[1], 'warn', S.slag > .65); },
     go: () => S.pourGo() || (S.phase === 'day' ? '入夜后使用' : !S.kiln ? '炉子已停' : S.cr.st ? '' : '钢水不够'), auto: 'autoPour',
   },
@@ -21,7 +21,7 @@ const KIT_ = {
     },
   },
   dam: {
-    h: () => `<button class="gbtn b_wet" data-t="txt:开闸|洪水冲走路上的丧尸，水位 −28%|水位低于 24% 不能开闸">${im('i_gate')}<svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="36" pathLength="100"/></svg><kbd>R</kbd></button><div class="gin"><label data-t="wlev:0"><span>水位</span><b></b></label>${bar('water', 'b_wet')}<label data-t="wlev:0"><span>用电</span><b></b></label>${bar('power', 'b_elec')}</div>${sw('自动：城墙告急时开闸', 'autoFlood')}<div class="pws">${Object.entries(PWR).map(([k, [n, p]]) => `<button data-w="${k}" data-t="pwr:${k}">${im(p)}<i></i><i></i></button>`).join('')}</div>`,
+    h: () => `<button class="gbtn b_wet" data-t="txt:开闸|洪水冲走路上的丧尸，水位 −28%|水位低于 24% 不能开闸">${im('i_gate')}<svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="36" pathLength="100"/></svg><kbd>T</kbd></button><div class="gin"><label data-t="wlev:0"><span>水位</span><b></b></label>${bar('water', 'b_wet')}<label data-t="wlev:0"><span>用电</span><b></b></label>${bar('power', 'b_elec')}</div>${sw('自动：城墙告急时开闸', 'autoFlood')}<div class="pws">${Object.entries(PWR).map(([k, [n, p]]) => `<button data-w="${k}" data-t="pwr:${k}">${im(p)}<i></i><i></i></button>`).join('')}</div>`,
     up: e => { const [a, b] = $$('label b', e), g = S.pwGen, u = S.pwUse; tx(a, Math.round(S.water * 100) + '%'); tx(b, `${Math.round(u)} / ${Math.round(g)}`); setW($('[data-b=water]', e), S.water); setW($('[data-b=power]', e), u / Math.max(1, g)); cl($$('label', e)[1], 'warn', u > g + .5); cl($$('label', e)[0], 'warn', S.water < .25); const w = S.floodWhy(), q = $('.gbtn', e); setW(q, S.flCd > 0 ? 1 - S.flCd / 45 : 1); cl(q, 'no', !!w); cl(q, 'full', !w); $$('.pws button', e).forEach(q => { const k = q.dataset.w, v = S.pw[k]; cl(q, 'a', v > 0); cl(q, 'b', v > 1); cl(q, 'dim', !S.pwHas(k)); }); },
     go: () => S.floodGo() || S.floodWhy(), auto: 'autoFlood',
   },
@@ -33,7 +33,7 @@ export const siteGauge = P => {
   $$('.gsw', e).forEach(q => q.onclick = () => { S[q.dataset.f] = S[q.dataset.f] ? 0 : 1; cue('click'); up(); });
   $$('.pws button', e).forEach(q => q.onclick = () => { const k = q.dataset.w; S.pwSet(k, (S.pw[k] + 1) % 3); cue('click'); up(); });
 };
-// 快捷键 R 也走这儿
+// 快捷键 T 也走这儿（R 留给列车炮）
 export const siteGo = b => { if (!KIT_?.go) return false; const w = KIT_.go(); if (w === true) { hintOff(); cue('click'); up(); return true; } if (w) { toast(w); if (b) shakeE(b); } return true; };
 const up = () => { if (!KIT_) return; for (const [P, e] of boxes) if (P.e.classList.contains('on')) { KIT_.up(e); $$('.gsw', e).forEach(q => { const on = !!S[q.dataset.f]; cl(q, 'off', !on); tx($('b', q), on ? '自动' : '手动'); }); } };
 export const siteUp = up; hooks.push(up);

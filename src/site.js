@@ -238,8 +238,8 @@ export const Site = {
       if (this.modOn('saws', k) && A.length > 1) rate *= 1.2;
       if (this.modOn('cart', k) && !i) rate *= 1.3;
       if (this.modOn('shed', k)) rate *= this.wet > .3 ? 1.2 : 1;
-      else if (winter && !this.topFx('林地', 'cold')) rate *= .8;
-      if (!winter && this.topFx('林地', 'cold')) rate *= 1.1;
+      else if (winter && !this.topFx('林地', 'winter')) rate *= .8;
+      if (!winter && this.topFx('林地', 'winter')) rate *= 1.1;
       if (!winter && this.modOn('mill', k)) rate *= 1.1;
       v += u * rate;
     });
@@ -284,8 +284,9 @@ export const Site = {
   reap1(i) { const p = this.plots[i], c = p.c, v = this.yieldOf(c) * (p.sd ? 1.15 : 1) * (p.pv && p.pv !== c ? 1 + this.topFx('菜地', 'rot') : 1); p.pv = c; p.sd = 0; this.larIn(c, v); this.cropN = (this.cropN || 0) + 1; if (this.topFx('菜地', 'seed')) this.add1('seed', .5); p.g = 0; p.c = this.auto.plant ? '' : p.w || c; if (p.c) this.sow(p); this.emit('crop', { i, c, n: Math.round(v) }); },
   // 捡废料：一天带回多少零件，跟着等级和到手武器的价钱走
   junkN(r) { return Math.round((2 + r.lv) * (1 + this.hourN / 12)); },
+  get eggN() { return this.hens + this.topFx('菜地', 'egg') * 3; },
   // 天亮前后的零碎：鸡、烧炭、草药……
-  siteDay() { const F = (s, k) => this.topFx(s, k); this.larIn('egg', this.hens + F('菜地', 'egg') * 3); this.larIn('shroom', F('菜地', 'shroom') * 5); this.larIn('pumpkin', F('菜地', 'pump') * 7); if (F('菜地', 'herb')) this.add1('med', .8); if (F('林地', 'coal')) this.add1('fuel', 1); for (const r of this.seated('林地')) if (this.has(r, 'junk')) this.add1('part', this.junkN(r)); if (F('林地', 'over')) this.add1('wood', this.woodSpd * this.cycL * .3); this.folkDay(); this.gearDay(); this.visitorDay(); },
+  siteDay() { const F = (s, k) => this.topFx(s, k); this.larIn('egg', this.eggN); this.larIn('shroom', F('菜地', 'shroom') * 5); this.larIn('pumpkin', F('菜地', 'pump') * 7); if (F('菜地', 'herb')) this.add1('med', .8); if (F('林地', 'coal')) this.add1('fuel', 1); for (const r of this.seated('林地')) if (this.has(r, 'junk')) this.add1('part', this.junkN(r)); if (F('林地', 'over')) this.add1('wood', this.woodSpd * this.cycL * .3); this.folkDay(); this.gearDay(); this.visitorDay(); },
   // ---- 城墙后面的小营地 ----
   // 12-27 她要回来的：“每天都有从村庄逃难的普通鼠鼠,不是我可以操纵的鼠鼠,这样更像一个真实的世界”。每天来一到三只，也有接着往别处走的，几百夜以后稳在一百来只；只是背景，不吃粮、不占床
   // 人口算上自己的鼠鼠，四级各要几只在 TOWN；换图在 main.js 的 campArt

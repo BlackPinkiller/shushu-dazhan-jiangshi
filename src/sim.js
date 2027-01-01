@@ -112,10 +112,10 @@ export class Sim {
       this.kindleBoss(i,!burnt);
     }
     if (this.st[i]) return; const ty = this.type[i], T = TYPES[ty], sun = c === 'sun'; if (this.byMe && this.meK?.lead && (ty > 3 || KD[this.kd[i]]?.el)) { if (!(this.accT > 0)) this.emit('lead', {}); this.accT = 10; }
-    const shooter = burnt ? this.burnOwners?.get(this.id[i]) : this.byMe ? this.me : this.shooter;
+    const lit = burnt ? this.burnOwners?.get(this.id[i]) : null, shooter = burnt ? lit?.r : this.byMe ? this.me : this.shooter;
     if (!sun && shooter) this.markKill(shooter, this.boss?.id === this.id[i] ? this.boss : null);
     this.st[i] = 1; this.ct[i] = 0; this.why[i] = WHY[c] || 1; this.life[i] = this.mi[i] === 255 ? .01 : sun ? rr(.5, 1.3) : this.burn[i] > 0 ? rr(2, 3.4) : rr(6, 10); if (ty === 2) this.life[i] *= 1.2; if (ty === 9 && !sun) { this.st[i] = 0; this.burstBall(i, 0); } if (ty > 9) { this.mobDown(i); this.life[i] = 1.8; this.im[i] = 1 / 400; this.emit(sun ? 'gflee' : 'gdie', { x: this.x[i], y: this.y[i], z: this.z[i], ty }); if (sun) { this.life[i] = 1.8; if (this.boss && this.id[i] === this.boss.id) this.bossGone('sun'); } else if (this.boss && this.id[i] === this.boss.id) this.bossDown(this.x[i], this.y[i], this.z[i]); if (ty === 13 && !sun) for (let q = 0; q < 46 * this.scOf(i) ** 3 && this.n < this.cap - 300; q++) { const a = rr(0, 6.28), d = Math.sqrt(rand()) * 60, j = this.add(0, this.x[i] + Math.cos(a) * d, clamp((this.z[i] * LANES + rr(-2.6, 2.6)) | 0, 0, LANES - 1)); if (j < 0) break; this.y[j] = this.ay[j] = 60 + Math.sin(a) * d * .8; this.vx[j] = rr(-260, 160); this.vy[j] = rr(0, 220); this.fl[j] = .3; this.tum[j] = GU + rr(.2, 1); } } this.im[i] *= 1.6;
-    if (!sun) this.foeDie(this.kd[i] ? KDK[this.kd[i]] : ty > 9 && this.vr[i] > 99 ? BKEY[this.vr[i] - 100] : TYK[ty]); const p = T.pay ** .7 * this.partK * (sun ? .4 : 1); this.add1('part', p); this.earned = (this.earned || 0) + p; this.kills++; const f = burnt && this.by[i] ? this.slots[this.by[i] - 1] : null; if (f && f.G) { f.kills++; if (f.K.fx?.refuel) f.ft = Math.max(0, f.ft - .12); c = 'fire'; } if (!sun) { const w = f && f.G ? f.g : this.wp; if (w) this.gunK[w] = (this.gunK[w] || 0) + 1; } if (this.kd[i] && !sun) this.kdDie(i, this.kd[i], c);
+    if (!sun) this.foeDie(this.kd[i] ? KDK[this.kd[i]] : ty > 9 && this.vr[i] > 99 ? BKEY[this.vr[i] - 100] : TYK[ty]); const p = T.pay ** .7 * this.partK * (sun ? .4 : 1); this.add1('part', p); this.earned = (this.earned || 0) + p; this.kills++; const f = burnt && this.by[i] ? this.slots[this.by[i] - 1] : null; if (f && f.G && (!lit || f.r === lit.r)) { f.kills++; if (f.K.fx?.refuel && f.ft > 0) f.ft = Math.max(0, f.ft - .12); c = 'fire'; } if (!sun) { const w = burnt ? lit?.g || f?.g : this.wp; if (w) this.gunK[w] = (this.gunK[w] || 0) + 1; } if (this.kd[i] && !sun) this.kdDie(i, this.kd[i], c);
     this.emit('die', { x: this.x[i], y: this.y[i], z: this.z[i], c, ty }); if (ty === 3 && !sun) { this.life[i] = .01; this.shed(i, 0, 1, 210); if (this.gasQ.length < 60) this.gasQ.push([this.x[i], this.y[i], this.z[i]]); }       // 胀气的一死就炸，下一步再炸，免得一串套一串
   }
   // ---------- 一步 ----------
@@ -125,7 +125,7 @@ export class Sim {
     this.phaseStep(dt); this.spawnStep(dt); this.lightStep(dt); this.eliteStep(dt); this.bossStep(dt); this.weaponStep(dt); this.myStep(dt); this.supStep(dt); this.actStep(dt); this.foeStep(dt); this.birdStep(dt); this.truckStep(dt); if (POUR) this.pourStep(dt); if (TON) this.tideStep(dt); if (DON) this.damStep(dt);
     // 施工和拆车都按模拟帧推进。离线由 ecoStep 一次补齐，在线不能重复结算。
     if (this.ups.length) this.upStep(dt * this.workK);
-    if (this.tick % 30 === 0) { this.ecoStep(dt * 30, false); this.sqRun(); if (this.phase === 'day') this.enTo(0, Math.min(1, this.pt / this.dayLen)); else if (this.phase === 'night') this.enTo(1, Math.min(1, this.pt / this.plan.T)); } this.fieldStep(dt); if (this.gasQ.length) for (const q of this.gasQ.splice(0, 6)) this.bang(...q, .03, 0, 'gas'); this.physics(dt, last);
+    if (this.tick % 15 === 0) this.salvoStep(); if (this.tick % 30 === 0) { this.ecoStep(dt * 30, false); this.sqRun(); if (this.phase === 'day') this.enTo(0, Math.min(1, this.pt / this.dayLen)); else if (this.phase === 'night') this.enTo(1, Math.min(1, this.pt / this.plan.T)); } this.fieldStep(dt); if (this.gasQ.length) for (const q of this.gasQ.splice(0, 6)) this.bang(...q, .03, 0, 'gas'); this.physics(dt, last);
   }
   smallWave(w) { this.queue.push({ n: w.n, rate: w.n / (3.2 - 1.4 * young(this.lv)), small: 1 }); }
   phaseStep(dt) {
@@ -262,10 +262,11 @@ export class Sim {
     const cap = this.nfT > 0 ? 0 : Math.min(8, 1 + (this.lv - 3)); let busy = 0; for (const s of this.slots) s.eye = 0; for (const b of this.birds) if (b.st === 2 || b.st === 3) { busy++; b.tgt.eye = 1; }
     for (let k = this.birds.length - 1; k >= 0; k--) {
       const b = this.birds[k]; b.t += dt; if (b.hit > 0) b.hit -= dt * 5; let tx, ty, sp = b.sp, turn = 2.6;
-      if (b.st === 8) { b.vy -= 760 * dt; b.vx *= .995; b.x += b.vx * dt; b.y += b.vy * dt; const f = b.x < 0 && b.x > -WD ? this.wallH : 0; if (b.y <= f + 3) { this.birds.splice(k, 1); if (b.gas) this.bang(b.x, f + 8, b.z, f ? .02 : .9, f ? 0 : 520, 'gas'); else this.emit('splat', { x: b.x, y: f, z: b.z, v: b.v }); } continue; }        // 打下来了，往下掉
+      if (b.st === 8) { b.vy -= 760 * dt; b.vx *= .995; b.x += b.vx * dt; b.y += b.vy * dt; const f = b.x < 0 && b.x > -WD ? this.wallH : 0; if (b.y <= f + 3) { this.birds.splice(k, 1); if (b.crash) { this.shooter = b.crash.who; this.wp = b.crash.wp; this.bang(b.x, f + 8, b.z, .3, 300, 'aa'); this.shooter = null; this.wp = ''; } if (b.gas) this.bang(b.x, f + 8, b.z, f ? .02 : .9, f ? 0 : 520, 'gas'); else this.emit('splat', { x: b.x, y: f, z: b.z, v: b.v }); } continue; }        // 打下来了，往下掉
       for (const L of this.lights) if (L.hot > 0 && !b.v && b.st < 5) { const dx = b.x + b.z * SHX - L.x, dy = b.y + b.z * SHY - L.y; if (dx * dx + dy * dy < L.r * L.r * 3) { b.st = 1; b.cd = rr(4, 7); } }     // 强光晃着的不敢下来
       if (b.king) { if (!this.kingStep(b, dt)) this.birds.splice(k, 1); continue; }
-      if (b.gas) { // 飘尸：慢慢飘到鼠鼠头顶，自己胀破
+      if (this.nfT > 0 && b.st < 5 && b.x < 240) b.st = 5;        // 禁飞区：到墙跟前就折回去
+      if (b.gas && b.st !== 5) { // 飘尸：慢慢飘到鼠鼠头顶，自己胀破
         tx = b.dx - 40; ty = this.wallH + 66 + 9 * Math.sin(b.t * 1.1 + b.a) + Math.max(0, b.x) * .05; turn = .9; if (b.x < b.dx) { this.birds.splice(k, 1); this.emit('pop', { x: b.x, y: b.y, z: b.z }); for (const s of this.slots) if (s.r && Math.hypot(s.x - b.x, (s.z - b.z) * 150) < 74) this.wound(s, rr(12, 22), rr(1.5, 2.6)); continue; }
       } else if (b.v) { // 秃鹫：慢慢飞到墙头上空，撒手，飞走
         if (b.st === 0) { tx = b.dx; ty = this.wallH + 96 + 10 * Math.sin(b.t * 1.3) + Math.max(0, b.x) * .12; if (b.x < b.dx + 5) { this.dropOne(b, 1); b.st = 5; b.sp = 150; } } else { tx = 900; ty = this.wallH + 700; turn = 1.4; if (b.y > this.wallH + 420) { this.birds.splice(k, 1); continue; } }
@@ -311,7 +312,7 @@ export class Sim {
     this.foeDie(b.king ? 'king' : b.gas ? 'float' : b.v ? 'vult' : 'crow');
     b.st = 8; b.vx *= .5; b.vy = 60; b.a = rr(-9, 9); this.add1('part', (b.v ? 9 : 2.5) * this.partK); this.kills++;
     if (this.wp) this.gunK[this.wp] = (this.gunK[this.wp] || 0) + 1;
-    if ((c === 'aa' || c === 'aamg') && this.crashK) this.bang(b.x, Math.max(10, b.y - 60), b.z, .3, 300, 'aa');
+    if ((c === 'aa' || c === 'aamg') && this.crashK) b.crash = { who:this.byMe ? this.me : this.shooter, wp:this.wp };        // 坠落爆炸：落了地才炸
     this.emit('bdie', { x: b.x, y: b.y, z: b.z, v: b.v });
   }
   // 场上有诱饵：近的往那儿挤，挤到跟前就围着打转

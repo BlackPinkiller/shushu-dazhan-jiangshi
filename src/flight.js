@@ -28,7 +28,8 @@ export const Flight = {
     const { time, drop, energy, miss } = flightPath(G, A, d, K);
     const skill = G.cl === 'snip' ? .65 + .35 * (K.sniper || 0) : .8;
     const x = aim.x + (aim.vx || 0) * time * skill, y = aim.y + (aim.vy || 0) * time * skill - miss;
-    const q = { ...aim, trace:{ stop:1 }, p, origin:s, G, A, x, y, time, u:0, drop, energy, miss, who:s.r,
+    const sure = s.cold > 0 && s.g === G.id && !aim.sidearm && !aim.air ? 1 : 0; if (sure) s.cold--;        // 必定爆头的次数一发扣一次
+    const q = { ...aim, sure, trace:{ stop:1 }, p, origin:s, G, A, x, y, time, u:0, drop, energy, miss, who:s.r,
       K, hk:s.hk, fk:s.fk, act:s.act, dir:s.dir };
     (this.rounds ||= []).push(q);
     show(x + z * SHX, y + z * SHY, -1, undefined, undefined, 0, z, time, drop / 4, q.trace);
@@ -68,7 +69,7 @@ export const Flight = {
           Math.hypot(b.x + b.z * SHX - X, b.y + b.z * SHY - Y) <= (b.king ? 65 : b.hz ? 32 : 26)) {
           if (b.king && s.i < 0) this.bossPoke(-1,G,b);
           this.birdHurt(b, (q.damage ?? A.dep / 13) * q.energy, G.line);
-          this.emit('imp',{g:G.id,z,x:X,y:Y,h:b.hz ? 1 : 4,p:A.dep});
+          this.emit('imp',{g:G.id,z,x:X,y:Y,h:b.hz ? 1 : 4,p:A.dep,my:s.i < 0});
         }
         this.shooter = null; this.kingK = 0;
         this.wp = previous;
@@ -96,7 +97,7 @@ export const Flight = {
       if (!hit && q.dud) continue;        // dud：往天上打偏了的炮弹，飞出去就没了
       const owner = s.r === q.who && s.g === G.id;
       const energy = q.stop == null ? q.energy : 1 / (1 + (1 / Math.sqrt(q.energy) - 1) * q.stop) ** 2;
-      const a = { ...q, i:s.i, z:p.z, row:s.row, g:G.id, r:q.who, kills:0, cold:owner ? s.cold : 0,
+      const a = { ...q, i:s.i, z:p.z, row:s.row, g:G.id, r:q.who, kills:0, cold:q.sure,
         h3:owner ? s.h3 : 0, fk:(q.fk || 1) * energy, hk:(q.hk ?? 1) * clamp(1 - q.miss / 18, .15, 1) };
       this.shooter = q.gunner || q.who;
       this.wp = G.id; this.byMe = +(s.i < 0); this.exK = K.fx?.exec; this.bhd = K.fx?.behead; this.apA = K.fx?.bap; this.burnK = K.fx?.burnT || 0;
@@ -106,24 +107,27 @@ export const Flight = {
       else if (q.sidearm) {
         const d = q.damage * energy;
         if (!q.head || !this.headshot(i,d,'pistol',40,10)) this.hurt(i,d,'pistol',40,10);
-        this.emit('imp',{g:G.id,z:this.z[i],x:this.sx(i),y:this.sy(i)+this.up(i),h:this.mat(i,0),p:A.dep});
+        this.emit('imp',{g:G.id,z:this.z[i],x:this.sx(i),y:this.sy(i)+this.up(i),h:this.mat(i,0),p:A.dep,my:s.i < 0});
         if (s.r === q.who) s.kills += this.kills - before;
       } else if (q.scatter) this.scat(a,G,A,x,z,hit ? i : -1,q.min,q.far,p,y);
       else if (q.explosive) {
         if (hit && A.dep) {
           this.ap = A.ap;
-          if (this.hurt(i, (A.dep || 4000) / 13 * energy * (q.direct ?? 1), G.line,120,40)) a.kills++;
+          const d = A.dep / 13 * energy * (q.direct ?? 1); this.tagHit(a,G,i);
+          if (a.cold || s.i < 0 && this.aceT > 0 ? this.headshot(i,d,G.line,120,40) && (a.hd = 1, this.st[i]) || !this.st[i] && !a.hd && this.hurt(i,d,G.line,120,40) : this.hurt(i,d,G.line,120,40)) a.kills++;
           this.ap = 0;
         }
         this.land(A,hit ? this.x[i] : x,hit && this.type[i] < 10 ? this.y[i] : Math.max(0,hit ? pathHeight(p.y,y,q.drop,q.stop ?? 1) : y),hit ? this.z[i] : z,G.line,s);
-      } else this.pierce(a,G,A,i,(x1,y1,h,hx,hy,th) => {
+      } else this.pierce(a,G,A,i,(x1,y1,h,hx,hy,th,hz,tail) => {
         // 头一只身上、最后一只身上各报一次，穿没穿过去、往哪边喷都带上
         const Z = this.z[i], Y = this.type[i] > 9 ? pathHeight(p.y,y,q.drop,q.stop ?? 1) + Z*SHY : hy, o = { g:G.id, z:Z, h, p:A.dep, my:s.i < 0, a:Math.atan2(Y - p.y - p.z*SHY, hx - p.x - p.z*SHX) };
+        // 瞄着弱点打的（鲸背的凸起、船尾的驾驶台），画在瞄的那儿，不画在身子正中
+        if (q.spot != null && q.id === this.id[i]) return this.emit('imp',{ ...o, x:q.x + q.z*SHX, y:q.y + q.z*SHY, th:0 });
         this.emit('imp',{ ...o, x:hx, y:Y, th:th & 1 });
-        if (h > 0 && Math.abs(x1 - hx) > 14) this.emit('imp',{ ...o, h:1, p:A.dep * .7, x:x1, y:y1 + Y - hy, th:th & 2 });
+        if (tail && Math.abs(x1 - hx) > 14) this.emit('imp',{ ...o, h:tail.h, z:tail.z, p:A.dep * .7, x:x1, y:y1 + Y - hy, th:th & 2 });
       },p);
       if (owner && !q.sidearm) {
-        s.kills += a.kills; s.hd = (s.hd || 0) + (a.hd || 0); s.h3 = a.h3; s.cold = a.cold;
+        s.kills += a.kills; s.hd = (s.hd || 0) + (a.hd || 0); s.h3 = a.h3;
         if (a.nrT) s.nrT = a.nrT;
         if (q.act === 'reap' && this.kills > before) { s.cd = .1; s.tid = -1; if (G.mag > 1) s.mag = Math.min(G.mag,s.mag+1); }
       }

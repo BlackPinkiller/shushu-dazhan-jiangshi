@@ -79,10 +79,10 @@ export function damFire(F) {
       }
       return j;
     },
-    ignite(i,d,sp,by,who) {
+    ignite(i,d,sp,by,who,g) {
       if (this.kd[i]===20) shatter(this,i);
       else if (buried(this,i)) emerge(this,i);
-      return F.ignite.call(this,i,d,sp,by,who);
+      return F.ignite.call(this,i,d,sp,by,who,g);
     },
     headshot(i,d,c,ix,iy) {
       if (buried(this,i) || this.kd[i]===20 && this.bt[i]<0) return false;

@@ -1,9 +1,14 @@
 import { MODES } from './outposts.js';
 // 右上角的菜单：图鉴、携带技能、天气季节、自动规则、仓库、统计、设置。都开在正中那块木板上，点外面就收
-import { DISH, GRADES, GRADE, dishName, dishPoints } from './meals.js'; import { $, $$, el, S, G, im, R, GN, PIC, have, num, row, tim, wxPic, pk, PG, toast, hintOff, shakeE, zoomTop, wide } from './uikit.js';
+import { DISH, GRADES, GRADE, dishName, dishPoints } from './meals.js'; import { patch, $, $$, el, S, G, im, R, GN, PIC, have, num, row, tim, wxPic, pk, PG, toast, hintOff, shakeE, zoomTop, wide } from './uikit.js';
 import { FOE, KINDS, FOES } from './foe.js'; import { SKILLS, SUP, SK_MAX } from './support.js'; import { WX, SEASON, SLEN, AUT, sdayOf } from './weather.js'; import { rankOf } from './mobs.js'; import { BKEY } from './bossact.js'; import { nameOf } from './goods.js'; import { ingN } from './site.js'; import { GUN } from './arms.js'; import { FPIC, SZK } from './uihud.js'; import { snd } from './audio.js'; import { cue } from './uisound.js'; import { SET, setPref, resetPref, onPref } from './prefs.js'; import { gunBook, gunsN } from './uiarms.js';
 export const initMenu = act => {
-  const M = $('.menu'), pkr = $('.pkr'), open = (c, h) => { if (/^mbk/.test(c) && !pkr.classList.contains('on')) cue('page', 'book'); pkr.className = 'pkr ' + c; pkr.onclick = null; pkr.innerHTML = h; pk(1); return pkr; }, hd = (t, s = '') => `<header><b>${t}</b><small>${s}</small></header>`;
+  // 图鉴、仓库、统计、天气开着的时候，里头的数跟着游戏走：一秒照原样再写一遍，没变就不动
+  let live = null, redo = 0; setInterval(() => {
+    if (!live || document.hidden || !pkr.classList.contains('on') || pkr.matches(':active')) return; const at = $$('*', pkr).filter(e => e.scrollTop > 0).map(e => [e, e.scrollTop]);
+    redo = 1; try { live(); } finally { redo = 0; } for (const [e, y] of at) if (e.isConnected && e.scrollTop !== y) e.scrollTop = y;
+  }, 1000).unref?.();
+  const M = $('.menu'), pkr = $('.pkr'), open = (c, h) => { if (redo) { if (pkr.h_ !== h) { patch(pkr, h); pkr.h_ = h; } return pkr; } live = null; pkr.h_ = h; if (/^mbk/.test(c) && !pkr.classList.contains('on')) cue('page', 'book'); pkr.className = 'pkr ' + c; pkr.onclick = null; pkr.innerHTML = h; pk(1); return pkr; }, hd = (t, s = '') => `<header><b>${t}</b><small>${s}</small></header>`;
   /* ---------- 怪物图鉴 ---------- */
   let sel = 'walk', kind = 'n';
   const RANK = ['Boss', '小头目', '高级丧尸'];
@@ -71,6 +76,6 @@ export const initMenu = act => {
     const n = $('[data-do="new"]', pkr); n.classList.toggle('w', !!sure); n.textContent = sure ? '确认删除存档并重新开始' : '重新开始';
   };
   onPref(show); document.addEventListener('fullscreenchange', show); addEventListener('resize', show);
-  const IT = [['武器图鉴', gunsN, () => gunBook(open, hd)], ['怪物图鉴', () => `${FOE.filter(f => S.foe[f.k]).length} / ${FOE.length}`, book], ['携带技能', () => `${S.deck.length} / ${SK_MAX}`, skd], ['天气季节', () => `明天 ${WX[S.wxOf(S.night + 1)].n}`, wx], ['自动规则', () => `${RULE.filter(q => S.auto[q[0]]).length} / ${RULE.length}`, rule], ['仓库', () => '', store], ['统计', () => '', stat], ['设置', () => '', set]];
-  M.innerHTML = IT.map((m, i) => `<button style="--s:${(i + 6) % 7}"><b>${m[0]}</b><small></small></button>`).join(''); $$('button', M).forEach((b, i) => b.onclick = () => { sure = 0; M.classList.remove('on'); IT[i][2](); }); PG.menu_ = () => $$('small', M).forEach((e, i) => { e.textContent = IT[i][1](); }); PG.deck_ = skd; PG.book_ = k => { sel = k; kind = FOES[k].c; book(); };
+  const LIVE = new Set(['武器图鉴', '怪物图鉴', '天气季节', '仓库', '统计']), IT = [['武器图鉴', gunsN, () => gunBook(open, hd)], ['怪物图鉴', () => `${FOE.filter(f => S.foe[f.k]).length} / ${FOE.length}`, book], ['携带技能', () => `${S.deck.length} / ${SK_MAX}`, skd], ['天气季节', () => `明天 ${WX[S.wxOf(S.night + 1)].n}`, wx], ['自动规则', () => `${RULE.filter(q => S.auto[q[0]]).length} / ${RULE.length}`, rule], ['仓库', () => '', store], ['统计', () => '', stat], ['设置', () => '', set]];
+  M.innerHTML = IT.map((m, i) => `<button style="--s:${(i + 6) % 7}"><b>${m[0]}</b><small></small></button>`).join(''); $$('button', M).forEach((b, i) => b.onclick = () => { sure = 0; M.classList.remove('on'); IT[i][2](); if (LIVE.has(IT[i][0])) live = IT[i][2]; }); PG.menu_ = () => $$('small', M).forEach((e, i) => { e.textContent = IT[i][1](); }); PG.deck_ = skd; PG.book_ = k => { sel = k; kind = FOES[k].c; book(); };
 };

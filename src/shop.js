@@ -88,7 +88,7 @@ export const Shop = {
     const j = { id: ++this.jid, k, n: 1, m: 0, ...o, site }; delete j.auto; if (recipe) {
       j.c = recipe.cost;
       j.w = recipe.work / (k==='restore' ? 1+this.shopFx(site,'fix') : 1);
-    } else if (k === 'gun') { const w = this.makeWhy(j.g, site); if (w) return w; j.c = this.costOf(j.g, site); j.w = workOf(j.g); } else if (k === 'ammo') { if (!this.bLv('shop')) return '需要工坊'; const b = this.batch(j.g, site); j.c = { part: b.part }; j.w = b.work; j.q = b.n; } else { const it = this.itm(j.u); if (!it || it.fx) return '无法维修'; if (heavy(it.g) && it.hp <= 0 && !this.bLv('shop')) return '需要工坊'; j.g = it.g; j.c = { part: this.fixCost(it, site) }; j.w = this.fixWork(it, site); it.fx = j.id; if (it.hp > 0) j.keep = 1; }
+    } else if (k === 'gun') { const w = this.makeWhy(j.g, site); if (w) return w; j.c = this.costOf(j.g, site); j.w = workOf(j.g); } else if (k === 'ammo') { if (!this.bLv('shop')) return '需要工坊'; const b = this.batch(j.g, site); j.c = { part: b.part }; j.w = b.work; j.q = b.n; } else { const it = this.itm(j.u); if (!it || it.fx || it.hp >= 100) return '无法维修'; if (heavy(it.g) && it.hp <= 0 && !this.bLv('shop')) return '需要工坊'; j.g = it.g; j.c = { part: this.fixCost(it, site) }; j.w = this.fixWork(it, site); it.fx = j.id; if (it.hp > 0) j.keep = 1; }
     const T = {}; for (const q in j.c) T[q] = j.c[q] * j.n; if (!this.can(T)) { const it = this.itm(j.u); if (it) it.fx = 0; return '材料不足'; } this.pay(T); if (k==='fix' && SUP[j.g]) this.supSet(); if (merge) { merge.n += j.n; if (front) this.jobFirst(merge.id); return ''; } j.left = j.w; if (front) this.jobIn(j); else this.jobs.push(j); this.emit('order', { id: j.id }); return '';
   },
   // 急着要的弹药插到自己那座的最前面；台上是重武器、旁边还能做一件小的，就排它后面一起做，不把它换下来
@@ -138,6 +138,7 @@ export const Shop = {
     if (busy('device') < QMAX-1) this.restockDevice();
     if (busy('kit') < QMAX-1) this.restockSupport();
   },
+  scrapN(g) { return Math.round(costOf(g).part * .3 * (1 + this.topFx('工坊', 'scrap'))); },
   // 拆掉：退一些零件；坏的重武器还能摸出一截图纸
-  scrapIt(u) { const i = this.inv.findIndex(q => q.u === u); if (i < 0) return 0; const it = this.inv[i]; if (it.g==='gustav' || it.fx || this.holder(u)?.out) return 0; for (const r of [...this.rats, this.me]) { if (r.gun === u) r.gun = 0; if (r.side === u) r.side = 0; } this.inv.splice(i, 1); if (SUP[it.g]) this.supSet(); const n = Math.round(costOf(it.g).part * .3 * (1 + this.topFx('工坊', 'scrap'))); this.add1('part', n); if (heavy(it.g)) { const bp = this.topFx('研究所', 'bpx'); if (bp && this.know(it.g)) this.add1('book', 2); else this.fragAdd(it.g, bp ? 1 : it.hp > 0 ? .7 : .4); } this.sync(); return n; },        // 额外图纸：拆一件就画得出整张；早有这张的，多得两本书
+  scrapIt(u) { const i = this.inv.findIndex(q => q.u === u); if (i < 0) return 0; const it = this.inv[i]; if (it.g==='gustav' || it.fx || this.holder(u)?.out) return 0; for (const r of [...this.rats, this.me]) { if (r.gun === u) r.gun = 0; if (r.side === u) r.side = 0; } this.inv.splice(i, 1); if (SUP[it.g]) this.supSet(); const n = this.scrapN(it.g); this.add1('part', n); if (heavy(it.g)) { const bp = this.topFx('研究所', 'bpx'); if (bp && this.know(it.g)) this.add1('book', 2); else this.fragAdd(it.g, bp ? 1 : it.hp > 0 ? .7 : .4); } this.sync(); return n; },        // 额外图纸：拆一件就画得出整张；早有这张的，多得两本书
 };
