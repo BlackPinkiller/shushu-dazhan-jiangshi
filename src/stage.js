@@ -1,4 +1,4 @@
-import { MAPID, MAP, reach } from './realm.js';
+import { MAPID, MAP, reach, isHere } from './realm.js';
 // 一百小时怎么排（12-26 她定的七大段二十七小段）：七个大阶段，每个里头几个小阶段。h 几小时，n 守几夜（“小时”是排进度的刻度，不是真玩的钟头，真时间用 tools/hours.mjs 量）；foe 头一回来的，el 是不是精英；boss 这一段末尾的。只管敌人，系统解锁不跟它走（12-27 她定的，见 goal.js、site.js）
 const BAY = [
   ['一堵墙', '木料', [
@@ -102,6 +102,6 @@ if (reach('mill')) {
   const more = [[102.8,'panther','豹式炮塔'],[108,'k5','K5(E) 列车炮'],[111.5,'t54','T-54 炮塔'],[117,'bp44','BP 44 装甲列车'],[120.5,'kv2','KV-2 炮塔'],[130.5,'m1a2','M1A2 炮塔']];
   if(reach('port'))more.push([143,'b57','博福斯 57 毫米 Mk 3'],[147,'hedge','Mk 10 刺猬弹'],[151,'oto76','奥托 76 毫米'],[156,'iowa','“衣阿华”号战列舰'],[161,'mk45','Mk 45 127 毫米'],[166,'rbu','RBU-6000 火箭深弹'],[171,'ak130','AK-130 双联 130 毫米']);
   if(reach('dam'))more.push([184,'laws','LaWS 激光炮'],[190,'himars','M142“海马斯”'],[195,'beam','“铁束”激光炮'],[205,'rgun','美国海军 32 兆焦电磁炮']);
-  TIER.push(...more);
+  TIER.push(...more.filter(q=>isHere(q[1])));        // 别的图专属的带不过来，不排进这儿的主线
   for (const [h,id] of more) AT[id]=h;
 }

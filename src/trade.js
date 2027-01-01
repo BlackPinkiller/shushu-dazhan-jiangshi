@@ -1,6 +1,6 @@
 // 铁桥贸易站（12-31）：铁路桥底下一条旧驳船，别的据点都派鼠来摆摊，零件当钱。去一趟照旧派小队（scout.js 的 PLACE.bridge），
 // 这里管价钱、摊主手里有多少零件、进货、交情、大单、自动买卖。价钱出发时说定，路上被打退就没成交，货带回来
-import { rand, rr, clamp } from './base.js'; import { MAPID, of } from './realm.js';
+import { rand, rr, clamp } from './base.js'; import { MAPID, of, isHere } from './realm.js';
 import { GUN } from './arms.js'; import { heavy, costOf, atOf, clsOf } from './goods.js'; import { knows } from './rail.js';
 import { partNight } from './stage.js'; import { ingN } from './site.js'; import { PLACE, legs } from './scout.js';
 // 三家摊主就是另外三个据点。人到了钢厂，钢厂那个摊子换成河湾的（键还是 mill，交情单算在 rel 里，搬家时带着走）
@@ -153,7 +153,7 @@ export const Trade = {
     const next = this.tierId(), p = v => Math.max(20, Math.round(v / 5) * 5);
     if (next && next !== 'stokes' && this.findLead(next) < -.3 && rand() < .55) return { id: next, t: 'bp', p: p(costOf(next).part * .5 + partNight(this.hourN) * 1.6) };
     const id = this.rarePick(); if (id) return { id, t: 'bp', p: p(costOf(id).part * 1.2 + partNight(this.hourN) * .5) };
-    const L = Object.keys(GUN).filter(g => heavy(g) && this.know(g) && clsOf(g) !== 'sup' && this.findLead(g) <= .3).sort((a, b) => atOf(b) - atOf(a)).slice(0, 5); if (!L.length) return null;
+    const L = Object.keys(GUN).filter(g => heavy(g) && isHere(g) && this.know(g) && clsOf(g) !== 'sup' && this.findLead(g) <= .3).sort((a, b) => atOf(b) - atOf(a)).slice(0, 5); if (!L.length) return null;
     const g = L[rand() * L.length | 0], q = rand() < .3 ? 3 : 2; return { id: g, t: 'whole', q, hp: 60 + rand() * 35 | 0, p: p(costOf(g).part * (q > 2 ? 1.15 : .85)) };
   },
   tradeDay() {
@@ -174,7 +174,7 @@ export const Trade = {
     M.big = { w, k, n, got: 0, c: this.cyc + 6, r: this.bigPrize(V), y: why[rand() * why.length | 0] }; if (!this.quiet) this.emit('bulk', { s: 'new', w, k, n }); return true;
   },
   bigPrize(V) {
-    const L = Object.keys(GUN).filter(g => heavy(g) && this.know(g) && this.findLead(g) <= .3 && costOf(g).part > V * .5 && costOf(g).part < V * 1.5).sort((a, b) => atOf(b) - atOf(a)).slice(0, 4), u = rand();
+    const L = Object.keys(GUN).filter(g => heavy(g) && isHere(g) && this.know(g) && this.findLead(g) <= .3 && costOf(g).part > V * .5 && costOf(g).part < V * 1.5).sort((a, b) => atOf(b) - atOf(a)).slice(0, 4), u = rand();
     if (L.length && u < .5) return { gun: L[rand() * L.length | 0] };
     if (u < .78 || V < 60) return { meat: Math.max(10, Math.round(V * .62 / 20) * 10), spice: Math.max(10, Math.round(V * .38 / 15) * 10) };
     return { core: Math.max(3, Math.round(V / this.buyPx('core')) * 3) };

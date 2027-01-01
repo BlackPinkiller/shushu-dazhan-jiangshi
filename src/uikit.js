@@ -1,4 +1,4 @@
-import { MAPID } from './realm.js';
+import { MAPID, MAPS, ONLY, isHere } from './realm.js';
 import { gradeText, gradeEffect } from './visitors.js';
 
 // 名字和刻纹是一体的。老友是独立身份，不叠加随机品级。
@@ -382,7 +382,7 @@ export const TIPS = {
       + (G.inY?.[k] >= 1 ? row('昨日收入', '+' + num(G.inY[k])) : '')
       + useN(k) + `<p>${WHENCE[k]}</p><p>${WHITHER[k]}</p>`;
   },
-  gun: (g, x) => { const A = GUN[g], n = S.ownN(g), H = heatOf(g), [k, l] = NEED(g); return gunHead(g) + (S.gunK[g] ? row('已击杀', num(S.gunK[g])) : '') + (k && l ? row('等级要求', `${k} ${l} 级`) : '') + (g !== 'c96' && x !== '0' && n ? row('已拥有', n) + (clsOf(g) === 'sup' ? '' : row('已装备', S.inv.filter(q => q.g === g && S.holder(q.u)).length)) : '') + (H ? row('过热', `连续射击 ${H[0]} 秒`) + row('冷却', `${H[1]} 秒（${H[2]}）`) : '') + (A?.note || SUP[g]?.note ? `<p>${A?.note || SUP[g].note}</p>` : ''); },
+  gun: (g, x) => { const A = GUN[g], n = S.ownN(g), H = heatOf(g), [k, l] = NEED(g); return gunHead(g) + (ONLY[g] ? row('地图专属', MAPS[ONLY[g]].n) : '') + (S.gunK[g] ? row('已击杀', num(S.gunK[g])) : '') + (k && l ? row('等级要求', `${k} ${l} 级`) : '') + (g !== 'c96' && x !== '0' && n ? row('已拥有', n) + (clsOf(g) === 'sup' ? '' : row('已装备', S.inv.filter(q => q.g === g && S.holder(q.u)).length)) : '') + (H ? row('过热', `连续射击 ${H[0]} 秒`) + row('冷却', `${H[1]} 秒（${H[2]}）`) : '') + (A?.note || SUP[g]?.note ? `<p>${A?.note || SUP[g].note}</p>` : ''); },
   it: u => { const q = S.itm(+u); if (!q) return ''; const h = S.holder(q.u); return gunHead(q.g, h) + row('品质', `<u class="q${q.q}">${QN[q.q]}</u>`) + row('耐久', q.hp > 0 ? `${Math.ceil(q.hp)} / 100` : '损坏') + (q.by ? row('制造', q.by) : '') + (q.sp ? row('特点', SPN[q.sp]) : '') + (q.sc && q.sp !== 'scope' ? row(q.sp ? '' : '特点', SPN.scope) : '') + (h ? row('使用者', h.n) : ''); },
   rat: i => { const r = R(i); if (!r) return ''; const g = S.gid(r); return `<h5>${r.n}<small>${S.visitor(r.id) ? '访客' : where(r)}</small></h5>${r.me ? '' : row(gradeText(r), gradeEffect(r))}${r.job ? row(r.job, r.lv + ' 级') : row('等级', '新手')}${r.job2 ? row(r.job2, r.lv2 + ' 级') : ''}${row('武器', nameOf(g))}${heavy(g) ? row('随身武器', nameOf(S.sid(r))) : ''}<h6>属性</h6>${attOf(r).map(a => row(a[0], a[1])).join('')}<h6>状态</h6>${vitOf(r).map(a => `<p class="r vt ${a[2]} ${a[1] < 30 ? 'low' : ''}"><span>${a[0]}</span><i style="--p:${a[1]}%"></i><b>${a[1]}%</b></p>`).join('')}${r.me ? '' : row('士气', moraleGrid(r.mor, moraleNeed(r))) + row('上餐', shortMeal(r))}${S.tired(r) ? '<p class="w">疲劳：射速、工作速度 −15%</p>' : ''}${r.hurt ? `<p class="w">${r.sev ? '重伤' : '受伤'}：${S.restN(r)} 夜后恢复</p>` : ''}${S.canLearn(r) ? '<p class="u">可学习技能</p>' : ''}`; },
   sk: n => { const [j, t, k] = n.split(','), q = SKD[j + '.' + t]; return `<h5>${t}<small>${STN[k] || ''}</small></h5><p>${q ? q.d : ''}</p>${q?.k.cd ? row('冷却', q.k.cd + ' 秒') : ''}`; },
@@ -427,6 +427,13 @@ export function hudTick(dt) {
 export const hintOff = () => { activeHint = null; hintHTML = null; clearTimeout(hT); clearTimeout(hO); hE = null; hint.classList.remove('on'); };
 // 说明写在 data-t 上：“哪一种:内容”。没有说明的东西不留空的 data-t，用 setTip 写就不会错；鼠标停着的时候东西没了、换了，当作没有说明
 export const setTip = (e, t) => { if (!t) delete e.dataset.t; else if (e.dataset.t !== t) e.dataset.t = t; };
+// 地图专属武器的小徽章：钢厂的红烟囱、盐角港的锚、白水坝的水坝。悬停显示据点名
+const BADGE = {
+  mill: '<path d="M4 20V12.500l5 2.800v-2.800l4 2.300L14 5h3.500l1.500 15z"/><path class="l" d="M15.500 2.600q2.600-1.600 5 .3"/>',
+  port: '<path class="l" d="M12 7.600V20M8 11h8M4.600 13.500Q5.500 20 12 20t7.400-6.500"/><path d="M2.800 15.600l1.300-4.200 3.300 2.900zM21.200 15.600l-1.300-4.200-3.300 2.900z"/><circle class="l" cx="12" cy="5.300" r="2.200"/>',
+  dam: '<path d="M2.500 5h19v2.600H20L17.800 16H6.200L4 7.600H2.500z"/><path class="c" d="M9 8.600l.7 6.400M12 8.600V15M15 8.600l-.7 6.400"/><path class="l" d="M3.500 19.600q2.100-1.800 4.200 0t4.300 0 4.300 0 4.200 0"/>',
+};
+export const badge = id => { const m = ONLY[id]; return m ? `<i class="own_ ${m}" data-t="txt:${MAPS[m].n}|地图专属"><svg viewBox="0 0 24 24">${BADGE[m]}</svg></i>` : ''; };
 export const tipOf = e => { const t = e.dataset.t || '', i = t.indexOf(':'), f = TIPS[t.slice(0, Math.max(i, 0))]; if (!f) return ''; const a = t.slice(i + 1); return f(...(t.startsWith('gun:') ? a.split(',') : [a])); };
 // 提示框挨着哪一块：外壳没有大小的（小队头像只有里面两小块能点）按里头看得见的合起来量，都看不见就不出提示，免得跑到左上角
 const spot = e => { const a = rc(e); if (a.w > 0 && a.h > 0) return a; const L = [...e.querySelectorAll('*')].map(rc).filter(q => q.w > 0 && q.h > 0); if (!L.length) return null; const x = Math.min(...L.map(q => q.x)), y = Math.min(...L.map(q => q.y)); return { x, y, w: Math.max(...L.map(q => q.x + q.w)) - x, h: Math.max(...L.map(q => q.y + q.h)) - y }; };
@@ -601,7 +608,7 @@ function tankRack(page){
   nav.addEventListener('click',e=>{
     e.stopPropagation();
     pkr.onclick=null;
-    const ids=Object.keys(GUN).filter(id=>GUN[id].cl==='tank');
+    const ids=Object.keys(GUN).filter(id=>GUN[id].cl==='tank'&&(isHere(id)||S.ownN(id)));
     const cards=ids.flatMap(id=>{
       const L=S.inv.filter(q=>q.g===id).sort((a,b)=>b.q-a.q||b.hp-a.hp);
       return L.length?L:[{g:id}];

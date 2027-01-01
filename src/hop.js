@@ -1,6 +1,6 @@
 // 调试用的跳图（2027-01-01 她要的：“优化调试模式,可以跳图我好测试”）。换据点要重新开页，所以分两步：
 // hopTo 在这边把存档拼成那边的，开页以后 hopIn 拨到那一夜、配家当。跳之前的进度另存一份，随时回得去（debugSave.js）
-import { MAPID, MAPS } from './realm.js';
+import { MAPID, MAPS, isHere } from './realm.js';
 import { SUB, LAST, here } from './stage.js';
 import { GUN, SUP, clamp } from './sim.js';
 import { VOLLEY } from './power.js';
@@ -48,7 +48,7 @@ export function outfit(s) {
   }
   const auto = { ...s.auto }; s.auto.learn = 1;
   // 图纸和特殊弹：这时候大概都研究完的
-  const ids = Object.keys({ ...GUN, ...SUP }).filter(id => atOf(id) <= h && !GUN[id]?.bp || GUN[id]?.bp && atOf(id) <= h - 4), ev = s.ev.length;
+  const ids = Object.keys({ ...GUN, ...SUP }).filter(isHere).filter(id => atOf(id) <= h && !GUN[id]?.bp || GUN[id]?.bp && atOf(id) <= h - 4), ev = s.ev.length;
   for (const id of ids) if (!s.know(id)) research(s, id);
   for (const k in LAB) { const [id, am] = k.split(':'); if (am && s.know(id) && atOf(id) <= h * .85 && !s.labDone(k)) research(s, k); }
   for (const [k, p] of Object.entries({ ...PLANS, ...INDUSTRY })) if (p.at <= h && !s.plans[k] && !(p.other && s.plans[p.other])) research(s, k);
@@ -56,7 +56,7 @@ export function outfit(s) {
   const wallK = Object.keys(SEAT).filter(k => SEAT[k][0] === '墙上' && k !== '前排'), camp = Object.keys(SEAT).filter(k => SEAT[k][0] === '后勤' && !['休息', '工地', '前哨', '训练场'].includes(k));
   const want = clamp(Math.round(s.ratWant), 2, Math.max(2, Math.min(s.beds || 2, 44))), seat = [];
   // 还没有能架的武器，那一排就先空着
-  const armed = k => k === '装填手' || Object.keys(GUN).some(id => s.know(id) && s.seatFits(k, id));
+  const armed = k => k === '装填手' || Object.keys(GUN).some(id => (s.know(id) || s.ownN(id)) && s.seatFits(k, id));
   for (const k of wallK) if (armed(k)) for (let i = 0; i < s.seatCap(k); i++) seat.push(k);
   seat.push('前排', '前排'); for (const k of camp) if (s.seatCap(k)) seat.push(k);
   const mid = seat.length; for (let i = 2; i < s.seatCap('前排'); i++) seat.push('前排');
@@ -68,7 +68,7 @@ export function outfit(s) {
   if (s.me.lv < Math.round(at(T.lv, t))) grade(s, s.me, clamp(Math.round(at(T.lv, t)), 1, 10));
   // 家当：每类挑这时候最好的两样，够架满再多两件
   const give = (f, n, best = 2) => {
-    const L = Object.keys(GUN).filter(id => id !== 'c96' && s.know(id) && f(id)).sort((a, b) => s.pw1(b) - s.pw1(a)).slice(0, best);
+    const L = Object.keys(GUN).filter(id => id !== 'c96' && isHere(id) && s.know(id) && f(id)).sort((a, b) => s.pw1(b) - s.pw1(a)).slice(0, best);
     L.forEach((id, i) => { for (let j = s.ownN(id); j < Math.ceil(n / L.length) + (i ? 0 : 1); j++) s.itNew(id, 2); });
   };
   const cl = (...c) => id => c.includes(clsOf(id));
@@ -77,7 +77,7 @@ export function outfit(s) {
   // 上岗：先找本行的，没有就从歇着的、小队里调一只改行
   for (const k of seat) {
     if (s.rats.filter(q => q.at === k).length >= s.seatCap(k)) continue;
-    const job = SEAT[k][1], free = s.rats.filter(r => ['休息', '探索队'].includes(r.at) && !r.out && !r.hurt && !r.rt), r = free.find(r => r.job === job || k === '前排' && ['爆破', '狙击'].includes(r.job)) || free[0];
+    const job = SEAT[k][1], free = s.rats.filter(r => ['休息', '探索队'].includes(r.at) && !r.out && !r.hurt && !r.rt), r = free.find(r => r.job === job || k === '前排' && ['爆破', '狙击'].includes(r.job)) || free[0] || SEAT[k][0] === '墙上' && s.rats.find(r => SEAT[r.at]?.[0] === '后勤' && !r.out && !r.hurt && !r.rt && !r.sci);        // 跳回有人留守的据点，闲着的不够就从后勤调
     if (!r) continue;
     if (!r.job || r.job !== job && k !== '前排') { const lv = r.lv; s.setSpecialty(r, job); grade(s, r, lv); }
     s.post(r, k);

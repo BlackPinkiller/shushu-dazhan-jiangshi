@@ -33,7 +33,7 @@ export const Patrol = {
     if (!PLACE[S.pl].trade && this.stockOf(S.pl) < LEFT) return '等待物资恢复';
     if (PLACE[S.pl].trade) { const w = this.tradeWait(this.freeKg(S), this.tripCost(S)); if (w) return w; }
     const o = this.lastTrip(S), c = this.tripCost(o);
-    if (this.amountOf('food') - (c.food || 0) - (o.bk?.sell.food || 0) * SELL.food[0] < this.eatN() * DAYS) return '口粮低于留存';
+    if (this.amountOf('food') - (c.food || 0) - (o.bk?.sell.food || 0) * (SELL.food?.[0] || 0) < this.eatN() * DAYS) return '口粮低于留存';
     if (this.res.ammo - (c.ammo || 0) < this.supplyNeed().ammo) return '弹药低于留存';
     return this.leaveWhy(o);
   },

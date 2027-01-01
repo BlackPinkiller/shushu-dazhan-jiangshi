@@ -1,5 +1,5 @@
 // 试枪场的画面：左边挑武器，右边一张靶纸记成绩，底下挑靶子、弹种、远近。怎么打、怎么量在 butts.js
-import { patch, $, $$, S, G, im, page, pop, num, picOf, cur, fitTx, hintOff, row, go, wallOf } from './uikit.js';
+import { patch, $, $$, S, G, im, badge, page, pop, num, picOf, cur, fitTx, hintOff, row, go, wallOf } from './uikit.js';
 import { GUN } from './arms.js'; import { SUP } from './support.js'; import { POWER, VOLLEY } from './power.js';
 import { FOE, FOES, KINDS } from './foe.js'; import { FPIC } from './uihud.js';
 import { KD, known } from './uiarms.js'; import { Butts, DIST } from './butts.js'; import { Road } from './road.js';
@@ -19,7 +19,7 @@ export const initButts = () => {
   const draw = () => {
     if (!B) return; const d = of(B.id), A = d.ammo || [];
     patch($('.bkt', P.e), KD.map((k, i) => list(i).length ? `<button data-c="${i}" class="${i === kind ? 'on' : ''}">${k.n}</button>` : '').join(''));
-    patch(ls, list(kind).map(id => `<button data-k="${id}" class="${id === B.id ? 'on' : ''}"><span>${im(picOf(id))}</span><b>${of(id).name}</b></button>`).join('')); $$('b', ls).forEach(fitTx);
+    patch(ls, list(kind).map(id => `<button data-k="${id}" class="${id === B.id ? 'on' : ''}"><span>${im(picOf(id))}</span><b>${of(id).name}</b>${badge(id)}</button>`).join('')); $$('b', ls).forEach(fitTx);
     patch($('.fo', P.e), `${foeP(B.foe)}<b>${foeN(B.foe)}</b>`);
     patch($('.bam', P.e), A.length > 1 ? A.map((a, i) => `<button data-a="${i}" class="${i === B.am ? 'on' : ''}" data-t="txt:${a.name}|${a.desc || ''}">${a.name}</button>`).join('') : '');
     patch($('.bds', P.e), DIST.map((n, i) => `<button data-d="${i}" class="${i === B.dist ? 'on' : ''}">${n}</button>`).join(''));

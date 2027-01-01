@@ -105,7 +105,7 @@ export class Butts {
     const s = this.s; if (this.f % 60 === 0 || !this.run) this.top(); if (!this.run) return; const q = this.slot;
     if (this.f % 15 === 0) this.fill();
     if (this.sup && this.f === (this.dist ? 60 : 60 * 9)) { this.k0 = s.kills; this.d0 = hurt(this.big); const L = s.spawnX / 3, [X, Z] = this.mark_() || [this.dist ? (this.dist - .5) * L : 420, .47]; if (s.use(SUP[this.id].line, X, Z * 190)) this.on = 1; else this.why = s.skWhy(SUP[this.id].line) || '打不到'; }
-    if (q) { if (q.bn > this.bn) { if (!this.on) { this.on = 1; this.k0 = s.kills; this.d0 = hurt(this.big); } this.sh += q.bn - this.bn; } this.bn = q.bn; if (GUN[this.id].kind === 'fire' && !this.on && s.kills > this.k0) { this.on = 1; this.d0 = 0; } }
+    if (q) { if (q.bn > this.bn) { if (!this.on) { this.on = 1; this.k0 = s.kills; this.d0 = hurt(this.big); } this.sh += q.bn - this.bn; } this.bn = q.bn; if ((GUN[this.id].kind === 'fire' || GUN[this.id].line === 'laser') && !this.on && s.kills > this.k0) { this.on = 1; this.d0 = 0; } }
     if (this.f % 3 === 0) this.look();
     if (!FOES[this.foe] || FOES[this.foe].c === 'n') keep(s, this.dist ? 0 : this.blind, s.spawnX, 260);
     this.f++; if (this.on) this.t += 1 / 60; if (this.t >= this.secs) { this.keepIt(); if (this.q.length) this.next(); else if (this.batch) this.run = this.batch = false; else if (!this.sup) { const t = this.done_; this.start(); this.done_ = t; } else this.run = false; }

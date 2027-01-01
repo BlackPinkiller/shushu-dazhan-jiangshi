@@ -2,7 +2,7 @@
 // W 装药折成 TNT 几公斤，N 有杀伤的破片几块，n 三档弹药各打几发，gap 两发隔几秒，wait 从叫到第一发落地（飞机是飞到头顶）几秒：小的来得快、大的让人等（12-26 她说都一样“反而没有那种感觉, 比如大招要更久一点, 小支援就来的快一点”），sx 横着散多开，big 炸起来多大（画面），cd 冷却（真的装填时间大约十分之一）
 // 加新型号：在那条线里插一行，图在 tools/paint/support.py 里画，重跑 tools/paint/icons.py。存档记的是 id
 import { GU, rand, rr, clamp, LANES, SHX, SHY } from './base.js';
-import { MAPID, reach } from './realm.js';
+import { MAPID, reach, isHere } from './realm.js';
 import { BRANCHES } from './industry.js';
 import { Outposts, LOADS, POSTS, AWAY } from './outposts.js';
 import { Defense, DEVICES } from './defense.js';
@@ -56,9 +56,9 @@ if (reach('mill')) {
 if(reach('port')){
   LINES5.sea={name:'舰队',desc:'海上炮击，需要海港',up:['火力','炮弹'],items:[
     S('iowa',8,'','“衣阿华”号战列舰','衣阿华号<br>战列舰','406 毫米 Mk 7','三座三联装，九发齐射','HC Mark 13 高爆弹重 862 公斤，装药约 70 公斤。约 11 秒后分三批落弹。需要海港。',
-      {W:70,N:28500,n:[9,9,9],gap:.88,wait:11,cd:200,big:7.2,crater:30,home:'port',fixed:1})
+      {W:70,N:28500,n:[9,9,9],gap:.88,wait:11,cd:200,big:7.2,crater:30,fixed:1})
   ]};
-  LOADS.iowa=[1240,120,0,0,9];BRANCHES.iowa=[];
+  LOADS.iowa=[1240,120,0,0,9];if(isHere('iowa'))BRANCHES.iowa=[];
   POSTS.sea={pl:'navy',name:'海军基地',story:'海军基地的电台还能收到舰队回音。',offset:[-80,-38],id:'iowa',title:'恢复舰队联络',lv:3,cost:{part:1800,build:68},work:6500};
 }
 if(reach('dam')){

@@ -1,5 +1,5 @@
 // 工坊：照图纸造武器、造弹药、维修。每座各有各的工匠、队列和速度，先排先做，点一张就插到前面。3 级起台上是重武器的时候，旁边还能做一件小的。挂在 Sim 上用
-import { POSTS, LOADS } from './outposts.js';
+import { POSTS, LOADS } from './outposts.js'; import { MAPS, ONLY, isHere } from './realm.js';
 import { DEVICES } from './defense.js'; import { NTH } from './retrofit.js';
 import { SUP } from './support.js'; import { rand, clamp } from './base.js'; import { nameOf, costOf, workOf, clsOf, atOf, heavy } from './goods.js';
 export const QMAX = 6;
@@ -51,7 +51,7 @@ export const Shop = {
   get odds() { return this.oddsAt(this.jobs[0]); }, oddsAt(j) { const q = this.siteOf(j); return oddsOf(this.shopLv(q) * .33 + Math.max(0, this.bLv(q) - 1) * .25 + (this.modOn('tools', q) ? .5 : 0), this.shopFx(q, 'fine')); },
   siteOf(j) { return j && this.bLv(j.site) ? j.site : this.kin('shop')[0] || 'shop'; },
   // 缺什么造不了；空就是能造
-  makeWhy(id, at) { const c = clsOf(id), l = at ? this.bLv(at) : this.bMax('shop'); if (!l) return '需要工坊'; if(id==='gustav')return this.posts.railgun===2?'专列已就位':'货运站的专列'; if (!this.know(id)) return '无图纸'; const h = atOf(id); if ((heavy(id) || h > 9) && l < 2 && id !== 'vickers' && id !== 'stokes') return '工坊 2 级'; if (h > 40 && l < 3) return '工坊 3 级'; if (c === 'sup' && h > 50 && l < 4) return '工坊 4 级'; return ''; },
+  makeWhy(id, at) { const c = clsOf(id), l = at ? this.bLv(at) : this.bMax('shop'); if (!l) return '需要工坊'; if(id==='gustav')return this.posts.railgun===2?'专列已就位':'货运站的专列'; if (!isHere(id)) return MAPS[ONLY[id]].n + '专属'; if (!this.know(id)) return '无图纸'; const h = atOf(id); if ((heavy(id) || h > 9) && l < 2 && id !== 'vickers' && id !== 'stokes') return '工坊 2 级'; if (h > 40 && l < 3) return '工坊 3 级'; if (c === 'sup' && h > 50 && l < 4) return '工坊 4 级'; return ''; },
   costOf(id, at = this.shopFor('gun', id)) { const c = { ...costOf(id) }, k = (1 - this.shopFx(at, 'cost')) * (1 - (atOf(id) > this.hourN - 3 ? this.topFx('研究所', 'ncost') : 0)); c.part = Math.round(c.part * k * (this.modOn('press', at) ? .9 : 1) * (this.modOn(heavy(id) ? 'crane' : 'rifling', at) ? .88 : 1)); for (const q in c) if (!c[q]) delete c[q]; return c; },
   workFactor(kind, site = this.shopFor(kind)) {
     if (kind === 'ammo' && this.modOn('reload',site)) return .8;

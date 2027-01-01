@@ -10,7 +10,7 @@ import { depart, drive, callBack, roadAt, nightsAt, adopt, startClock } from './
 import { seek, seekers, strayed } from './stray.js';
 import { FINDS, departSite, fieldTeam, fieldOffer, fieldStop, rescue, witness, settleFind } from './encounters.js';
 import { BATTERY } from './ordnance.js';
-import { rand, rr, clamp } from './base.js'; import { GUN as GG } from './arms.js'; import { SUP } from './support.js'; import { TIER, HOURS } from './stage.js'; import { atOf, clsOf, heavy, shellGun, nameOf, costOf, QWEAR, jobOf, RARE } from './goods.js'; import { armOf, battle, margin } from './squad.js';
+import { isHere } from './realm.js'; import { rand, rr, clamp } from './base.js'; import { GUN as GG } from './arms.js'; import { SUP } from './support.js'; import { TIER, HOURS } from './stage.js'; import { atOf, clsOf, heavy, shellGun, nameOf, costOf, QWEAR, jobOf, RARE } from './goods.js'; import { armOf, battle, margin } from './squad.js';
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)), pickW = o => { let t = 0; for (const k in o) t += o[k]; let r = rand() * t; for (const k in o) if ((r -= o[k]) <= 0) return k; return Object.keys(o)[0]; };
 // d 单程几夜，risk 险度（只管遇上的机会、东西值多少、地图上几个骷髅；打起来多难看 FOE），by 探索过哪个地点以后露出来（地图上挨着的前一个；12-27 她问“已经去过它前面的了, 怎么没解锁”，原来是按钟点露的），w 翻出来各样东西的份量，hv 翻到装备的机会，of 是哪类装备，lock 有锁
 // 这是河湾的，后三张图的在 places.js
@@ -235,7 +235,7 @@ const eraOf = id => {
   while(i<TID.length-1 && h>=TT[i+1])i++;
   return i+clamp((h-TT[i])/(TT[i+1]-TT[i]));
 };
-const HV = Object.values(GG).filter(g => heavy(g.id)).map(g => g.id).concat(Object.keys(SUP)).filter(id => id !== 'gustav' && !TID.includes(id));        // 十二级以外的重武器、支援：补着给。维克斯的枪和图纸都在卡车上
+const HV = Object.values(GG).filter(g => heavy(g.id)).map(g => g.id).concat(Object.keys(SUP)).filter(id => isHere(id) && id !== 'gustav' && !TID.includes(id));        // 十二级以外的重武器、支援：补着给。维克斯的枪和图纸都在卡车上
 const OFK = { tank: id => clsOf(id) === 'tank', hmg: id => clsOf(id) === 'hmg', aa: id => clsOf(id) === 'aa', art: id => clsOf(id) === 'mort', sup: id => !!SUP[id] };
 const rigs = new WeakMap(), REST_D = 1;        // 自动的到家歇满一昼夜再走
 export const Scout = {

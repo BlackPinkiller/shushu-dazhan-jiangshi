@@ -1,7 +1,7 @@
 // 坐火车换据点（12-31）：打倒尸王以后能带一车鼠鼠和家当去下一个据点，随时能坐回来。
 // 几个据点共用一份存档：GO 里的跟着指挥官走（研究、图纸、图鉴、指引、贸易站……），别的都留在各自的据点，没去的那几份存在 bases 里。
 // 换据点就是把存档重新拼一次、再重新开页（index.html 先认是哪个据点，realm.js）。挂在 Sim 上用，travel 是纯函数，tools/rail.mjs 测它
-import { MAPID, MAPS } from './realm.js';
+import { MAPID, MAPS, ONLY } from './realm.js';
 import { rand, clamp } from './base.js';
 import { heavy, clsOf, atOf } from './goods.js';
 import { SUP } from './support.js'; import { GUN } from './arms.js';
@@ -24,13 +24,15 @@ const PER = { wood: 14, build: 4, med: 2.5, book: 1.5, fuel: 2 };
 export const SHIP = 3;        // 留守的几夜送一车
 // 头一回到一个据点：城墙是破的，房子要重盖
 const START = { wall: 4, landLevel: 0, truck: 1, welcomed: 1 };
+// 炮塔带不过来，头一回到的时候当地自己有两座。没有这两座，盐角港、白水坝的头几十夜守不住（同一份存档量的）
+const LEFT = { port: ['b57', 'b57'], dam: ['rgun', 'rgun'] };
 // 两个据点之间走的是哪一程：看离河湾更远的那头。船跟火车装得一样多，进山的路窄，只装六成
 const ORD = Object.keys(MAPS); export const legOf = (a, b) => MAPS[ORD[Math.max(ORD.indexOf(a), ORD.indexOf(b))]], LEGK = { dam: .6 };
 // 同一节，坐船和车队叫别的名字
 export const CARS_ = { port: { coach: '客舱', flat: '甲板', box: '货舱' }, dam: { coach: '客车', flat: '拖车', box: '卡车' } }, carName = (k, leg) => CARS_[leg]?.[k] || CARS[k].n;
 const clone = o => JSON.parse(JSON.stringify(o));
-// 那边有没有这样武器：按各据点从第几小时算起。往回走的时候，后面据点才有的研究、图纸先收在 far 里，再往前走还回去
-export const knows = (id, to) => !(AT[id.split(':')[0]] >= (MAPS[ORD[ORD.indexOf(to) + 1]]?.h0 ?? Infinity));
+// 那边有没有这样武器：各据点专属的只认自己那儿，别的按各据点从第几小时算起。那边没有的研究、图纸先收在 far 里，到了有的地方再还回去
+export const knows = (id, to) => { const g = id.split(':')[0]; return ONLY[g] ? ONLY[g] === to : !(AT[g] >= (MAPS[ORD[ORD.indexOf(to) + 1]]?.h0 ?? Infinity)); };
 const IDS = ['done', 'deck', 'fieldCases', 'loads', 'gunK', 'amk', 'frag', 'made', 'pts', 'supW'];
 const sift = (go, to) => {
   const F = go.far || {}, out = {}; go.far = out;
@@ -69,8 +71,8 @@ export const Rail = {
   trainRoom(to) { return roomOf(this.train, LEGK[legOf(MAPID, to).id]); },
   carWhy(k) { return this.train.length >= CARN ? `最多 ${CARN} 节` : this.can(CARS[k].c) ? '' : '材料不足'; },
   carAdd(k) { if (!CARS[k] || this.carWhy(k)) return false; this.pay(CARS[k].c); this.train.push(k); return true; },
-  // 上得了平板的：没坏的重武器、支援，还得那边架得了（河湾没有炮塔位）
-  railGuns(to) { return this.inv.filter(q => q.hp > 0 && knows(q.g, to) && (GUN[q.g] ? heavy(q.g) : SUP[q.g] && !SUP[q.g].home)); },
+  // 上得了平板的：没坏的重武器、支援，还得那边架得了（专属的带不走）
+  railGuns(to) { return this.inv.filter(q => q.hp > 0 && knows(q.g, to) && (GUN[q.g] ? heavy(q.g) : SUP[q.g])); },
   railWhy(to, c = {}) {
     if (!this.railTo().includes(to)) return '路没通';
     if (this.phase !== 'day' || this.dusk) return '天亮才能发车';
@@ -122,6 +124,7 @@ export const Rail = {
   settleIn() {
     const J = ['工匠', '步兵', '火炮', '重机枪', '种植', '医疗', '侦察', '防空'], n = Math.min(J.length, 4 + this.relLv(MAPID === 'bay' ? 'mill' : MAPID));
     for (const job of J.slice(0, n)) { const r = this.arrival(job, { grade: 1 + (rand() < .3) }); r.px[job] = Math.max(r.px[job] || 0, XPH[5] * 1.05); this.regrade(r); r.source = '当地'; this.rats.push(r); }
+    for (const id of LEFT[MAPID] || []) this.itNew(id, 1);
     this.sync();
   },
 };

@@ -1,5 +1,5 @@
 // 材料、武器分哪一类、要几级、造一件多少零件。只有数据，库存和换枪在 stock.js
-import { MAPID, reach, of } from './realm.js';
+import { MAPID, reach, of, ONLY } from './realm.js';
 import { GUN, LINES } from './arms.js'; import { SUP } from './support.js'; import { AT } from './stage.js';
 export const RES = { wood: '木料', food: '食物', part: '零件', ammo: '弹药', shell: '炮弹', med: '药品', seed: '种子', fuel: '汽油', book: '资料', build: '建材', ...(MAPID === 'bay' ? {} : { steel: '钢材' }) };
 export const RKEY = Object.keys(RES), CAP0 = { wood: 300, food: 200, part: 240, ammo: 20000, shell: 1500, med: 20, seed: 30, fuel: 20, book: 10, build: 40, steel: 60 };
@@ -44,15 +44,16 @@ const by = f => Object.values(GUN).filter(f).sort((a, b) => atOf(a.id) - atOf(b.
 export const RL = [
   { n: '步枪、轻机枪', key: '步兵', fit: '守城、野外', G: by(g => ['rifle', 'lmg'].includes(g.cl) && !g.bp) }, { n: '冲锋枪、霰弹枪', key: '步兵', fit: '探索小队、室内', G: by(g => ['smg', 'shot'].includes(g.cl) && !g.bp) }, { n: '狙击枪', key: '狙击', G: by(g => g.cl === 'snip' && !g.bp) }, { n: '投掷', key: '爆破', G: by(g => g.cl === 'gren' && !g.bp) }, { n: '喷火器', key: '喷火', G: by(g => g.cl === 'fire' && !g.bp) },
   { n: '重机枪', key: '重机枪', G: by(g => g.cl === 'hmg' && !g.bp), out: ['depot', 'rail'] }, { n: '防空', key: '防空', G: by(g => g.cl === 'aa' && g.line!=='laser' && !g.bp), out: ['dock', 'depot'] }, { n: '火炮', key: '火炮', G: by(g => g.cl === 'mort' && g.line!=='depth' && !g.bp), out: ['quarry', 'range'] }];
-if(reach('mill'))RL.push({n:'坦克炮塔',key:'火炮',G:by(g=>g.line==='tank'),out:of({mill:['yard','rolling'],port:['breakers','navy'],dam:['grid','silo']})});
-if(reach('port'))RL.push(
-  {n:'舰炮',key:'火炮',G:by(g=>g.line==='navy'),out:of({port:['navy','frigate','coast'],dam:['silo','pass']})},
-  {n:'深弹',key:'火炮',G:by(g=>g.line==='depth'),out:of({port:['navy','frigate'],dam:['spill','silo']})});
-if(reach('dam'))RL.push(
+// 各据点专属的几条线，只在当地研究、当地出图纸
+if(MAPID==='mill')RL.push({n:'坦克炮塔',key:'火炮',G:by(g=>g.line==='tank'),out:['yard','rolling']});
+if(MAPID==='port')RL.push(
+  {n:'舰炮',key:'火炮',G:by(g=>g.line==='navy'),out:['navy','frigate','coast']},
+  {n:'深弹',key:'火炮',G:by(g=>g.line==='depth'),out:['navy','frigate']});
+if(MAPID==='dam')RL.push(
   {n:'激光炮',key:'防空',G:by(g=>g.line==='laser'),out:['laser','radar']},
   {n:'电磁炮',key:'火炮',G:by(g=>g.line==='coil'),out:['laser','grid','pass']});
 export const lineOf = id => RL.findIndex(l => l.G.includes(id));
 // 研究不出来、只能靠图纸的：重武器几条线、稀有的那几把、支援。没拿到的界面写“需要图纸”，别写“未解锁”（12-27 她说误导）
-export const needBp = id => id in SUP || !!GUN[id]?.bp || !!RL[lineOf(id)]?.out, lockTx = id => needBp(id) ? '需要图纸' : '未解锁';
+export const needBp = id => id in SUP || !!ONLY[id] || !!GUN[id]?.bp || !!RL[lineOf(id)]?.out, lockTx = id => needBp(id) ? '需要图纸' : '未解锁';
 // 稀有的十三把，不在八条线上，只有小队翻得到：跟着时间，差不多到点才翻得到。研究页单开一栏（12-30）
 export const RARE = by(g => g.bp), SUPS = Object.values(SUP).map(q => q.id).sort((a, b) => atOf(a) - atOf(b));
