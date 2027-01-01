@@ -82,7 +82,7 @@ def wall():
     t,z=C.ld('wall_face'),C.ld('wall_face_z')
     a=t[...,3]
     put('wall_face',C.bleed(C.sharp(C.grade(t[...,:3],.87,1.12,1.03),a,.7),a),a)
-    C.normal('wall_face_n','wall_face_n',z=np.where(z[...,3]>.3,z[...,0]/np.maximum(z[...,3],.3),1.))
+    C.normal('wall_face_n','wall_face_n',z=C.cutz(z,C.BOX['wall_face']))
     e=C.ld('wall_face_e')
     put('wall_face_e',e[...,:3]*e[...,3:])
     for n in ('wall_face','wall_top'):
@@ -161,6 +161,7 @@ def plots():
     e=C.ld('plots_e')
     put('yard_g_e',e[...,:3]*e[...,3:])
 
+C.NK={'wall_face_n':1.25,'wall_top_n':1.2}
 if __name__=='__main__':
     for n in sys.argv[1:] or ['wall','flood','land','plots','west','yard','camp0','camp1','camp2']:
         if n=='gates':

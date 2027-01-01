@@ -184,6 +184,7 @@ def land():
     C.masks()
     water()
 
+C.NK={'wall_face_n':1.55}
 if __name__=='__main__':
     for n in sys.argv[1:] or ['wall','land','plots','west','yard','camp0','camp1','camp2']:
         if n=='wall':cm.wall()

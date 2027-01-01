@@ -163,17 +163,36 @@ export const initLab = () => {
   const drawSupport=(e,index)=>{
     const dr=$('.draft',e),[,nodes]=leaves[index],loc=Object.fromEntries(nodes.map(([k,x,y])=>[k,[x,y]]));
     let art='',buttons='';
+    // 前一样有好几个的，只从最近的那一列接过来，线不从别的格子上穿过去
+    const from=Object.fromEntries(nodes.map(([id,x])=>{
+      const L=(INDUSTRY[id]?.pre?[INDUSTRY[id].pre]:BRANCHES[id]||[]).filter(k=>loc[k]&&loc[k][0]<=x), near=Math.max(...L.map(k=>loc[k][0]));
+      return [id,L.filter(k=>loc[k][0]===near)];
+    }));
+    const dash_=k=>k?'':dash, seen=new Set();
+    for(const [id,x,y] of nodes){
+      if(seen.has(id))continue;
+      const up=from[id].filter(k=>loc[k][0]===x), left=from[id].filter(k=>loc[k][0]<x);
+      // 同一列的上下直着接
+      for(const k of up){const b=loc[k][1],u=b>y,s=u?b-62:b+68,t=u?y+68:y-70;art+=ln([[x,s],[x,t]],x+y+b,dash_(S.labDone(k)))+arrow(x,t,u?-Math.PI/2:Math.PI/2,9)}
+      if(!left.length)continue;
+      // 前头一样的几样合着画：中间一根竖杆，左边的接进来，右边的接出去，都是直角，不一对一对地拉
+      const key=[...left].sort().join(), kids=nodes.filter(n=>n[1]===x&&from[n[0]].filter(k=>loc[k][0]<x).sort().join()===key);
+      kids.forEach(n=>seen.add(n[0]));
+      const a=loc[left[0]][0]+84, e=x-88, m=(a+e)/2, L=left.map(k=>[loc[k][1],S.labDone(k)]), C=kids.map(n=>n[2]), any=L.some(q=>q[1]), all=[...L.map(q=>q[0]),...C], lo=Math.min(...all), hi=Math.max(...all);
+      if(lo===hi)art+=ln([[a,y],[e,y]],x+y,dash_(any));
+      else{
+        const into=Y=>L.find(q=>q[0]===Y), out=Y=>C.includes(Y), end=Y=>into(Y)&&out(Y)?[[m,Y]]:[[into(Y)?a:e,Y],[m,Y]];
+        art+=ln([...end(lo),...end(hi).reverse()],x+lo,dash_(any));
+        for(const Y of new Set(all)){
+          const i=into(Y), o=out(Y), edge=Y===lo||Y===hi;
+          if(i&&o)art+=ln([[a,Y],[e,Y]],x+Y,dash_(i[1]));
+          else if(!edge)art+=i?ln([[a,Y],[m,Y]],x+Y,dash_(i[1])):ln([[m,Y],[e,Y]],x+Y,dash_(any));
+        }
+      }
+      for(const Y of C)art+=arrow(e,Y,0,9);
+    }
     for(const [id,x,y] of nodes){
       const p=INDUSTRY[id], q=SUP[id], done=S.labDone(id), why=S.labWhy(id), on=[S.cur,S.cur2].includes(id);
-      // 前一样有好几个的，只从最近的那一列接过来，线不从别的格子上穿过去
-      let parents=(p?.pre?[p.pre]:BRANCHES[id]||[]).filter(k=>loc[k]);
-      const near=Math.max(...parents.map(k=>loc[k][0]<=x?loc[k][0]:-1));
-      parents=parents.filter(k=>loc[k][0]===near);
-      for(const parent of parents){
-        const [a,b]=loc[parent], start=a+84,end=x-88,mid=(start+end)*.5;
-        if(x===a){const up=b>y,s=up?b-62:b+68,t=up?y+68:y-70;art+=ln([[x,s],[x,t]],x+y+b,S.labDone(parent)?'':dash)+arrow(x,t,up?-Math.PI/2:Math.PI/2,9);}
-        else art+=ln([[start,b],[mid,b],[mid,y],[end,y]],x+y,S.labDone(parent)?'':dash)+arrow(end,y,0,9);
-      }
       const name=p?.name||q.btn.replace('<br>',' '), pic=p?.pic||'g_'+id;
       const status=done?'已掌握':on?'研究中 '+pct(id)+'%':S.relays.pending?.[id]?'测绘 '+pct(id)+'%':why?'未解锁':pct(id)?'已暂停 '+pct(id)+'%':q&&(S.ownN(id)||S.brokeN(id))?'可测绘':'可研究';
       buttons+='<button class="device-plan arsenal '+(done?'done':on?'working':why?'locked':'')+'" style="left:'+x+'px;top:'+y+'px" data-plan="'+id+'" data-t="txt:'+(p?.name||q.name)+'|'+(p?.desc||q.note)+'">'+

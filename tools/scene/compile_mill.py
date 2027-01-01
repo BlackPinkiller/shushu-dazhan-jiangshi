@@ -53,7 +53,7 @@ def wall():
     put('wall_face_e',e[...,:3]*e[...,3:])
     a=t[...,3]
     put('wall_face',C.bleed(C.sharp(C.grade(t[...,:3],.86,1.12,1.),a,.7),a),a)
-    C.normal('wall_face_n','wall_face_n',z=np.where(z[...,3]>.3,z[...,0]/np.maximum(z[...,3],.3),1.))
+    C.normal('wall_face_n','wall_face_n',z=C.cutz(z,C.BOX['wall_face']))
     for n in ('wall_face','wall_top'):
         C.shade(n); C.season(n)
 

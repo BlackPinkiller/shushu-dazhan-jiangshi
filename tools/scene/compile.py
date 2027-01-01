@@ -12,9 +12,16 @@ def bleed(c, a):
     """透明的地方填上旁边的颜色，缩放的时候不出黑边"""
     m = a > .02; i = nd.distance_transform_edt(~m, return_distances=False, return_indices=True); return c[i[0], i[1]]
 def put(name, c, a=None, q=88): im = (np.clip(np.dstack([c, a]) if a is not None else c, 0, 1) * 255 + .5).astype(np.uint8); Image.fromarray(im).save(f'{OUT}/{name}.webp', quality=q, alpha_quality=95, method=5, exact=a is not None); print(name, im.shape, os.path.getsize(f'{OUT}/{name}.webp') // 1024, 'KB')
+NK = {}        # 哪张图的法线加深几倍
 def normal(name, src, sg=9, z=None, k=1.):
     """只留细处的起伏：减掉大块面本来朝哪的那一份"""
+    k = NK.get(name, k)
     n = ld(src); a = n[..., 3]; v = (n[..., :3] * 2 - 1); w = nd.gaussian_filter(a, sg) + 1e-3; m = np.dstack([nd.gaussian_filter(v[..., i] * a, sg) / w for i in range(2)]); d = np.clip((v[..., :2] - m * .82) * k, -1, 1); out = np.dstack([d * .5 + .5, np.ones_like(a)]); put(name, bleed(out, a), z if z is not None else None, 80)
+def cutz(z, B):
+    """墙面每个像素归哪个高度，墙按它截断。凸在墙外的东西（护网、管子）按它背后的墙面算，不然正好卡在墙顶时会抠出小洞"""
+    h, w = z.shape[:2]; X = B[0] + (np.arange(w) + .5) * (B[2] - B[0]) / w; Y = B[3] - (np.arange(h)[:, None] + .5) * (B[3] - B[1]) / h
+    v = np.where(z[..., 3] > .3, z[..., 0] / np.maximum(z[..., 3], .3), 1.)
+    return np.clip(np.minimum(v, (Y - X / .47368 + 2) / 512), 0, 1)
 def pack(ims, W_):
     x = y = row = 0; pos = []
     for i in sorted(range(len(ims)), key=lambda i: -ims[i].shape[0]):
