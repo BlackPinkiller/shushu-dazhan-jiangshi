@@ -10,8 +10,8 @@ const WALK = 52 * RK, RUN = 84 * RK;
 export const floorY = (x, z) => Math.abs(x - NEST[0]) < 24 && Math.abs(z - NEST[1]) < .05 ? 8 : x > -188 && x < -88 && z > Top.lo && z < Top.hi ? 21 : 0;
 // 后排是麻袋坑，口朝后；进出、穿过去都从坑和坑之间走
 const GAP = [.53, .07, -.39, -.85], back = p => Top.pits && p[0] < -204 && p[1] > -1.3 && p[1] < 1; const route = (a, b) => { const A = back(a), B = back(b); if (!A && !B) return [b]; const o = [], g = GAP.reduce((m, v) => Math.abs(v - a[1]) + Math.abs(v - b[1]) < Math.abs(m - a[1]) + Math.abs(m - b[1]) ? v : m); if (A && a[0] > -284) o.push([-290, a[1]]); if (A !== B) o.push(...(A ? [[-290, g], [-203, g]] : [[-203, g], [-290, g]])); if (B && b[0] > -284) o.push([-290, b[1]]); o.push(b); return o; };
-// 去小房子左边（点点的床）、从那儿回来，都绕过房子后墙角走
-const HUT = [-196, -1.27]; export const way = (a, b) => { const A = a[1] < -1.5, B = b[1] < -1.5; return A === B ? route(a, b) : A ? [HUT, ...route(HUT, b)] : [...route(a, HUT), b]; };
+// 去小房子左边（点点的床）、从那儿回来：绕过房子后墙角，贴着房子走；去碗那儿再从床后头绕过去，不踩着床
+const HUT = [-196, -1.27], BED = [[-200, -1.57], [-230, -1.6]], side = p => p[0] < -215 ? BED : []; export const way = (a, b) => { const A = a[1] < -1.5, B = b[1] < -1.5; return A === B ? route(a, b) : A ? [...side(a).slice().reverse(), HUT, ...route(HUT, b)] : [...route(a, HUT), ...side(b), b]; };
 // 岗位上不归鼠拿着的东西：[图, 横, 竖, 转, 红不红]。held：鼠正拿着枪；worn：头盔在头上
 const rests={idle:'idle',hold:'idle',look:'look',wash:'wash',eat:'eat',dine:'dine',nap:'nap',cheer:'cheer',dig:'dig',duck:'duck',stand:'stand',w:'cookw',s:'serve'};
 // 位置和后坐由场景、离线核对图共用，一门炮用完这份暂存表再算下一门。
