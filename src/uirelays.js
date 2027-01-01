@@ -179,7 +179,7 @@ export function mapSignals(P,xy,reset,route,along){
       }
     }
   };
-  const status=()=>[pinned,S.shopPw,S.bLv('shop'),S.relays.point,S.relays.patrol,S.phase,S.relays.dockFound].join();
+  const status=()=>[pinned,S.shopPw,S.bLv('shop'),S.relays.point,S.relays.patrol,S.phase,S.relays.dockFound,...Object.keys(POSTS).map(k=>S.sup[k]&&S.sup[k]+S.know(S.sup[k]))].join();
   function update(){
     pins();
     if(!key)return;
@@ -204,7 +204,11 @@ export function mapSignals(P,xy,reset,route,along){
     reveal?.cancel(); hintOff();key=k;
     const p=POSTS[k],j=S.postOrder(k),done=S.posts[k]===ONLINE,rail=k==='railgun',r=S.relays;
     const id=S.sup[k]||p.id,why=S.postWhy(k);
-    const focus=rail&&!S.plans.haul?'haul':(rail&&!r.identified||k==='siege'&&!S.plans.hoist)?'hoist':null;
+    const focus=rail&&!S.plans.haul?'haul':(rail&&!r.identified||k==='siege')&&!S.plans.hoist?'hoist':null;
+    // 阵地上这门炮研究过了就不再摆研究按钮
+    const todo=done&&(rail?!S.plans.foundry&&'foundry':!S.know(id)&&id);
+    // 起重机先研究好、机车后到的，隔天才认得出是列车炮
+    const wait=rail&&!done&&!focus&&!r.identified;
     const action=j?'工坊':!done&&focus?'研究':done?'补给':p.title;
     const talk=rail&&!r.identified?(r.tug?'两辆机车也拉不动。研究员想试试起重机。':'站台边的铁墙，底下有一排排车轮。'):rail&&!done?'车厢里还剩一发炮弹。牵引时，货运少一辆机车。':k==='siege'&&!r.dockFound?'铁筒太重，得有起重机才能拆开看。':done?(rail?'弹药车还剩 '+S.loadFor('gustav').stock+' 发':SUP[id].name):p.story;
     const track=S.railPosition(), options=S.plans.siding?4:3;
@@ -214,16 +218,16 @@ export function mapSignals(P,xy,reset,route,along){
       ${rail&&S.plans.haul?'<small>铁路运力　'+S.freightKg('rail')+' 千克</small>':''}
       ${pointing}
       ${k==='air'&&done&&S.plans.aviation?'<button class="patrol">'+(r.patrol?'✓':'□')+' 升空待命　每夜 2 汽油</button>':''}
-      ${j?'<div class="progress"><i></i></div><em></em>':!done&&!focus?'<div class="yard-price"></div><small>'+(why||tim(p.work/(1+S.shopFx(S.shopFor('restore',k),'fix'))/S.pwAt(S.shopFor('restore',k))))+'</small>':''}
-      <footer>${done?'<button class="b2" data-study>研究</button>':''}<button class="b2 act-yard">${action}</button></footer>`);
+      ${j?'<div class="progress"><i></i></div><em></em>':wait?'<small>天亮后再试一次</small>':!done&&!focus?'<div class="yard-price"></div><small>'+(why||tim(p.work/(1+S.shopFx(S.shopFor('restore',k),'fix'))/S.pwAt(S.shopFor('restore',k))))+'</small>':''}
+      <footer>${todo?'<button class="b2" data-study>研究</button>':''}${wait?'':`<button class="b2 act-yard">${action}</button>`}</footer>`);
     note.classList.add('on');
 
 
     const study=g=>{close();go('lab');PG.lab.focusGun(g)};
     for(const b of $$('[data-at]',note))b.onclick=()=>{r.point=+b.dataset.at;G.save?.();update()};
     const patrol=$('.patrol',note);if(patrol)patrol.onclick=()=>{r.patrol=!r.patrol;G.save?.();update()};
-    const research=$('[data-study]',note);if(research)research.onclick=()=>study(rail?'foundry':p.id);
-    $('.act-yard',note).onclick=()=>{
+    const research=$('[data-study]',note);if(research)research.onclick=()=>study(todo);
+    const act=$('.act-yard',note);if(act)act.onclick=()=>{
       if(focus&&!done&&!j)return study(focus);
       if(done||j){close();go('shop');if(done)PG.shop.bps(id);return}
       const err=S.order('restore',{g:k});
