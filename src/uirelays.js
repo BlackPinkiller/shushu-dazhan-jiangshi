@@ -194,9 +194,9 @@ export function mapSignals(P,xy,reset,route,along){
   }
   function position(){
     if(!key)return;
-    const [x,y]=P.onTable(loc(key));
+    const [x,y,low]=P.inView(loc(key));
     note.style.left=clamp(x>VW*.52?x-495:x+102,76,VW-510)+'px';
-    note.style.top=clamp(y-note.offsetHeight*.5,90,VH-25-note.offsetHeight)+'px';
+    note.style.top=clamp(y-note.offsetHeight*.5,90,low-25-note.offsetHeight)+'px';
   }
   function show(k){
     if(!S.posts[k])return;
