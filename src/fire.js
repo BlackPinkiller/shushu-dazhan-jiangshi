@@ -354,7 +354,7 @@ export const Fire = {
   // 轻武器自己挪地方：打完一个弹匣，隔一阵换个射界
   roam(s, dt) {
     if (!s.lt || s.inset) return; if (s.zt === undefined) s.zt = s.z; const d = s.zt - s.z; if (Math.abs(d) > .004) { const v = .07 * (1 + (s.K.fx?.mv || 0)) * (s.act === 'guer' ? 1.6 : 1) * dt; s.z += clamp(d, -v, v); s.mv = s.act === 'guer' ? 0 : 1; s.md = Math.sign(d); if (s.mv) { s.on = 0; s.tid = -1; } return; } s.mv = 0;
-    if ((s.rt0 = (s.rt0 ?? rr(6, 14)) - dt) > 0) return; s.rt0 = rr(8, 14); if (s.on && s.mag > 0 && s.G.mag > 1) { s.rt0 = .4; return; } const z = s.z0 + rr(-.075, .075); if (s.row === 'front' && GUN.panther && this.slots.some(o => o.row === 'tank' && Math.abs(o.z-z)<.235)) return; for (const o of this.slots) if (o !== s && o.r && o.row === s.row && Math.abs(o.z - z) < (heavy(o.g || '') ? .1 : .05)) return; s.zt = clamp(z, -1.3, .92);
+    if ((s.rt0 = (s.rt0 ?? rr(6, 14)) - dt) > 0) return; s.rt0 = rr(8, 14); if (s.on && s.mag > 0 && s.G.mag > 1) { s.rt0 = .4; return; } const z = s.z0 + rr(-.075, .075); if (s.row === 'front' && GUN.panther && this.slots.some(o => o.row === 'tank' && Math.abs(o.z-z)<.235)) return; for (const o of this.slots) if (o !== s && o.r && o.row === s.row && Math.abs(o.z - z) < (heavy(o.g || '') ? .1 : .05)) return; s.zt = s.row === 'tower' ? clamp(z, .97, 1.3) : clamp(z, -1.3, .92);        // 塔上两只各守各的，别走出塔顶
   },
   weaponStep(dt) {
     this.flightStep(dt);

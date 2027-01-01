@@ -80,4 +80,33 @@ def cab(G):
     tb(G['iron'], [P(-166, 364, 58), P(-166, 364, 104)], 1., lin('#6a655d'), 6); [pipe(G['iron'], P(-175, 364, z), P(-157, 364, z), .6) for z in (86, 93, 100)]; [pipe(G['iron'], P(-166, 364, 98), P(-166 + a, 364 + b, 62), .3) for a, b in ((30, -8), (16, -44))]
     for x in (-150, -138): pipe(G['iron'], (x, 229, 48), (x, 229, 96), 1.1); pipe(G['iron'], (x, 229, 96), (x, 303, 105), 1.1)
     [pipe(G['iron'], (-150, 229, z), (-138, 229, z), .8) for z in np.arange(53, 96, 6)]; [pipe(G['iron'], (-150, y, 96.6 + (y - 229) * .12), (-138, y, 96.6 + (y - 229) * .12), .8) for y in np.arange(234, 302, 8)]
+# 瞭望亭底下那一层（三座新据点用；河湾的在 wall.py 里）。游戏里有四样东西是照这几个地方摆的，换样子别挪高低：
+# 狙击手趴在 (-50, 230) 和 (-50, 292)，顶面 z = 97；两盏探照灯的座子在 (-26, 246, 40)、(-24, 326, 55)（main.js 的 LAMPS；钢厂前面横着行车梁，低的那盏挪到后柱上 (-28, 326, 14)，正面也不开窗，不然光会透到梁前面来）；铃铛挂在前檐 (-78, 236, 49)
+LX0, LX1, LY0, LY1, LZ, LTOP = -140, -38, 240, 326, 48, 97
+def loft(G, col='#54504a', rust='#5d4a3a', wood=False, arms=((246, -17, 40), (326, -16, 55))):
+    def post(a, b, s=5.4): tb(G['wood'], [a, b], s * .72, pick(['#7a5740', '#614531', '#684e3f']), 10) if wood else ibeam(G['iron'], a, b, s, lin(col))
+    for x in (LX0, LX1): post((x, LY0, -4), (x, LY0, LTOP - 3)); post((x, LY1, -4), (x, LY1, LTOP + 2))
+    post((-112, LY0, -4), (-112, LY0, LZ), 4.6)
+    for z in (21, LZ - 4): post((LX0 - 3, LY0, z), (LX1 + 3, LY0, z), 4.2); post((LX1, LY0, z), (LX1, LY1, z), 4.2); post((LX0, LY0, z), (LX0, LY1, z), 4.2)
+    for a, b in ((-112, LX1), (LX1, -112)): plank(G['iron'], (a, LY0 - 1, 23), (b, LY0 - 1, LZ - 6), 3, 1.3, lin(rust), (0, -1, 0), 1, 3)
+    for a, b in ((LY0, LY1), (LY1, LY0)): plank(G['iron'], (LX1 + 1, a, 1), (LX1 + 1, b, 20), 3, 1.3, lin(rust), OUTX, 1, 3)
+    for y in np.arange(LY0 - 5, LY1 + 6, 6.2): plank(G['wood'], (LX0 - 18 + R(-2, 2), y, LZ - 1.2), (LX1 + 9 + R(-3, 3), y, LZ - 1.2), 5.8, 2.4, pick(WOOD), UP, int(y), 5)
+    # 两盏灯各有一条伸出去的托臂，底下斜撑
+    for y, x1, z in arms:
+        x0 = LX1
+        ibeam(G['iron'], (x0 - 2, y, z - 2.4), (x1, y, z - 2.4), 4.4, lin(col)); ibeam(G['iron'], (x0, y, z - 17), (x1 - 3, y, z - 4), 3.2, lin(rust)); slab(G['iron'], (x1 - 15, y - 6, z - .6), np.eye(3), 14, 12, 1.2, lin('#4a4743'), .2, 4)
+    # 铃铛的挂钩；从墙头上来的梯子
+    ibeam(G['iron'], (-78, LY0 + 2, LZ + 1.5), (-78, LY0 - 7, LZ + 1.5), 3, lin(rust)); pipe(G['iron'], (-78, LY0 - 5, LZ + 1), (-78, LY0 - 5, LZ - 5), .7)
+    for i in range(9): pipe(G['iron'], (-133, LY0 - 5, 4 + i * 5.2), (-119, LY0 - 5, 4 + i * 5.2), .85)
+    for x in (-133, -119): pipe(G['iron'], (x, LY0 - 5, 0), (x, LY0 - 5, LZ + 9), 1.15)
+    lights(G, (LX0, LY0 - 5, LZ - 5), (LX1 + 3, LY0 - 5, LZ - 5), 5, 7)
+def parapet(G, z=LTOP):
+    """顶上外沿垒一排麻袋给狙击手架枪，前沿矮一截免得挡住他"""
+    for y in np.arange(224, 300, 17.6): bag(G['bag'], (-29 + R(-.6, .6), y, z + 3.6), R(-.1, .1), .94)
+    for x in (-136, -119): bag(G['bag'], (x, 221, z + 3.5), 1.57 + R(-.1, .1), .92)
+def pane(G, o, B, w, h, n=2):
+    """亮着的窗：玻璃、窗框、中间的竖条"""
+    slab(G['win'], o, B, w, h, .8, lin('#ffb255')); o = np.asarray(o, float); Q = lambda u, v, t=1.2: o + np.array([u, v, t]) @ B
+    for u in np.linspace(0, w, n + 1): plank(G['iron'], Q(u, -1), Q(u, h + 1), 1.5, 1.2, lin('#2a2725'), B[2], 1, 2)
+    for v in (0, h): plank(G['iron'], Q(-1, v), Q(w + 1, v), 1.6, 1.3, lin('#2a2725'), B[2], 1, 2)
 if '--' in sys.argv: [globals()[a]() for a in sys.argv[sys.argv.index('--') + 1:]]

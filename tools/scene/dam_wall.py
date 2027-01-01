@@ -22,6 +22,21 @@ def chair(g,y,z):
     cyl(g['paint'],(26,y-21,z+14),(26,y+21,z+14),1.3,'#ac532c',8)
     cyl(g['iron'],(8,y-6,z+46),(8,y+6,z+46),2.9,'#65554a',8)
 
+def hut(g):
+    """整根雪松垒的小木屋，平顶铺板"""
+    W.loft(g,wood=True); F=fr((1,0,0),(0,0,1)); Z=W.LZ
+    blk(g['wood'],(-134,246,Z),(-44,318,Z+44),'#2d2620')
+    for j in range(6):
+        z=Z+4+7.6*j
+        for a,b in (((-146,-105),(-68,-30)) if j in (2,3) else ((-146,-30),)): cyl(g['wood'],(a+R(-2,2),242,z),(b+R(-2,2),242,z+R(-.3,.3)),4.1,pick(CEDAR),12)
+        for a,b in (((234,254),(284,326)) if j in (2,3) else ((234,326),)): cyl(g['wood'],(-39,a+R(-2,2),z+3.6),(-39,b,z+3.6),4.1,pick(CEDAR),12)
+    W.pane(g,(-104,241,Z+14.5),F,35,15,3); W.pane(g,(-39,255,Z+18),B,28,15,2)
+    for x0,x1 in ((-107,-107),(-67,-67)): blk(g['wood'],(x0-2,237,Z+11),(x1+2,241,Z+33),'#6b4f3a',.1,3)
+    for x in np.arange(-148,-26,8.4): plank(g['wood'],(x,217+R(-3,1),W.LTOP-1.2),(x+R(-.5,.5),302,W.LTOP-1.2),7.8,2.4,pick(WOOD),(0,0,1),int(-x),6)
+    for y in (222,262,296): cyl(g['wood'],(-152,y,W.LTOP-6),(-24,y,W.LTOP-6),3.5,pick(CEDAR),10)
+    for i,(x,y) in enumerate(((-141,256),(-141,265),(-132,260.5))): cyl(g['wood'],(x,y-15,W.LTOP+4+(6.6 if i==2 else 0)),(x,y+15,W.LTOP+4+(6.6 if i==2 else 0)),3.9,pick(CEDAR),10)
+    W.parapet(g)
+
 def face():
     g,m=begin_dam(69)
     blk(g['wood'],(-14,-850,-19),(-8,336,440),'#332c26')
@@ -141,6 +156,7 @@ def top():
     for z in (18,58,98):
         ibeam(g['iron'],(-172,302,z),(-52,302,z),4.5)
     W.cab(g)
+    hut(g)
     place(g,'木栈道',m)
     if TEST: return shoot('wall_top',TOP,K,12)
     photo('wall_top',TOP,K,m,tiles=2)

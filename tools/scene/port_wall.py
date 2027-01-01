@@ -18,6 +18,23 @@ def door(g,y,z,w,h,c):
             for u in (4,20,h-5):blk(g['iron'],(3.6,a+b-1.6,z+u),(5.6,a+b+1.6,z+u+2.1),'#695e4d')
             cyl(g['iron'],(5,a+b,z+15),(6.5,a+b+5-10*j,z+13),.86,'#bcb299',7)
 
+def hut(g):
+    """半截海运箱搁在瞭望亭底下，朝里那面开了窗，门朝外"""
+    W.loft(g); F=fr((1,0,0),(0,0,1)); Z=W.LZ
+    blk(g['iron'],(-136,246,Z+1),(-44,318,Z+45),'#2b2926')
+    corr(g['paint'],(-138,242,Z+3),F,98,42,lin('#3d5a66'),6.4,2.2); corr(g['paint'],(-40,244,Z+3),B,76,42,lin('#3d5a66')*.9,6.4,2.)
+    for z in (Z,Z+44): blk(g['iron'],(-141,239,z),(-37,243,z+4),'#3a4f58',.1,3); blk(g['iron'],(-41,239,z),(-37,323,z+4),'#3a4f58',.1,3)
+    for x in (-139,-39): blk(g['iron'],(x-2.4,238,Z),(x+2.4,243,Z+48),'#33474f',.1,3)
+    n={k:len(q.V) for k,q in g.items()}; door(g,262,Z+4,54,40,'#8c4a34')        # 门是照墙面 x = 0 画的，挪到箱子这头
+    for k,q in g.items(): q.V[n[k]:]=[v+(-40.,0,0) for v in q.V[n[k]:]]
+    W.pane(g,(-104,239,Z+11),F,25,16,2); W.pane(g,(-70,239,Z+11),F,22,16,2)
+    slab(g['paint'],(-134,238.6,Z+9),F,24,20,1.2,lin('#8a7340'),.1,4,.01)
+    ring(g['bag'],(-122,236,Z+17),6.5,1.9,'#b5643c')
+    corr(g['paint'],(-144,218,W.LTOP-1.6),fr((1,0,0),(0,1,0)),58,84,lin('#4a6a76'),6.4,1.2,trap=False); corr(g['paint'],(-88,218,W.LTOP-1.2),fr((1,0,0),(0,1,0)),60,84,lin('#456470'),6.4,1.2,trap=False)
+    for x in (-144,-86,-30): ibeam(g['iron'],(x,217,W.LTOP-4.6),(x,301,W.LTOP-4.6),4.4)
+    for y in (232,262,288): plank(g['wood'],(-142,y,W.LTOP),(-32,y+R(-2,2),W.LTOP),11,2,pick(WOOD),(0,0,1),int(y),5)
+    W.parapet(g)
+
 def face():
     g,m=fresh(502)
     blk(g['iron'],(-106,-849,-18),(-10,348,441),'#3d3b36')
@@ -111,6 +128,7 @@ def top():
         ibeam(g['iron'],(x,303,16),(x,354,79),3.6)
     for z in (18,64,98): ibeam(g['iron'],(-152,304,z),(-64,304,z),4)
     W.cab(g)
+    hut(g)
     place(g,'港口甲板',m)
     render('wall_top',(-560,-680,150,540),K,m)
 

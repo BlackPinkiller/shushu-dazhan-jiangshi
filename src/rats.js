@@ -241,8 +241,9 @@ export const Rats = {
   },
   // 同一排里换个工位；那儿有人就两个对调。seat：在落位之前要做的
   canReseat(r, i) { const s = this.slots[i], k = r.at; if (!s || r.out || r.hurt || this.busyAt(r) || !['前排', '机枪位', '防空位', '后排', '装填手'].includes(k)) return false; return !(k === '前排' && this.wall >= 4 && clsOf(this.gid(r)) === 'snip'); },
+  standR(s) { return s.du && !s.tmp ? null : s.r; },        // 这个位置上真站着谁。一只管两门炮的，第二门那儿没有鼠，算空位
   reseat(r, i, before) {
-    const k = r.at, at = r => this.slots.findIndex(s => k === '装填手' ? s.lds[0] === r : s.r === r), from = at(r), o = k === '装填手' ? this.slots[i]?.lds[0] : this.slots[i]?.r;
+    const k = r.at, at = r => this.slots.findIndex(s => k === '装填手' ? s.lds[0] === r : this.standR(s) === r), from = at(r), o = k === '装填手' ? this.slots[i]?.lds[0] : this.slots[i] && this.standR(this.slots[i]);
     if (!this.canReseat(r, i) || from < 0 || from === i || o && !o.mil && (o.at !== k || this.busyAt(o))) return false;
     before?.(); r.si = i; if (o && !o.mil) o.si = from; this.sync(); return true;
   },
@@ -251,7 +252,7 @@ export const Rats = {
   // ---- 把鼠鼠排到墙上的位置 ----
   sync() {
     for (const r of this.rats) if (!r.hurt && !r.out) this.dropHeavy(r);
-    const S = this.slots, was = S.map(s => [s.du && !s.tmp ? null : s.r, s.lds[0], s.lds[1]]), use = new Set(); for (const s of S) { s.r = null; s.du = s.tmp = s.hlp = 0; s.lds[0] = s.lds[1] = null; }
+    const S = this.slots, was = S.map(s => [this.standR(s), s.lds[0], s.lds[1]]), use = new Set(); for (const s of S) { s.r = null; s.du = s.tmp = s.hlp = 0; s.lds[0] = s.lds[1] = null; }
     for (const k of ['机枪位', '防空位', '后排', '前排', ...(ORD.炮塔位 ? ['炮塔位'] : [])]) { const cap = this.seatCap(k), L = this.seated(k).filter(r => !r.out).slice(0, cap), O = ORD[k].slice(0, cap), put = (r, i) => { r.si = i; use.add(i); S[i].r = r; };
       if (k === '前排' && this.wall >= 4) for (const r of L) if (clsOf(this.gid(r)) === 'snip') { const i = ORD.塔.find(i => !use.has(i)); if (i !== undefined) put(r, i); }
       const N = L.filter(r => S[r.si]?.r !== r || !use.has(r.si)); for (const r of N) if (O.includes(r.si) && !use.has(r.si)) put(r, r.si); for (const r of N) if (!(S[r.si]?.r === r)) { const i = O.find(i => !use.has(i)); if (i !== undefined) put(r, i); } if (k === '前排') for (const r of L) if (S[r.si]?.r !== r) { const i = ORD.塔.find(i => !use.has(i)); if (i !== undefined) put(r, i); } }        // 河湾的前排能站 12 只，平地上只有 10 个位置，狙击手没占的哨塔给别的枪用
@@ -283,11 +284,11 @@ export const Rats = {
       if (s.lds[1] !== was[i][2]) this.emit(s.lds[1] ? 'manld' : 'unmanld', {i,j:1});
     }
     // 夜里换上来的要从梯子爬上来、走到位才打得了；“调度”换岗立即生效。mv 是装填手直接挪过去顶上（坚守、上阵）
-    const mv = this.mvTo; S.forEach((s, i) => { const r = s.du && !s.tmp ? null : s.r; if (r !== was[i][0]) { s.dn = 0; s.lastT = 0; const go = mv && mv.i === i; if (r && this.phase === 'night' && !this.intro) s.arr = go ? 1.2 : (this.meK?.swift ? .3 : 3) + (s.mil ? s.d0 : 0); this.emit(go ? 'shift' : r ? 'man' : 'unman', go ? mv : { i, sw: this.meK?.swift ? 1 : 0, d: s.mil ? s.d0 : 0 }); } if (s.lds[0] !== was[i][1] && !(mv && mv.f === i)) this.emit(s.lds[0] ? 'manld' : 'unmanld', { i, j: 0 }); }); this.mvTo = null; this.tune();
+    const mv = this.mvTo; S.forEach((s, i) => { const r = this.standR(s); if (r !== was[i][0]) { s.dn = 0; s.lastT = 0; const go = mv && mv.i === i; if (r && this.phase === 'night' && !this.intro) s.arr = go ? 1.2 : (this.meK?.swift ? .3 : 3) + (s.mil ? s.d0 : 0); this.emit(go ? 'shift' : r ? 'man' : 'unman', go ? mv : { i, sw: this.meK?.swift ? 1 : 0, d: s.mil ? s.d0 : 0 }); } if (s.lds[0] !== was[i][1] && !(mv && mv.f === i)) this.emit(s.lds[0] ? 'manld' : 'unmanld', { i, j: 0 }); }); this.mvTo = null; this.tune();
   },
-  // 一鼠双炮：旁边空着的防空位、库里闲着的小口径炮，一起管。没有空位或者没有闲炮，就去旁边那门没装填手的炮帮忙供弹
+  // 一鼠双炮：旁边空着的防空位（只算城墙已经开了的）、库里闲着的小口径炮，一起管。没有空位或者没有闲炮，就去旁边那门没装填手的炮帮忙供弹
   twoGuns(S) {
-    const small = id => clsOf(id) === 'aa' && !['flak36', 's60'].includes(id), O = ORD.防空位.map(i => S[i]), got = new Set(); for (const s of O) { if (!s.r || s.du || !this.has(s.r, 'twoG') || !small(this.gid(s.r))) continue; const by = (a, b) => Math.abs(a.z - s.z) - Math.abs(b.z - s.z), e = O.filter(q => !q.r).sort(by)[0], it = e && this.freeIt(q => small(q.g) && !got.has(q.u)).sort((a, b) => this.worthIt(s.r, b) - this.worthIt(s.r, a))[0]; if (it) { got.add(it.u); e.r = s.r; e.du = it.u; } else { const n = O.filter(q => q !== s && q.r && !q.du && !q.hlp).sort(by)[0]; if (n) n.hlp = 1; } }
+    const small = id => clsOf(id) === 'aa' && !['flak36', 's60'].includes(id), O = ORD.防空位.slice(0, this.seatCap('防空位')).map(i => S[i]), got = new Set(); for (const s of O) { if (!s.r || s.du || !this.has(s.r, 'twoG') || !small(this.gid(s.r))) continue; const by = (a, b) => Math.abs(a.z - s.z) - Math.abs(b.z - s.z), e = O.filter(q => !q.r).sort(by)[0], it = e && this.freeIt(q => small(q.g) && !got.has(q.u)).sort((a, b) => this.worthIt(s.r, b) - this.worthIt(s.r, a))[0]; if (it) { got.add(it.u); e.r = s.r; e.du = it.u; } else { const n = O.filter(q => q !== s && q.r && !q.du && !q.hlp).sort(by)[0]; if (n) n.hlp = 1; } }
   },
   // 上阵：装填手去打一挺闲着的机枪，时间到了回来
   manGun(S) { const M = this.tmp; if (!M) return; const r = this.ratOf(M.r), e = S[M.i]; if (this.phase === 'night' && r && r.at === '装填手' && !r.hurt && !e.r && this.itm(M.u)?.hp > 0 && !this.holder(M.u)) { e.r = r; e.du = M.u; e.tmp = 1; } else this.tmp = null; },

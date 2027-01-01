@@ -18,7 +18,7 @@ const LOAD = LOAD_ORDER;
 // 墙上每个工位：站在哪儿，现在是谁
 function seats(me) {
   const out = [], put = (key, s, dx, r) => out.push({ key, i: s.i, x: s.x + dx + s.z * SHX, y: S.wallH + s.y + s.z * SHY, r: r && !r.mil && r !== me ? r : null });
-  for (const key of ['前排', '机枪位', '防空位', '后排', ...(ORD.炮塔位 ? ['炮塔位'] : [])]) for (const i of ORD[key].slice(0, S.seatCap(key))) { const s = S.slots[i]; if (!s.r || s.r === me || s.r.at === key) put(key, s, 0, s.r); }
+  for (const key of ['前排', '机枪位', '防空位', '后排', ...(ORD.炮塔位 ? ['炮塔位'] : [])]) for (const i of ORD[key].slice(0, S.seatCap(key))) { const s = S.slots[i]; const r = S.standR(s); if (!r || r === me || r.at === key) put(key, s, 0, r); }
   const hands = LOAD.map(i => S.slots[i]).filter(s => s.r && s.r !== me && (s.main?.G || s.G)?.ld && !s.du).slice(0, S.seatCap('装填手'));
   for (const s of hands) for (let j=0;j<(s.row==='tank'&&s.G?.ld===2?2:1);j++) { const [x, z] = G.hands[s.i * 2+j].post(s), h = s.lds[j]; out.push({ key: '装填手', i: s.i, j, x: x + z * SHX, y: S.wallH + s.y + z * SHY, r: h && h !== me ? h : null }); }        // 装填手站哪儿照画面上那只的站法算
   return out;
@@ -40,7 +40,7 @@ export function dragRat(i, start, done, { px = 0, from = null } = {}) {
   const r = R(i), id = start.pointerId, ac = new AbortController();
   const layer = el('div', 'post-scene', '<div class="post-tags"></div><div class="post-ghost"><b><span></span><i></i></b></div>');
   const tags = $('.post-tags', layer), ghost = $('.post-ghost', layer), tape = $('b', ghost);
-  const post0 = r.at, seat0 = S.slots.find(s => s.r === r || s.lds.includes(r))?.i;
+  const post0 = r.at, seat0 = S.slots.find(s => S.standR(s) === r || s.lds.includes(r))?.i;
   const lift = G.lift = new Lift(r, start.clientX, start.clientY, { px, touch: start.pointerType === 'touch', foot: from && G.toScreen(...from) }), home = cur;
   let sign, delay, landing = false, wheel = 0, last = 0, L = [], aim = null, no, over = false, frame = 0;
   const active = () => !ac.signal.aborted, camp = () => G.staffView === 'camp';
@@ -96,7 +96,7 @@ export function dragRat(i, start, done, { px = 0, from = null } = {}) {
   const ground = () => { const [x, y] = G.toWorld(lift.x, lift.y + lift.len); if (camp()) return y < toW(0, 70)[1]; const z = (y - S.wallH) / SHY, u = x - z * SHX; return Math.abs(z) < 1.4 && u > -310 && u < 12 || x > y / SHY * SHX && y < 175; };
   // 从场景里拎的，镜头还在那一边：原来站的地方看得见
   const stood = () => from && camp() === (home === 'camp');
-  const was = q => aim && aim.key === q.key && (camp() ? !aim.hb || aim.hb === q.b : aim.si === q.i && aim.j === q.j), mine = q => q.key === r.at && q.i === seatOf(r) && (q.j==null || S.slots[q.i].lds[q.j]===r), seatOf = r => S.slots.find(s => s.r === r || s.lds.includes(r))?.i;
+  const was = q => aim && aim.key === q.key && (camp() ? !aim.hb || aim.hb === q.b : aim.si === q.i && aim.j === q.j), mine = q => q.key === r.at && q.i === seatOf(r) && (q.j==null || S.slots[q.i].lds[q.j]===r), seatOf = r => S.slots.find(s => S.standR(s) === r || s.lds.includes(r))?.i;
   // 圈和圈隔多远，就按多远来判：g 是前排相邻两个的间距
   const onSeat = () => {
     const [fx, fy] = toSt(...lift.feet()), g = Math.abs(S.slots[0].z0 - S.slots[1].z0) * SHY / (G.cam.u * K); let best = null, d = 1;
