@@ -11,7 +11,7 @@ import { WK } from './base.js'; import { Sim, FIRST, LANES, SHX, SHY, DT, wallHO
 import { loadActors, NECK, flyPart, traceLine, queueRat, queueGear, drawTop, gearQ } from './riggame.js';
 import { makeGL } from './gl.js';
 import * as Art from './art.js';
-import { Mate, Hand, ME_, LADDER, NEST, BOWL } from './crew.js';
+import { Mate, Hand, ME_, LADDER } from './crew.js';
 import { flight } from './arms/throw.js';
 import { Twin } from './twin.js'; import { makeShots, shellArt, isStick, wants, dep } from './shots.js';
 import { BOSS, bossAt } from './boss.js'; import { Bodies, NP } from './body.js'; import { Rags } from './rag.js'; import { Horde, scSz } from './horde.js';
@@ -670,7 +670,7 @@ function render(dt) {
   const kings = [], bird = b => { if (b.king) { kings.push(b); return; } const nm = b.v ? 'vult' : 'crow', dn = b.st === 8, f = gearArt.f[nm + (dn ? 0 : b.st === 3 ? 3 + ((b.t * 16) | 0) % 3 : ((b.v ? (b.t * 1.1 % 1 < .55 ? b.t * 1.1 % 1 / .55 * 6 : 2) : b.t * 24) | 0) % 6)], t = dn ? b.a * b.t : clamp(b.vy / 420, -.5, .5) * b.dir + (b.st === 3 ? .45 : 0); gearAt(gearQ(f, b.x + b.z * SHX, b.y + b.z * SHY, t, b.dir < 0), (b.v ? 1.35 : 1.7) + Math.max(0, b.hit)); };
   const lam = sim.lights.map((L, k) => { const [ax, ay, sc] = LAMPS[k], X = ax, Y = H + ay, a = Math.atan2(L.y - Y, L.x - X), hot = clamp(L.hot / .5) * clamp(((L.hot0 || 5.5) - L.hot) * 5); return { X, Y, sc, a, d: Math.hypot(L.x - X, L.y - Y), hot, lk: nl * L.lk * (ph === 'lost' ? .15 : 1) * (sim.dark > 0 ? sim.dark > 4.6 ? .5 + .5 * Math.sin(T * 60) : .03 : 1), x: L.x, y: L.y, r: L.r }; });
   for (const q of [lam[1], lam[0]]) { S(G.lampst, q.X, q.Y - 9 * q.sc, 14 * q.sc, 20 * q.sc); S(G.lamp, q.X, q.Y, 30 * q.sc, 30 * q.sc, q.a); } gs(G.bellb, 14, H + 244, 0, .62, bellT < 4 ? Math.sin(bellT * 10) * .5 * Math.exp(-bellT * .6) : 0);
-  add(NEST[1] + .01, () => gs(G.nest, NEST[0], H, NEST[1], .72)); add(BOWL[1] - .004, () => gs(G.bowl, BOWL[0], H, BOWL[1], .5)); for (const zz of LAN) add(zz, () => { if (reach('mill')) S(G.lampst, -8 + zz * SHX, H + 15 + zz * SHY, 13, 31); gs(G.lantern, -8, H + 25, zz, .46); });        // 河湾的搁在麻袋垛和铁桩上；新据点工位挪过，各立一根杆子
+  for (const zz of LAN) add(zz, () => { if (reach('mill')) S(G.lampst, -8 + zz * SHX, H + 15 + zz * SHY, 13, 31); gs(G.lantern, -8, H + 25, zz, .46); });        // 河湾的搁在麻袋垛和铁桩上；新据点工位挪过，各立一根杆子
   if (PourArt.on) PourArt.wall(add, sim, S, nl);
   // 雨棚、火炉、避雷针（营地里造的，build.js）
   const LF = farm.life.f, prop = (n, x, z, s = 1) => { const r = LF[n], [ox, oy, w, h] = r.o; add(z, () => { S(r, x + z * SHX + (w / 2 - ox) * s, H + z * SHY + (oy - h / 2) * s, w * s, h * s); mask.push([r, x + z * SHX + (w / 2 - ox) * s, H + z * SHY + (oy - h / 2) * s, w * s, h * s, 0, 0, 0, 0, 1, 0, false]); }, r.t); };

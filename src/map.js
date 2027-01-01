@@ -18,9 +18,10 @@ export const VILLAGE = {
 // 钢厂只列自己出的文件。炮坑、工位、滚木和火沟仍用河湾的图。
 export const MILL = {
   dir: 'art/mill/', river: 7, camps: [0, 1, 1, 2, 2],
-  own: ['scene.json', 'yard_g.json', 'pour.json', ...[
+  own: ['scene.json', 'yard_g.json', 'walltop.json', 'pour.json', ...[
     'land', 'land_n', 'land_m', 'land_ns', 'land_w', 'land_v', 'land_v_m', 'land_c', 'land_h', 'land_h_m',
     'land_p', 'land_p_m', 'land_ps', 'land_e', 'fore', 'fore_m', 'pour',
+    'walltop', 'walltop_n', 'walltop_m', 'walltop_s',
     ...['wall_face', 'wall_top', 'yard', 'yard_g', 'west', 'camp0', 'camp1', 'camp2'].flatMap(n =>
       (n === 'yard_g' ? ['', '_n', '_m', '_s'] : ['', '_n', '_m', '_s', '_e']).map(s => n + s)),
   ].map(n => n + '.webp')],
@@ -41,12 +42,13 @@ export const MILL = {
   sky: { day: [.86, .49, .33, .24], night: [.48, .14, .065, .42] },
 };
 // 白水坝的坝身始终保留。闸门和泄洪水面随水库状态切换，温室灯跟着已开垦的地块。
-const reservoir = ['gate0', 'gate1', 'gate2', 'flood', 'flood_m', 'floodf', 'yard_g_e'];
+const reservoir = ['gate0', 'spill', 'flood', 'flood_m', 'floodf', 'yard_g_e'];
 export const DAM = {
   dir: 'art/dam/', river: 7, camps: [0, 1, 1, 2, 2], reservoir,
-  own: ['scene.json', 'yard_g.json', ...[
+  own: ['scene.json', 'yard_g.json', 'walltop.json', ...[
     'land', 'land_n', 'land_m', 'land_ns', 'land_w', 'land_v', 'land_v_m', 'land_c', 'land_h', 'land_h_m',
     'land_p', 'land_p_m', 'land_ps', 'land_e', 'fore', 'fore_m', ...reservoir,
+    'walltop', 'walltop_n', 'walltop_m', 'walltop_s',
     ...['wall_face', 'wall_top', 'yard', 'west', 'camp0', 'camp1', 'camp2'].flatMap(n =>
       ['', '_n', '_m', '_s', '_e'].map(s => n + s)),
     'yard_g', 'yard_g_n', 'yard_g_m', 'yard_g_s',

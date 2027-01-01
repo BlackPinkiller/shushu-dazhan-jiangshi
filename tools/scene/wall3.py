@@ -40,12 +40,26 @@ def rail(G): # 还没垒射击口的地方：两根管子横着拦一下，有�
     a, b = -18.4, 18.4; [pipe(G['iron'], (-5, y, -2), (-5 + R(-.6, .6), y, 21), 1.7) for y in (a + 1, b - 1)]; [pipe(G['iron'], (-5, a - 2, z + R(-.8, .8)), (-5, b + 2, z + R(-.8, .8)), 1.3) for z in (10, 19)]
     if VAR == 1: corr(G['paint'], (-3.4, a + 5, 1), B0 @ rot(R(-.05, .05), 0, 0).T, 23, 15, lin('#7d8486'), 4.6, 1.4, trap=False)
     if VAR == 2: slab(G['paint'], (-3.4, a + 6, 2), B0 @ rot(.05, 0, 0).T, 25, 13, 1.4, lin('#6d5a4a'), .1, 5, .01)
-KIT = dict(pit=(2, (-300, -50, -180, 70)), deck=(3, (-230, -60, -50, 80)), amm=(2, (-200, -20, -60, 80)), step=(1, (-220, -30, -160, 50)), gap=(3, (-40, -30, 40, 45)), col=(3, (-40, -25, 40, 50)), rail=(3, (-40, -30, 40, 55)))
+def nest(G): # 点点的床：几块板垫着一个草垫子，紫毛毯铺在上头，中间睡出一个窝，一角搭到地上。放在哪儿看 walltop.js 的 NEST、BOWL
+    x0 = -166
+    for y in (-8, 8): plank(G['wood'], (x0 - 24, y, 1), (x0 + 24, y, 1), 4, 2, pick(WOOD), UP, int(y) + 20, 4)
+    for i in range(7): plank(G['wood'], (x0 - 21.5 + 7.1 * i, -12 + R(-1, .6), 3), (x0 - 21.5 + 7.1 * i, 12 + R(-.6, 1), 3), 6.4, 1.8, pick(WOOD), UP, i, 4)
+    V, F = stone((38, 18, 4.6), .55, 9, .05, 5, 1.2); G['bag'].add(V + (x0, 0, 5.4), F, lin('#94825f'))
+    U, V = np.meshgrid(np.linspace(-1, 1, 110), np.linspace(-1, 1, 70), indexing='ij'); q = np.clip(-U, 0, 1) ** 3 * np.clip(-V, 0, 1) ** 2; X = U * 23 - 9 * q; Y = V * 11.4 - 6.5 * q
+    r = np.hypot(X / 19, Y / 9.4); e = np.maximum(abs(X) - 18.6, abs(Y) - 8.6); out = np.clip(np.maximum(abs(X) - 25.4, abs(Y) - 12.8) / 1.6, 0, 1); fold = fbm(X * .13 + .6 * np.sin(Y * .3), Y * .2, 0, 31, 3); drop = np.clip(e / 3.4, 0, 1); drop = drop * drop * (3 - 2 * drop)
+    Z = 10.4 + 3.1 * np.exp(-((r - .98) / .3) ** 2) - 1.5 * np.exp(-(r / .6) ** 2) + 1.5 * fold + .5 * np.sin(X * .9 + 5 * fold) * np.exp(-((r - 1) / .5) ** 2); Z = Z * (1 - drop) + drop * (4.9 + 1.2 * abs(np.sin(np.arctan2(Y, X) * 13 + 3 * fold))); Z = Z * (1 - out) + out * (1.1 + .9 * abs(np.sin(X * .7 + 2 * fold)))
+    c = lin('#6f6181') * (1 + .22 * fbm(X * .5, Y * .5, 0, 7, 3) + .05 * (Z - 9))[..., None]; g, F = grid(X + x0, Y, Z); G['cloth'].add(g, F, np.clip(c, .004, 1).reshape(-1, 3)); G['cloth'].add(g - (0, 0, .5), F[:, ::-1], np.clip(c * .6, .004, 1).reshape(-1, 3))
+def bowl(G): # 他的蓝碗
+    x0 = -150; A, T = np.meshgrid(np.linspace(0, 2 * math.pi, 34), np.linspace(0, 1, 9), indexing='ij')
+    for s, rr_, zz, col in ((1, 4.2 + 3. * T ** .6, .3 + 4.6 * T, '#3f6d8c'), (-1, 3.6 + 2.9 * T ** .6, .9 + 4. * T, '#d9d2c2')): g, F = grid(x0 + np.cos(A) * rr_, np.sin(A) * rr_, zz); G['paint'].add(g, F if s > 0 else F[:, ::-1], lin(col))
+    tb(G['paint'], np.c_[x0 + 7.1 * np.cos(A[:, 0]), 7.1 * np.sin(A[:, 0]), np.full(34, 4.9)], .5, lin('#2e5069'), 6); V, F = stone((9.2, 9.2, 1.8), .9, 6, .12, 3, 3.); G['bag'].add(V + (x0, 0, 3.4), F, lin('#7a5b38'))
+KIT = dict(nest=(1, (-262, -62, -110, 62)), bowl=(1, (-190, -60, -80, 50)), pit=(2, (-300, -50, -180, 70)), deck=(3, (-230, -60, -50, 80)), amm=(2, (-200, -20, -60, 80)), step=(1, (-220, -30, -160, 50)), gap=(3, (-40, -30, 40, 45)), col=(3, (-40, -25, 40, 50)), rail=(3, (-40, -30, 40, 55)))
 def parts():
     """一件拍四样：a 自己的轮廓；1 站在一块素地上（影子落在地上暗几成，compile.py 拿它除一下）；n 朝向；m 积雪遮罩。光影层是 shade.py parts"""
     global VAR, rng
     import kit, scrap; json.dump({n: b for n, (_, b) in KIT.items()}, open(os.path.join(OUT, 'wp.json'), 'w'))
     for n, (N, box) in KIT.items():
+        if os.getenv('ONLY') and n not in os.getenv('ONLY').split(): continue
         for VAR in range(N):
             begin(); kit.rng = scrap.rng = rng = np.random.default_rng(100 + VAR * 7 + len(n)); M = mats(); G = geos(); globals()[n](G); [setattr(q, 'V', [v + (0, VAR * 460., 0) for v in q.V]) for q in G.values()]; L = place(G, n, M); y = VAR * 460.; s = (-AX * y, -BY * y)
             m = bpy.data.materials.new('素地'); m.use_nodes = True; m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.24, .23, .21, 1); m.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = 1.; g = Geo(); g.add([(-600, y - 400, 0), (2, y - 400, 0), (2, y + 400, 0), (-600, y + 400, 0)], [(0, 1, 2, 3)]); F = g.obj('地', m, False)

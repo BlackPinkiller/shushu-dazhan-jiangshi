@@ -57,6 +57,8 @@ def wall():
     for n in ('wall_face','wall_top'):
         C.shade(n); C.season(n)
 
+def posts(): C.wallkit()        # 墙头工位的零件（posts.py 渲的 wp_*）
+
 def grain(shape,seed,steps):
     rng=np.random.default_rng(seed)
     h,w=shape
@@ -309,8 +311,8 @@ def pour():
     write('pour',dict(k=k,w=w,h=h,f=f,origin=dict(back='墙沿中心',front='墙沿中心',trolley='小车正下方的墙顶平面',ladle='吊钩点，两侧耳轴中心',slag='墙根中点，向墙外铺开'),hook=[0,55],angles=[0,12,24,36,48,60],fill=['空','半满','满']))
 
 if __name__=='__main__':
-    for name in sys.argv[1:] or ['wall','land','plots','west','yard','camp0','camp1','camp2','pour']:
+    for name in sys.argv[1:] or ['wall','posts','land','plots','west','yard','camp0','camp1','camp2','pour']:
         if name=='kiln': land(True); pour()
-        elif name in ('wall','land','plots','pour'): globals()[name]()
+        elif name in ('wall','land','plots','pour','posts'): globals()[name]()
         else: C.town(name); C.shade(name)
     print('钢厂共',sum(p.stat().st_size for p in OUT.iterdir()),'字节')

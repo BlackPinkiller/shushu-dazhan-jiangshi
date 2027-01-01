@@ -1,6 +1,7 @@
 // 对话只由当前前台画面消费，不改模拟的随机序列，不把离线事件排到上线后播放。
 import { freshDeed, spaced } from './deeds.js';
-// 打仗时说的在 barks.js
+import { LOCAL } from './locals.js';
+// 打仗时说的在 barks.js，各张图自己的在 locals.js
 export const voices = {
   shy:['刚才……是不是又响了？','别都挤过来啊！'],
   bold:['我先去。','我在这儿呢，怕什么。'],
@@ -76,12 +77,15 @@ export function chatter(a, b, recent = [], cycle, roll = talkRoll) {
   if (b && !has(r,'lone') && !has(b.r,'lone')) {
     const story = reminisce(r, b.r, cycle, roll);
     if (story) return story;
+    const here = LOCAL.day.filter(q => typeof q !== 'string' && !recent.includes(q[0]));
+    if (here.length && talkRoll() < .4) { const q = pick(here); return [line(r,q[0]),line(b.r,q[1])]; }
     const list = pairs.filter(([tag,t]) => !recent.includes(t) && (!tag || has(r,tag)));
-    const pair = list.find(([tag]) => tag) || pick(list);
+    const pair = talkRoll() < .5 && list.find(([tag]) => tag) || pick(list);
     if (pair) return [line(r,pair[1]),line(b.r,pair[2])];
   }
   const lines = (r.tr || []).flatMap(t => voices[t] || []);
-  if (work[a.role] && !a.walk) lines.push(...work[a.role]);
+  if (!a.walk) lines.push(...work[a.role] || [], ...LOCAL.work[a.role] || []);
+  lines.push(...LOCAL.day.filter(q => typeof q === 'string'));
   const choices = lines.filter(t=>!recent.includes(t));
   const t = pick(choices.length ? choices : ['嗯……','歇口气。','风向变了。'].filter(t=>!recent.includes(t)));
   return t ? [line(r,t)] : [];

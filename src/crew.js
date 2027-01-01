@@ -2,14 +2,16 @@
 import { crewSpot } from './rig-actions/crew-spots.js';
 import { clamp } from './core.js';
 import { SHX, SHY, RK } from './sim.js';
-import { MUZ } from './muzzle.js'; import { Top } from './walltop.js'; import { clsOf } from './goods.js';
+import { MUZ } from './muzzle.js'; import { Top, NEST, BOWL } from './walltop.js'; import { clsOf } from './goods.js';
 const R = Math.random, rr = (a, b) => a + (b - a) * R();
-export const LADDER = [-306, .405], NEST = [-232, 1.12], BOWL = [-190, 1.14], DEEP = 62;   // 墙后头的梯子；下到 DEEP 就整只藏到墙后面了
+export const LADDER = [-306, .405], DEEP = 62;   // 墙后头的梯子；下到 DEEP 就整只藏到墙后面了
 const WALK = 52 * RK, RUN = 84 * RK;
-// 脚底下多高：中排那几门炮站的台子，城墙几级搭到哪儿看 walltop.js
-export const floorY = (x, z) => x > -188 && x < -88 && z > Top.lo && z < Top.hi ? 21 : 0;
+// 脚底下多高：中排那几门炮站的台子，城墙几级搭到哪儿看 walltop.js；点点的床也垫高一点
+export const floorY = (x, z) => Math.abs(x - NEST[0]) < 24 && Math.abs(z - NEST[1]) < .05 ? 8 : x > -188 && x < -88 && z > Top.lo && z < Top.hi ? 21 : 0;
 // 后排是麻袋坑，口朝后；进出、穿过去都从坑和坑之间走
-const GAP = [.53, .07, -.39, -.85], back = p => Top.pits && p[0] < -204 && p[1] > -1.3 && p[1] < 1; export const way = (a, b) => { const A = back(a), B = back(b); if (!A && !B) return [b]; const o = [], g = GAP.reduce((m, v) => Math.abs(v - a[1]) + Math.abs(v - b[1]) < Math.abs(m - a[1]) + Math.abs(m - b[1]) ? v : m); if (A && a[0] > -284) o.push([-290, a[1]]); if (A !== B) o.push(...(A ? [[-290, g], [-203, g]] : [[-203, g], [-290, g]])); if (B && b[0] > -284) o.push([-290, b[1]]); o.push(b); return o; };
+const GAP = [.53, .07, -.39, -.85], back = p => Top.pits && p[0] < -204 && p[1] > -1.3 && p[1] < 1; const route = (a, b) => { const A = back(a), B = back(b); if (!A && !B) return [b]; const o = [], g = GAP.reduce((m, v) => Math.abs(v - a[1]) + Math.abs(v - b[1]) < Math.abs(m - a[1]) + Math.abs(m - b[1]) ? v : m); if (A && a[0] > -284) o.push([-290, a[1]]); if (A !== B) o.push(...(A ? [[-290, g], [-203, g]] : [[-203, g], [-290, g]])); if (B && b[0] > -284) o.push([-290, b[1]]); o.push(b); return o; };
+// 去小房子左边（点点的床）、从那儿回来，都绕过房子后墙角走
+const HUT = [-196, -1.27]; export const way = (a, b) => { const A = a[1] < -1.5, B = b[1] < -1.5; return A === B ? route(a, b) : A ? [HUT, ...route(HUT, b)] : [...route(a, HUT), b]; };
 // 岗位上不归鼠拿着的东西：[图, 横, 竖, 转, 红不红]。held：鼠正拿着枪；worn：头盔在头上
 const rests={idle:'idle',hold:'idle',look:'look',wash:'wash',eat:'eat',dine:'dine',nap:'nap',cheer:'cheer',dig:'dig',duck:'duck',stand:'stand',w:'cookw',s:'serve'};
 // 位置和后坐由场景、离线核对图共用，一门炮用完这份暂存表再算下一门。
@@ -56,20 +58,20 @@ export class Mate {
   post(s) { return [s.x, s.z]; }
   go(x, z, then) { let a = [this.x, this.z]; for (const c of this.q) if (c.go) a = [c.x, c.z]; for (const p of way(a, [x, z])) this.q.push({ go: 1, x: p[0], z: p[1] }); if (then) this.q.push(then); return this; }
   day(sim, all) { // 白天的打算：每次不一样
-    const s = sim.slots[this.i]; this.q.length = 0; const u = R(), dd = all.find(m => m.who === 'dd' && m.act !== 'gone'), nap = { do: 'nap', t: 99 }, home = () => this.go(...this.post(s), { ...nap });
+    const s = sim.slots[this.i]; this.q.length = 0; const u = R(), dd = all.find(m => m.who === 'dd' && m.act !== 'gone'), nap = { do: 'nap', t: 99 }, home = () => this.go(...this.post(s), { ...nap }), low = sim.wall < 4;        // 城墙 4 级以前，小房子和床在画面下头，先不过去
     this.who = this.kin(s);
     this.q.push({ do: 'idle', t: rr(.3, 1.4) });
     if (s.row === 'tower' || (this.who === 'x' && R() < .55)) { this.q.push(u < .4 ? { do: 'look', t: rr(2, 5) } : { do: 'wash', t: rr(2, 4) }, { ...nap }); return; }      // 塔顶那只不下来；别的也不会一窝蜂地乱走
     if (this.who === 'dd') {
       if (u < .4) { this.go(rr(-76, -64), rr(.2, .8), { do: 'look', t: rr(1.6, 3) }); if (R() < .6) this.go(rr(-84, -66), rr(.3, .95), { do: 'dig', t: rr(.8, 1.6) }); home(); }
-      else if (u < .7) this.go(NEST[0] - 3, NEST[1] + .004, nap);
+      else if (u < .7 && !low) this.go(NEST[0] - 3, NEST[1] + .004, nap);
       else { this.q.push({ do: 'wash', t: rr(2, 3.6) }); home(); }
     } else if (this.who === 'ny' && dd) {
-      if (u < .36) { this.go(BOWL[0] - 15, BOWL[1], { do: 'eat', t: rr(3, 5) }); this.q.push({ do: 'near', to: dd }); }
-      else if (u < .64) { this.go(NEST[0] + 12, NEST[1] - .02, { do: 'dig', t: rr(2, 3.4) }); if (R() < .6) this.go(NEST[0] + 2, NEST[1] - .004, nap); else this.q.push({ do: 'near', to: dd }); }
+      if (u < .36 && !low) { this.go(BOWL[0] - 15, BOWL[1], { do: 'eat', t: rr(3, 5) }); this.q.push({ do: 'near', to: dd }); }
+      else if (u < .64 && !low) { this.go(NEST[0] - 8, NEST[1] - .02, { do: 'dig', t: rr(2, 3.4) }); if (R() < .6) this.go(NEST[0] + 2, NEST[1] - .004, nap); else this.q.push({ do: 'near', to: dd }); }
       else this.q.push({ do: 'near', to: dd }, { do: 'wash', t: 2.4 });
       this.q.push(nap);
-    } else { if (u < .35) this.q.push({ do: 'wash', t: rr(2, 4) }); else if (u < .55) this.go(BOWL[0] + 14 + 7 * (this.i % 3), BOWL[1] + .05 * (this.i % 4 - 1), { do: 'eat', t: rr(2, 4) }); else if (u < .8) this.go(rr(-78, -62), clamp(s.z + rr(-.1, .1), -1.2, .96), { do: 'look', t: rr(2, 4) }); home(); }
+    } else { if (u < .35) this.q.push({ do: 'wash', t: rr(2, 4) }); else if (u < .55 && !low) this.go(BOWL[0] - 15 - 9 * (this.i % 3), BOWL[1] - .008 * (this.i % 3), { do: 'eat', t: rr(2, 4) }); else if (u < .8) this.go(rr(-78, -62), clamp(s.z + rr(-.1, .1), -1.2, .96), { do: 'look', t: rr(2, 4) }); home(); }
   }
   // 炊事员递过来一碗：手上的事放下，先吃。奶油吃完去找炊事员再要，点点闷头吃自己的
   meal(sim) { const s = sim.slots[this.i], w = this.who; if (!this.rat(s) || this.act === 'gone' || this.joy > 0 || s.on) return; const e = { do: 'dine', t: w === 'ny' ? rr(4, 5.5) : w === 'dd' ? rr(6, 8) : rr(4.5, 7.5) }, k = this.q.findIndex(q => !q.go && !q.sp && !q.climb); if (k === 0) this.q[0].on = 0; this.q.splice(k < 0 ? this.q.length : k, 0, e); this.more = w === 'ny' && R() < .85 ? 1 : 0; }
@@ -128,7 +130,7 @@ export class Mate {
     else if (c.sp) { this.sp = c.sp; this.q.shift(); return; }
     else if (c.climb) { this.act = 'run'; this.dir = 1; this.wk += dt * 2.4; this.dy = clamp(this.dy + c.climb * 130 * dt, -DEEP, 0); if (this.dy === (c.climb > 0 ? 0 : -DEEP)) this.q.shift(); }
     else if (c.go) { const dx = c.x - this.x, dz = (c.z - this.z) * SHY, d = Math.hypot(dx + dz * .47, dz), st = this.sp * dt; this.act = this.sp > 80 ? 'run' : 'walk'; if (d <= st + .3) { this.x = c.x; this.z = c.z; this.q.shift(); if (!this.q[0]?.go) this.sp = 46; } else { const k = st / d, vx = dx + dz * .47; this.x += dx * k; this.z += (c.z - this.z) * k; if (Math.abs(vx) > 3) this.dir = vx < 0 ? -1 : 1; this.wk += st / (this.act === 'run' ? RUN : WALK); } }
-    else { if (c.do === 'near') { const o = c.to, up = floorY(o.x, o.z); this.q.shift(); const q = this.q; this.q = []; this.go(clamp(o.x - 20 - 14 * R(), up ? -180 : -276, -34), clamp(o.z - .06, -1.24, .97), { do: R() < .5 ? 'nap' : 'idle', t: rr(4, 8) }); this.q.push(...q); return; }
+    else { if (c.do === 'near') { const o = c.to, up = floorY(o.x, o.z); this.q.shift(); const q = this.q; this.q = []; this.go(clamp(o.x - 20 - 14 * R(), up ? -180 : -276, -34), clamp(o.z - .06, -1.72, .97), { do: R() < .5 ? 'nap' : 'idle', t: rr(4, 8) }); this.q.push(...q); return; }
       if (!c.on) { c.on = 1; this.t0 = this.t; if (c.seat) this.old = 0; if (c.do === 'post' || c.do === 'look') this.dir = 1; if (c.do === 'eat') this.dir = this.x < BOWL[0] ? 1 : -1; } this.act = c.do; if (this.t - this.t0 > c.t) this.q.shift(); }
     if (this.act === 'post') { this.dir = 1; const [px, pz] = this.post(s); if (s.mv) this.wk += Math.abs(pz - this.z) * SHY / WALK; this.x += (px - this.x) * .2; this.z += (pz - this.z) * .2; if (Math.abs(px - this.x) < 2) this.h = s.y; }
     if (s.on || (s.type === 'mortar' && s.cyc < .9 && s.cyc > 0) || s.rl > 0) this.idle = 0; else this.idle += dt;

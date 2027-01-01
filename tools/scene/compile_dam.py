@@ -88,21 +88,39 @@ def wall():
     for n in ('wall_face','wall_top'):
         C.shade(n); C.season(n)
 
+FALL=180.      # 水帘一段多高
+MIST=C.fogk(536.)*.478      # 闸门隔着多少雾，跟坝身一样
 def gates(j):
-    for i in range(3):
-        name='gate'+str(i)
-        t=C.ld('sluice'+str(i)); a=t[...,3]; h,w=a.shape
+    """闸门一张；水帘（上下两段，接得上）和池子里的水花拼成一张，游戏里自己往下流"""
+    def cut(name,fade=True,lift=1.):
+        t=C.ld(name); a=t[...,3].copy(); h,w=a.shape
         # 泄流末端已经在河面里，沿河床化开，拖动时不露出切边。
-        a*=np.clip((600-396*(np.arange(h)+.5)/h-247)/24,0,1)[:,None]
-        y,x=np.nonzero(a>.012)
-        l,r,b,d=int(x.min()),int(x.max()+1),int(y.min()),int(y.max()+1)
-        assert l>0 and r<w and b>0 and d<h
-        c=C.sharp(C.grade(t[...,:3],.84),a)
+        if fade: a*=np.clip((600-396*(np.arange(h)+.5)/h-247)/24,0,1)[:,None]
         # 湍流隔着同一层水雾，白沫比坝面的湿混凝土亮。
-        c=C.haze(c,536)
-        al=a[b:d,l:r]
-        put(name,C.bleed(c[b:d,l:r],al),al)
-        j['box'][name]=[round(v,3) for v in (554+500*l/w,600-396*d/h,554+500*r/w,600-396*b/h)]
+        c=C.sharp(C.grade(t[...,:3],.84),a)*lift; return c*(1-MIST)+C.FOG*MIST,a
+    def bbox(a):
+        y,x=np.nonzero(a>.012); return int(x.min()),int(x.max()+1),int(y.min()),int(y.max()+1)
+    c,a=cut('sluice0'); h,w=a.shape; l,r,b,d=bbox(a)
+    assert l>0 and r<w and b>0 and d<h
+    put('gate0',C.bleed(c[b:d,l:r],a[b:d,l:r]),a[b:d,l:r])
+    for n in ('gate1','gate2'): j['box'].pop(n,0); (OUT/(n+'.webp')).unlink(missing_ok=True)
+    j['box']['gate0']=[round(v,3) for v in (554+500*l/w,600-396*d/h,554+500*r/w,600-396*b/h)]
+    # 水帘：在一段附近找接得最准的长度
+    c,a=cut('curtain',False,1.16); x0,x1,*_=bbox(a[h//3:h//2]); im=np.dstack([c*a[...,None],a])[:,x0:x1]
+    P=FALL*h/396; top=int(h*.30)
+    n=min(range(int(P)-4,int(P)+6),key=lambda n:np.abs(im[top:top+60]-im[top+n:top+n+60]).mean()); print('水帘一段',n,'像素，算出来',round(P,1),'接头差',np.abs(im[top:top+60]-im[top+n:top+n+60]).mean().round(4))
+    one=im[top:top+n].copy(); q=16; f=np.linspace(0,1,q)[:,None,None]
+    one[:q]=one[:q]*f+im[top+n:top+n+q]*(1-f)
+    one*=np.clip(np.minimum(np.arange(x1-x0)+.5,x1-x0-np.arange(x1-x0)-.5)/7,0,1)[None,:,None]**.8        # 两侧化开，不留一道白边
+    tiles=[np.concatenate([one,one])]; sets=[]
+    for kind in '01':
+        fr=[cut(f'pool{kind}{i}') for i in range(6)]; l,r,b,d=bbox(np.max([a for _,a in fr],0))
+        sets.append([l,r,b,d]); tiles+=[np.dstack([c*a[...,None],a])[b:d,l:r] for c,a in fr]
+    sheet,at=C.pack(tiles,960); al=sheet[...,3]
+    put('spill',C.bleed(sheet[...,:3]/np.maximum(al,1e-4)[...,None],al),al)
+    u=lambda i:[round(float(v),5) for v in at[i]]
+    j['spill']={'uv':u(0),'wide':round((x1-x0)*500/w,2),'seg':FALL,
+        'pool':[{'box':[round(v,2) for v in (554+500*l/w,600-396*d/h,554+500*r/w,600-396*b/h)],'uv':[u(1+6*k+i) for i in range(6)]} for k,(l,r,b,d) in enumerate(sets)]}
 
 def flood():
     t=C.ld('flood'); m=C.ld('flood_m')
@@ -163,11 +181,12 @@ def plots():
 
 C.NK={'wall_face_n':1.25,'wall_top_n':1.2}
 if __name__=='__main__':
-    for n in sys.argv[1:] or ['wall','flood','land','plots','west','yard','camp0','camp1','camp2']:
+    for n in sys.argv[1:] or ['wall','posts','flood','land','plots','west','yard','camp0','camp1','camp2']:
         if n=='gates':
             j=read(OUT/'scene.json')
             gates(j); base.write('scene',j)
         elif n in ('wall','land','flood','plots'): globals()[n]()
+        elif n=='posts': C.wallkit()
         else: C.town(n); C.shade(n)
     size=sum(p.stat().st_size for p in OUT.iterdir())
     print('白水坝合计',size,'字节')

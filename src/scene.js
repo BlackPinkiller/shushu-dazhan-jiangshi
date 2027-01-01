@@ -28,7 +28,13 @@ export class Scene {
   step(dt, sim, view, fx) {
     if (this.m.reservoir) {
       const f = sim.fwv;
-      this.gate = f?.st === 2 || (f?.st === 3 && f.t < .6) ? 'gate2' : f?.st === 1 || sim.water > .25 ? 'gate1' : 'gate0';
+      const open = f?.st === 2 || (f?.st === 3 && f.t < .6) ? 2 : f?.st === 1 || sim.water > .25 ? 1 : 0, far = 9;
+      // 六孔闸门各开各的：k 提起几成，t 开或关了多久。关了以后，半空里那截水照样落完
+      this.sluice ||= [0, 1, 2, 3, 4, 5].map(i => { const on = open > 1 || open && i === 2; return { on, k: +!!on, t: far }; });
+      this.pool ||= [+(open > 0), +(open > 1)];
+      this.sluice.forEach((q, i) => { const on = !!(open > 1 || open && i === 2); if (on !== q.on) { q.on = on; q.t = 0; } q.t += dt; q.k = clamp(q.k + (on ? dt : -dt) / .9); });
+      const wet = q => q.on ? q.t > 1.1 : q.t < 1.5;
+      [wet(this.sluice[2]), wet(this.sluice[0])].forEach((w, i) => { this.pool[i] = clamp(this.pool[i] + (w ? dt : -dt) / .7); });
       this.damp = f?.st === 3 ? 1 : Math.max(0, (this.damp || 0) - dt / 14);
     }
     if (this.was && (this.was.k += dt / 1.5) >= 1) { this.was.del(); this.was = null; }
@@ -86,10 +92,8 @@ export class Scene {
       this.piece(w, k * (1 + .12 * o.blood), (1 + .5 * o.nl) * (1 + .12 * o.blood), far, far - .1 * o.blood);
       // 闸水与坝身同深，先贴闸门，再让厂房、电线和松林挡住它。
       if (this.m.reservoir && w.p.n === 'dam') {
-        const gate = this.gate || 'gate1';
         R.flush(T.land_p, C, fogc);
-        S(U, ...this.rc(B[gate], w.l * off), 0, ...bk);
-        R.flush(T[gate], C, fogc);
+        this.spill(w.l * off, bk, C, fogc, o);
       }
     }
     R.flush(T.land_p, C, fogc);
@@ -102,6 +106,38 @@ export class Scene {
       if (b.up && jam > .3) { const f = Z.n[b.f][ANIM.claw[0] + ((time * 1.1 + b.r * 5) % 1 * 4 | 0)], g = [f[0], f[1], f[2], f[1] + (f[3] - f[1]) * .56], s = 60 * c; S(X.shadow, x, y, 24 * c, 6 * c, 0, 1, 1, 1, .8 * e); S(g, x, y + s * .28 - 1, s, s * .56, 0, q, q * 1.02, q, e * jam, .12); }
       else { const s = 60 * c; S(X.shadow, x, y - 1.5 * c, 40 * c, 9 * c, 0, 1, 1, 1, .7 * e); S(Z.n[b.f][ANIM.tumble[0] + (b.r * 4 | 0)], x, y, s * .6, s, (b.r < .5 ? 1 : -1) * (Math.PI / 2 + (b.k * 37 % 1 - .5) * .7), q, q * 1.04, q * 1.02, e * .96, .1); } }
     const nl = o.nl; for (const s of this.smoke) { const u = s.t / s.life, w = lerp(.15, .30, nl) + .2 * u, g = s.b * nl * (1 - u) * .5; S(X.smoke[s.f], s.x + s.l * off, s.y, s.s, s.s, s.t * .12 + s.f, w + g, w * .97 + g * .4, w * .96 + g * .1, s.a * Math.min(1, s.t * 1.6) * (1 - u) ** 1.2, .1); }
+  }
+  // 闸门和瀑布。水帘是一段上下接得上的画，切成一条条往下卷：越往下越快、越宽，叠两层错开，看不出重样
+  spill(dx, bk, C, fogc, o) {
+    const R = this.R, S = R.spr, T = this.T, J = this.J.spill, [x0, y0, x1, y1] = this.J.box.gate0, Q = this.sluice, t = o.time;
+    if (!Q) return;
+    const H = y1 - y0, RISE = 72.5, END = 205, V0 = 90, G = 90, RATE = 132, N = 24, top = y0 + RISE, tau = d => (Math.sqrt(V0 * V0 + 2 * G * d) - V0) / G;
+    Q.forEach((q, i) => { const a = (62 * i - 3) / (x1 - x0), b = (62 * i + 56) / (x1 - x0), u0 = clamp(a), u1 = clamp(b), c = q.k * RISE, l = x0 + u0 * (x1 - x0), r = x0 + u1 * (x1 - x0); S([u0, c / H, u1, 1], (l + r) / 2 + dx, y1 - (H - c) / 2, r - l, H - c, 0, ...bk); });
+    R.flush(T.gate0, C, fogc);
+    const [u0, v0, u1, v1] = J.uv, half = (v1 - v0) / 2;
+    Q.forEach((q, i) => {
+      if (!q.on && q.t > 1.6) return;
+      const cx = x0 + 62 * i + 26.6 + dx;
+      for (const [lay, sp, wide, al] of [[0, 1, 1, 1], [1, 1.23, .86, .42]]) for (let n = 0; n < N; n++) {
+        const d = END * n / N, e = END * (n + 1) / N, m = (d + e) / 2, tm = tau(m);
+        if (q.on ? tm > q.t : tm < q.t || top - d < y0 + RISE * q.k) continue;
+        const s = tau(d) * RATE / J.seg - t * RATE * sp / J.seg + i * .377 + lay * .51, a = s - Math.floor(s), b = a + (tau(e) - tau(d)) * RATE / J.seg, u = m / END;
+        const w = (46 + 17 * u ** 1.6) * wide * J.wide / 48, k = .9 + .14 * u, edge = q.on ? Math.min(1, (q.t - tm) * 6) : Math.min(1, (tm - q.t) * 6);
+        S([u0, v0 + half * a, u1, v0 + half * b], cx, top - m, w, e - d, 0, bk[0] * k, bk[1] * k, bk[2] * k, al * edge, 0, !!((i + lay) & 1));
+      }
+    });
+    const ph = t * 5.2, f = Math.floor(ph), g = ph - f;
+    J.pool.forEach((p, i) => { const a = this.pool[i]; if (a < .01) return; const r = this.rc(p.box, dx); S(p.uv[f % 6], ...r, 0, ...bk, a); S(p.uv[(f + 1) % 6], ...r, 0, ...bk, a * g); });
+    R.flush(T.spill, C, fogc);
+    // 刚开闸：水头前面裹着一团水花
+    Q.forEach((q, i) => { const d = V0 * q.t + G * q.t * q.t / 2; if (!q.on || d > END + 20) return; for (let k = 0; k < 5; k++) { const s = 24 + 20 * rnd(i * 5 + k) + d * .1; S(o.X.smoke[(i + k) % o.X.smoke.length], x0 + 62 * i + 26.6 + dx + (k - 2) * 11, top - Math.min(d, END) + 8 * rnd(i + k * 3), s * 1.2, s, k + q.t, .9 * bk[0], .96 * bk[1], .98 * bk[2], .62, .1); } });
+    // 水雾从池子里一团团翻上来
+    for (let i = 0; i < 20; i++) {
+      const wide = i > 5, a = this.pool[+wide]; if (a < .01) continue;
+      const c = t * (.2 + .12 * rnd(i * 7)) + rnd(i * 3), u = c - Math.floor(c), n = Math.floor(c), x = wide ? x0 + rnd(i * 11 + n) * (x1 - x0) : x0 + 150.6 + (rnd(i * 11 + n) - .5) * 84, s = 34 + 62 * u;
+      S(o.X.smoke[(i + n) % o.X.smoke.length], x + dx + (rnd(i + n * 5) - .5) * 30 * u, 292 + 62 * u, s * 1.35, s, i + u, .86 * bk[0], .92 * bk[1], .95 * bk[2], .26 * a * Math.sin(Math.PI * u), .1);
+    }
+    R.flush(o.tZ, C, fogc);
   }
   // 河这边：地、电线杆、草；叠上预先烘好的光影（sw = [太阳的影子几成, 角落的暗几成]，一棵树、一座桥塌了，它的影子跟着换）；再是桥、树、农场
   // tide：[画水的, 横坐标 x 那儿淹掉多高]。潮水、洪水盖在地上，栈桥、桩子、树站在水里

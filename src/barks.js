@@ -1,6 +1,7 @@
 // 打仗时说的话：出了事谁喊、喊什么（bark），没事的时候嘀咕什么（banter）。什么时候冒泡、冒多久在 uitalk.js。
 // 一句写成字符串；写成 [甲, 乙] 就是旁边那只接一句。只挑词，不改模拟的随机序列。
 import { voices, pick, talkRoll } from './dialogue.js';
+import { LOCAL } from './locals.js';
 import { GUN } from './arms.js';
 import { heavy } from './goods.js';
 import { BOSS } from './boss.js';
@@ -12,6 +13,7 @@ export const KIND = {
   pound: { n:'砸墙', p:1, cd:35, q:.7 }, breach: { n:'墙破了', p:3, cd:30, q:1 }, horde: { n:'尸潮', p:2, cd:60, q:1 }, warn: { n:'空中来袭', p:2, cd:45, q:1 }, few: { n:'快打完了', p:1, cd:600, q:1 },
   boss: { n:'Boss 出现', p:3, cd:20, q:1 }, back: { n:'Boss 带伤回来', p:3, cd:20, q:1 }, charge: { n:'Boss 蓄力', p:3, cd:18, q:1 }, broke: { n:'打断 Boss', p:3, cd:18, q:1 }, down: { n:'Boss 倒下', p:3, cd:10, q:1 },
   capt: { n:'小头目出现', p:2, cd:40, q:.9 }, captdown: { n:'小头目倒下', p:2, cd:40, q:.8 },
+  pour: { n:'倒钢水', p:2, cd:40, q:.8 }, surface: { n:'水里冒头', p:2, cd:70, q:.7 }, flood: { n:'开闸', p:2, cd:40, q:1 },
   call: { n:'叫支援', p:1, cd:40, q:.55 }, plane: { n:'飞机来了', p:2, cd:40, q:.9 }, militia: { n:'民兵上墙', p:2, cd:30, q:1 }, strike: { n:'打雷', p:1, cd:60, q:.5 }
 };
 const T = {
@@ -70,18 +72,19 @@ export function loadOf(id, crew = 1) {
 // 模拟里的事件对应哪一类。e.i 是出事的工位；没有工位的由墙上随便哪只喊
 const EV = {
   jam:'jam', hot:'hot', steam:'steam', toss:'toss', acid:'acid', pound:'pound', breach:'breach', horde:'horde', warn:'warn', bosscharge:'charge', bossbreak:'broke', bossdown:'down', captain:'capt', captdown:'captdown',
-  flare:'call', plane:'plane', strike:'strike', reload:'reload', side:e => e.why === 'dry' || e.why === 'melee' ? e.why : '', sideoff:e => e.why === 'hot' ? 'cool' : '', boss:e => e.back ? 'back' : 'boss', muster:e => e.v ? 'militia' : ''
+  pour:'pour', surface:'surface', flood:e => e.s === 'go' ? 'flood' : '', flare:'call', plane:'plane', strike:'strike', reload:'reload', side:e => e.why === 'dry' || e.why === 'melee' ? e.why : '', sideoff:e => e.why === 'hot' ? 'cool' : '', boss:e => e.back ? 'back' : 'boss', muster:e => e.v ? 'militia' : ''
 };
 export const kindOf = e => { const k = EV[e.t]; return typeof k === 'function' ? k(e) : k || ''; };
 // near(r) 是离他最近、画面里看得见的那只，any() 是随便一只
 export function bark(S, k, e, { any, near }, said = []) {
   if (e.i < 0) return null;
-  const s = e.i >= 0 ? S.slots[e.i] : null; let r = s ? s.r : any(), L = T[k]; if (!r || r.me || s?.du) return null;
+  const s = e.i >= 0 ? S.slots[e.i] : null; let r = s ? s.r : any(), L = T[k] || LOCAL[k]; if (!r || r.me || s?.du) return null;
   if (k === 'reload') { const h = heavy(s.g), m = s.lds?.[0]; L = LOAD[loadOf(s.g, !h || !!m)]; if (h && m && !m.hurt && talkRoll() < .6) r = m; }
   else if (k === 'hot' && (s.row === 'mid' || s.row === 'back')) L = T.hotRear;
   else if (k === 'capt') L = [`${e.name}来了！`, '领头的来了，先打它！', ['那个我见过。','见过就好办。']];
   else if (k === 'boss' && !BOSS[e.k]?.ty) L = ['天上！好大一只！', ['那是鸟？','哪有这么大的鸟！']];
   else if (k === 'hurt') L = [[`${e.n}受伤了！`,'快扶下去！'], `${e.n}受伤了！`, `${e.n}先下去，这儿我盯着。`];
+  if (!L) return null;        // 倒钢水、水里冒头、开闸只在那张图上有词
   const fresh = L.filter(q => !said.includes(text(q))), old = L.filter(q => !said.slice(-6).includes(text(q))), q = pick(fresh.length ? fresh : old.length ? old : L), o = typeof q === 'string' ? null : near(r);
   if (typeof q === 'string') return { r, t:q, k }; return { r, t:q[0], o, u:o ? q[1] : '', k };
 }
@@ -103,7 +106,10 @@ const TWO = [['你打左边，我打右边。','行。'], ['打几只了？','�
 export function banter(S, a, b, said = []) {
   const r = a.r, tr = r.tr || [], fresh = L => L.filter(q => !said.includes(text(q))), own = fresh(tr.flatMap(t => OWN[t] || voices[t] || [])), sky = fresh(SKY[S.wxId] || []), row = fresh(ROW[a.row] || []);
   if (S.res && S.res.ammo < 120) row.push(...fresh(['子弹不多了，省着打。']));
-  const two = b && !tr.includes('lone') && !(b.r.tr || []).includes('lone') ? fresh(TWO) : [], u = talkRoll();
+  const pal = b && !tr.includes('lone') && !(b.r.tr || []).includes('lone'), here = fresh(LOCAL.night.filter(q => pal || typeof q === 'string'));
+  if (here.length && talkRoll() < .35) return say(r, b, pick(here));
+  const two = pal ? fresh(TWO) : [], u = talkRoll();
   const L = [own, two, sky, row, fresh(['左边！','守住！','我盯着呢。'])], q = pick((u < .45 ? [0, 1, 2, 3, 4] : u < .7 ? [1, 0, 3, 2, 4] : u < .85 ? [2, 1, 0, 3, 4] : [3, 0, 1, 2, 4]).map(i => L[i]).find(l => l.length) || []);
-  if (!q) return []; if (typeof q === 'string') return [{ id:r.id, text:q }]; return [{ id:r.id, text:q[0] }, ...(b ? [{ id:b.r.id, text:q[1] }] : [])];
+  return q ? say(r, b, q) : [];
 }
+const say = (r, b, q) => typeof q === 'string' ? [{ id:r.id, text:q }] : [{ id:r.id, text:q[0] }, ...(b ? [{ id:b.r.id, text:q[1] }] : [])];

@@ -17,7 +17,7 @@ vec3 wear(vec3 a){ vec4 q=texture(tm,vuv); vec2 P=vw; float L=dot(a,vec3(.3,.59,
   if(sea.w>0.) a=mix(a,vec3(dot(a,vec3(.3,.59,.11)))*vec3(.96,1.,1.07),.30*sea.w);
   float w=q.r*wea.y; if(w>.01){ a*=1.-.24*w; float p=smoothstep(.47,.60,fb(P*vec2(.017,.05)))*q.b; a=mix(a,a*.62+vec3(.40,.45,.52)*mix(.34,.5,wea.z),w*p*.62); a+=w*step(.9935,h2(floor(P*.75)+floor(wea.w)*7.3))*fract(wea.w)*mix(.34,.5,wea.z); }
   if(wea.x>.01){ float s=wea.x*wm.z; if(wm.y>.5){ vec2 g=vec2((P.x-P.y*.47368+${TX0.toFixed(1)}*-1.)/${(TW * TSX).toFixed(1)},P.y/190.); float k=texture(td,g).r; s*=1.-smoothstep(.12,.75,k+(ns(P*vec2(.22,.42))-.5)*.5)*.86; }
-    float n=smoothstep(1.-s*1.15,1.15-s*.75,q.r+(ns(P*.35)-.5)*.16)*step(.05,q.r); vec4 lo=textureLod(t,vuv,4.); vec3 l=lo.rgb/max(lo.a,.05); float l5=dot(l,vec3(.3,.59,.11)); vec3 S=vec3(.90,.95,1.03)*mix(vec3(1.),l/max(l5,.03),.24)*clamp(l5*1.75+.24,0.,1.02)*clamp(.72+.28*L/max(l5,.03),.62,1.12); a=mix(a,S,n*.95); }
+    vec2 D=mat2(.8,.6,-.6,.8)*P; float n=smoothstep(1.-s*1.15,1.15-s*.75,q.r+(ns(D*vec2(.055,.10))-.5)*.20+(ns(D*.31+9.)-.5)*.08)*step(.05,q.r); vec4 lo=textureLod(t,vuv,4.); vec3 l=lo.rgb/max(lo.a,.05); float l5=dot(l,vec3(.3,.59,.11)); vec3 S=vec3(.90,.95,1.03)*mix(vec3(1.),l/max(l5,.03),.24)*clamp(l5*1.75+.24,0.,1.02)*clamp(.72+.28*L/max(l5,.03),.62,1.12); a=mix(a,S,n*.95); }
   return a; }
 void main(){ vec4 c=texture(t,vuv); if(wm.x>.5&&c.a>.004) c.rgb=wear(c.rgb/c.a)*c.a;
   if(mode>3.5){ if(mode<4.5) o=vec4(c.a*vc.a,0.,0.,0.); else { if(cut>0.&&texture(tn,vuv).a*512.>cut) discard; float a=(1.-(1.-c.r*vc.r)*(1.-c.g*vc.g))*vc.a; o=vec4(vec3(.012,.018,.045)*a,a); } o2=vec4(0.); return; }        // 4 投影：只记影子有多浓；5 预先烘好的光影层

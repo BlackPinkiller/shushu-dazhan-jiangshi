@@ -310,56 +310,69 @@ def barrage(g):
         blk(g['conc'],(x-6,y-6,-5),(x+9,y+17,12),'#575854',.18,3,.015)
         rocks(g['rock'],[(x+R(-5,6),y-6,2) for a in range(5)],rng.uniform(4,17,5),GRANITE)
 
-def shutters(g,level):
+def shutters(g):
     for i in range(6):
-        x,y,t=sluice(i)
-        op=level==2 or level==1 and i==2
-        z=t-(25 if op else 84)
+        x,y,t=sluice(i); z=t-84
         blk(g['paint'],(x+.2,y-15,z),(x+51.8,y-11,t+19),'#8b4530',.045,4)
         for u in (2,16,35,49): ibeam(g['paint'],(x+u,y-16,z),(x+u,y-16,t+19),2.8,lin('#6a392e'))
         for h in np.arange(z+2,t+19,15):
             ibeam(g['iron'],(x,y-17,h),(x+52,y-17,h),2.6)
             for u in (3,49): cyl(g['iron'],(x+u,y-19,h),(x+u,y-17,h),1.1,'#aa9175',6)
-        if not op: continue
-        u,w=np.meshgrid(np.linspace(0,1,98),np.linspace(-1,1,44),indexing='ij')
-        n=fbm(w*7,u*4,i,14)
-        yy=y-19-96*u**.78-5*(1-w*w)+n*(2+u*5)
-        xx=x+26+w*(24+14*u**2)+1.7*fbm(u*6,w*3,i)
-        zz=z-1-(z-19)*u**1.66+1.9*n
-        c=mix(lin('#6693a9'),lin('#e1edf1'),ss(-.58,.62,n+.45*fbm(w*16,u*2,i,13)+.35*u))
-        g['foam'].add(*grid(xx,yy,zz),c.reshape(-1,3))
-        for j in range(29):
-            k=int(R(1,42)); a=int(R(2,79)); b=min(98,a+int(R(10,50)))
-            tb(g['foam'],np.c_[xx[a:b,k],yy[a:b,k]-1.1,zz[a:b,k]],R(.27,1.27),lin('#dbebf2'),5)
-        for j in range(248):
-            r=R(1,7) if j<130 else R(.4,2.4)
-            v,f=stone((r*1.72,r,r*1.23),.91,2,.28,j)
-            g['foam'].add(v+(x+26+R(-44,43),y-110+R(-16,24),R(13,31)+(R(0,31) if j>=130 else 0)),f,lin('#d2e4eb')*R(.66,1.17))
-    if not level: return
-    # 坝脚下的消力池向桥洞收窄。水流冲到池底后摊开，白沫在急流里散掉。
+
+# 水帘：上下能接上的一段，游戏里一直往下卷。高 FALL，前后各多铺半段
+FALL=180.
+def curtain(g):
+    x,y,t=sluice(2)
+    u,w=np.meshgrid(np.linspace(-.5,1.5,460),np.linspace(-1,1,90),indexing='ij')
+    a=u*math.tau; loop=lambda fw,fu,s,o=4: fbm(w*fw,np.cos(a)*fu/math.tau,np.sin(a)*fu/math.tau,s,o)
+    n=loop(8,3.2,14); m=loop(21,2.1,13,3); q=loop(3.1,5,23,3)
+    edge=.5*(1-w*w)
+    yy=y-60-7*edge+n*7+m*2.6
+    xx=x+26+w*(24+2.2*q)+1.6*loop(5,4,7,3)
+    zz=t-FALL*(u+.5)+t*0
+    c=mix(lin('#5f8ea6'),lin('#e6f1f4'),ss(-.56,.5,n+.62*m))
+    g['foam'].add(*grid(xx,yy,zz),c.reshape(-1,3))
+    for j in range(70):
+        # 一缕一缕的白沫，接头处也连着
+        k=R(-.9,.9); b=R(0,1); l=R(.08,.34); v=np.linspace(b,b+l,24); W=np.full(24,k)+.02*np.sin(v*9+j); r=R(.25,1.15)
+        for d in (-1,0,1):
+            A=(v+d)*math.tau; N=fbm(W*8,np.cos(A)*3.2/math.tau,np.sin(A)*3.2/math.tau,14)*7+fbm(W*21,np.cos(A)*2.1/math.tau,np.sin(A)*2.1/math.tau,13,3)*2.6
+            tb(g['foam'],np.c_[x+26+W*24,y-61.4-3.5*(1-W*W)+N,t-FALL*(v+d+.5)],r*np.sin(np.linspace(.15,math.pi-.15,24)),lin('#eef6f8'),5)
+
+# 池子里的水花，FR 帧转一圈。wide：六孔齐放
+FR=6
+def pool(g,wide,f):
+    ph=f/FR*math.tau; roll=lambda A,B,C,s,o=4: fbm(A+.42*math.cos(ph),B+.42*math.sin(ph),C,s,o)
+    q=np.random.default_rng(81)
+    for i in range(6) if wide else (2,):
+        x,y,t=sluice(i)
+        for j in range(230):
+            big=j<110; r=q.uniform(1.1,4.6) if big else q.uniform(.5,2.3); a=q.uniform(-40,40); b=q.uniform(-16,24); k=(q.random()+f/FR)%1; h=q.uniform(8,20) if big else q.uniform(16,58); sz=r*math.sin(math.pi*min(1,.12+k*.88))
+            if sz<.3: continue
+            v,F=stone((sz*1.72,sz,sz*1.23),.91,2,.28,j)
+            g['foam'].add(v+(x+26+a*(1+.26*k),y-110+b-5*k,8+h*4*k*(1-k)),F,lin('#d2e4eb')*q.uniform(.7,1.17))
     u,v=np.meshgrid(np.linspace(-1,1,313),np.linspace(0,1,108),indexing='ij')
-    n=fbm(u*11,v*4,3,29)
-    r=fbm(u*42+n*.67,v*10,2,9)
-    half=(190 if level==2 else 46)+(10+21*n)*np.sin(v*np.pi)
-    if level==2: half*=1-.45*ss(.28,1,v)
-    x=(420 if level==2 else 389)+u*half+v*12+4*n
+    n=roll(u*11,v*4-.55*f/FR*0,3,29)
+    r=roll(u*42,v*10,2,9)
+    half=(190 if wide else 46)+(10+21*n)*np.sin(v*np.pi)
+    if wide: half*=1-.45*ss(.28,1,v)
+    x=(420 if wide else 389)+u*half+v*12+4*n
     y=-51-145*v+5*r
     z=6+11*(1-v)+n*4+3*r
     z+=np.exp(-((v-.18)/.106)**2)*(7+6*n+6*r)
     foam=ss(-.46,.74,n+.43*r+1.06*(1-v)-.19)
     color=mix(lin('#284e5a'),lin('#bcd5de'),foam)
     g['foam'].add(*grid(x,y,z),color.reshape(-1,3))
-    for i in range(126 if level==2 else 48):
-        a=int(R(1,311)); b=int(R(7,88)); e=min(108,b+int(R(7,39)))
-        pts=np.c_[x[a,b:e],y[a,b:e],z[a,b:e]+.61]
-        tb(g['foam'],pts,np.linspace(R(.6,1.7),.1,e-b),lin('#d1e5ea'),5)
 
 def gates():
-    for i in range(3):
-        g,m=begin_dam(335)
-        with dam_frame(g) as t: shutters(t,i)
-        place(g,'闸门',m)
-        shoot('sluice'+str(i),(554,204,1054,600),K*.76,12 if TEST else 48)
+    for what in (ARGS[1:] or ['door','fall','pool']):
+        jobs={'door':[('sluice0',shutters)],'fall':[('curtain',curtain)],
+              'pool':[(f'pool{int(w)}{f}',lambda g,w=w,f=f:pool(g,w,f)) for w in (False,True) for f in range(FR)]}[what]
+        for name,build in jobs:
+            g,m=begin_dam(335)
+            with dam_frame(g) as t: build(t)
+            place(g,'闸门',m)
+            shoot(name,(554,204,1054,600),K*.76,12 if TEST else 48)
 
 def window(g,x,y,z,w,h,seed,on=True,industrial=False):
     # 玻璃背后只有一处光源。让光斑跨过窗格，木框、帘子各自遮住一部分光。

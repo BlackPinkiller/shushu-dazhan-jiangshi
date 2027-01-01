@@ -142,7 +142,7 @@ def wallkit(K=2.4, W_=1024):
         F, a = ld(f + '_1'), ld(f + '_a')[..., 3]; g = grade(F[..., :3], .86, 1.12, .98); h, w = a.shape; fl = np.median(g[(a < .01) & (F[..., 3] > .99)][-400:], 0) if ((a < .01) & (F[..., 3] > .99)).any() else np.ones(3); free = (a < .01).astype(np.float32); lum = nd.gaussian_filter((g / fl).mean(-1) * free, 1.2) / (nd.gaussian_filter(free, 1.2) + 1e-3); ii = nd.distance_transform_edt(free < .5, return_distances=False, return_indices=True); lum = lum[tuple(ii)]; q = np.clip((.965 - lum) * 1.06, 0, .8)        # 轮廓那一圈半透明的地方也要压上影子，不然露一道白边
         b = box[f[3:-1]]; sy = b[3] - (np.arange(h)[:, None] + .5) / K; sx = b[0] + (np.arange(w)[None] + .5) / K; gx = sx - sy * 90 / 190; q = q * np.clip((gx + 299) / 3, 0, 1) * np.clip(-gx / 2, 0, 1)        # 影子不落到墙外头
         ys, xs = np.nonzero(a > .02); bx = np.array([xs.min() - 14, ys.min() - 14, xs.max() + 15, ys.max() + 15]); x0, y0 = max(0, bx[0] // 2 * 2), max(0, bx[1] // 2 * 2); x1, y1 = min(w // 2 * 2, (bx[2] + 1) // 2 * 2), min(h // 2 * 2, (bx[3] + 1) // 2 * 2); ex, ey = np.meshgrid(np.arange(w), np.arange(h)); q = q * np.clip(np.minimum(np.minimum(ex - x0, x1 - 1 - ex), np.minimum(ey - y0, y1 - 1 - ey)) / 6, 0, 1); al = a + (1 - a) * q
-        c = bleed(sharp(g, a, .7), a) * (a / np.maximum(al, 1e-4))[..., None]; n = ld(f + '_n'); m = ld(f + '_m'); s = dark(f + '_1'); half = lambda i: i[y0 // 2:y1 // 2, x0 // 2:x1 // 2]
+        c = bleed(sharp(g, a, .7), a) * (a / np.maximum(al, 1e-4))[..., None]; n = ld(f + '_n'); m = ld(f + '_m'); m[..., 0] *= f[3:7] not in ('nest', 'bowl'); s = dark(f + '_1'); half = lambda i: i[y0 // 2:y1 // 2, x0 // 2:x1 // 2]
         C.append(np.dstack([c, al])[y0:y1, x0:x1]); an = n[..., 3]; v = n[..., :3] * 2 - 1; ww = nd.gaussian_filter(an, 9) + 1e-3; md = np.dstack([nd.gaussian_filter(v[..., i] * an, 9) / ww for i in range(2)]); d = np.clip(v[..., :2] - md * .82, -1, 1); N.append(half(np.dstack([bleed(np.dstack([d * .5 + .5, np.ones_like(an)]), an), an]))); M.append(half(np.dstack([bleed(m[..., :3], m[..., 3]), m[..., 3]]))); S.append(half(np.dstack([s, np.zeros(s.shape[:2])])))
         J[f[3:]] = [0, 0, int(x1 - x0), int(y1 - y0), round(float(-b[0] * K - x0), 1), round(float(b[3] * K - y0), 1)]
     x = y = row = 0; at = {}
@@ -187,6 +187,7 @@ def small(out, NS, B, K=2.4, more={}): # 后院的小件：各裁掉空的，拼
 import sys
 if sys.argv[1:] == ['top']: walltop(); shade('top'); m = ld('wall_top_m'); put('wall_top_m', bleed(m[..., :3], m[..., 3]), None, 78); wallkit()  # 只切墙头和工位的零件
 elif sys.argv[1:2] == ['camp']: J = json.load(open(f'{OUT}/scene.json')); J['box'].pop('town', 0); J['box'].update(camp=list(BOX['camp']), yard=list(BOX['yard']), west=list(BOX['west'])); [(town(w), os.path.exists(f'{RAW}/{w}_s.npy') and shade(w)) for w in sys.argv[2:] or CAMP]; json.dump(J, open(f'{OUT}/scene.json', 'w'), separators=(',', ':'))  # 只切营地四步和后院
+elif sys.argv[1:] == ['posts']: wallkit()  # 只切工位的零件和点点的床
 elif sys.argv[1:] == ['mask']: masks()  # 只切换季、积雪的遮罩（城外、城墙、菜）
 elif sys.argv[1:] == ['med']: small('med', {f'med{i}': f'med{i}' for i in range(4)}, (-216, -72, 268, 200))  # 医务室四级
 elif sys.argv[1:] == ['site']: small('site', {'site_' + n: n for n in 'scL1b scL1f scL2b scL2f scM1b scM1f scM2b scM2f grL grM beds2 beds3 beds4 shop2 shop3 lab1 lab2 farm'.split()}, (-170, -70, 230, 215))  # 脚手架、往上升的房子
