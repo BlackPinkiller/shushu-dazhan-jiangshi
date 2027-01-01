@@ -94,6 +94,7 @@ export const Talk = {
     hide();
   },
   frame(dt,busy) {
+    if (G.firing) return;
     if (cur!=='night') { late = null; downs = S.downs?.length || 0; }
     // 顶上正报着尸潮、Boss：闲话让一让，要紧的照喊
     if (busy && current?.p>1) busy = false;

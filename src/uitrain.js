@@ -2,13 +2,11 @@
 // 从探索地图西边的车站进来。顺河那一程是驳船，进山是卡车，图换一套（art/ui 的 tr_、bo_、tk_）
 import { patch, setTip, S, G, PG, $, $$, el, im, page, bgx, go, pop, toast, shakeE, hintOff, num, row, face, fly, picOf, PIC, GN, VW, hooks, cur, clamp, costs, R, rewardText, LO } from './uikit.js';
 import { MAPS, MAPID } from './realm.js';
-import { CARS, CARN, SEATN, GUNN, TONS, KG, LAR, LEGK, weigh, carName, legOf } from './rail.js';
-import { nameOf, atOf, clsOf } from './goods.js';
+import { CARS, CARN, SEATN, GUNN, TONS, KG, LAR, LEGK, FIRST, weigh, carName, legOf } from './rail.js';
+import { nameOf, atOf } from './goods.js';
 import { cue } from './uisound.js';
 
 const VEH = { port: 'bo', dam: 'tk' }, BACK = { port: 'boatb', dam: 'truckb' }, HOW = { mill: '火车', port: '驳船', dam: '车队' }, ICO = { coach: 'i_tags', flat: 'g_stokes', box: 'i_abox' };
-// 自动装的时候先装什么：[一样, 最多带库存几成]
-const FIRST = [['part', .9], ['steel', .9], ['med', .8], ['food', .75], ['build', .9], ['ammo', .6], ['shell', .7], ['book', 1], ['fuel', .8], ['meat', .8], ['spice', .8], ['seed', .8], ['wood', .5]];
 export const initTrain = () => {
   const P = page('train', `<div class="bk_">${bgx('trainb')}</div><div class="shade t"></div><h1 class="ttl">装车</h1><nav class="tabs"></nav><button class="mkx" aria-label="返回"><svg viewBox="0 0 24 24"><path d="M5 5 19 19M19 5 5 19"/></svg></button>
     <div class="trn"><div class="cars"></div></div>
@@ -22,11 +20,7 @@ export const initTrain = () => {
   const unit = k => { const n = have(k); return Math.max(1, n > 4000 ? 500 : n > 1200 ? 100 : n > 200 ? 20 : n > 40 ? 5 : 1); };
   const put = (k, d) => { own = 1; const n = res[k] || 0, top = Math.min(have(k), n + Math.floor((left() + 1e-6) / KG[k])), v = clamp(n + d, 0, top); if (v === n) { if (d > 0) { shakeE($(`[data-k="${k}"]`, P.e)); if (n < have(k)) toast('已满载'); } return false; } if (v) res[k] = v; else delete res[k]; cue('click'); draw(); return v > 0 && v < top; };
   const auto = () => { own = 0;      // own：自己动手挑过了，换目的地就不替她重挑
-    const M = room(); rats = new Set(); guns = new Set(); res = {};
-    // 鼠鼠：每个本行先挑最好的一只，剩下的座位按等级
-    const L = folk().filter(r => !r.rt), seen = new Set(); for (const r of L) if (rats.size < M.seats && !seen.has(r.job)) { seen.add(r.job); rats.add(r.id); } for (const r of L) if (rats.size < M.seats) rats.add(r.id);
-    S.railGuns(to).filter(q => clsOf(q.g) !== 'sup').sort((a, b) => atOf(b.g) - atOf(a.g) || b.hp - a.hp).slice(0, M.guns).forEach(q => guns.add(q.u));
-    for (const share of [.6, 1]) for (const [k, f] of FIRST) { const n = res[k] || 0, want = Math.floor(have(k) * f * share) - n, fit = Math.floor(left() / KG[k] * (share < 1 ? .42 : 1)); const v = Math.min(want, fit); if (v > 0) res[k] = n + v; }
+    const c = S.packCar(to); rats = new Set(c.rats); guns = new Set(c.guns); res = c.res;
     draw();
   };
   const trim = () => {        // 换了目的地、少了一节，装不下的先下车

@@ -1,5 +1,6 @@
 // 菜单定义和执行入口共用，Node 也从这张表逐项执行。
-import { MAPID } from './realm.js';
+import { MAPID, MAPS } from './realm.js';
+import { hopTo, hopIn, STOP, KIT } from './hop.js';
 import { Sim, GUN, SUP, SUB, BOSS, SKILLS, SK_MAX, FIELD, WALLMAX } from './sim.js';
 import { SKW } from './support.js';
 import { POSTS } from './outposts.js';
@@ -81,6 +82,13 @@ export function menuFor(s,g = {},title) {
   const resource = list('材料',RES,k => k === 'food' ? '干粮（口粮）' : RES[k]);
   const bosses = choices('首领',BOSS.map((b,i) => [i,b.name]).filter(([i]) => FOES[BKEY[i]]));      // 只列这个据点会来的
   add('clock','时间（秒）',[choices('昼夜',[['day','白天'],['night','夜晚']],s.phase === 'night' ? 'night' : 'day'),num('秒',0,0,999,.1)],(p,n) => D.clock(s,p,n),'跳转');
+  add('hop','跳图',[choices('据点',keys(MAPS).map(k=>[k,MAPS[k].n]),MAPID),pick('进度',STOP),choices('家当',KIT)],(to,stop,kit) => {
+    const o = hopTo(s,to,kit);
+    if (o) return {hop:o,name:MAPS[to].n,set:{stop,kit}};        // 换据点要重新开页，写存档归面板管（debug.js）
+    hopIn(s,{stop,kit});
+  },'跳过去');
+  hot('butts','试枪场',() => ({butts:1}));
+  if (g.files?.hopped) hot('hopBack','回到跳图前的进度',() => ({hopBack:1}));
   hot('night','天黑',() => D.night(s));
   hot('wave','尸潮',() => { D.night(s); return D.clock(s,'night',s.plan.tH); });
   hot('dawn','天亮',() => D.dawn(s));

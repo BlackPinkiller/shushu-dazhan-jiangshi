@@ -6,7 +6,7 @@ import { drawDamFoes, damEvent } from './boss5.js';
 let ZB3;
 import { resource, preload, ahead, urlOf, sweep } from './assets.js';
 import { CROP } from './site.js'; import { clamp, lerp, sstep, TAU, rnd } from './core.js';
-import { closeUp } from './lift.js'; import { Road } from './road.js'; import { Debug } from './debug.js';
+import { closeUp } from './lift.js'; import { Road } from './road.js'; import { Debug } from './debug.js'; import { hopIn } from './hop.js'; import { initButts } from './uibutts.js';
 import { WK } from './base.js'; import { Sim, FIRST, LANES, SHX, SHY, DT, wallHOf, MAX, RK, WD, GUN, SKILLS, WIREW, fmt } from './sim.js';
 import { loadActors, NECK, flyPart, traceLine, queueRat, queueGear, drawTop, gearQ } from './riggame.js';
 import { makeGL } from './gl.js';
@@ -127,11 +127,11 @@ async function boot() {
   if (WaterArt.on) WaterArt.init(R);
   if (PourArt.on) PourArt.init(upload(await img('art/mill/pour.webp')), await json('art/mill/pour.json'));
   let farmCount=0; { const [fi, fj] = await Promise.all([img('art/farm.webp'), json('art/farm.json')]); farm = { t: upload(fi), f: {}, stake: upload(await img('art/ui/i_clear.webp')) }; R.mask(farm.t, upload(await img('art/farm_m.webp'))); for (const n of ['med', 'life', 'site']) { LD.set(.74 + .02 * ++farmCount); const [mi, me, mj] = await Promise.all([img(`art/${n}.webp`), img(`art/${n}_e.webp`), json(`art/${n}.json`)]), D = farm[n] = { a: solidOf(mi), t: upload(mi), e: upload(me), f: {} }; R.mask(D.t, upload(await img(`art/${n}_m.webp`))); for (const k in mj.f) { const [x, y, w, h, ox, oy] = mj.f[k], q = [x / mj.w, y / mj.h, (x + w) / mj.w, (y + h) / mj.h]; q.o = [ox / mj.q, oy / mj.q, w / mj.q, h / mj.q]; q.t = D.t; D.f[k] = q; } } for (const k in fj.f) { const [x, y, w, h, ox, oy] = fj.f[k], q = [x / fj.w, y / fj.h, (x + w) / fj.w, (y + h) / fj.h], u = RK / fj.q; q.o = [ox * u, oy * u, w * u, h * u]; farm.f[k] = q; } } FX = makeShots({ part, flash, cam, sim, snd, chutes, decal: (x, z, w, life) => decal(X.scorch[(Math.random() * 3) | 0], x, z, w, .9, life) }); mark('鼠'); await LD.step(.8, '准备营地');
-  let sv = null; try { sv = JSON.parse(localStorage.getItem(KEY)); } catch (e) { } if (sv && !Q.has('new')) { sim.load(sv); game.saved = sv; if (sv.lamp === 'off') game.lamp = 'off'; if (sv.skA) game.auto = sv.skA; game.inY = sv.inY || null; await LD.step(.81, '结算离线收益'); res0 = { ...sim.res, food: sim.amountOf('food') }; off = gone(sv.at); offAt = Date.now(); }
+  let sv = null; try { sv = JSON.parse(localStorage.getItem(KEY)); } catch (e) { } if (sv && !Q.has('new')) { sim.load(sv); game.saved = sv; if (sv.lamp === 'off') game.lamp = 'off'; if (sv.skA) game.auto = sv.skA; game.inY = sv.inY || null; if (sv.hop) hopIn(sim, sv.hop); await LD.step(.81, '结算离线收益'); res0 = { ...sim.res, food: sim.amountOf('food') }; off = gone(sv.at); offAt = Date.now(); }
   await campArt(sim.townLv); await LD.step(.84); await topArt(sim.wall); Sky.set(sim); await LD.step(.89); yard = game.yard = new Yard(sim); yard.gj = await json(sceneFile('yard_g.json')); yard.fed = m => { const [x, y] = sxy(m.x, sim.wallH + m.h + 56, m.z); Hud.plus(x, y); }; game.farm = farm; game.scene = scene;
   for (let i = 0; i < sim.slots.length; i++) { const m = new Mate(i); const p = m.post(sim.slots[i]); m.x = p[0]; m.z = p[1]; m.h = sim.slots[i].y; m.seat(sim.slots[i]); if (!sim.slots[i].r) { m.act = 'gone'; m.q.push({ do: 'gone', t: 1e9 }); } game.mates.push(m); }
   for (const s of sim.slots) for (const j of [0, 1]) { const m = new Hand(s.i, j), p = m.post(s); m.x = p[0]; m.z = p[1]; m.h = s.y; m.seat(s); if (!s.lds[j]) { m.act = 'gone'; m.q.push({ do: 'gone', t: 1e9 }); } game.hands.push(m); } game.all = [...game.mates, ...game.hands];
-  cam.p = clamp((sim.wallH - 112) / (27 * 12)); resize(); addEventListener('resize', resize); await LD.step(.92, '准备界面'); await kit(); await type(); initKit(game); initHud(); initRats(); await LD.step(.95); initShop(); initLab(); initMap(); initTrain(); initCamp(); initMenu({ save, reset, debug: () => Debug.toggle() }); initUiSound(); while (!prepLooks(30)) await LD.step(.98); mark('头像'); go('day'); { const a = $('#again'), b = $('#go'); b.textContent = game.saved ? '继续游戏' : '开始游戏'; a.hidden = !game.saved; b.onclick = start; a.onclick = () => { if (a.dataset.s) return reset(); a.dataset.s = 1; a.textContent = '确认删除存档并重新开始'; }; } Road.init(game, wheelScene, fromCamp => go(fromCamp ? wallOf() : 'camp')); Debug.init(game, { key: KEY, save, load: s => { localStorage.setItem(KEY, s); game.dead = 1; location.reload(); } }); ready = true; mark('好了'); if (!PK) setTimeout(sweep, 20000); await LD.step(1); setTimeout(() => $('#load').remove(), 700); document.body.classList.add('ready'); game.fade = 0;
+  cam.p = clamp((sim.wallH - 112) / (27 * 12)); resize(); addEventListener('resize', resize); await LD.step(.92, '准备界面'); await kit(); await type(); initKit(game); initHud(); initRats(); await LD.step(.95); initShop(); initLab(); initMap(); initTrain(); initCamp(); initButts(); initMenu({ save, reset, debug: () => Debug.toggle() }); initUiSound(); while (!prepLooks(30)) await LD.step(.98); mark('头像'); go('day'); { const a = $('#again'), b = $('#go'); b.textContent = game.saved ? '继续游戏' : '开始游戏'; a.hidden = !game.saved; b.onclick = start; a.onclick = () => { if (a.dataset.s) return reset(); a.dataset.s = 1; a.textContent = '确认删除存档并重新开始'; }; } Road.init(game, wheelScene, fromCamp => { if (!game.firing) go(fromCamp ? wallOf() : 'camp'); }); Debug.init(game, { key: KEY, save, move: game.move, load: s => { localStorage.setItem(KEY, s); game.dead = 1; location.reload(); } }); ready = true; mark('好了'); if (!PK) setTimeout(sweep, 20000); await LD.step(1); setTimeout(() => $('#load').remove(), 700); document.body.classList.add('ready'); game.fade = 0;
   view(0); Title.init(game); if (Q.has('play') || arrived()) { start(); Title.end(); } requestAnimationFrame(loop);
 }
 const PK = globalThis.PK, LD = globalThis.LD;        // PK 是打包以后拆图的（index.html）
@@ -186,7 +186,8 @@ let campN = -1; const campArt = async (k, soft) => { k = GROUND.camps?.[k] ?? k;
 const solidOf = im => { const w = im.width >> 3, h = im.height >> 3, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, w, h); const q = g.getImageData(0, 0, w, h).data, d = new Uint8Array(w * h); for (let i = 0; i < d.length; i++) d[i] = q[i * 4 + 3]; c.width = 1; return { w, h, d }; };
 const cutS = (J, T) => { for (const k in J.f) { const [x, y, w, h, ox, oy] = J.f[k], q = [x / J.w, y / J.h, (x + w) / J.w, (y + h) / J.h], u = RK / J.q; q.o = [ox * u, oy * u, w * u, h * u]; q.t = T; gearArt.f[k] = q; } };
 function resize() { const d = Math.min(devicePixelRatio || 1, touch ? 1.5 : 2), w = innerWidth, h = innerHeight, k = Math.min(1, 2560 / (w * d)); R.size(Math.max(2, Math.round(w * d * k)), Math.max(2, Math.round(h * d * k))); }
-function save() { if (!game.started || game.dead || hid || sim.intro || Q.has('new')) return false; try { localStorage.setItem(KEY, JSON.stringify({ ...sim.save(), lamp: game.lamp, skA: game.auto, inY: game.inY })); return true; } catch (e) { if (!game.nosave) { game.nosave = 1; Hud.say('无法保存进度', '当前浏览器不支持本地存档，关闭后进度会丢失', 4, 'red'); } } }
+function save() { if (game.firing || !game.started || game.dead || hid || sim.intro || Q.has('new')) return false; try { localStorage.setItem(KEY, JSON.stringify({ ...sim.save(), lamp: game.lamp, skA: game.auto, inY: game.inY })); return true; } catch (e) { if (!game.nosave) { game.nosave = 1; Hud.say('无法保存进度', '当前浏览器不支持本地存档，关闭后进度会丢失', 4, 'red'); } } }
+game.save = save;
 // 坐车换据点：那边的存档写进去，重新开页，直接进游戏（index.html 照存档里的 map 选图）
 game.move = (o, name) => {
   if (Q.has('new')) return false;
@@ -203,22 +204,25 @@ function reset() {
 // 关页和切后台共用离线结算。短暂切走保留战场，满 90 秒后按驻守算。
 let off = null, offAt = 0;        // 打开游戏那一次在加载的时候就算好（八小时要算三百毫秒），点了开始再说
 const gone = at => sim.offline((Date.now() - at) / 1000, game.paused);
-function away(at, o = gone(at)) {
+// 整局换了（离线结算、调试读档、进出试枪场）：战场上留着的尸体、火花清掉，人直接站到位
+const reseat = game.reseat = () => {
+  scene.sq.length = yard.life.departing.length = 0; snd.cut();
+  acc = game.ate = yard.off = game.trig = game.tap = 0; game.called = false;
+  yard.cooks.length = 0; rags.reset(sim); sim.freed.length = 0; tidy(3);
+  for (const m of game.all) {
+    const s = sim.slots[m.i];
+    m.old = m.dy = m.joy = 0;
+    if (on(m)) { [m.x, m.z] = m.post(s); m.h = s.y; m.seat(s); m.day(sim, game.mates); }
+    else { m.act = 'gone'; m.q = [{ do: 'gone', t: 1e9 }]; }
+  }
+};
+// 在试枪场里的工夫，营地照常有收成
+game.back_ = at => { if (Date.now() - at > 9e4) away(at, gone(at), '试枪 '); else { dayMark(); refresh(); } };
+function away(at, o = gone(at), what = '离开 ') {
   if (!o) return;
   scene.sq.length = yard.life.departing.length = 0;
-  if (o.leftBattle) {
-    snd.cut();
-    acc = game.ate = yard.off = game.trig = game.tap = 0;
-    yard.cooks.length = 0; rags.reset(sim); sim.freed.length = 0; tidy(3);
-    for (const m of game.all) {
-      const s = sim.slots[m.i];
-      m.old = m.dy = m.joy = 0;
-      if (on(m)) { [m.x, m.z] = m.post(s); m.h = s.y; m.seat(s); m.day(sim, game.mates); }
-      else { m.act = 'gone'; m.q = [{ do: 'gone', t: 1e9 }]; }
-    }
-    if (cur === 'night') go('day', 1);
-  }
-  dayMark(); refresh(); campArt(sim.townLv); const L = [rewardText(o.got), o.trips > 0 ? `小队完成探索 ${o.trips} 次` : '', ...(o.halts || []).map(([i, w]) => `小队 ${i + 1} 自动探索已停止：${w}`), o.aid > 0 ? '缺粮时领到了接济干粮' : '', o.visits > 0 ? `访客增加 ${o.visits} 位` : '', o.rats > 0 ? `新来 ${o.rats} 只鼠鼠` : '', o.done.length ? `研究完成：${o.done.map(k => sim.labName(k)).join('、')}` : '', o.made.length ? `制造完成：${o.made.map(nameOf).join('、')}` : ''].filter(Boolean); Hud.say(`离开 ${tim(o.t)}`, L.join('<br>'), 7, 'sun_'); save(); }
+  if (o.leftBattle) { reseat(); if (cur === 'night') go('day', 1); }
+  dayMark(); refresh(); campArt(sim.townLv); const L = [rewardText(o.got), o.trips > 0 ? `小队完成探索 ${o.trips} 次` : '', ...(o.halts || []).map(([i, w]) => `小队 ${i + 1} 自动探索已停止：${w}`), o.aid > 0 ? '缺粮时领到了接济干粮' : '', o.visits > 0 ? `访客增加 ${o.visits} 位` : '', o.rats > 0 ? `新来 ${o.rats} 只鼠鼠` : '', o.done.length ? `研究完成：${o.done.map(k => sim.labName(k)).join('、')}` : '', o.made.length ? `制造完成：${o.made.map(nameOf).join('、')}` : ''].filter(Boolean); Hud.say(what + tim(o.t), L.join('<br>'), 7, 'sun_'); save(); }
 // 贸易站的大单：来了、交齐了、过期了、回礼到了
 const bulkSay = e => {
   const who = WHO[e.w].n;
@@ -237,6 +241,7 @@ function suspend() {
 function resume() {
   if (!hid || document.hidden || game.dead) return;
   const at = hid; hid = 0; last = performance.now();
+  if (game.firing) return snd.hold(game.paused);        // 试枪场里没有离线这回事，出去的时候一起算
   const report = gone(at);
   if (report) away(at, report);
   else if (!game.paused) { refresh(); save(); }
@@ -416,12 +421,12 @@ function loop(t) { requestAnimationFrame(loop); if (SET.fps) { if (t < due - 3) 
 let paceN = 0, paceT = 0; function pace(dt) { if (sim.phase !== 'night' || game.paused || document.hidden || dt > .09) { paceN = paceT = 0; return; } paceN++; if ((paceT += dt) < 1) return; const f = paceN / paceT * 60 / Math.min(60, SET.fps || 60); paceN = paceT = 0; if (sim.n > 8000 && f < 45) sim.setCap(Math.max(0, sim.capK - .1)); else if (f > 54 && sim.capK < 1) sim.setCap(Math.min(1, sim.capK + .03)); }
 let stepK = 4e-4, drawMs = 4;        // 每多一只，算一步多花几毫秒；画一帧大概几毫秒
 export function advance(dt) {
-  const d = dt * (Q.has('dev') || game.dbg ? game.speed : 1) * (sim.rain > 0 ? .5 : 1);
+  const d = dt * (game.firing ? game.firing.k : Q.has('dev') || game.dbg ? game.speed : 1) * (sim.rain > 0 ? .5 : 1);
   rigs.begin(!game.started ? dt : game.paused ? 0 : d, cam);
   if (!game.started) { Title.step(dt); for (const m of game.all) if (onW(m)) m.update(dt, sim); Sky.step(dt, sim, R, 0); } else if (!game.paused) { acc += d; let n = 0; const t0 = performance.now(), gapMs = 1000 / Math.min(60, SET.fps || 60), room = clamp(gapMs - 1.7 - drawMs, 5, gapMs * .72);        // 限 30 帧的时候一帧要多算几步，给的工夫也按帧长放宽，不然人一多就慢成半速
 
     // 三倍速、几万只的时候一帧要算好几步：算不完就让游戏慢一点，不拖住画面（不然越欠越多，越来越卡）
-    if (Title.on) { Title.step(dt); acc = 0; farK *= Math.exp(-dt * 5); } while (acc >= DT) { const a = performance.now(), last = acc < DT * 2 || n >= 13 || !game.full && a - t0 + stepK * (sim.n + 2500) > room; sim.step(last); rigs.tick(sim); brutes.step(sim); rags.sync(sim, scOf); rags.step(sim); acc -= DT; n++; if (sim.ev.length > 40) onEvents(); if (last) { acc %= DT; break; } stepK += ((performance.now() - a) / (sim.n + 2500) - stepK) * .1; } safe('效果', onEvents, () => { sim.ev.length = 0; }); autoSkill(); safe('鼠鼠', () => { for (const m of game.all) if (onW(m) && !(game.lift && m.actorId === game.lift.id)) m.update(d, sim); }); if (sim.phase === 'day' && !game.called && sim.dayLen - sim.pt < 4.2) { game.called = true; for (const m of game.all) if (on(m)) m.back(sim); } if (sim.phase !== 'day') game.called = false; if (sim.phase === 'day' && sim.seated('伙房').length && !game.ate && sim.pt > .8 && sim.dayLen - sim.pt > 12) { game.ate = 1; yard.serve(game.mates); } if (yard.cooks.length && (yard.nt ? sim.phase !== 'night' : sim.phase !== 'day' || sim.dayLen - sim.pt < 3.5) && !yard.off) { yard.off = 1; yard.clear(); } scene.sqGo(d, sim); yard.step(d, game.mates, scene.yard, game.all, scene.sq); yard.smoke(d, part, cam.left < EDGE); Sky.step(d, sim, R, 1); safe('特效', () => fx(d), tidy); } }
+    if (Title.on) { Title.step(dt); acc = 0; farK *= Math.exp(-dt * 5); } while (acc >= DT) { const a = performance.now(), last = acc < DT * 2 || n >= 13 || !game.full && a - t0 + stepK * (sim.n + 2500) > room; sim.step(last); game.firing?.step(); rigs.tick(sim); brutes.step(sim); rags.sync(sim, scOf); rags.step(sim); acc -= DT; n++; if (sim.ev.length > 40) onEvents(); if (last) { acc %= DT; break; } stepK += ((performance.now() - a) / (sim.n + 2500) - stepK) * .1; } safe('效果', onEvents, () => { sim.ev.length = 0; }); autoSkill(); safe('鼠鼠', () => { for (const m of game.all) if (onW(m) && !(game.lift && m.actorId === game.lift.id)) m.update(d, sim); }); if (sim.phase === 'day' && !game.called && sim.dayLen - sim.pt < 4.2) { game.called = true; for (const m of game.all) if (on(m)) m.back(sim); } if (sim.phase !== 'day') game.called = false; if (sim.phase === 'day' && sim.seated('伙房').length && !game.ate && sim.pt > .8 && sim.dayLen - sim.pt > 12) { game.ate = 1; yard.serve(game.mates); } if (yard.cooks.length && (yard.nt ? sim.phase !== 'night' : sim.phase !== 'day' || sim.dayLen - sim.pt < 3.5) && !yard.off) { yard.off = 1; yard.clear(); } scene.sqGo(d, sim); yard.step(d, game.mates, scene.yard, game.all, scene.sq); yard.smoke(d, part, cam.left < EDGE); Sky.step(d, sim, R, 1); safe('特效', () => fx(d), tidy); } }
 // 临时的火花、烟、光、信号弹：画它们一直出错就全清掉
 function tidy(k) { if (k < 3) return; ps.length = lights.length = decals.length = flares.length = chutes.length = 0; dep.z = null; }
 game.campWheel = d => PAGE.camp.wheel(d);
@@ -525,7 +530,7 @@ function view(dt) {
   closeUp(cam, sim, game.lift, game.staffView === 'wall', dt);
   scene.yard = cam.left < EDGE + 20;
   // 塔顶那挺跟着准星转，按住就打
-  { const s = sim.my, q = game.mouse; s.on = (game.trig || game.tap > 0) && !game.aim && (cur === 'night' || cur === 'day') && !menuOn() ? 1 : 0; if (game.tap > 0) game.tap--; if (q) [s.tx, s.ty] = toWorld(q[0], q[1]); }
+  { const s = sim.my, q = game.mouse; s.on = (game.trig || game.tap > 0) && !game.aim && (cur === 'night' || cur === 'day' || cur === 'butts') && !menuOn() ? 1 : 0; if (game.tap > 0) game.tap--; if (q) [s.tx, s.ty] = toWorld(q[0], q[1]); }
   for (const L of sim.lights) { L.off = game.started && game.lamp === 'off'; L.lk = (L.lk ?? 1) + ((L.off && L.hot <= 0 ? 0 : 1) - (L.lk ?? 1)) * Math.min(1, dt * 9); L.r = lerp(100, 136, cam.p); }
 }
 export const toWorld = (px, py) => [cam.left + px * cam.u, cam.bottom + (innerHeight - py) * cam.u], toScreen = (x, y) => [(x - cam.left) / cam.u, innerHeight - (y - cam.bottom) / cam.u];

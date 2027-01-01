@@ -3,7 +3,7 @@
 // 换据点就是把存档重新拼一次、再重新开页（index.html 先认是哪个据点，realm.js）。挂在 Sim 上用，travel 是纯函数，tools/rail.mjs 测它
 import { MAPID, MAPS } from './realm.js';
 import { rand, clamp } from './base.js';
-import { heavy, clsOf } from './goods.js';
+import { heavy, clsOf, atOf } from './goods.js';
 import { SUP } from './support.js'; import { GUN } from './arms.js';
 import { LAST, partNight, nightLen, AT } from './stage.js';
 import { XPH } from './jobs.js';
@@ -17,6 +17,8 @@ export const CARS = {
 // 一样东西多重（公斤）。没写的上不了车
 export const KG = { wood: .25, build: .4, part: .5, food: .2, ammo: .012, shell: .4, med: .15, book: .8, fuel: .8, seed: .05, meat: .35, spice: .1, steel: .5 };
 export const LAR = new Set(['meat', 'spice']);
+// 自动装的时候先装什么：[一样, 最多带库存几成]
+export const FIRST = [['part', .9], ['steel', .9], ['med', .8], ['food', .75], ['build', .9], ['ammo', .6], ['shell', .7], ['book', 1], ['fuel', .8], ['meat', .8], ['spice', .8], ['seed', .8], ['wood', .5]];
 // 留守那边用不完的卖给贸易站：几个换一个零件
 const PER = { wood: 14, build: 4, med: 2.5, book: 1.5, fuel: 2 };
 export const SHIP = 3;        // 留守的几夜送一车
@@ -77,9 +79,17 @@ export const Rail = {
     if (L.length > M.seats) return '座位不够'; if ((c.guns || []).length > M.guns) return '炮位不够'; if (weigh(c.res) > M.kg + 1e-6) return '超重';
     if (L.some(r => r.rt)) return '有鼠鼠在训练'; if (c.guns?.some(u => !knows(this.itm(u)?.g, to))) return '有武器在那边架不了'; return '';
   },
+  // 自动装一车。鼠鼠：每个本行先挑最好的一只，剩下的座位按等级；重武器挑到手最晚的
+  packCar(to) {
+    const M = this.trainRoom(to), L = this.rats.filter(r => !r.core && !r.rt).sort((a, b) => b.lv - a.lv || a.id - b.id), rats = new Set(), seen = new Set(), res = {};
+    for (const r of L) if (rats.size < M.seats && !seen.has(r.job)) { seen.add(r.job); rats.add(r.id); } for (const r of L) if (rats.size < M.seats) rats.add(r.id);
+    const guns = this.railGuns(to).filter(q => clsOf(q.g) !== 'sup').sort((a, b) => atOf(b.g) - atOf(a.g) || b.hp - a.hp).slice(0, M.guns).map(q => q.u);
+    for (const share of [.6, 1]) for (const [k, f] of FIRST) { const n = res[k] || 0, have = Math.floor((LAR.has(k) ? this.larder : this.res)[k] || 0), v = Math.min(Math.floor(have * f * share) - n, Math.floor((M.kg - weigh(res)) / KG[k] * (share < 1 ? .42 : 1))); if (v > 0) res[k] = n + v; }
+    return { rats: [...rats], guns, res };
+  },
   // 发车：上车的先离岗，选中的重武器先从墙上卸下来。返回那边的存档，写进去、重新开页归界面管
-  railGo(to, c) {
-    if (this.railWhy(to, c)) return null;
+  railGo(to, c) { return this.railWhy(to, c) ? null : this.railSend(to, c); },
+  railSend(to, c) {
     const T = this.rats.filter(r => c.rats.includes(r.id) || r.core);
     for (const r of T) { if (r.at === '工地') { for (const u of this.ups) u.cr = u.cr.filter(id => id !== r.id); r.bk0 = ''; } for (const q of this.rats) if (q.sub === r.id) this.subOff(q); this.free(r); r.keep = r.lock = 0; if (heavy(this.gid(r))) this.unequip(r); }
     for (const u of c.guns) { const r = this.holder(u); if (r) this.unequip(r, r.side === u ? 1 : 0); }

@@ -2,6 +2,7 @@
 import { menuFor, execute } from './debugMenu.js';
 import { saves } from './debugSave.js';
 import { Title } from './title.js';
+import { Shoot } from './uibutts.js';
 import { Sky } from './sky.js';
 import { ROWN } from './arms.js';
 import { fmt, clamp } from './sim.js';
@@ -77,18 +78,8 @@ function syncPage(reset = false) {
   if (menuOn()) menu(0);
   if (reset || cur === 'night' || cur === 'day') go(wallOf());
   if (reset) {
-    G.aim = null; G.trig = G.tap = G.ate = 0;
-    G.scene.sq.length = G.yard.life.departing.length = G.yard.cooks.length = 0;
-    G.yard.off = 0;
-    G.called = false;
-    if (window.__sd?.sim === S) window.__sd.rags.reset(S);
-    for (const m of G.all) {
-      const s = S.slots[m.i];
-      m.old = m.dy = m.joy = 0;
-      if (s.g && m.rat(s)) {
-        [m.x,m.z] = m.post(s); m.h = s.y; m.seat(s); m.day(S,G.mates);
-      } else { m.act = 'gone'; m.q = [{do:'gone',t:1e9}]; }
-    }
+    G.aim = null;
+    G.reseat();
   }
   Sky.set(S); refresh();
 }
@@ -101,15 +92,19 @@ function speech(result) {
 }
 function apply(item,inputs) {
   attempt(() => {
+    if (G.firing) throw Error('先离开试枪场');
     const restart = item.id === 'intro' || item.id === 'tutorial';
     if (restart && confirm !== item.id) {
       confirm = item.id; tell('将从新档开始，再按一次确认',true); return;
     }
     confirm = '';
-    const read = item.tab === '剧情' || item.id === 'report' || item.id.startsWith('speed');
-    if (!read) files.backup();
+    const read = item.tab === '剧情' || item.id === 'report' || item.id === 'butts' || item.id.startsWith('speed');
+    if (!read && item.id !== 'hopBack') files.backup();
     const result = execute(S,item,inputs.map(e=>e.value));
     if (item.id === 'clear' && window.__sd?.sim === S) window.__sd.rags.reset(S);
+    if (result?.hop) return files.hop({...result.hop,hop:result.set},result.name);
+    if (result?.hopBack) return files.hopBack();
+    if (result?.butts) { const w = Shoot.open('c96',1); if (w) throw Error(w); if (menuOn()) menu(0); return Debug.toggle(); }
     let msg = typeof result === 'string' ? result : item.name+'　已执行';
     if (item.tab === '剧情') msg = speech(result);
     else if (item.id === 'report') {
@@ -242,7 +237,7 @@ export const Debug = {
     G = game; S = game.sim; key = a.key+'-debug-panel';
     const temporary = new URLSearchParams(location.search).has('new');
     // 读写本地存储也可能抛错。面板仍可打开，改档前报告错误。
-    files = saves(G,a,{getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)},temporary);
+    files = G.files = saves(G,a,{getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v),removeItem:k=>localStorage.removeItem(k)},temporary);
     pos = {x:.98,y:.45,mini:false};
     try {
       const p = JSON.parse(localStorage.getItem(key));

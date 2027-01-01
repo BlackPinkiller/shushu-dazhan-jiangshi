@@ -434,7 +434,7 @@ const tipFor = t => { const r = t?.isConnected && spot(t); return r && { r, h: t
 const over = e => { const t = e.target.closest && e.target.closest('[data-t]'); clearTimeout(hO); if (t === hE) return; if (document.body.classList.contains('dragging')) return hintOff(); if (!t) { if (hE) hO = setTimeout(hintOff, 90); return; } clearTimeout(hT); activeHint = null; hE = t; hT = setTimeout(() => hintAt(() => t === hE && tipFor(t)), hint.classList.contains('on') ? 30 : 130); };
 // ---- 弹出来的都一样：点外面就收 ----
 export const POP = [], pop = (e, close, keep) => POP.push([e, close, keep]);
-let toastT; export const toast = t => { const e = $('.toast'); e.innerHTML = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 2200); };
+let toastT; export const toast = t => { if (G?.firing) return; const e = $('.toast'); e.innerHTML = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 2200); };
 // ---- 飞过去的小动画 ----
 export const fly = (html, a, b, ms = 380, z = 60) => new Promise(ok => { const g = el('div', 'flyer', html); g.style.cssText = `left:${a.x}px;top:${a.y}px;width:${a.w}px;height:${a.h}px;z-index:${z}`; st.append(g); const n = g.animate([{ transform: 'none' }, { transform: `translate(${b.x + b.w / 2 - a.x - a.w / 2}px,${b.y + b.h / 2 - a.y - a.h / 2}px) scale(${Math.min(b.w / a.w, b.h / a.h)})` }], { duration: ms, easing: 'cubic-bezier(.35,.05,.2,1)', fill: 'forwards' }); let d = 0; const end = () => { if (!d) { d = 1; g.remove(); ok(); } }; n.onfinish = end; setTimeout(end, ms + 160); });
 export const shakeE = b => { b.getAnimations().forEach(q => q.cancel()); b.animate([0, -5, 4, -3, 0].map(x => ({ translate: `${x}px 0` })), 240); snd.no?.(); };
