@@ -240,7 +240,7 @@ const eraOf = id => {
   while(i<TID.length-1 && h>=TT[i+1])i++;
   return i+clamp((h-TT[i])/(TT[i+1]-TT[i]));
 };
-const HV = Object.values(GG).filter(g => heavy(g.id)).map(g => g.id).concat(Object.keys(SUP)).filter(id => isHere(id) && open(id) && !RARES.has(id) && id !== 'gustav' && !TID.includes(id));        // 主线以外的重武器、支援：补着给。维克斯的枪和图纸都在卡车上
+const HV = Object.values(GG).filter(g => heavy(g.id)).map(g => g.id).concat(Object.keys(SUP)).filter(id => isHere(id) && open(id) && !RARES.has(id) && id !== 'gustav' && !TID.includes(id));        // 主线以外的重武器、支援：补着给。哈奇开斯的枪和图纸都在卡车上
 const OFK = { tank: id => clsOf(id) === 'tank', hmg: id => clsOf(id) === 'hmg', aa: id => clsOf(id) === 'aa', art: id => clsOf(id) === 'mort', sup: id => !!SUP[id] };
 const rigs = new WeakMap(), REST_D = 1;        // 自动的到家歇满一昼夜再走
 export const Scout = {

@@ -89,7 +89,7 @@ export const HOURS = SUB.at(-1).t1, LAST = SUB[SUB.length - 1].n1;
 export const subAt = t => SUB.find(s => t < s.t1 - 1e-6) || SUB.at(-1);
 // 定节奏的那串重武器和支援，一张图十来级：小队主要照这一串往回带，掉队了几率慢慢加大（scout.js）
 const STEP = {
-  bay: ['vickers', 'm2_60', 'pdr2', 'po2', 'maxim10', 't92', 'k61', 'max4m', 'il2', 'leig18', 'bofors'],
+  bay: ['hotch14', 'm2_60', 'pdr2', 'po2', 'maxim10', 't92', 'k61', 'max4m', 'il2', 'leig18', 'bofors'],
   mill: ['panther', 'flak36', 'grw34', 't3485', 't54', 'm2', 'kv2', 's60', 'zis3', 't72', 'katyusha', 'leo2'],
   port: ['hedge', 'qjz89', 'rbu', 'mk38', 'zu23', 'creus', 'b57', 'oto76', 'iowa', 'mk45', 'm134', 'ak130'],
   dam: ['laws', 'vads', 'silent', 'blitz', 'dragon', 'himars', 'helios', 'gmr10', 'bm30', 'beam', 'rgun'],

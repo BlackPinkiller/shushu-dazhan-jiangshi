@@ -272,6 +272,6 @@ if (reach('mill')) {
   for (const z of [.10,-.62,.80]) SLOTS.push({z,y:0,row:'tank',night:1});
 }
 
-export const START = { 6: 'gew98', 8: 'vickers', 10: 'gew98', 17: 'pdr2', 23: 'stokes' };
+export const START = { 6: 'gew98', 8: 'hotch14', 10: 'gew98', 17: 'pdr2', 23: 'stokes' };
 // 以前十八个位置的序号换成现在的
 export const SLOT18 = i => i < 10 ? i + 4 : i < 14 ? i + 6 : i < 17 ? i + 8 : 25;

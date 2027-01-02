@@ -24,7 +24,7 @@ export const clsOf = id => GUN[id]?.cl || (SUP[id] ? 'sup' : 'pistol'), heavy = 
 // 第几小时前后到手，照 arsenal.js
 export const atOf = id => AT[id] ?? 0;
 // 重武器要几级才用得顺，不到就掉精准和装填：到手得越晚要得越高。轻武器是基本装备，谁都能用，没有等级这回事（12-27 她定的）
-const LV = { vickers: 1, m2_60: 1, pdr2: 2, lewis2: 2, m1916: 2, maxim10: 2 };
+const LV = { hotch14: 1, vickers: 2, m2_60: 1, pdr2: 2, lewis2: 2, m1916: 2, maxim10: 2 };
 export const needLv = id => !heavy(id) ? 0 : LV[id] ?? Math.min(10, Math.floor(1.3 + 1.2 * Math.log(1 + atOf(id) / .9) + Math.max(0, atOf(id) - 45) / 26));
 // 造一件：零件、木料、多少活。一只没练过的工匠一秒干一份活
 export const costOf = id => { const h = atOf(id), P = heavy(id) ? 34 * (1 + h) ** .78 : 8 * (1 + h) ** .8, p = Math.max(6, Math.round(P * (clsOf(id) === 'sup' ? 1.3 : 1))); return { part: p, ...((clsOf(id)==='tank' || ['laser','depth'].includes(GUN[id]?.line)) ? { steel: Math.round(p / 8) } : {}), wood: h < 5 ? Math.round(p * .35) : 0, build: heavy(id) && h > 14 ? Math.round(p / 22) : 0 }; };

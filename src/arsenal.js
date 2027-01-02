@@ -9,7 +9,7 @@ export const ARS = {
   snip: ['gew98s mosin boys !lahti', 'm1c ptrd ptrs', 'svd psg1 awm', 'ntw m200 qbu10 m82'],
   gren: ['stick mills rg m79 molotov t89gd', 'rpg7 gm94 bazooka m67', 'm32 xm25 pzf100 law', 'm20sb smaw pf98 rpg29 !carlg'],
   fire: ['wex roks3 grof !livens', 'type41 m2f lpo', 'rpoa m202', 'mro rpom'],
-  hmg: ['vickers hotch14 t92hmg maxim10', 'sg43 mk19 dshk m2 kpv !m45', 'qjz89 nsv kord ags17 m134', 'm3m qlz87 gau19 mk47'],
+  hmg: ['hotch14 t92hmg vickers maxim10', 'sg43 mk19 dshk m2 kpv !m45', 'qjz89 nsv kord ags17 m134', 'm3m qlz87 gau19 mk47'],
   aa: ['lewis2 pdr2 t93 qjg02 k61 max4m oerl bofors', 'flak36 zpu2 vz53 s60 flak43 zpu4', 'm51 zu23 flak38 bof70 gdf', 'vads cram skysh ak630 goalk !pj11'],
   art: ['m2_60 m1916 t92 b10 k27 qf25 leig18 !nap12', 'spg9 grw34 stokes m40rr b14 zis3', 'mt12 rt120 vasilek pm38 sig33 !ontos', 'm252 m2_107 m120 cardom !amos'],
   // 地图专属：坦克炮塔、舰炮和深弹、激光和电磁炮，只有当地架得了，带不走
@@ -18,7 +18,7 @@ export const ARS = {
 };
 // 一条线在一张图里从第几小时排到第几小时、越往后隔得越开几成。河湾写钟点，别的图写进图以后第几小时
 const LAY = {
-  bay: { rifle: [.5, 29, 1.7], smg: [3.2, 25, 1.35], snip: [4.3, 21, 1.2], gren: [1.45, 26.5, 1.45], fire: [6.2, 23, 1.1], hmg: [.48, 12, 1.5], aa: [4.6, 28, 1.25], art: [2.9, 26, 1.3], sup: [4.2, 24, 1.25] },
+  bay: { rifle: [.5, 29, 1.7], smg: [3.2, 25, 1.35], snip: [4.3, 21, 1.2], gren: [1.45, 26.5, 1.45], fire: [6.2, 23, 1.1], hmg: [.48, 12, 2], aa: [4.6, 28, 1.25], art: [2.9, 26, 1.3], sup: [4.2, 24, 1.25] },
   mill: { rifle: [.5, 21, 1.1], smg: [1.4, 17, 1.1], snip: [2.4, 18, 1.1], gren: [.9, 19, 1.1], fire: [3.2, 17, 1], hmg: [1.2, 17, 1.1], aa: [1.8, 20, 1.1], art: [1, 19.5, 1.1], own: [.3, 20.5, 1.1], sup: [1.5, 21.5, 1.05] },
   port: { rifle: [.4, 21.5, 1.1], smg: [1.6, 16, 1.1], snip: [2.8, 18, 1.1], gren: [1.2, 18, 1.1], fire: [4, 15, 1], hmg: [1, 19, 1.1], aa: [2.2, 20, 1.1], art: [.8, 20, 1.1], own: [.3, 20.5, 1.1], sup: [1.8, 21, 1.05] },
   dam: { rifle: [.4, 21, 1.1], smg: [1.4, 18, 1.1], snip: [2.2, 19, 1.1], gren: [1, 18, 1.1], fire: [5, 16, 1], hmg: [.8, 20, 1.1], aa: [1.8, 20, 1.1], art: [1.2, 19, 1.1], own: [.3, 20, 1.1], sup: [1.6, 21, 1.05] },

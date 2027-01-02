@@ -15,7 +15,7 @@ export const Save = {
       watch:this.watchBook, won: this.phase === 'dawn', downs: this.downs, enF: this.enF, enN: this.enN };
     return o; },
   load(d) {
-    for (const k of KEYS) if (d[k] !== undefined && k !== 'wx') this[k] = d[k]; for (const k of RKEY) if (!(this.res[k] >= 0)) this.res[k] = 0; this.done = new Set(d.done); if (this.truck) this.done.add('vickers');        /* 12-27 有几个钟头卡车上不带图纸，那时候存的补上 */ d.f?.forEach((q, i) => { if (this.fslots[i]) { this.fslots[i].type = q[0]; this.fslots[i].lv = q[1]; } }); d.sk?.forEach((v, i) => { if (this.slots[i]) this.slots[i].kills = v; }); this._c = null; this.inv = this.inv.filter(q => GUN[q.g] || SUP[q.g]); for (const u of this.ups) if (!BLD[u.k] && u.k !== 'wall' && u.k !== 'land') this.ups = this.ups.filter(q => q !== u);
+    for (const k of KEYS) if (d[k] !== undefined && k !== 'wx') this[k] = d[k]; for (const k of RKEY) if (!(this.res[k] >= 0)) this.res[k] = 0; this.done = new Set(d.done); if (this.truck) this.done.add('hotch14');        /* 2027-01-02 卡车上那挺从维克斯换成哈奇开斯，以前拆过的把图纸补上 */ d.f?.forEach((q, i) => { if (this.fslots[i]) { this.fslots[i].type = q[0]; this.fslots[i].lv = q[1]; } }); d.sk?.forEach((v, i) => { if (this.slots[i]) this.slots[i].kills = v; }); this._c = null; this.inv = this.inv.filter(q => GUN[q.g] || SUP[q.g]); for (const u of this.ups) if (!BLD[u.k] && u.k !== 'wall' && u.k !== 'land') this.ups = this.ups.filter(q => q !== u);
     // 搬家以前正在研究的，这张图不一定有：后面据点的武器的特殊弹药、别的据点自己的工艺。换下来，做到一半的进度留在 pts 里
     for (const k of ['cur', 'cur2']) if (this[k] && !(this[k] in LAB)) this[k] = null;
     for (const k in this.pts) if (!(this.pts[k] >= 0)) delete this.pts[k];
