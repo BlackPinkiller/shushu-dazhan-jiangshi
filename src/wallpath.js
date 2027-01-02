@@ -22,7 +22,7 @@ export const Floor = {
   free(x, z) { if (!A || A[row(z) * W + col(x)] < 40) return [x, z]; const i = row(z), j = col(x); let m = 1e9, o = [x, z]; for (let a = -9; a <= 9; a++) for (let b = -9; b <= 9; b++) { const d = a * a + b * b; if (d < m && i + a >= 0 && i + a < H && j + b >= 0 && j + b < W && A[(i + a) * W + j + b] === 1) { m = d; o = [X + (j + b + .5) * C, (Y + (i + a + .5) * C) / 230]; } } return o; },
   solid(x, z) { return !!A && A[row(z) * W + col(x)] === 40; },
   way(a, b) {
-    if (!A || !Number.isFinite(a[0] + a[1] + b[0] + b[1])) return [b]; const s = row(a[1]) * W + col(a[0]), e = row(b[1]) * W + col(b[0]); if (s === e || line(a, b) <= Math.hypot(b[0] - a[0], (b[1] - a[1]) * 190) * 1.02) return [b];
+    if (!Number.isFinite(b[0] + b[1])) return []; if (!A || !Number.isFinite(a[0] + a[1])) return [b]; const s = row(a[1]) * W + col(a[0]), e = row(b[1]) * W + col(b[0]); if (s === e || line(a, b) <= Math.hypot(b[0] - a[0], (b[1] - a[1]) * 190) * 1.02) return [b];
     const ei = e / W | 0, ej = e % W; run++; hq.length = 0; G[s] = 0; S[s] = run; P[s] = -1; push(s, 0);
     while (hq.length) { const [f, c] = pop(); if (c === e) break; const i = c / W | 0, j = c % W, g = G[c]; if (f > g + Math.hypot((ei - i) * C * KY, (ej - j) * C) + .01) continue;
       for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) { if (!u && !v || i + u < 0 || i + u >= H || j + v < 0 || j + v >= W) continue; const k = c + u * W + v, d = g + Math.hypot(u * C * KY, v * C) * (A[c] + A[k]) / 2 + (L[c] !== L[k] ? HOP : 0); if (S[k] !== run || d < G[k] - 1e-4) { S[k] = run; G[k] = d; P[k] = c; push(k, d + Math.hypot((ei - i - u) * C * KY, (ej - j - v) * C)); } } }

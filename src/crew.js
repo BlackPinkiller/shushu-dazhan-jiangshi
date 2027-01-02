@@ -49,10 +49,10 @@ export const ME_={i:-1,act:'post',t:0,idle:0,action(sim,dt){
 const CARRY = { smg: 's', shot: 's', pistol: 's', lmg: 'm', gren: 'g', rifle: 'r', snip: 'r' };
 export class Mate {
   rat(s) { return s.du && !s.tmp ? null : s.r; }        // 一只管两门炮的，第二门那儿没有鼠
-  constructor(i) { this.i = i; this.x = -300; this.z = .4; this.dir = 1; this.q = []; this.act = 'post'; this.t = R() * 9; this.wk = R(); this.idle = 0; this.sp = 46; this.joy = 0; this.dy = 0; this.h = 0; this.coat = -1; }
+  constructor(i) { this.i = i; this.x = -300; this.z = .4; this.dir = 1; this.q = []; this.act = 'post'; this.t = R() * 9; this.wk = R(); this.idle = 0; this.sp = 46; this.joy = 0; this.dy = 0; this.h = this.px = this.pz = this.still = this.late = 0; this.coat = -1; }
   kin(s) { const r = this.rat(s); return this.old || !r ? this.who || 'x' : r.core || 'x'; }        // 点点、奶油用自己的图，别的都用 x 上毛色
   post(s) { return [s.x, s.z]; }
-  go(x, z, then) { this.q.push({ go: 1, x, z, to: 1 }); if (then) this.q.push(then); return this; }
+  go(x, z, then) { this.q.push({ go: 1, way: 1, x, z }); if (then) this.q.push(then); return this; }
   day(sim, all) { // 白天的打算：每次不一样
     const s = sim.slots[this.i]; this.q.length = 0; const u = R(), dd = all.find(m => m.who === 'dd' && m.act !== 'gone'), nap = { do: 'nap', t: 99 }, home = () => this.go(...this.post(s), { ...nap }), low = sim.wall < 4;        // 城墙 4 级以前，小房子和床在画面下头，先不过去
     this.who = this.kin(s);
@@ -121,13 +121,33 @@ export class Mate {
     this.go(...this.post(s),{do:'post',t:1e9});
   }
   climbUp(s, wait, sp, act) { this.old = this.cy = 0; this.seat(s); this.who = this.kin(s); this.q.length = 0; this.joy = 0; this.h = 0; if (s.row === 'tower') { [this.x, this.z] = this.post(s); this.dy = 0; this.h = s.y; this.q.push({ do: act, t: 1e9 }); return; } [this.x, this.z] = LADDER; this.dy = -DEEP; this.q.push({ do: 'gone', t: wait }, { climb: 1 }, { sp }); this.go(...this.post(s)); this.q.push({ do: act, t: 1e9 }); }
-  update(dt, sim) {
+  // 人真站到枪后面了没有。枪能不能响、丧尸够不够得着他，都等这一个（fire.js 的 arr），不另外估他要走几秒
+  here(s) { const [x, z] = this.post(s); return this.act === 'post' && Math.abs(this.x - x) < 14 && Math.abs(this.z - z) * SHY < 14; }
+  // 直接站过去
+  settle(sim) { const s = sim.slots[this.i]; [this.x, this.z] = this.post(s); this.dy = this.joy = this.late = 0; this.h = s.y; this.sp = 46; if (this.rat(s)) { this.seat(s); this.stand(s); } else this.vanish(); }
+  // 不绕了，前头这一路直直走过去，挡着的东西穿过去就行（2027-01-02 她定的：“如果卡住来不了, 就直接穿过卡住的物体就行了”）
+  through() { let n = 0, e = null; while (this.q[n]?.go) e = this.q[n++]; if (e) this.q.splice(0, n, { go: 1, x: e.x, z: e.z }); }
+  // 该走却一秒没挪窝：穿过去；还不动就是走路本身坏了，直接到那儿
+  stuck(dt) { const c = this.q[0]; if (!c?.go || this.joy > 0 || Math.hypot(this.x - this.px, (this.z - this.pz) * SHY) > .2) { this.still = 0; this.px = this.x; this.pz = this.z; return; } if ((this.still += dt) > 1) this.through(); if (this.still > 2) { const e = this.q.shift(); this.x = e.x; this.z = e.z; this.still = 0; } }
+  // 夜里该在岗的：没到位就不许开火；忘了回来的叫回来；五秒还没到（平时三秒多）就抄直线跑过去，九秒还没到直接站过去
+  duty(dt, sim) {
+    const s = sim.slots[this.i], r = this.rat(s); if (!r || sim.phase !== 'night') { this.late = 0; if (r && sim.phase === 'dawn' && this.j === undefined && this.act !== 'post') this.hold(sim, s, .5); return; }        // 天亮放下枪欢呼了，枪也就停了
+    if (this.here(s)) { if (this.late && this.j === undefined) this.hold(sim, s, 0); this.late = 0; return; }
+    if (this.j === undefined) this.hold(sim, s, .5);
+    const c = this.q[0]; if (c?.do === 'gone' && c.t < 1e8) { this.late ||= .01; return; }        // 还在从营地过来
+    if (this.q[this.q.length - 1]?.do !== 'post') this.act === 'gone' ? this.climbUp(s, 0, 150, 'post') : this.back(sim);
+    if ((this.late = (this.late || 0) + dt) > 9) this.settle(sim); else if (this.late > 5 && c?.go) { this.through(); this.sp = Math.max(this.sp || 0, 180); }
+  }
+  // 一只管两门炮的，两门一起等他
+  hold(sim, s, t) { for (const q of s.r ? sim.slots : [s]) if (q.r === s.r && q.g) q.arr = t ? Math.max(q.arr || 0, t) : 0; }
+  update(dt, sim) { if (!Number.isFinite(this.x + this.z + this.dy + this.h)) this.settle(sim); this.move(dt, sim); this.stuck(dt); this.duty(dt, sim); }
+  move(dt, sim) {
     this.t += dt; const s = sim.slots[this.i]; if (s.G) this.K = { hat: s.G.hat, id: s.g, c: CARRY[clsOf(s.g)] || '', i: ['rifle', 'lmg', 'snipe'].includes(s.G.kind) }; if (this.rat(s)) { if (!this.old) this.seat(s); } else if (this.act !== 'gone' && (!this.q.length || this.act === 'post')) this.flee(s); const c = this.q[0]; this.who = this.kin(s); if (s.row === 'tower') this.h = s.y; else this.h += (floorY(this.x, this.z) - this.h) * Math.min(1, dt * 16);
     if (this.joy > 0) { this.joy -= dt; this.act = 'cheer'; this.dir = 1; return; }
     if (!c) this.act = 'post';
     else if (c.sp) { this.sp = c.sp; this.q.shift(); return; }
     else if (c.climb) { this.act = 'run'; this.dir = 1; this.wk += dt * 2.4; this.dy = clamp(this.dy + c.climb * 130 * dt, -DEEP, 0); if (this.dy === (c.climb > 0 ? 0 : -DEEP)) this.q.shift(); }
-    else if (c.to) { if (!Floor.turn()) return; this.q.splice(0, 1, ...Floor.way([this.x, this.z], [c.x, c.z]).map(p => ({ go: 1, x: p[0], z: p[1] }))); }
+    else if (c.way) { if (!Floor.turn()) return; this.q.splice(0, 1, ...Floor.way([this.x, this.z], [c.x, c.z]).map(p => ({ go: 1, x: p[0], z: p[1] }))); }
     else if (c.go) { const dx = c.x - this.x, dz = (c.z - this.z) * SHY, d = Math.hypot(dx + dz * .47, dz), st = this.sp * dt; this.act = this.sp > 80 ? 'run' : 'walk'; if (d <= st + .3) { this.x = c.x; this.z = c.z; this.q.shift(); if (!this.q[0]?.go) this.sp = 46; } else { const k = st / d, vx = dx + dz * .47; this.x += dx * k; this.z += (c.z - this.z) * k; if (Math.abs(vx) > 3) this.dir = vx < 0 ? -1 : 1; this.wk += st / (this.act === 'run' ? RUN : WALK); } }
     else { if (c.do === 'near') { const o = c.to, up = floorY(o.x, o.z); this.q.shift(); const q = this.q; this.q = []; this.go(...Floor.free(clamp(o.x - 20 - 14 * R(), up ? -180 : -276, -34), clamp(o.z - .06, -1.72, .97)), { do: R() < .5 ? 'nap' : 'idle', t: rr(4, 8) }); this.q.push(...q); return; }
       if (!c.on) { c.on = 1; this.t0 = this.t; if (c.seat) this.old = 0; if (c.do === 'post' || c.do === 'look') this.dir = 1; if (c.do === 'eat') this.dir = this.x < BOWL[0] ? 1 : -1; } this.act = c.do; if (this.t - this.t0 > c.t) this.q.shift(); }

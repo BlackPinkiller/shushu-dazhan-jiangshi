@@ -30,13 +30,13 @@ export class Yard {
   serve(mates, nt = 0) {
     this.nt = nt; this.off = 0; const S = this.sim, own = S.seated('伙房').filter(r=>!S.slots.some(s=>s.r===r || s.lds.includes(r))), n = Math.min(nt ? 2 : 6, own.length), run = [[], [], []]; this.cooks = []; if (!n) return; for (const s of S.slots) if (s.r && s.row !== 'tower') run[{ front: 0, mid: 1, back: 2 }[s.row] ?? 0].push(s); const X = [-62, -196, -284];
     const L = []; run.forEach((r, k) => { if (!r.length) return; r.sort((a, b) => a.z - b.z); const m = k === 0 ? n > 2 ? Math.max(2, Math.round(n * .5)) : 1 : n > 5 ? Math.round(n * .25) : 1, h = Math.ceil(r.length / m); for (let i = 0; i < m; i++) { const p = r.slice(i * h, i * h + h); if (p.length) L.push([X[k], p]); } });
-    for (let i = 0; i < n; i++) { const q = []; L.forEach((l, j) => { if (j % n === i) q.push(l); }); if (!q.length) continue; const c = { x: LADDER[0], z: LADDER[1], dy: -DEEP, h: 0, q: [], dir: 1, wk: R(), act: 'w', wait: i * Math.min(.9, 5 / n), who: own[i].core, coat: own[i].coat, id: own[i].id, n: i, sp: 0 }; let p = [LADDER[0], LADDER[1]], len = 0; const go = to => { const w = Floor.free(...to); len += 1.12 * Math.hypot(w[0] - p[0], (w[1] - p[1]) * SHY); c.q.push({ x: w[0], z: w[1], to: 1 }); p = w; };
+    for (let i = 0; i < n; i++) { const q = []; L.forEach((l, j) => { if (j % n === i) q.push(l); }); if (!q.length) continue; const c = { x: LADDER[0], z: LADDER[1], dy: -DEEP, h: 0, q: [], dir: 1, wk: R(), act: 'w', wait: i * Math.min(.9, 5 / n), who: own[i].core, coat: own[i].coat, id: own[i].id, n: i, sp: 0 }; let p = [LADDER[0], LADDER[1]], len = 0; const go = to => { const w = Floor.free(...to); len += 1.12 * Math.hypot(w[0] - p[0], (w[1] - p[1]) * SHY); c.q.push({ x: w[0], z: w[1], way: 1 }); p = w; };
       c.q.push({ climb: 1 }); for (const [x, S2] of q) { for (let j = 0; j < S2.length; j += 2) { const a = S2[j], b = S2[j + 1] || a; go([x, (a.z + b.z) / 2]); c.q.push({ give: [a.i, b.i] }); } } go(LADDER); c.q.push({ climb: -1 }); const stops = c.q.filter(o => o.give).length; c.sp = clamp(len / Math.max(5, 17 - i * .9 - stops * .75), 60, 175); this.cooks.push(c); }
     if (!this.life.off) this.life.toGate(this.cooks.map(c=>c.id));
   }
   clear(crew = this.cooks) {
     for (const c of crew) {
-      c.q = [{x:LADDER[0],z:LADDER[1],to:1}, {climb:-1}];
+      c.q = [{x:LADDER[0],z:LADDER[1],way:1}, {climb:-1}];
       c.sp = 190;
       c.off = 1;
       c.wait = 0;
@@ -77,11 +77,12 @@ export class Yard {
         if (!c.off) this.clear([c]);
       }
       if (this.life.departing.some(f=>f.id===c.id)) { c.wait=Math.max(c.wait,.05); continue; }
+      if (!Number.isFinite(c.x + c.z)) { A.splice(i,1); continue; }
       const q = c.q[0];
       if (c.wait > 0) { c.wait -= dt; continue; } if (!q) { A.splice(i, 1); continue; } c.h += (floorY(c.x, c.z) - c.h) * Math.min(1, dt * 14);
       if (q.climb) { c.act = 'w'; c.wk += dt * 2.2; c.dy = clamp(c.dy + q.climb * 120 * dt, -DEEP, 0); if (c.dy === (q.climb > 0 ? 0 : -DEEP)) { c.q.shift(); if (q.climb < 0) A.splice(i, 1); } }
       else if (q.give) { c.act = 's'; c.dir = 1; q.t = (q.t || 0) + dt; if (!q.on) { q.on = 1; for (const k of new Set(q.give)) { const m = mates[k]; if (m && m.act !== 'gone' && !(m.dy < 0)) this.nt ? this.fed?.(m) : m.meal(S); } } if (q.t > .75) c.q.shift(); }
-      else if (q.to) { if (Floor.turn()) c.q.splice(0, 1, ...Floor.way([c.x, c.z], [q.x, q.z]).map(p => ({ x: p[0], z: p[1] }))); }
+      else if (q.way) { if (Floor.turn()) c.q.splice(0, 1, ...Floor.way([c.x, c.z], [q.x, q.z]).map(p => ({ x: p[0], z: p[1] }))); }
       else { const dx = q.x - c.x, dz = (q.z - c.z) * SHY, d = Math.hypot(dx + dz * .47, dz), st = c.sp * dt; c.act = 'w'; if (d <= st + .3) { c.x = q.x; c.z = q.z; c.q.shift(); } else { const k = st / d, vx = dx + dz * .47; c.x += dx * k; c.z += (q.z - c.z) * k; if (Math.abs(vx) > 3) c.dir = vx < 0 ? -1 : 1; c.wk += st / 26; } } }
     // 奶油吃完自己那碗，去找炊事员再要
     { const m = mates.find(m => m.who === 'ny' && m.act !== 'gone'), c = m && A.find(c => !(c.dy < 0) && c.q.length > 3); if (m && m.more && c && m.act !== 'dine' && !m.q.some(q => q.do === 'dine') && S.phase === 'day' && S.dayLen - S.pt > 9) { m.more = 0; m.q.length = 0; m.sp = 92; m.go(...Floor.free(clamp(c.x + (c.x < -120 ? 18 : -18), -276, -34), clamp(c.z, -1.2, .96)), { do: 'dine', t: rr(3, 4.5) }); m.go(...m.post(S.slots[m.i]), { do: 'nap', t: 99 }); } }
