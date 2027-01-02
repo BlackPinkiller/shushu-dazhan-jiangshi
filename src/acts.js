@@ -52,8 +52,8 @@ export const Acts = {
     this.emit('act', { id: r.id, a, i: s ? s.i : -9, n: q.n }); return true;
   },
   // 强心针：伤还在，先撑着上墙打三十秒，到时候接着躺
-  jabOn(r) { r.jab = { t: T.jab, hurt: r.hurt, sev: r.sev, heal: r.heal || 0, hurt0: r.hurt0, sour: r.sour || 0 }; r.hurt = r.sev = 0; r.hp = 60; this.returnPost(r); this.sync(); },
-  jabOff(r) { const q = r.jab; if (!q) return; r.jab = 0; if (!r.hurt) r.bk = r.at; r.hurt = Math.max(r.hurt || 0, q.hurt); r.sev = Math.max(r.sev || 0, q.sev); r.heal = q.heal; r.hurt0 = q.hurt0; r.sour = q.sour; r.hp = Math.min(r.hp, 45); },
+  jabOn(r) { r.jab = { t: T.jab, hurt: r.hurt, sev: r.sev, heal: r.heal || 0, hurt0: r.hurt0, sour: r.sour || 0, bk: r.sub ? '' : r.bk }; r.hurt = r.sev = 0; r.hp = 60; this.returnPost(r); this.sync(); },
+  jabOff(r) { const q = r.jab; if (!q) return; r.jab = 0; if (!r.hurt) r.bk = r.at = r.at === '休息' && q.bk || r.at; r.hurt = Math.max(r.hurt || 0, q.hurt); r.sev = Math.max(r.sev || 0, q.sev); r.heal = q.heal; r.hurt0 = q.hurt0; r.sour = q.sour; r.hp = Math.min(r.hp, 45); },
   // 自动放的时候挑时机：有人伤得不轻才包扎，墙快塌了才死战，手上有支援才催
   actNow(a) {
     if (a === 'aidall') { const L = this.slots.filter(s => s.r); return L.reduce((v, s) => v + this.hpOf(s.r), 0) < 72 * L.length; }

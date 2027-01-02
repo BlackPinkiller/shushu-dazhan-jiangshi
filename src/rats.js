@@ -18,6 +18,7 @@ export const CAPW = of({bay: { 前排: [2, 3, 4, 5, 6, 7, 7, 8, 9, 10, 11, 12, 1
   炮塔位:[0,0,0,1,1,1,1,2,2,2,3,3,3]
 }});
 // 墙上的位置先开哪几个。前排空出来的四个架重机枪；哨塔那两个给狙击手
+const POSTS = ['机枪位', '防空位', '后排', '前排', '炮塔位', '装填手'].filter(k => SEAT[k]);
 export const ORD = of({bay: { 机枪位: [8, 4, 12, 1], 防空位: [17, 18, 16, 19, 15, 14], 后排: [23, 22, 24, 21, 20], 前排: [6, 10, 2, 9, 5, 13, 0, 11, 3, 7], 塔: [25, 26] }, mill: {
   机枪位:[6,10,2,0], 防空位:[16,18,15,19,14], 后排:[23,22,24,21,20], 前排:[7,1,11,9,5,13,3,8,12], 塔:[25,26], 炮塔位:[39,40,41]
 }});
@@ -214,6 +215,7 @@ export const Rats = {
       other = L.filter(q => !this.busyAt(q) && !q.out).sort((a, b) => this.lvOf(a, sp) - this.lvOf(b, sp))[0];
       if (!other) return false;
     }
+    const home = this.busyAt(r) || (r.at === '工地' ? '休息' : r.at);
     if (r.at === '工地') {
       for (const u of this.ups) u.cr = u.cr.filter(id => id !== r.id);
       r.bk0 = '';
@@ -224,11 +226,14 @@ export const Rats = {
       L.forEach((q, index) => { q.desk = { job: k, index }; });
     } else r.desk = undefined;
     const seat = other ? site || (k === '工坊' ? this.siteAt(other, k) : other.ws || '') : site;
-    if (other) {
-      r.si = other.si;
-      this.free(other);
-    }
-    r.bk = r.sb = ''; r.sub = 0; r.at = k; r.ws = seat;
+    // 这一排算上养伤的就站不下了：上来的是替他站岗，等他好了换回去。换下来的那只本来就在替，接着替
+    if (r.sub) this.unsub(r);
+    const own = other ? this.ratOf(other.sub) : this.claim(k, r);
+    if (other) r.si = other.si;
+    r.bk = '';
+    if (own) this.standFor(own, r, home);
+    else { if (other) this.free(other); r.sb = ''; r.g0 = 0; r.at = k; }
+    r.ws = seat;
     this.stow(r, k);
     this.sync();
     return true;
@@ -247,7 +252,7 @@ export const Rats = {
     if (!this.canReseat(r, i) || from < 0 || from === i || o && !o.mil && (o.at !== k || this.busyAt(o))) return false;
     before?.(); r.si = i; if (o && !o.mil) o.si = from; this.sync(); return true;
   },
-  free(r) { r.desk = undefined; r.ws = ''; r.bk = r.sb = ''; r.sub = 0; r.si = undefined; r.at = '休息'; this.stow(r, '休息'); },
+  free(r) { if (r.sub) this.unsub(r); r.g0 = 0; r.desk = undefined; r.ws = ''; r.bk = r.sb = ''; r.sub = 0; r.si = undefined; r.at = '休息'; this.stow(r, '休息'); },
   tired(r) { return !r.me && this.tiredOn && r.en < TIRED; }, get tiredOn() { return !!REST; },
   // ---- 把鼠鼠排到墙上的位置 ----
   sync() {
@@ -336,12 +341,12 @@ export const Rats = {
   // ---- 挨打 ----
   hpOf(r) { return r.hp ?? 100; },
   wound(s, d, pin, c = '') { if (!s.r || this.god) return; if (s.act === 'stand') return; s.pin = Math.max(s.pin, pin); const q = s.lds[0] && rand() < .3, r = q ? s.lds[0] : s.r, f = this.fx(r); d *= (1 - (q ? f.tough || 0 : s.K.tough)) * (70 / this.att(r)[2]) * (this.inSect(s) ? 1 - this.meK.sect : 1) * (1 - (this.soupK || 0)) * (this.trainK && this.hpOf(r) < 35 ? 1 - this.trainK : 1); r.hp = Math.max(0, this.hpOf(r) - d); s.hitT = this.t; if (c) r.hc = c; if (r.hp > 0) return; if (f.last && !q && !s.lastT) { s.lastT = f.last; r.hp = 1; return; } if (s.lastT > 0) { r.hp = 1; return; }
-    if (this.seated('医务室').some(n => this.has(n, 'back')) && rand() < .5) { r.hp = 35; s.pin = Math.max(s.pin, 12); return; } const h = !q && !s.du && s.lds[0] && this.has(s.lds[0], 'take') ? s.lds[0] : null; this.injure(r, r.hc); if (!r.hurt) { this.emit('aided', { i: s.i, j: q ? 0 : -1, n: r.n }); return; } if (r.hurt && this.meK?.cheer) this.cheerT = 12; const tk = h && r.hurt ? 1 : 0; if (tk) { h.sb = h.at; h.at = r.at; h.sub = r.id; h.si = s.i; this.swapGun(r, h); this.mvTo = { i: s.i, f: s.i, w: 1 }; } else if (r.hurt) this.standIn(r); this.emit(q ? 'hurtld' : 'hurt', { i: s.i, j: 0, id: r.id, tk }); this.sync(); },
+    if (this.seated('医务室').some(n => this.has(n, 'back')) && rand() < .5) { r.hp = 35; s.pin = Math.max(s.pin, 12); return; } const h = !q && !s.du && s.lds[0] && !s.lds[0].sub && this.has(s.lds[0], 'take') ? s.lds[0] : null; this.injure(r, r.hc); if (!r.hurt) { this.emit('aided', { i: s.i, j: q ? 0 : -1, n: r.n }); return; } if (r.hurt && this.meK?.cheer) this.cheerT = 12; const tk = h && r.hurt ? 1 : 0; if (tk) { this.standFor(r, h); h.si = s.i; this.mvTo = { i: s.i, f: s.i, w: 1 }; } else if (r.hurt) this.standIn(r); this.emit(q ? 'hurtld' : 'hurt', { i: s.i, j: 0, id: r.id, tk }); this.sync(); },
   // 调度：夜里有守军撤下，休息着的鼠鼠立即顶他的岗，枪也接过来
   standIn(r) {
     const k = r.at, n = this.meK?.swift; if (!n || this.phase !== 'night' || (this.swN || 0) >= n || SEAT[k]?.[0] !== '墙上') return;
     const j = SEAT[k][1], q = this.rats.filter(q => q !== r && q.at === '休息' && !q.hurt && !q.out && !q.rt && !q.bk && !this.slots.some(s => s.r === q)).sort((a, b) => this.lvOf(b, j) - this.lvOf(a, j) || b.hp - a.hp)[0];
-    if (!q) return; this.swN = (this.swN || 0) + 1; q.sb = q.at; q.at = k; q.sub = r.id; q.si = r.si; this.swapGun(r, q);
+    if (!q) return; this.swN = (this.swN || 0) + 1; this.standFor(r, q); q.si = r.si;
   },
   // 重伤要歇得久；救护当场救一把
   injure(r, c = '') {
@@ -442,11 +447,56 @@ export const Rats = {
     const xb = this.topFx('医务室', 'xpb'); if (xb) this.gain(r, r.job, xb * (XPH[r.lv + 1] - XPH[r.lv] || 0));
     this.returnPost(r);
   },
-  returnPost(r) { const k = r.bk; r.bk = ''; if (!k || k === '休息') return; const q = this.seated(k).find(q => q.sub === r.id); if (q) { this.subOff(q); r.at = k; this.swapGun(q, r); } else r.at = this.staff(k).length < this.seatCap(k) ? k : '休息'; },
-  subOff(q) { const k = q.sb; q.sub = 0; q.sb = ''; q.at = k && this.staff(k).length < this.seatCap(k) ? k : '休息'; },
+  // ---- 养伤和顶岗 ----
+  // 岗位一直算伤员的：bk 记岗位，si 记位置。顶岗的 sub 记替谁，sb 记自己原来在哪。两边原来的枪都记在 g0，换回来各拿各的。
+  // 一个伤员同时只有一只在替；替的那只也受伤了，第三只接着替原来那个，不是替他
+  standOf(o) { return this.rats.find(q => q.sub === o.id); },
+  // r 下来了，q 上去替。r 自己就是在替别人的，q 接着替那个人，r 回自己原来的地方
+  standFor(r, q, home = q.at) {
+    const o = this.ratOf(r.sub) || r, p = this.standOf(o), k = (p || o).at;
+    if (p) this.subOff(p);        // 枪先还给原来那个人，再交给新上来的，别把 p 自己的枪也交出去
+    q.g0 = [q.gun || 0, q.side || 0]; o.g0 = [o.gun || 0, o.side || 0]; this.swapGun(o, q);
+    q.sub = o.id; q.sb = home; q.at = k; q.si ??= o.si;
+  },
+  // 不替了，原来那个人的枪还给他，自己的拿回来
+  unsub(q) {
+    const o = this.ratOf(q.sub), u = o?.g0?.[0]; q.sub = 0; q.sb = '';
+    if (o && !this.standOf(o)) { if (!o.g0) this.swapGun(q, o); else { if (u && q.gun === u) q.gun = 0; if (u && q.side === u) q.side = 0; this.regain(o); } }
+    this.regain(q);
+  },
+  regain(r) {
+    const w = r.g0; r.g0 = 0; if (!w) return;
+    const L = [...new Set([...w, r.gun, r.side])].filter(u => this.itm(u)?.hp > 0 && [null, r].includes(this.holder(u))), big = u => heavy(this.itm(u).g);
+    r.gun = L.find(u => !big(u) || this.seatFits(r.at, this.itm(u).g)) || 0; r.side = (r.gun && big(r.gun)) ? L.find(u => u !== r.gun && !big(u)) || 0 : L.find(u => u !== r.gun && u === w[1] && !big(u)) || 0; r.am = this.bestAm(r);
+  },
+  subOff(q) {
+    const k = q.sb, to = k && this.staff(k).filter(p => p !== q).length < this.seatCap(k) ? k : '休息';
+    if (q.at === '工地') q.bk0 = to; else if (q.out && this.truckL?.includes(q.id)) q.bk1 = to; else q.at = to;
+    if (q.hurt) q.bk = to; this.unsub(q);
+  },
+  // 养好了。别把他自己也数进“满没满”里（2027-01-02 她报的：编制正好满的一排，养好的总被打发去休息）
+  returnPost(r) {
+    const k = r.bk, room = k => this.staff(k).filter(q => q !== r).length < this.seatCap(k); r.bk = '';
+    if (r.sub) { if (!(this.ratOf(r.sub)?.hurt > 0) || !room(r.at)) this.subOff(r); return; }        // 他替的那个还没好，接着替
+    if (!k || k === '休息') return;
+    r.at = k; const q = this.standOf(r); if (q) this.subOff(q); else this.regain(r);
+    if (!room(k)) { r.at = '休息'; this.dropHeavy(r); }
+  },
+  // 有伤员的岗位、算上他就站不下了，返回新上来的是在替谁；站得下就是 null，两只都留着
+  claim(k, r) {
+    if (!POSTS.includes(k)) return null;
+    const L = this.rats.filter(o => o.hurt > 0 && !o.sub && o.at === k && !(this.standOf(o) && !this.standOf(o).hurt));
+    return !L.length || this.staff(k).filter(q => q !== r).length + 1 + L.length <= this.seatCap(k) ? null : L.find(o => o.si === r.si) || L[0];
+  },
   // 只为伤员补位。低精力影响效率，不换人、不换枪。
   shiftDay() {
-    if (!this.auto.rot) return; const ON = ['机枪位', '防空位', '后排', '前排', '装填手']; for (const k of ON) for (const r of this.rats) { if (!(r.hurt > 0) || r.at !== k || this.staff(k).length >= this.seatCap(k) || this.rats.some(q => q.sub === r.id && q.at === k && !q.hurt)) continue; const j = SEAT[k][1], q = this.rats.filter(q => ['休息', '林地', '菜地', '训练场'].includes(q.at) && !q.hurt && !q.out && !q.rt && !q.bk).sort((a, b) => (b.at === '休息') - (a.at === '休息') || this.lvOf(b, j) - this.lvOf(a, j))[0]; if (!q) break; q.sb = q.at; q.at = k; q.sub = r.id; this.swapGun(r, q); }
+    if (!this.auto.rot) return;
+    for (const k of POSTS) for (const r of this.rats) {
+      if (!(r.hurt > 0) || r.sub || r.at !== k || this.staff(k).length >= this.seatCap(k)) continue;
+      const p = this.standOf(r), j = SEAT[k][1]; if (p && !p.hurt) continue;
+      const q = this.rats.filter(q => ['休息', '林地', '菜地', '训练场'].includes(q.at) && !q.hurt && !q.out && !q.rt && !q.bk && !q.sub).sort((a, b) => (b.at === '休息') - (a.at === '休息') || this.lvOf(b, j) - this.lvOf(a, j))[0];
+      if (!q) break; this.standFor(r, q); q.si = r.si;
+    }
   },
   // ---- 经验 ----
   gain(r, job, h) {

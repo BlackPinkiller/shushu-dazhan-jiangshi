@@ -61,6 +61,8 @@ export const Save = {
     this.auto.cook ??= this.dishW ? 0 : 1;
     this.auto.dryReserve ??= 0;
     this.diet = { wall: dietGrade(d.diet?.wall), camp: dietGrade(d.diet?.camp) };
+    // 旧档里顶岗的又受伤，第三只记的是替他，改成替原来那个
+    for (const r of this.rats) for (let o; r.sub && (o = this.ratOf(r.sub))?.sub;) { r.sub = o.sub; o.at = o.bk = o.sb || '休息'; o.sub = 0; o.sb = ''; }
     for (const r of this.rats) {
       r.en ??= 100;
       if (!d.diet && r.bk && r.at === '休息' && !r.hurt) this.returnPost(r);
