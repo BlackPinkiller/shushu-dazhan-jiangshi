@@ -7,7 +7,7 @@ const bit = (...a) => a.reduce((m, k) => m | 1 << k, 0), ALLP = (1 << 11) - 1;
 const keep = (mi, id) => { let m = ALLP; if (mi & HEAD) m &= ~bit(0); if (mi & ARM) m &= ~(id & 1 ? bit(2, 3) : bit(3)); if (mi & ARMF) m &= ~(id & 2 ? bit(6, 7) : bit(7)); if (mi & LEG) m &= ~bit(5); if (mi & LEGF) m &= ~bit(9); if (mi & HALF) m &= ~bit(10, 4, 5, 8, 9); return m; };
 export const keepOf = keep;
 const JOF = [[1, 0], [1, 2], [1, 4], [4, 5], [3, 8], [8, 9], [1, 6], [6, 7], [3, 10], [10, 11], [3, 2]];     // 每块零件两头是哪两个关节
-const CUT = [[0, 1, 1.9, 1, 0], [2, 1, 1.7, 1, 4], [3, 4, 1.45, 2, 5], [6, 1, 1.5, 1, 6], [7, 6, 1.3, 6, 7], [4, 3, 2.4, 10, 8], [5, 8, 1.9, 4, 9], [8, 3, 2.2, 10, 10], [9, 10, 1.7, 8, 11], [10, 2, 3.3, 1, 3]];      // 零件、断在哪个关节、断口多大、接在哪块上、往哪个关节去
+export const CUT = [[0, 1, 1.9, 1, 0], [2, 1, 1.7, 1, 4], [3, 4, 1.45, 2, 5], [6, 1, 1.5, 1, 6], [7, 6, 1.3, 6, 7], [4, 3, 2.4, 10, 8], [5, 8, 1.9, 4, 9], [8, 3, 2.2, 10, 10], [9, 10, 1.7, 8, 11], [10, 2, 3.3, 1, 3]];      // 零件、断在哪个关节、断口多大、接在哪块上、往哪个关节去
 const rr = (a, b) => a + (b - a) * Math.random(), ss = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 export class Bodies {
   constructor(J, E, F) {      // J 是 zomb.json，E 是 elite.json，F 是 foe2.json

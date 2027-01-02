@@ -180,7 +180,7 @@ export const Site = {
     this.beginWork({ k, lv:n.lv, w:n.t, c:n.c, compact }, L); return ''; },
   // 换工人、加人、撤人：中途随时
   crew(u, L) { if (!this.ups.includes(u)) return; L = this.builders(L); for (const id of u.cr) if (!L.includes(id)) this.offSite(this.ratOf(id)); for (const id of L) { const r = this.ratOf(id); if (!r || r.hurt || r.out || r.rt) continue; for (const o of this.ups) if (o !== u) o.cr = o.cr.filter(q => q !== id); if (r.at !== '工地') { const was = r.at; r.at = '工地'; r.bk0 = was; r.bk = ''; if (SEAT[was][0] === '墙上' && heavy(this.gid(r))) { r.gun = r.side; r.side = 0; } } } u.cr = L.filter(id => this.ratOf(id)?.at === '工地'); this.sync(); },
-  offSite(r) { if (!r || r.at !== '工地') return; const k = r.bk0; r.bk0 = ''; if (k && k !== '工地' && this.staff(k).length < this.seatCap(k)) { r.at = k; this.stow(r, k); } else r.at = '休息'; },
+  offSite(r) { if (!r || r.at !== '工地') return; const k = r.bk0; r.bk0 = ''; if (k && k !== '工地' && this.staff(k).length < this.seatCap(k)) { r.at = k; this.stow(r, k); } else r.at = '休息'; if (r.hurt) r.bk = r.at; },
   // 盖得多快：手艺最好的打头，后来的一只比一只帮得少
   upSpd(u, plan) { const L = u.cr.map(id => this.ratOf(id)).filter(r => r && (plan || r.at === '工地')).map(r => (1 + .06 * Math.max(this.lvOf(r, '工匠'), this.lvOf(r, '伐木'))) * (1 + this.has(r, 'bld') + (this.has(r, 'spd') > 0 ? .1 : 0)) * (this.has(r, 'carp') && u.lv < 3 ? 2 : 1) * (this.tired(r) ? .85 : 1) * (1 + moraleOf(r).speed)).sort((a, b) => b - a); let v = L.reduce((a, q, i) => a + q * [1, .3, .2, .15][i], 0); if (!L.length) return 0; if (this.rats.length < 5) v += .6; return v * (this.wet > .3 ? .88 : 1); },
   upT(u) { const v = this.upSpd(u); return v > 0 ? u.left / v : Infinity; },

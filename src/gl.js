@@ -114,8 +114,9 @@ export function makeGL(canvas) {
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: true }); if (!gl) throw new Error('这个浏览器不支持 WebGL2');
   const half = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'); gl.getExtension('OES_texture_float_linear');
   const prog = (v, f) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h)); gl.attachShader(p, h); } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); const u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const k = gl.getActiveUniform(p, i).name; u[k] = gl.getUniformLocation(p, k); } return { p, u }; };
+  let data = new Float32Array(90000 * 16);
   const P = prog(VS, FS), B = prog(QV, BLUR), C = prog(QV.replace(/\buv\b/g, 'uv0'), COMP), H = prog(QV, CAST), Q = prog(LV, LITE);
-  const STR = 16, CAP = 90000, data = new Float32Array(CAP * STR), quad = gl.createBuffer(), vao = gl.createVertexArray(), insts = [0, 1, 2].map(() => gl.createBuffer());
+  const STR = 16, CAP = 90000, quad = gl.createBuffer(), vao = gl.createVertexArray(), insts = [0, 1, 2].map(() => gl.createBuffer());
   gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-.5, -.5, .5, -.5, -.5, .5, .5, .5]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   for (const b of insts) { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data.byteLength, gl.DYNAMIC_DRAW); } for (let i = 0; i < 4; i++) { gl.enableVertexAttribArray(i + 1); gl.vertexAttribDivisor(i + 1, 1); }
   const qv = gl.createVertexArray(); gl.bindVertexArray(qv); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
@@ -136,7 +137,7 @@ export function makeGL(canvas) {
   const size = (w, h) => { if (F && F.w === w && F.h === h) return; if (F) for (const k of ['sc', 'li', 'em', 'fx', 'b1', 'b2', 'sh', 'sh2']) { gl.deleteTexture(F[k].t); F[k].t2 && gl.deleteTexture(F[k].t2); gl.deleteFramebuffer(F[k].f); } canvas.width = w; canvas.height = h; const q = (d) => [Math.max(1, Math.round(w / d)), Math.max(1, Math.round(h / d))]; F = { w, h, sc: two(fbo(w, h), w, h), li: two(fbo(...q(4), true), ...q(4), true), em: fbo(w, h, true), fx: fbo(w, h, true), b1: fbo(...q(5), true), b2: fbo(...q(5), true), sh: fbo(...q(2)), sh2: fbo(...q(2)) }; };
   // 一批：同一张贴图的一串片子。画的先记下来（ops），一帧攒齐了才一次搬给显卡、挨个画（run）：一批搬一次的话丧尸多的时候光搬就要好几毫秒
   let n = 0, n0 = 0, ib = 0; const ops = [], run = () => { R.rig.upload(); ib = (ib + 1) % 3; gl.bindBuffer(gl.ARRAY_BUFFER, insts[ib]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, n * STR); for (const f of ops) f(); ops.length = n = n0 = 0; };
-  const R = { gl, tex, pages, sub, size, fbo, prog, op: f => ops.push(f), get F() { return F; }, n: 0 };        // op：别处自己画的一笔，排进这一帧的次序里
+  const R = { gl, tex, pages, sub, size, fbo, prog, op: f => ops.push(f), adopt(d) { data = d; }, get data() { return data; }, get at() { return n; }, set at(v) { n = v; }, get F() { return F; }, n: 0 };        // op：别处自己画的一笔，排进这一帧的次序里；adopt、at：片子写在哪、写到第几块（men.js 直接往里写）
   R.loadRig = (atlas, im, scale) => {
     const t = tex(im, { scale, raw: true });
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, scale < 1 ? 1 : 2);

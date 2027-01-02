@@ -175,7 +175,7 @@ export const Rats = {
     return n;
   },
   // 重学：从第几档起重来，去训练场占两夜
-  relearn(r, k) { if (r.hurt || r.out || r.rt || k >= r.sk.length) return false; r.sk.length = k; r.rt = 2; FX.delete(r); this.free(r); r.at = '训练场'; this.sync(); return true; },
+  relearn(r, k) { if (r.hurt || r.out || r.rt || k >= r.sk.length) return false; r.sk.length = k; r.rt = 2; FX.delete(r); const was = r.sub ? '' : this.busyAt(r) || r.at, si = r.si; this.free(r); r.at = '训练场'; if (POSTS.includes(was)) { r.bk = was; r.si = si; } this.sync(); return true; },        // 练完回原岗位
   act(r) { for (const n of r.sk) { const q = SKD[r.job + '.' + n]; if (q?.k.act) return q; } return null; },
   // ---- 岗位 ----
   seatCap(k) { const w = Math.min(12, this.wall); if (CAPW[k]) return CAPW[k][w]; const L = q => this.bLv(q); switch (k) { case '装填手': return this.seatCap('机枪位') + this.seatCap('防空位') + this.seatCap('后排');        /* 解锁几个重武器位就有几个，城墙不另外限（12-27 她定的） */ case '林地': return L('saw') ? 3 * this.kin('saw').length + (L('saw') > 1 ? 1 : 0) + (L('saw') > 2 ? 2 : 0) : 0; case '工坊': return this.bSum('shop') * 2 + this.modCount('belt') * 2; case '工地': return 8; case '研究所': return this.bSum('lab') * 2 + (this.sciN ? Math.min(4, this.sciN) : 0); case '训练场': return L('board') ? this.kin('board').length * 2 + (this.bMax('shop') > 2 ? 2 : 0) : 0; case '菜地': return [0, 2, 3, 4, 6][L('farm')]; case '伙房': return L('farm') ? Math.max(this.beds > 24 ? 4 : 3, Math.min(8, 3 + (this.beds / 24 | 0))) : 0; case '医务室': return this.bSum('med') * 2; case '前哨': return this.bMax('depot') < 4 ? 0 : L('radio') < 2 ? 4 : 6; case '探索队': return this.sqMax * 9; case '炉前': case '拆船': case '检修': return 3 + (this.wall > 6) + (this.wall > 9); case '码头': return 3 + (this.wall > 5) + (this.wall > 8); case '机房': return 2 + (this.wall > 6); } return 999; },
@@ -256,7 +256,7 @@ export const Rats = {
   tired(r) { return !r.me && this.tiredOn && r.en < TIRED; }, get tiredOn() { return !!REST; },
   // ---- 把鼠鼠排到墙上的位置 ----
   sync() {
-    for (const r of this.rats) if (!r.hurt && !r.out) this.dropHeavy(r);
+    this.subTidy(); for (const r of this.rats) if (!r.hurt && !r.out) this.dropHeavy(r);
     const S = this.slots, was = S.map(s => [this.standR(s), s.lds[0], s.lds[1]]), use = new Set(); for (const s of S) { s.r = null; s.du = s.tmp = s.hlp = 0; s.lds[0] = s.lds[1] = null; }
     for (const k of ['机枪位', '防空位', '后排', '前排', ...(ORD.炮塔位 ? ['炮塔位'] : [])]) { const cap = this.seatCap(k), L = this.seated(k).filter(r => !r.out).slice(0, cap), O = ORD[k].slice(0, cap), put = (r, i) => { r.si = i; use.add(i); S[i].r = r; };
       if (k === '前排' && this.wall >= 4) for (const r of L) if (clsOf(this.gid(r)) === 'snip') { const i = ORD.塔.find(i => !use.has(i)); if (i !== undefined) put(r, i); }
@@ -434,7 +434,7 @@ export const Rats = {
     for (const r of this.rats) {
       const w = this.onWall(r);
       if (!r.hurt) r.hp = Math.min(100, r.hp + recovery * (45 + 60 * this.dishK(r, 'hp')) * (1 + this.dishFx('heal')));
-      if (r.rt && !--r.rt) { r.rt = 0; r.at = '休息'; }
+      if (r.rt && !--r.rt) { r.rt = 0; r.at = '休息'; if (r.bk) this.returnPost(r); }
       if (w && won) r.nights = (r.nights || 0) + 1;
     }
     if (won && !this.intro && !this.openingDawn) this.me.nights = (this.me.nights || 0) + 1;
@@ -451,6 +451,20 @@ export const Rats = {
   // 岗位一直算伤员的：bk 记岗位，si 记位置。顶岗的 sub 记替谁，sb 记自己原来在哪。两边原来的枪都记在 g0，换回来各拿各的。
   // 一个伤员同时只有一只在替；替的那只也受伤了，第三只接着替原来那个，不是替他
   standOf(o) { return this.rats.find(q => q.sub === o.id); },
+  // 替岗只在那只真在养伤的时候算数，别的标记一律清掉，谁站着就是谁的岗。
+  // 旧版会留下替一只好好的鼠的标记，手动再派一次又接着传，那只哪天受伤养好，站着的就被当成替岗的赶去休息（2027-01-02 她报的：没受伤、自动补位也关着，机枪位、防空位的自己下来休息了）
+  subTidy() {
+    const got = new Set();
+    for (const r of this.rats) {
+      const o = r.sub && this.ratOf(r.sub);
+      if (r.sub && (!o || o === r || !(o.hurt > 0) || o.sub || got.has(r.sub))) { r.sub = 0; r.sb = ''; r.g0 = 0; }
+      if (r.sub) got.add(r.sub);
+    }
+    for (const r of this.rats) {
+      if (!r.hurt && !r.sub) r.g0 = 0;
+      if (r.hurt > 0 && !r.sub && !r.out && r.bk !== r.at && POSTS.includes(r.at)) r.bk = r.at;
+    }
+  },
   // r 下来了，q 上去替。r 自己就是在替别人的，q 接着替那个人，r 回自己原来的地方
   standFor(r, q, home = q.at) {
     const o = this.ratOf(r.sub) || r, p = this.standOf(o), k = (p || o).at;
@@ -480,7 +494,7 @@ export const Rats = {
     if (r.sub) { if (!(this.ratOf(r.sub)?.hurt > 0) || !room(r.at)) this.subOff(r); return; }        // 他替的那个还没好，接着替
     if (!k || k === '休息') return;
     r.at = k; const q = this.standOf(r); if (q) this.subOff(q); else this.regain(r);
-    if (!room(k)) { r.at = '休息'; this.dropHeavy(r); }
+    if (!room(k)) { r.at = '休息'; this.dropHeavy(r); } else if (['机枪位', '防空位', '后排'].includes(k) && !this.seatFits(k, this.gid(r))) this.stow(r, k);        // 养伤的时候枪给了别人：库里有闲着的就架上
   },
   // 有伤员的岗位、算上他就站不下了，返回新上来的是在替谁；站得下就是 null，两只都留着
   claim(k, r) {

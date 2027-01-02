@@ -25,7 +25,7 @@ export function check(ok, msg) { if (!ok) throw Error(msg); }
 // 页面、画面和碰撞线程都持有原实例或内存。换档时保留这些引用，清掉上一局临时字段。
 export function replaceSim(s, next) {
   s.reap(); s.leaveBattle();
-  const keep = new Set(['B','cols','own','twin','bruteHit','capM','spawnX','viewR','uid','freed']);
+  const keep = new Set(['B','X','cols','own','twin','bruteHit','capM','capD','spawnX','viewR','uid','freed']);
   s.trod.fill(0);
   const occupied = s.slots.map(q => [q.r, q.lds[0]]);
   for (const k of Object.keys(s)) {
@@ -85,7 +85,7 @@ export function clock(s, phase, sec) {
       clear(s, false); s.replan(); s.wxNight(); s.bell = s.horde = false;
       s.bossUp = false;
     }
-    s.pt = Math.min(sec,s.plan.T + s.plan.late - .01);
+    s.pt = Math.min(sec,s.plan.T + s.plan.late + s.lag - .01);
     s.nightAt = s.t - s.pt;
     upcoming(s);
     s.phaseStep(0); s.bossStep(0);
@@ -115,7 +115,7 @@ export function clear(s, end = true) {
 }
 export function dawn(s) {
   if (s.phase === 'lost' || s.phase === 'dawn') return s.leaveBattle();
-  night(s); clear(s); s.pt = s.plan.T + s.plan.late; s.phaseStep(0);
+  night(s); clear(s); s.pt = s.plan.T + s.plan.late + s.lag; s.phaseStep(0);
 }
 function bossIndex(s) {
   for (let i = 0; i < s.n; i++) if (s.id[i] === s.boss.id && !s.st[i]) return i;

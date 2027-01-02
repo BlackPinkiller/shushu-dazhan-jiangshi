@@ -33,7 +33,7 @@ export const blindOf = (s, id, am, K) => { const g = GUN[id]; if (!g || !heavy(i
 
 /* ---------- 换局 ---------- */
 // 画面、碰撞线程都拿着原来那个实例和那块内存，所以实例不换，只换里头的东西
-const KEEP = new Set(['B', 'cols', 'own', 'twin', 'bruteHit', 'capM', 'spawnX', 'viewR', 'uid', 'freed']);
+const KEEP = new Set(['B', 'X', 'cols', 'own', 'twin', 'bruteHit', 'capM', 'capD', 'spawnX', 'viewR', 'uid', 'freed']);
 function swap(s, next) {
   s.reap(); for (let i = s.n - 1; i >= 0; i--) s.del(i);
   const old = {}; for (const k of Object.keys(s)) if (!KEEP.has(k) && !ArrayBuffer.isView(s[k])) { old[k] = s[k]; delete s[k]; }

@@ -19,7 +19,7 @@ export const Foe2 = {
   kdDie(i, k, c) {
     if (k === 20 && c !== 'sun') this.iceBreak(i);
     if (k === 16) this.dropCable(this.id[i]);
-    if (k === 4) for (let q = 0; q < 4 && this.n < this.cap - 100; q++) { const j = this.add(0, this.x[i] + rr(-14, 14), clamp((this.z[i] * LANES + rr(-1.4, 1.4)) | 0, 0, LANES - 1)); if (j < 0) break; this.y[j] = this.ay[j] = this.y[i] + rr(0, 26); this.vx[j] = rr(-120, 120); this.vy[j] = rr(60, 220); this.fl[j] = .3; this.tum[j] = GU + rr(0, .5); this.sp[j] *= 1.6; }
+    if (k === 4) for (let q = 0; q < 4 && this.n < this.capN - 100; q++) { const j = this.add(0, this.x[i] + rr(-14, 14), clamp((this.z[i] * LANES + rr(-1.4, 1.4)) | 0, 0, LANES - 1)); if (j < 0) break; this.y[j] = this.ay[j] = this.y[i] + rr(0, 26); this.vx[j] = rr(-120, 120); this.vy[j] = rr(60, 220); this.fl[j] = .3; this.tum[j] = GU + rr(0, .5); this.sp[j] *= 1.6; }
     if (k === 6 && this.x[i] > 40) this.gasQ.push([this.x[i], this.y[i], this.z[i]]);
   },
   // 变种各干各的：炸墙的、撞墙的、起跳的

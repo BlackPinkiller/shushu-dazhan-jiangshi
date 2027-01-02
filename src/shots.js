@@ -7,11 +7,11 @@ const rr = (a, b) => a + (b - a) * Math.random(), sxy = (x, y, z) => { dep.z = z
 export const dep = { z: null };
 const RED = [1, .60, .34], GRN = [.66, 1, .46], YEL = [1, .84, .5], EAST = new Set(['akm', 'pkm', 'kpv', 'svd', 'ptrd', 'zu23', 'qbz95', 'an94', 'dp27', 'qjy88', 'dshk', 'qjz89', 'ags17', 'qlz87', 's60', 'pj11', 'zis3', 'ppsh', 'mosin', 'maxim10', 'max4m', 'qjg02', 'zpu2', 'vz53', 'zpu4', 'sks', 'svt40', 'ak74', 'vz58', 'qbz191', 'rpd', 'pkp', 'ptrs', 'qbu10', 'sg43', 'nsv', 'kord', 'pps43', 'k61', 'ak630', 'mt12']), WEST = new Set(['m2', 'm14', 'm249', 'gau19', 'm134', 'm82', 'cram', 'bofors', 'gdf', 'mk19', 'fal', 'hk416', 'm60', 'm45', 'awm', 'p90', 'm40rr', 'ontos', 'm16a1', 'g3', 'famas', 'aug', 'scarh', 'negev', 'mag58', 'mg3', 'm3m', 'mk47', 'psg1', 'm200', 'vector', 'mp7', 'bof70', 'm51', 'vads', 'goalk', 'skysh']);
 // 每种枪：弹道多粗、多长，枪口火多大、照多亮，弹道什么颜色，抛不抛壳
-const STY = {}; export const style = id => STY[id] || (STY[id] = (() => { const G = GUN[id], k = G.k || 1, fast = G.rpm > 1100 ? .6 : 1, c = EAST.has(id) ? GRN : WEST.has(id) ? RED : YEL; if (G.line === 'aamg') return [2.2 + .9 * k, 160, .4 + .16 * k, (.42 + .12 * k) * fast, c, .5];
-  switch (G.kind) { case 'rifle': return G.line === 'smg' ? G.ammo[0].shot ? [2.2, 70, .5, .7, YEL, 1] : [1.8, 90, .3, .4 * fast, c, .6] : G.rpm < 100 ? [2.6, 170, .42, .7, YEL, 1] : [2.1, 120, .36, .45, c, .6]; case 'lmg': return [2.2, 130, .4 * (fast < 1 ? 1.1 : 1), .45 * fast, c, .5]; case 'snipe': return [3 + k, 440, .55 + .25 * k, 1.1, c, 1];
+const STY = {}; export const style = id => STY[id] || (STY[id] = (() => { const G = GUN[id], k = G.k || 1, c = EAST.has(id) ? GRN : WEST.has(id) ? RED : YEL; if (G.line === 'aamg') return [2.2 + .9 * k, 160, .4 + .16 * k, (.42 + .12 * k), c, .5];
+  switch (G.kind) { case 'rifle': return G.line === 'smg' ? G.ammo[0].shot ? [2.2, 70, .5, .7, YEL, 1] : [1.8, 90, .3, .4, c, .6] : G.rpm < 100 ? [2.6, 170, .42, .7, YEL, 1] : [2.1, 120, .36, .45, c, .6]; case 'lmg': return [2.2, 130, .4 * (G.rpm > 1100 ? 1.1 : 1), .45, c, .5]; case 'snipe': return [3 + k, 440, .55 + .25 * k, 1.1, c, 1];
     case 'tank': return [5.6,230,1.5,1.3,YEL,0];
-    case 'hmg': return G.line === 'gren' ? [3.4, 30, .5, .5, YEL, .3] : [2.2 + .9 * k, 160, .4 + .14 * k, (.42 + .12 * k) * fast, c, .5]; case 'lob': return [1.6, 60, .5, .7, YEL, 0]; default: return [2.6 + 1.2 * k, 140, .5 + .26 * k, .72 * fast, c, .25]; } })());
-export function makeShots({ part, flash, decal, cam, sim, snd, chutes }) {
+    case 'hmg': return G.line === 'gren' ? [3.4, 30, .5, .5, YEL, .3] : [2.2 + .9 * k, 160, .4 + .14 * k, (.42 + .12 * k), c, .5]; case 'lob': return [1.6, 60, .5, .7, YEL, 0]; default: return [2.6 + 1.2 * k, 140, .5 + .26 * k, .72, c, .25]; } })());
+export function makeShots({ part, flash, lights, decal, cam, sim, snd, chutes }) {
   const smoke = (x, y, n, s, o = {}) => { for (let i = 0; i < n; i++) part({ k: 'sm', x: x + rr(-s, s) * .4, y: y + rr(-s, s) * .3, vx: rr(-20, 20), vy: rr(10, 46), life: rr(.6, 1.2), s: rr(.6, 1.1) * s, gr: s * 1.2, a: .3, f: i & 3, ...o }); };
   // 烟团只随出膛点校正一次。火光还要在随后几帧跟着炮管复进。
   const puff=(p,tip,x,y,a,rear=false)=>{
@@ -29,6 +29,14 @@ export function makeShots({ part, flash, decal, cam, sim, snd, chutes }) {
   const charge = G => { const [c, l] = G.cal.split('×').map(parseFloat); return c * c * (G.cal.includes('号') ? 21 : l > 6 ? l : G.kind === 'mortar' || G.kind === 'clip' ? c * .5 : G.kind === 'gun' ? c * 3 : 14) || 3575; };
   const FR = {}, flareR = g => FR[g] ??= clamp(88 * Math.cbrt(charge(GUN[g]) / 3575), 56, 620);
   const muz = (g, x, y, a, d, k, life, tip, z) => { const R = (flareR(g) * 1.15 + 26) * rr(.9, 1.1), dx = d * Math.cos(a), dy = d * Math.sin(a); flash(x + dx, y + dy, R, [1, .72, .38], k * 1.7, life, clamp(R * .2, 12, 90), tip, dx, dy, z); };
+  // 射速快的枪（一分钟 850 发往上）：一发一盏光，还没暗下去下一发就来了，灭一下亮一下，看着反而没有光（2027-01-02 她说的）。
+  // 改成一把枪一盏：开着火就一直亮，每来一发续上，只微微抖；打得越快、管子越多，一下子烧掉的药越多，照得越远。停火一眨眼就灭
+  const QUICK = 850, TUBE = {}, tubesOf = G => TUBE[G.id] ??= /四[管联]/.test(G.n + G.rate) ? 4 : /双[管联]/.test(G.n + G.rate) ? 2 : 1, glows = new Map();
+  const blaze = (who, G, x, y, a, li, tip, z) => {
+    const gap = 60 / G.rpm * (G.rpm > 2500 ? 5 : 2), dx = 12 * Math.cos(a), dy = 12 * Math.sin(a), R = (flareR(G.id) * 1.15 + 26) * clamp(Math.cbrt(G.rpm / 700), 1, 1.55) * rr(.96, 1.04), k = (1.5 + li * .8) * 1.7 * rr(.93, 1.07); let l = glows.get(who);
+    if (!l || l.g !== G.id || !lights.includes(l)) { l = flash(x + dx, y + dy, R, [1, .72, .38], k, .1, clamp(R * .2, 12, 90), tip, dx, dy, z); l.g = G.id; glows.set(who, l); }
+    Object.assign(l, { x: x + dx, y: y + dy, r: R, k, t: 0, life: clamp(gap * 1.5, .085, .17), h: clamp(R * .2, 12, 90), tip, dx, dy, z });
+  };
   const DK = {}, dustK = g => DK[g] ??= clamp((charge(GUN[g] || { cal: /\d/.test(g || '') && g.includes('×') ? g : '7.92×57' }) / 3575) ** .4, .78, 3);
   // th：穿出去没有。没穿的就地溅开一小团，比头小；穿了的，中弹的地方只冒一点，血从身后喷出去
   function impact(x, y, a, h, p, g, th, z, my) {
@@ -55,7 +63,9 @@ export function makeShots({ part, flash, decal, cam, sim, snd, chutes }) {
       part({ k: 'tr', tip, x: e.x0, y: e.y0, x1: e.x1, y1: e.y1, a, life: fly, arc, trace:e.trace, w: (hot ? w * rr(.85, 1.1) : Math.min(3, w) * rr(.7, 1)), len: len * (hot ? rr(.6, 1) : rr(.9, 1.5)), c: hot ? c : null, b: rr(.75, 1.1) });
       const k = G.kind === 'snipe' ? .2 : big || G.k >= 1.3 ? .08 : 0; if (k && Math.random() < (auto ? .4 : 1)) part({ k: 'vp', x: e.x0, y: e.y0, x1: e.x1, y1: e.y1, a, life: rr(.28, .5) * (G.kind === 'snipe' ? 1.6 : 1), w: rr(2, 3.4) * (G.k || 1), b: k, vx: rr(-3, 5), vy: rr(2, 8) }); }
     if (e.q) { if (e.h >= 0) late.push([fly, e, a]); return; }
-    part({ k: 'mz', tip:tip?.flash||tip, x: e.x0, y: e.y0, a, life: .045, f: (Math.random() * 3) | 0, s: mz * rr(.8, 1.2) }); muz(e.g, e.x0, e.y0, a, 12, 1.5 + li * .8, .06, tip?.flash||tip, s.z);
+    const fire = tip?.flash || tip, quick = G.rpm >= QUICK, tubes = quick ? tubesOf(G) : 1, w0 = { k: 'mz', tip: fire, x: e.x0, y: e.y0, a, life: quick ? .06 : .045 };
+    part({ ...w0, f: (Math.random() * 3) | 0, s: mz * rr(.8, 1.2) * (tubes > 1 ? 1.15 : 1), o: tubes > 1 ? rr(1, 4) : 0 }); if (tubes > 1) part({ ...w0, f: (Math.random() * 3) | 0, s: mz * rr(.7, 1.1), o: -rr(1, 4) });
+    if (quick) blaze(s, G, e.x0, e.y0, a, li, fire, s.z); else muz(e.g, e.x0, e.y0, a, 12, 1.5 + li * .8, .06, fire, s.z);
     // 旧特效与模拟共用随机序列，接管抛壳时仍取完这一发的随机数。
     if (cs && Math.random() < cs) { const casing = { k: 'cs', x: e.x0 - (big ? 46 : 24) * Math.cos(a), y: e.y0 - 24 * Math.sin(a) + 1, vx: -s.dir * rr(10, 45), vy: rr(45, 95), life: .6, g: 420, r: 0, vr: rr(-14, 14), s: big ? 1.8 : G.k > 1.3 ? 1.5 : 1 }; if (tip?.case) {
       (tip.casings??=[]).push({p:casing,x:casing.x,y:casing.y}); casing.z=s.z; part(casing);

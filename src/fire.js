@@ -812,17 +812,19 @@ export const Fire = {
   fCost(s, type) { const W = FIELD[type || s.type]; return s.type && s.lv >= W.lv.length ? 1e99 : Math.round(W.cost * (!s.type ? 1 : W.up ? W.up(s.lv) : FCOST[s.lv]) * FPOS[s.i]); },
   fldOpen(s) { return this.wall >= s.w; }, fldWhy(type) { return this.wall < FIELD[type].unlock ? '未解锁' : ''; }, fldC(s, type) { const v = this.fCost(s, type), t = type || s.type; return v > 1e90 ? null : t === 'wire' ? { part: v } : t === 'mine' ? { part: v, ammo: v * 2 } : { fuel: Math.ceil(v / 14), wood: v }; },
   buyField(s, type) { const c = this.fldC(s, type); if (!c || !this.fldOpen(s) || !s.type && this.fldWhy(type) || !this.can(c)) return false; this.pay(c); if (!s.type) { s.type = type; s.lv = 1; s.armed = 1; } else s.lv++; this.emit('build', { x: s.x, z: .3, y: 0, i: -1 }); return true; },
+  // 几万只的时候每道工事都要过一遍全体：先比横坐标，绝大多数一眼就跳过；没装好的地雷、没烧起来的火沟不用看
   fieldStep(dt) {
+    const { x: xs, y: ys, st } = this;
     // 炸断的路面：坑里的爬不出来、绊倒，旁边的贴着两边挤过去
-    for (let k = this.craters.length - 1; k >= 0; k--) { const C = this.craters[k]; if ((C.t += dt) > C.T || this.phase !== 'night') { this.craters.splice(k, 1); continue; } for (let i = 0; i < this.n; i++) { const dx = this.x[i] - C.x; if (dx > C.r + 16 || dx < -C.r || this.st[i] || this.tp[i] || this.y[i] > 60) continue; const big = this.type[i] > 8, q = dx / C.r, hz = .37 * Math.sqrt(Math.max(.05, 1 - q * q)), dz = this.z[i] - C.z; if (Math.abs(dz) < hz) { this.slow[i] = Math.min(this.slow[i], big ? .5 : .1); if (!big) { if (this.vx[i] < 0) this.vx[i] *= .72; if (this.tum[i] <= 0 && rand() < dt * .8) this.tum[i] = GU + rr(.4, 1.2); if (rand() < .05) this.lane[i] = clamp(this.lane[i] + (dz < 0 ? -1 : 1), 0, LANES - 1); } } else { this.slow[i] = Math.min(this.slow[i], big ? .8 : .45); if (!big && this.vx[i] < -this.sp[i] * .5) this.vx[i] *= .86; } } }
+    for (let k = this.craters.length - 1; k >= 0; k--) { const C = this.craters[k]; if ((C.t += dt) > C.T || this.phase !== 'night') { this.craters.splice(k, 1); continue; } for (let i = 0, n = this.n; i < n; i++) { const dx = xs[i] - C.x; if (dx > C.r + 16 || dx < -C.r || st[i] || this.tp[i] || ys[i] > 60) continue; const big = this.type[i] > 8, q = dx / C.r, hz = .37 * Math.sqrt(Math.max(.05, 1 - q * q)), dz = this.z[i] - C.z; if (Math.abs(dz) < hz) { this.slow[i] = Math.min(this.slow[i], big ? .5 : .1); if (!big) { if (this.vx[i] < 0) this.vx[i] *= .72; if (this.tum[i] <= 0 && rand() < dt * .8) this.tum[i] = GU + rr(.4, 1.2); if (rand() < .05) this.lane[i] = clamp(this.lane[i] + (dz < 0 ? -1 : 1), 0, LANES - 1); } } else { this.slow[i] = Math.min(this.slow[i], big ? .8 : .45); if (!big && this.vx[i] < -this.sp[i] * .5) this.vx[i] *= .86; } } }
     // 火力封锁：墙根前这一段走不动，已经在墙根、尸堆上的不管
     if (this.blockT > 0) for (let i = 0; i < this.n; i++) { const x = this.x[i]; if (x < 34 || x > 190 || this.st[i] || this.tp[i] || this.bossOf(i)) continue; const big = this.type[i] > 9; this.slow[i] = Math.min(this.slow[i], big ? .35 : .06); if (this.vx[i] < 0) this.vx[i] *= big ? .9 : .7; }
     for (const s of this.fslots) { if (!s.type) continue; const S = this.fst(s); if (s.type === 'mine' && !s.armed) { s.cd -= dt; if (s.cd <= 0) { s.armed = 1; } }
       if (s.type === 'trench') s.on += ((this.phase === 'night' && this.horde ? 1 : 0) - s.on) * .03;
-      if (this.phase !== 'night') continue; const w = s.type === 'wire' ? S.k * WIREW / 2 + 5 : s.type === 'mine' ? 12 : 22;
-      for (let i = 0; i < this.n; i++) { if (this.st[i]) continue; const dx = this.x[i] - s.x; if (dx > w || dx < -w || this.y[i] > 34) continue;
-        if (s.type === 'wire') { this.slow[i] = S.slow * (1 - (this.stakeK || 0)); this.hp[i] -= S.dps * (1 + (this.wireK || 0)) * dt; if (this.kd[i] === 8) { this.slow[i] = 1; continue; } if (this.hp[i] <= 0) this.kill(i, 'wire'); else if (DON) this.shock(i, s, dt); }
-        else if (s.type === 'mine') { if (s.armed && rand() < .25) { s.armed = 0; s.cd = S.cd; for (const z of [.2, .5, .8]) this.bang(s.x + rr(-8, 8), 14, z, S.W, S.N, 'mine', null, 1); break; } }
-        else if (s.on > .5 && rand() < S.p) this.ignite(i, S.dps, .01); } }
+      if (this.phase !== 'night' || s.type === 'mine' && !s.armed || s.type === 'trench' && s.on <= .5) continue; const w = s.type === 'wire' ? S.k * WIREW / 2 + 5 : s.type === 'mine' ? 12 : 22;
+      for (let i = 0, n = this.n; i < n; i++) { const dx = xs[i] - s.x; if (dx > w || dx < -w || st[i] || ys[i] > 34) continue;
+        if (s.type === 'wire') { this.slow[i] = S.slow * (1 - (this.stakeK || 0)); this.hp[i] -= S.dps * (1 + (this.wireK || 0)) * dt; if (this.kd[i] === 8) { this.slow[i] = 1; continue; } if (this.hp[i] <= 0) this.kill(i, 'wire'); else if (DON) this.shock(i, s, dt); n = this.n; }        // 打死了能分裂的会多出几只
+        else if (s.type === 'mine') { if (rand() < .25) { s.armed = 0; s.cd = S.cd; for (const z of [.2, .5, .8]) this.bang(s.x + rr(-8, 8), 14, z, S.W, S.N, 'mine', null, 1); break; } }
+        else if (rand() < S.p) { this.ignite(i, S.dps, .01); n = this.n; } } }
   },
 };

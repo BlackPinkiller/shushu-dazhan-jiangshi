@@ -24,7 +24,8 @@ export const Dam = {
   get waterOut() { return COST * Math.min(this.pwGen, this.pwUse) / GEN; },
   damDay() { if (!DON) return; const w = this.water; this.water = clamp(this.water + this.waterIn - this.waterOut, 0, 1); if (!this.quiet && w >= .25 && this.water < .25) this.emit('drywarn', {}); },
   floodWhy() { return this.phase !== 'night' ? '夜里才能开闸' : this.fwv.st ? '正在放水' : this.flCd > 0 ? '闸门还没关好' : this.water < NEED ? '水位太低' : ''; },
-  floodGo() { if (!DON || this.floodWhy()) return false; const c = this.fwv; c.st = 1; c.t = 0; c.x = -40; c.k = Math.min(1, .55 + this.water * .6); this.water = Math.max(0, this.water - FLOOD * (this.plans.gate ? .8 : 1)); this.flCd = CD * (this.plans.gate ? .7 : 1); this.floodN++; this.milestones.flood = 1; this.emit('flood', { s: 'horn' }); return true; },
+  // outK：同屏按设备压低的时候，一趟冲走的少，水也少放一点，早点能再开
+  floodGo() { if (!DON || this.floodWhy()) return false; const c = this.fwv; c.st = 1; c.t = 0; c.x = -40; c.k = Math.min(1, .55 + this.water * .6); this.water = Math.max(0, this.water - FLOOD * (this.plans.gate ? .8 : 1)); this.flCd = CD * (this.plans.gate ? .7 : 1); { const o = this.outK; this.water = Math.min(1, this.water + FLOOD * (this.plans.gate ? .8 : 1) * o); this.flCd *= 1 - .85 * o; } this.floodN++; this.milestones.flood = 1; this.emit('flood', { s: 'horn' }); return true; },
   damStep(dt) {
     if (this.flCd > 0) this.flCd -= dt; const c = this.fwv; if (!c.st) { if (this.autoFlood && this.phase === 'night' && this.tick % 30 === 0 && this.water > .5 && this.floodWant()) this.floodGo(); return; }
     c.t += dt; if (c.st === 1) { if (c.t >= 1.5) { c.st = 2; c.t = 0; c.x = 6; this.emit('flood', { s: 'go' }); } return; }
@@ -40,7 +41,7 @@ export const Dam = {
     if (c.x > this.spawnX + 60) { c.st = 3; c.t = 0; this.emit('flood', { s: 'end' }); }
   },
   // 自动什么时候开：墙根堆高了，或者墙上倒下去一半
-  floodWant() { return this.pile > .55 || this.crewDown?.() > .5; },
+  floodWant() { return this.pile > .55 * (1 - .6 * this.outK) || this.crewDown?.() > .5; },
   // ---- 电网：铁丝网通了电 ----
   shock(i, s, dt) { const k = this.shockK(); if (!k) return; const kd = this.kd[i]; if (kd === 22) { this.slow[i] = 1.5; return; } this.hp[i] -= 46 * k * (1 + (this.plans.shock2 ? .8 : 0)) * dt; this.slow[i] *= 1 - .55 * k; if (rand() < .02 * k) this.emit('zap', { x: this.x[i], y: this.y[i] + 10, z: this.z[i] }); if (this.hp[i] <= 0) this.kill(i, 'shock'); },
   shockK() { return DON && this.plans.shock ? this.pwK('wire') : 0; },

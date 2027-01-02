@@ -1,8 +1,9 @@
 // 丧尸怎么画：站着的、倒着的是一整张，缺胳膊少腿的和布娃娃是一块块拼的。人多的时候时间全花在这儿，所以：
+// 常见的几种走编好的那段（men.js），这儿管少见的、标题页往外跑的；两边是同一套，改一边要改另一边（tools/wasm/men.py）。
 // 拼好的样子存下来（parts 算、R.many 往外搬），同一格、同样断法的都用同一份；躺稳了的布娃娃也只算一次；屏幕外的、埋严实的不画。
 import { SHX, SHY, HEAD, clamp } from './base.js'; import { NP, cuts, keepOf } from './body.js'; import * as Art from './art.js'; import { BASH } from './elite.js';
 const FULL = [0, 0, 1, 1, 0, 0, 1, 1], fr1 = v => v - Math.floor(v), D26 = 26, UP = -2.625, LO = 3.125, ST = 12, PMAX = 20;        // ST：一块存几个数 [图里的四个边, x, y, 宽, 高, 转多少, 红, 绿, 蓝]
-const ESC = { 2: 1.95, 3: 1.28, 4: 1.25, 5: 1.2, 6: 1.15, 7: 1.2, 8: 1.25 }; const KSC = { 2: 1.12, 5: 1.32, 7: 2.05, 11: 1.86, 12: 1.42, 13: 1.42 }; export const scSz = (ty, r0, kd = 0) => KSC[kd] || ESC[ty] || r0 / 8 * 1.1;
+const ESC = { 2: 1.95, 3: 1.28, 4: 1.25, 5: 1.2, 6: 1.15, 7: 1.2, 8: 1.25 }; export const KSC = { 2: 1.12, 5: 1.32, 7: 2.05, 11: 1.86, 12: 1.42, 13: 1.42 }; export const scSz = (ty, r0, kd = 0) => KSC[kd] || ESC[ty] || r0 / 8 * 1.1;
 let O, k = 0; const put = (r, x, y, w, h, a, cr, cg, cb) => { const o = k++ * ST, t = r.t; if (t) { const c = Math.cos(a), s = Math.sin(a), u = t[4] * w, v = t[5] * h; x += c * u - s * v; y += s * u + c * v; w *= t[6]; h *= t[7]; r = t; } O[o] = r[0]; O[o + 1] = r[1]; O[o + 2] = r[2]; O[o + 3] = r[3]; O[o + 4] = x; O[o + 5] = y; O[o + 6] = w; O[o + 7] = h; O[o + 8] = a; O[o + 9] = cr; O[o + 10] = cg; O[o + 11] = cb; };
 const limb = (r, q, a, b, sc, f) => { a *= 2; b *= 2; const x = q[a], y = q[a + 1], dx = q[b] - x, dy = q[b + 1] - y, d = 9 * sc / (Math.sqrt(dx * dx + dy * dy) || 1); put(r, x + dx * d, y + dy * d, D26 * sc, D26 * sc, Math.atan2(dx, -dy), f ? .8 : 1, f ? .8 : 1, f ? .82 : 1); };
 // 拆开画一只：q 是 12 个关节，m 还剩哪几块，先画远的那边。写进 out，返回几块
@@ -19,7 +20,7 @@ export function parts(P, stump, q, sc, m, out) {
 const tmp = new Float32Array((PMAX + 14) * ST), J1 = new Float32Array(NP * 2), DQ = new Float32Array(NP * 2);
 const frozen = (P, stump, J, ox, oy, m) => { for (let n = 0; n < NP; n++) { J1[n * 2] = J[n * 2] - ox; J1[n * 2 + 1] = J[n * 2 + 1] - oy; } const c = parts(P, stump, J1, 1, m, tmp); return tmp.slice(0, c * ST); };
 export class Horde {
-  constructor(R, Z, ZE, KZ, X, bodies, rags, sim) { Object.assign(this, { R, Z, ZE, KZ, X, bodies, rags, sim }); this.box = new Map(); this.own = new Float32Array(rags.up.length * (PMAX + 14) * ST); this.cnt = new Uint8Array(rags.up.length); this.f = 0; this.ro = 0; }
+  constructor(R, Z, ZE, KZ, X, bodies, rags, sim) { Object.assign(this, { R, Z, ZE, KZ, X, bodies, rags, sim }); this.box = new Map(); this.own = sim.X.own; this.cnt = sim.X.cnt; this.f = 0; this.ro = 0; }
   // 这一帧的灯、时间、镜头左右两边
   frame(T, nl, dim, l, r, flames, bin) { Object.assign(this, { T, nl, dim, l: l - 60, r: r + 60, flames, bin, k: (this.k || 0) + 1 & 3 }); const z = this.lazy = this.sim.n > 6000; this.ka = z ? .19 : .1; this.kb = z ? .56 : .34; this.kr = z ? .26 : .14; }
   sc(i) { return scSz(this.sim.type[i], this.sim.r0[i], this.sim.kd[i]); }

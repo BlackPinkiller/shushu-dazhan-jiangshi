@@ -181,7 +181,7 @@ const DamFoes={
       while (b.layers<9 && this.hp[i]<=b.mhp*(9-b.layers)/10) {
         b.layers++; b.size=1-.036*b.layers;
         const x=this.x[i],z=this.z[i];
-        for (let a=0;a<[12,6,3][b.tr||0] && this.n<this.cap-20;a++) {
+        for (let a=0;a<[12,6,3][b.tr||0] && this.n<this.capN-20;a++) {
           const j=this.add(0,Math.max(14,x-rr(31,84)*b.size),clamp((z*LANES+rr(-3,3))|0,0,LANES-1));
           if (j<0) break;
           this.kdSet(j,20); this.ay[j]=this.y[j]=rr(40,143)*b.size;

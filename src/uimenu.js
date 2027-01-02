@@ -4,11 +4,12 @@ import { DISH, GRADES, GRADE, dishName, dishPoints } from './meals.js'; import {
 import { FOE, KINDS, FOES } from './foe.js'; import { SKILLS, SUP, SK_MAX } from './support.js'; import { WX, SEASON, SLEN, AUT, sdayOf } from './weather.js'; import { rankOf } from './mobs.js'; import { BKEY } from './bossact.js'; import { nameOf } from './goods.js'; import { ingN } from './site.js'; import { GUN } from './arms.js'; import { FPIC, SZK } from './uihud.js'; import { snd } from './audio.js'; import { cue } from './uisound.js'; import { SET, setPref, resetPref, onPref } from './prefs.js'; import { gunBook, gunsN } from './uiarms.js';
 export const initMenu = act => {
   // 图鉴、仓库、统计、天气开着的时候，里头的数跟着游戏走：一秒照原样再写一遍，没变就不动
-  let live = null, redo = 0; setInterval(() => {
+  let live = null, redo = 0, mine = ''; setInterval(() => {
+    if (live && !mine.split(' ').every(k => pkr.classList.contains(k))) live = null;        // 弹窗已经换成别处开的页面了，别再往里刷
     if (!live || document.hidden || !pkr.classList.contains('on') || pkr.matches(':active')) return; const at = $$('*', pkr).filter(e => e.scrollTop > 0).map(e => [e, e.scrollTop]);
     redo = 1; try { live(); } finally { redo = 0; } for (const [e, y] of at) if (e.isConnected && e.scrollTop !== y) e.scrollTop = y;
   }, 1000).unref?.();
-  const M = $('.menu'), pkr = $('.pkr'), open = (c, h) => { if (redo) { if (pkr.h_ !== h) { patch(pkr, h); pkr.h_ = h; } return pkr; } live = null; pkr.h_ = h; if (/^mbk/.test(c) && !pkr.classList.contains('on')) cue('page', 'book'); pkr.className = 'pkr ' + c; pkr.onclick = null; pkr.innerHTML = h; pk(1); return pkr; }, hd = (t, s = '') => `<header><b>${t}</b><small>${s}</small></header>`;
+  const M = $('.menu'), pkr = $('.pkr'), open = (c, h) => { if (redo) { if (pkr.h_ !== h) { patch(pkr, h); pkr.h_ = h; } return pkr; } live = null; mine = c; pkr.h_ = h; if (/^mbk/.test(c) && !pkr.classList.contains('on')) cue('page', 'book'); pkr.className = 'pkr ' + c; pkr.onclick = null; pkr.innerHTML = h; pk(1); return pkr; }, hd = (t, s = '') => `<header><b>${t}</b><small>${s}</small></header>`;
   /* ---------- 怪物图鉴 ---------- */
   let sel = 'walk', kind = 'n';
   const RANK = ['Boss', '小头目', '高级丧尸'];
