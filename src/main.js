@@ -209,7 +209,7 @@ function reset() {
 // 关页和切后台共用离线结算。短暂切走保留战场，满 90 秒后按驻守算。
 let off = null, offAt = 0;        // 打开游戏那一次在加载的时候就算好（八小时要算三百毫秒），点了开始再说
 const gone = at => sim.offline((Date.now() - at) / 1000, game.paused);
-// 整局换了（离线结算、调试读档、进出试枪场）：战场上留着的尸体、火花清掉，人直接站到位
+// 整局换了（离线结算、调试读档、进出试枪场）：战场上留着的尸体、火花清掉，人直接站到位；夜里（试枪场一直是夜里）拿好家伙守着，白天才各忙各的
 const reseat = game.reseat = () => {
   scene.sq.length = yard.life.departing.length = 0; snd.cut();
   acc = game.ate = yard.off = game.trig = game.tap = 0; game.called = false;
@@ -217,7 +217,7 @@ const reseat = game.reseat = () => {
   for (const m of game.all) {
     const s = sim.slots[m.i];
     m.old = m.dy = m.joy = 0;
-    if (on(m)) { [m.x, m.z] = m.post(s); m.h = s.y; m.seat(s); m.day(sim, game.mates); }
+    if (on(m)) { [m.x, m.z] = m.post(s); m.h = s.y; m.seat(s); sim.phase === 'day' && !sim.dusk ? m.day(sim, game.mates) : m.stand(s); }
     else { m.act = 'gone'; m.q = [{ do: 'gone', t: 1e9 }]; }
   }
 };
@@ -360,7 +360,7 @@ function onEvents() { const ld = yard.landedNow();
     else if (e.t === 'gunfar') { snd.gunfar(e.K); if(e.K.id==='k5')flash(-95,sim.wallH+240,380,[1,.54,.19],2.7,.25); } else if (e.t === 'inc') snd.inc(e.K);
     else if (e.t === 'muster') { refresh(); bellT = 0; snd.bell('muster'); Hud.say('集结', [e.n ? `鼠鼠 ${e.n}` : '', e.v ? `民兵 ${e.v}` : ''].filter(Boolean).join('　'), 2.4); } else if (e.t === 'musoff') { refresh(); toast('集结结束'); } else if (e.t === 'bell') { bellT = 0; snd.bell('horde'); Hud.say('尸潮来袭', '', 3.2, 'red'); }
     else if (e.t === 'horde') { cam.sh = Math.max(cam.sh, 3); }
-    else if (e.t === 'night') { const B = sim.sub.boss, k = sim.bossQ[0]; const moon = sim.wxId === 'blood'; Hud.say(`第 ${e.n} 夜`, `${sim.adv ? '' : '驻守　'}${WX[sim.wxId].n}`, moon ? 4 : 2.8, moon ? 'red' : undefined); snd.hush('dawn'); snd.hush('lost'); snd.dusk(moon); if (moon) { snd.howl(1); snd.far(0); } Hud.newNight(); Hud.toNight(); }
+    else if (e.t === 'night') { const B = sim.sub.boss, k = sim.bossQ[0]; const moon = sim.wxId === 'blood'; Hud.say(`第 ${e.n} 夜`, `${sim.adv ? '' : '驻守　'}${WX[sim.wxId].n}`, moon ? 4 : 2.8, moon ? 'red' : undefined); snd.hush('dawn'); snd.hush('lost'); snd.dusk(moon); if (moon) { snd.howl(1); snd.far(0); } Hud.newNight(); Hud.toNight(); for (const m of game.all) if (on(m) && m.act !== 'gone' && m.q.length && m.q[m.q.length - 1].do !== 'post') m.back(sim);        /* 调试直接入夜的，白天的事还没放下 */ }
     else if (e.t === 'foe') { const f = FOES[e.k]; if (f && f.c !== 'b') toast(`发现新丧尸：${f.n}`); }
     else if (e.t === 'dawn') { snd.cut('radio'); snd.cut('water'); snd.dawn(); Hud.say('防守成功', `第 ${sim.night} 夜`, 4.4, 'sun_'); for (const m of game.all) if (on(m)) { m.idle = 9; m.joy = rr(3, 4.6); m.t = Math.random() * 9; } }
     else if (e.t === 'day') { game.ate = yard.off = 0; yard.cooks.length = 0; dayMark(); Hud.toDay(); refresh(); if (e.won) { for (const m of game.all) if (on(m)) m.day(sim, game.mates); } else { let k = 0; for (const m of game.all) if (on(m)) m.climbUp(sim.slots[m.i], .6 + k++ * .3, 84, 'idle'); } save(); }

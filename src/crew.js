@@ -69,6 +69,8 @@ export class Mate {
       this.q.push(nap);
     } else { if (u < .35) this.q.push({ do: 'wash', t: rr(2, 4) }); else if (u < .55 && !low) this.go(...Floor.free(BOWL[0] - 15 - 9 * (this.i % 3), BOWL[1] - .008 * (this.i % 3)), { do: 'eat', t: rr(2, 4) }); else if (u < .8) this.go(...Floor.free(rr(-78, -62), clamp(s.z + rr(-.1, .1), -1.2, .96)), { do: 'look', t: rr(2, 4) }); home(); }
   }
+  // 已经在岗位上：拿好家伙，不走开
+  stand(s) { this.old = 0; this.who = this.kin(s); this.act = 'post'; this.q = [{ do: 'post', t: 1e9 }]; }
   // 炊事员递过来一碗：手上的事放下，先吃。奶油吃完去找炊事员再要，点点闷头吃自己的
   meal(sim) { const s = sim.slots[this.i], w = this.who; if (!this.rat(s) || this.act === 'gone' || this.joy > 0 || s.on) return; const e = { do: 'dine', t: w === 'ny' ? rr(4, 5.5) : w === 'dd' ? rr(6, 8) : rr(4.5, 7.5) }, k = this.q.findIndex(q => !q.go && !q.sp && !q.climb); if (k === 0) this.q[0].on = 0; this.q.splice(k < 0 ? this.q.length : k, 0, e); this.more = w === 'ny' && R() < .85 ? 1 : 0; }
   back(sim) { this.old = 0; this.q.length = 0; this.joy = 0; const s = sim.slots[this.i]; if (this.dy < 0) { const y = this.dy; this.climbUp(s, 0, 150, 'post'); this.dy = y; return; } const d = Math.abs(this.x - s.x) + Math.abs(this.z - s.z) * SHY; this.sp = Math.max(rr(108, 126), d / 2.6); if (s.row !== 'tower') this.go(...this.post(s)); this.q.push({ do: 'post', t: 1e9 }); }

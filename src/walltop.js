@@ -24,18 +24,18 @@ export function layout(w) {
 }
 // 鼠鼠走路要知道的：炮台从哪儿到哪儿（得踩上去）、有没有炮坑（得绕）
 export const Top = { lo: -9, hi: 9, pits: 1, set(w) { const on = openAt(w), m = MID.filter(q => on.has(q.i)).map(q => q.z); this.lo = m.length ? Math.min(...m) - HALF : 9; this.hi = m.length ? Math.max(...m) + HALF : -9; this.pits = BACK.filter(q => on.has(q.i)).length; } };
-// 谁挡着谁：墙头每个点离镜头多近（4 单位一格，255 是地面）、那样东西最右到哪儿（整个在鼠左边的挡不着他），底图一张、零件各一张，跟着工位拼起来。
+// 谁挡着谁：墙头每个点离镜头多近（NEAR 单位一格，255 是地面）、那样东西最右到哪儿（整个在鼠左边的挡不着他），底图一张、零件各一张，跟着工位拼起来。
 // 鼠画完以后，把比他近的那些地方照墙头图再盖一遍（scene.cover），箱子、油桶、塔柱、小房子、炮台都是这一套
-const Q = 8, px = im => { const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = im.width; c.height = im.height; g.drawImage(im, 0, 0); const a = g.getImageData(0, 0, c.width, c.height).data, o = new Uint8Array(a.length / 2); for (let i = 0; i < o.length; i += 2) { o[i] = a[i * 2]; o[i + 1] = a[i * 2 + 1]; } return { a: o, w: c.width, h: c.height }; };
+const Q = 8, NEAR = 5, px = im => { const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = im.width; c.height = im.height; g.drawImage(im, 0, 0); const a = g.getImageData(0, 0, c.width, c.height).data, o = new Uint8Array(a.length / 2); for (let i = 0; i < o.length; i += 2) { o[i] = a[i * 2]; o[i + 1] = a[i * 2 + 1]; } return { a: o, w: c.width, h: c.height }; };
 export const Deep = {
   a: null, set(base, kit, J, box, w) {
     const b = px(base), p = px(kit), k = J.k / 2; this.w = b.w; this.h = b.h; this.a = b.a; this.k = k; this.box = box;
-    for (const [f, z, dx = 0] of layout(w)) { const [x, y, W, H, ox, oy] = J.f[f], X = Math.round(((90 * z + dx - box[0]) * J.k - ox) / 2), Y = Math.round(((box[3] - 190 * z) * J.k - oy) / 2), d = Math.round(230 * z / 4); for (let i = 0; i < H >> 1; i++) for (let j = 0; j < W >> 1; j++) { const s = (((y >> 1) + i) * p.w + (x >> 1) + j) * 2, r = Y + i, c = X + j, t = (r * b.w + c) * 2; if (p.a[s] < 255 && r >= 0 && r < b.h && c >= 0 && c < b.w) { b.a[t] = Math.max(0, Math.min(254, p.a[s] + d)); b.a[t + 1] = p.a[s + 1] + Math.round(dx / 4); } } }
+    for (const [f, z, dx = 0] of layout(w)) { const [x, y, W, H, ox, oy] = J.f[f], X = Math.round(((90 * z + dx - box[0]) * J.k - ox) / 2), Y = Math.round(((box[3] - 190 * z) * J.k - oy) / 2), d = Math.round(230 * z / NEAR); for (let i = 0; i < H >> 1; i++) for (let j = 0; j < W >> 1; j++) { const s = (((y >> 1) + i) * p.w + (x >> 1) + j) * 2, r = Y + i, c = X + j, t = (r * b.w + c) * 2; if (p.a[s] < 255 && r >= 0 && r < b.h && c >= 0 && c < b.w) { b.a[t] = Math.max(0, Math.min(254, p.a[s] + d)); b.a[t + 1] = p.a[s + 1] + Math.round(dx / 4); } } }
     const W = this.W = Math.ceil(b.w / Q), H = Math.ceil(b.h / Q), g = this.g = new Uint8Array(W * H).fill(255), e = this.e = new Uint8Array(W * H); for (let i = 0; i < b.h; i++) for (let j = 0; j < b.w; j++) { const c = (i / Q | 0) * W + (j / Q | 0), t = (i * b.w + j) * 2, v = b.a[t]; if (v === 255) continue; if (v < g[c]) g[c] = v; if (b.a[t + 1] > e[c]) e[c] = b.a[t + 1]; }
   },
   // 站在 z、脚底画在 (x, y)（y 已经减掉墙高）的一只，身子那一块里有没有比他近的。有就给出要盖的范围和远近：[左, 下, 右, 上, 多近, 得比哪儿靠右]
   hit(x, y, z, h, r, up) {
-    if (!this.a) return null; const n = (230 * z + 700 - (h > 3 ? 9 : 5)) / 4, e = (x - 90 * z + 563) / 4, B = this.box, q = this.k / Q, c0 = Math.max(0, Math.floor((x - r - B[0]) * q)), c1 = Math.min(this.W - 1, Math.floor((x + r - B[0]) * q)), r0 = Math.max(0, Math.floor((B[3] - y - up) * q)), r1 = Math.min(this.g.length / this.W - 1, Math.floor((B[3] - y + 7) * q)); let a = 1e9, b = -1, c = 1e9, d = -1;
+    if (!this.a) return null; const n = (230 * z + 700 - (h > 3 ? 9 : 5)) / NEAR, e = (x - 90 * z + 563) / 4, B = this.box, q = this.k / Q, c0 = Math.max(0, Math.floor((x - r - B[0]) * q)), c1 = Math.min(this.W - 1, Math.floor((x + r - B[0]) * q)), r0 = Math.max(0, Math.floor((B[3] - y - up) * q)), r1 = Math.min(this.g.length / this.W - 1, Math.floor((B[3] - y + 7) * q)); let a = 1e9, b = -1, c = 1e9, d = -1;
     for (let i = r0; i <= r1; i++) for (let j = c0; j <= c1; j++) if (this.g[i * this.W + j] < n && this.e[i * this.W + j] > e) { if (j < a) a = j; if (j > b) b = j; if (i < c) c = i; if (i > d) d = i; } return b < 0 ? null : [B[0] + a / q, B[3] - (d + 1) / q, B[0] + (b + 1) / q, B[3] - c / q, n / 255, e / 255];
   },
 };

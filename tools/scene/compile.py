@@ -157,12 +157,12 @@ def wallkit(K=2.4, W_=1024):
     c, n, m, s = sheet(C, 1), sheet(N, 2), sheet(M, 2), sheet(S, 2); put('walltop', c[..., :3], c[..., 3], 88); put('walltop_n', n[..., :3], n[..., 3], 80); put('walltop_m', m[..., :3], m[..., 3], 78); put('walltop_s', s, None, 86); 
     # 小房子的轮廓（各图 hut 渲的 wall_hut）：裁到边，记下在墙头图上的位置
     a = ld('wall_hut')[..., 3]; ys, xs = np.nonzero(a > .01); x0, y0, x1, y1 = [int(v) // 2 * 2 for v in (xs.min(), ys.min(), xs.max() + 2, ys.max() + 2)]; q = (np.clip(a[y0:y1, x0:x1], 0, 1) * 255 + .5).astype(np.uint8); Image.fromarray(np.dstack([np.full((*q.shape, 3), 255, np.uint8), q])).save(f'{OUT}/wall_hut.webp', lossless=True, method=6); HUT = [x0 + round(100 * K), y0 + round(700 * K), x1 - x0, y1 - y0]
-    # 远近图（near.py 渲的 *_p）：高出地面的东西离镜头多近，一格 4 单位，255 是地面。游戏里鼠站在哪儿就拿哪儿去比，近的挡在他前头
+    # 远近图（near.py 渲的 *_p）：高出地面的东西离镜头多近，一格 5 单位（walltop.js 的 NEAR 跟着它；4 的话瞭望塔顶超出 254，塔顶的鼠会整只被盖住），255 是地面。游戏里鼠站在哪儿就拿哪儿去比，近的挡在他前头
     # 绿的那层是这样东西最右到哪儿（连成一片的算一样）：整个在鼠左边的，挡不着他。两样东西交界的像素位置是掺出来的，改拿旁边近的那样
     def near(f):
         p = ld(f); X, Y, h = p[..., 0] * 1000 - 700, p[..., 1] * 1600 - 800, p[..., 2] * 250; t = lambda v, m: (nd.maximum_filter(v, 3) - nd.minimum_filter(v, 3)) < m; k = (p[..., 3] > .97) & ((Y - nd.minimum_filter(Y, 3) < 3) | (nd.maximum_filter(Y, 3) - Y < 3)); s = k & (h > 4)
         L, n = nd.label(s & t(Y, 9) & t(X, 9)); i = nd.distance_transform_edt(L == 0, return_distances=False, return_indices=True); L = L[i[0], i[1]] if n else L; G = np.concatenate([[-560], nd.maximum(np.where(s, X, -560), L, range(1, n + 1))])[L] if n else X * 0 - 560
-        y = np.where(s, np.clip(np.round((Y + 700) / 4), 0, 254), 255); m = ~k & (p[..., 3] > .3); y = np.where(m, nd.minimum_filter(y, 3), y); return np.dstack([y, np.clip(np.round((G + 560) / 4), 0, 255), y * 0]).astype(np.uint8)
+        y = np.where(s, np.clip(np.round((Y + 700) / 5), 0, 254), 255); m = ~k & (p[..., 3] > .3); y = np.where(m, nd.minimum_filter(y, 3), y); return np.dstack([y, np.clip(np.round((G + 560) / 4), 0, 255), y * 0]).astype(np.uint8)
     o = np.full((H // 2, W_ // 2, 3), (255, 0, 0), np.uint8)
     for i, f in enumerate(fs): x, y = at[i]; h, w = C[i].shape[:2]; x0, y0 = round(J_[f][0]), round(J_[f][1]); q = near(f + '_p')[y0 // 2:y0 // 2 + h // 2, x0 // 2:x0 // 2 + w // 2]; o[y // 2:y // 2 + q.shape[0], x // 2:x // 2 + q.shape[1]] = q
     Image.fromarray(o).save(f'{OUT}/walltop_d.webp', lossless=True, method=6); Image.fromarray(near('wall_top_p')).save(f'{OUT}/wall_top_d.webp', lossless=True, method=6)
